@@ -336,7 +336,7 @@ impl Gpu {
             self.wait();
             let pixels = slice.get_mapped_range();
             let mut rgb = b"P6\n2560 1440\n255\n".to_vec();
-            for px in pixels.chunks_exact(4) {
+            for px in pixels.as_chunks::<4>().0 {
                 if self.config.format == TextureFormat::Bgra8UnormSrgb {
                     rgb.extend([px[2], px[1], px[0]])
                 } else {

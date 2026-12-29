@@ -1,0 +1,15 @@
+# PowerShell 7, JDK 25. Run from any directory.
+$ErrorActionPreference='Stop'
+Push-Location "$PSScriptRoot/.."
+try {
+    New-Item -ItemType Directory -Force out,out-test,native/target | Out-Null
+    Get-ChildItem src -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' } | Set-Content -Encoding utf8NoBOM native/target/sources.txt
+    javac -d out -cp 'lib/*' '@native/target/sources.txt'
+    if ($LASTEXITCODE) { throw 'Game compilation failed' }
+    javac -d out-test -cp 'out;lib/*' native/Export.java native/Bake.java test/View.java
+    if ($LASTEXITCODE) { throw 'Tools compilation failed' }
+    foreach ($tool in 'hp.Export','hp.Bake') {
+        java '-Dhp.made=test-home/made' -cp 'out;out-test;lib/*' $tool
+        if ($LASTEXITCODE) { throw "$tool failed" }
+    }
+} finally { Pop-Location }

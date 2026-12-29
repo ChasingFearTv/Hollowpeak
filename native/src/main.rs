@@ -1,4 +1,5 @@
 mod gpu;
+mod player;
 mod world;
 use glam::Vec3;
 use std::{collections::HashSet, sync::Arc, time::Instant};
@@ -9,7 +10,7 @@ use winit::{
     keyboard::{KeyCode::*, PhysicalKey},
     window::{CursorGrabMode, Window},
 };
-use world::{SIDE, World};
+use world::World;
 
 fn direction(yaw: f32, pitch: f32) -> Vec3 {
     Vec3::new(
@@ -37,7 +38,7 @@ fn main() {
     let events = EventLoop::new().unwrap();
     let size = if bench { (2560, 1440) } else { (1280, 720) };
     #[allow(deprecated)]
-    let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD fly · Space/Shift · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
+    let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD · Space jump · F fly · Shift down · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
     let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials[772..]));
     drop(materials);
     let mesh = Instant::now();
@@ -69,7 +70,7 @@ fn main() {
         total,
         total * 8
     );
-    let mut eye = world.start;
+    let eye = world.start;
     let (mut yaw, mut pitch) = (40f32.to_radians(), -8f32.to_radians());
     if bench {
         let draw = || gpu.draw(&world, eye, direction(yaw, pitch), false).unwrap();
@@ -105,6 +106,7 @@ fn main() {
         );
         return;
     }
+    let mut player = player::Player::new(eye);
     let mut keys = HashSet::new();
     let mut captured = false;
     let mut last = Instant::now();
@@ -139,7 +141,9 @@ fn main() {
                 WindowEvent::KeyboardInput { event, .. } => {
                     if let PhysicalKey::Code(key) = event.physical_key {
                         if event.state.is_pressed() {
-                            keys.insert(key);
+                            if keys.insert(key) && key == KeyF {
+                                player.toggle(&world)
+                            }
                         } else {
                             keys.remove(&key);
                         }
@@ -156,10 +160,11 @@ fn main() {
                             .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
                             .is_ok();
                         window.set_cursor_visible(!captured);
-                    } else if let Some((hit, place)) = world.pick(eye, direction(yaw, pitch)) {
+                    } else if let Some((hit, place)) = world.pick(player.eye, direction(yaw, pitch))
+                    {
                         let (cell, id) = match button {
                             MouseButton::Left => (hit, 0),
-                            MouseButton::Right if place != eye.floor().as_ivec3() => (place, 80),
+                            MouseButton::Right if !player.overlaps(place) => (place, 80),
                             _ => return,
                         };
                         if world.edit(cell, id) {
@@ -187,12 +192,8 @@ fn main() {
                     let movement = forward * axis(KeyW, KeyS)
                         + forward.cross(Vec3::Y) * axis(KeyD, KeyA)
                         + Vec3::Y * axis(Space, ShiftLeft);
-                    eye += movement.normalize_or_zero() * dt * 8.;
-                    eye = eye.clamp(
-                        Vec3::ONE,
-                        Vec3::new((SIDE - 1) as f32, 511., (SIDE - 1) as f32),
-                    );
-                    match gpu.draw(&world, eye, direction(yaw, pitch), false) {
+                    player.advance(&world, movement, dt);
+                    match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
                             let s = window.inner_size();
                             gpu.resize(s.width, s.height)
