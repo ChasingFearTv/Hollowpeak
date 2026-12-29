@@ -25,12 +25,21 @@ fn main() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/forest.hp1");
     let mut world =
         World::decode(&std::fs::read(path).expect("Run hp.Export first")).expect("Invalid forest");
+    let materials = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/materials.hp1"),
+    )
+    .expect("Run hp.Bake first");
+    assert_eq!(materials.len(), 772 + 16 * 1398100);
+    assert_eq!(&materials[..4], b"HPM1");
+    world.layers.copy_from_slice(&materials[4..772]);
+    assert!(world.layers.iter().all(|&i| i < 16));
     println!("Decoded {:?}, eye {:?}", start.elapsed(), world.start);
     let events = EventLoop::new().unwrap();
     let size = if bench { (2560, 1440) } else { (1280, 720) };
     #[allow(deprecated)]
     let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD fly · Space/Shift · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials[772..]));
+    drop(materials);
     let mesh = Instant::now();
     let mut total = 0;
     std::thread::scope(|scope| {
@@ -147,8 +156,7 @@ fn main() {
                             .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
                             .is_ok();
                         window.set_cursor_visible(!captured);
-                    } else if let Some((hit, place)) = world.pick(eye, direction(yaw, pitch))
-                    {
+                    } else if let Some((hit, place)) = world.pick(eye, direction(yaw, pitch)) {
                         let (cell, id) = match button {
                             MouseButton::Left => (hit, 0),
                             MouseButton::Right if place != eye.floor().as_ivec3() => (place, 80),
@@ -203,4 +211,3 @@ fn main() {
         })
         .unwrap();
 }
-

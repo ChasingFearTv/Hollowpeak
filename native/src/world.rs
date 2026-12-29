@@ -9,6 +9,7 @@ pub struct World {
     cells: Vec<u16>,
     density: Vec<i8>,
     palette: [[u8; 4]; 256],
+    pub layers: [u8; 768],
     pub start: Vec3,
 }
 
@@ -64,6 +65,7 @@ impl World {
         let mut w = Self {
             cells: vec![0; 49 * COUNT],
             density: vec![0; 49 * COUNT],
+            layers: [0; 768],
             palette: [[0; 4]; 256],
             start: Vec3::new(x, 0., z),
         };
@@ -182,12 +184,32 @@ impl World {
             .enumerate()
             {
                 let q = p + n;
-                if Self::index(q).is_none() || self.visible(q) {
+                let neighbor = self.palette[self.get(q) as usize][3];
+                if Self::index(q).is_none() || (neighbor != 0 && neighbor & 2 == 0) {
                     continue;
                 }
+                let face = match side {
+                    1 => 0,
+                    4 => 2,
+                    _ => 1,
+                };
+                let layer = self.layers[id as usize * 3 + face] as usize;
+                // Short vertical visibility probe in the adjacent column.
+                let mut sky = 255u8;
+                for h in 1..=16 {
+                    let blocker = self.palette[self.get(q + IVec3::Y * h) as usize][3];
+                    if blocker & 1 != 0 {
+                        sky = 45;
+                        break;
+                    }
+                    if blocker & 2 != 0 {
+                        sky = sky.saturating_sub(55).max(60)
+                    }
+                }
+                let [r, g, b] = if id == 30 { [43, 130, 168] } else { [r, g, b] };
                 faces.push([
-                    (x | z << 8 | y << 16 | side << 25) as u32,
-                    u32::from_le_bytes([r, g, b, id]),
+                    (x | z << 8 | y << 16 | side << 25 | layer << 28) as u32,
+                    u32::from_le_bytes([r, g, b, sky]),
                 ]);
             }
         }
