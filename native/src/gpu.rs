@@ -636,7 +636,10 @@ impl Gpu {
         self.sky.set(if self.bench {
             0.42
         } else {
-            0.32 + seconds / 1200.
+            self.creative
+                .survival
+                .as_ref()
+                .map_or(0.32 + seconds / 1200., |s| s.travel.time)
         });
         let sky = &self.sky;
         let center = (eye / 4.).round() * 4.;

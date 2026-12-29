@@ -7,6 +7,8 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    pub travel: crate::travel::Travel,
+    pub notice: f32,
     pub containers: std::collections::HashMap<IVec3, crate::storage::Container>,
     opened: Option<IVec3>,
     ovens: std::collections::HashSet<IVec3>,
@@ -40,6 +42,8 @@ impl Survival {
     pub fn new(seed: i32) -> Self {
         let rules = Rules::load();
         Self {
+            travel: Default::default(),
+            notice: 0.,
             bag: rules.kit,
             containers: Default::default(),
             opened: None,
@@ -172,6 +176,36 @@ impl Survival {
     pub fn dead(&self) -> bool {
         self.hp <= 0.
     }
+    pub fn travel(&mut self, dt: f32, wants_sprint: bool, player: &mut crate::player::Player) {
+        player.sprint = wants_sprint && self.stamina > 1.;
+        player.eating = self.eat > 0.;
+        self.stamina = (self.stamina + dt * if player.sprint { -6. } else { 26. }).clamp(0., 100.);
+    }
+    pub fn sleep(&mut self, p: IVec3) {
+        self.cancel();
+        self.message = if self.travel.sleep(p) {
+            self.hp = 20.;
+            format!("Day {}  Well rested", self.travel.day)
+        } else {
+            "Spawn set. Sleep when it is dark".into()
+        };
+        self.notice = 4.;
+    }
+    pub fn checkpoint(
+        &mut self,
+        log: &mut crate::journal::Journal,
+        eye: Vec3,
+        yaw: f32,
+        pitch: f32,
+        slot: usize,
+    ) -> io::Result<()> {
+        self.travel.eye = eye;
+        self.travel.yaw = yaw;
+        self.travel.pitch = pitch;
+        self.travel.slot = slot;
+        log.state = Some(self.encode());
+        log.checkpoint(&self.travel)
+    }
     pub fn revive(&mut self) {
         self.hp = 20.;
         self.breath = 20.;
@@ -209,6 +243,11 @@ impl Survival {
                 }
             }
         }
+        self.travel.advance(dt);
+        self.notice = (self.notice - dt).max(0.);
+        if self.travel.rested > 0. && !self.dead() {
+            self.hp = (self.hp + dt * 0.25).min(20.)
+        }
         if impact > 14. {
             self.hurt((impact - 14.) * 1.1)
         }
@@ -232,7 +271,7 @@ impl Survival {
             }
             if self.walk > 100. {
                 self.walk -= 100.;
-                self.ep += 0.22;
+                self.ep += if self.travel.rested > 0. { 0.264 } else { 0.22 };
                 self.dirty = true
             }
         }
@@ -253,7 +292,7 @@ impl Survival {
                 self.hp = (self.hp + food.heal).min(20.);
                 self.stamina = (self.stamina + food.stamina).min(100.);
                 self.spend(slot);
-                self.ep += 0.11;
+                self.ep += if self.travel.rested > 0. { 0.132 } else { 0.11 };
                 self.eat = 0.;
                 self.using = false;
             }
@@ -284,7 +323,8 @@ impl Survival {
             }
             let block = &self.rules.blocks[w.get(p) as usize];
             let (seconds, yields) = block.mining(self.rules.tools.get(&self.bag[slot].0));
-            self.progress += dt / seconds.max(0.05);
+            self.progress +=
+                dt * if self.travel.rested > 0. { 1.2 } else { 1. } / seconds.max(0.05);
             if yields {
                 self.message.clear()
             } else {
@@ -406,7 +446,7 @@ impl Survival {
             if let Some(q) = self.rules.recipes.get(idx) {
                 if let Some(next) = self.rules.craft(&self.bag, q, self.bench) {
                     self.bag = next;
-                    self.ep += 0.22;
+                    self.ep += if self.travel.rested > 0. { 0.264 } else { 0.22 };
                     self.message = format!(
                         "Made {} x{}",
                         self.rules.items[q.output.0 as usize].name, q.output.1
@@ -730,14 +770,17 @@ impl Survival {
                 Vec2::splat(14.),
                 29. * k,
                 &format!(
-                    "HP {:.0}/20   Air {:.0}   EP {:.1}   E Inventory",
+                    "HP {:.0}/20   Stamina {:.0}   Air {:.0}   EP {:.1}   E Inventory",
                     self.hp.ceil(),
+                    self.stamina,
                     self.breath,
                     self.ep
                 ),
             );
             let prompt = if self.dead() {
                 "You died   Enter to respawn".into()
+            } else if self.notice > 0. {
+                self.message.clone()
             } else if self.progress > 0. {
                 format!("Mining {:.0}%  {}", self.progress * 100., self.message)
             } else if self.eat > 0. {
@@ -826,4 +869,31 @@ fn survival_loop() {
     let mut loaded = Survival::new(1);
     loaded.restore(stream.log.state.unwrap());
     assert_eq!(loaded.encode(), game.encode());
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn workbench_to_chest() {
+    let mut s = Survival::new(7);
+    s.bag = [(0, 0); 36];
+    s.bag[0] = (80, 3);
+    s.bag[1] = (256, 1);
+    let size = Vec2::new(1220., 820.);
+    let point = |x: f32, y: f32| Vec2::new(x + 10., y + 55.);
+    assert!(s.interact(IVec3::ONE, 108));
+    s.click(size, point(810., 40.), false);
+    assert!(s.forge);
+    s.click(size, point(680., 565.), false);
+    assert_eq!(s.bag[0], (TOOL, 90));
+    let chest = IVec3::new(-8, 44, -27);
+    assert!(s.interact(chest, 110));
+    s.click(size, point(45., 130.), false);
+    s.click(size, point(620., 130.), true);
+    assert_eq!(s.containers[&chest].slots[0], (TOOL, 90));
+    assert_eq!(s.bag[0], (0, 0));
+    s.click(size, point(620., 130.), true);
+    assert_eq!(s.bag[0], (TOOL, 90));
+    let mut loaded = Survival::new(7);
+    loaded.restore(s.encode());
+    assert_eq!(loaded.bag, s.bag);
 }

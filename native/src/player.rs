@@ -5,6 +5,13 @@ pub struct Player {
     pub impact: f32,
     pub eye: Vec3,
     pub fly: bool,
+    pub sprint: bool,
+    pub eating: bool,
+    pub swim: bool,
+    velocity: Vec3,
+    coyote: f32,
+    held: bool,
+    wall: bool,
     speed: f32,
     remaining: f32,
 }
@@ -15,6 +22,13 @@ impl Player {
             eye,
             impact: 0.,
             fly: false,
+            sprint: false,
+            eating: false,
+            swim: false,
+            velocity: Vec3::ZERO,
+            coyote: 0.,
+            held: false,
+            wall: false,
             speed: 0.,
             remaining: 0.,
         }
@@ -57,6 +71,7 @@ impl Player {
     pub fn toggle(&mut self, w: &World) {
         if !self.fly || !Self::blocked(w, self.eye) {
             self.fly = !self.fly;
+            self.velocity = Vec3::ZERO;
             self.speed = 0.
         }
     }
@@ -74,11 +89,65 @@ impl Player {
                 }
                 continue;
             }
-            if input.y > 0. && self.speed <= 0. && Self::blocked(w, self.eye - Vec3::Y * 0.01) {
-                self.speed = 7.2
+            // Mover.medium samples relative to the feet. Player.move uses hysteresis at the surface.
+            let mut wet = 0.;
+            for (h, weight) in [(0.15, 0.3), (1.70 * 0.55, 0.4), (1.70 * 0.85, 0.3)] {
+                if w.get((self.eye - Vec3::Y * (1.7 - h)).floor().as_ivec3()) == 30 {
+                    wet += weight;
+                }
             }
-            self.speed = (self.speed - 19. * STEP).max(-32.);
-            let mut v = Vec3::new(input.x, 0., input.z).normalize_or_zero() * 4.6;
+            self.swim = wet > if self.swim { 0.35 } else { 0.55 };
+            let grounded = self.speed <= 0. && Self::blocked(w, self.eye - Vec3::Y * 0.01);
+            self.coyote = if grounded { 0.12 } else { self.coyote - STEP };
+            let hold = input.y > 0.;
+            let dir = Vec3::new(input.x, 0., input.z).normalize_or_zero();
+            let moving = dir != Vec3::ZERO;
+            let (speed, accel) = if self.swim {
+                let up = if hold {
+                    2.7
+                } else if input.y < 0. {
+                    -2.8
+                } else if wet > 0.95 {
+                    1.
+                } else if wet > 0.6 {
+                    0.35
+                } else {
+                    -0.5
+                };
+                self.speed += (up - self.speed) * STEP * 5.;
+                if hold && self.wall && wet < 0.95 {
+                    self.speed = 7.2
+                }
+                (if self.sprint { 4.8 } else { 3.1 }, 4.)
+            } else {
+                if hold && !self.held && self.coyote > 0. {
+                    self.speed = 8.;
+                    self.coyote = 0.;
+                }
+                let gravity = if self.speed > 0. && !hold && !grounded {
+                    30.
+                } else {
+                    22.
+                };
+                self.speed = (self.speed - gravity * STEP).max(-32.);
+                let s: f32 = if input.y < 0. {
+                    2.
+                } else if self.sprint {
+                    6.9 * 1.12
+                } else {
+                    4.4
+                };
+                let s = if self.eating { s * 0.55 } else { s };
+                if grounded {
+                    (s, if moving { 13. } else { 15. })
+                } else {
+                    (s.max(3.6), if moving { 2.6 } else { 0.5 })
+                }
+            };
+            self.held = hold;
+            self.wall = false;
+            self.velocity += (dir * speed - self.velocity) * (1. - (-accel * STEP).exp());
+            let mut v = self.velocity;
             v.y = self.speed;
             for axis in [0, 2, 1] {
                 let mut next = self.eye;
@@ -86,6 +155,10 @@ impl Player {
                 if !Self::blocked(w, next) {
                     self.eye = next;
                     continue;
+                }
+                if axis != 1 {
+                    self.wall = true;
+                    self.velocity[axis] = 0.;
                 }
                 if axis == 1 {
                     // Stop flush on the floor so jumping works after a long fall.
@@ -112,4 +185,24 @@ fn jump_and_land() {
         p.advance(&w, Vec3::ZERO, 0.01)
     }
     assert!((p.eye.y - w.start.y).abs() < 0.001);
+}
+
+#[test]
+#[ignore = "requires hp.Export"]
+fn swim_and_dive() {
+    let mut w = World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let mut p = Player::new(w.start + Vec3::Y * 5.);
+    for y in -4..=3 {
+        let cell = p.eye.floor().as_ivec3() + IVec3::Y * y;
+        w.chunks.get_mut(&key(cell)).unwrap().cells[crate::world::index(cell)] = 30;
+    }
+    let start = p.eye.y;
+    for _ in 0..10 {
+        p.advance(&w, Vec3::Y, 0.04)
+    }
+    assert!(p.swim && p.eye.y > start);
+    for _ in 0..20 {
+        p.advance(&w, -Vec3::Y, 0.04)
+    }
+    assert!(p.swim && p.eye.y < start);
 }

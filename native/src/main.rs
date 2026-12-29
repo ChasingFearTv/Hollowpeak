@@ -8,6 +8,7 @@ mod sky;
 mod storage;
 mod stream;
 mod survival;
+mod travel;
 mod world;
 use glam::Vec3;
 use std::{collections::HashSet, sync::Arc, time::Instant};
@@ -83,19 +84,28 @@ fn main() {
     let window = Arc::new(events.create_window(attrs).unwrap());
     let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials));
 
-    if run.is_some() {
-        gpu.creative.selected = 0;
+    let resume = stream.log.travel;
+    let origin = world.start;
+    if let Some(s) = &mut run {
+        if let Some(t) = resume {
+            s.travel = t;
+        }
+        gpu.creative.selected = s.travel.slot;
         gpu.creative.survival = run;
     }
     let mesh = Instant::now();
-    let spawn = world.start;
+    let spawn = resume.map_or(world.start, |t| t.eye);
     loop {
         let settled = stream.pump(&mut world, &mut gpu, spawn, true).unwrap();
         if settled || (!bench && world.chunks.len() >= 9) {
             break;
         }
     }
-    world.spawn().expect("No valid spawn");
+    if resume.is_some() {
+        world.start = spawn
+    } else {
+        world.spawn().expect("No valid spawn");
+    }
     println!(
         "{} live chunks in {:?}, eye {:?}",
         world.chunks.len(),
@@ -199,6 +209,11 @@ fn main() {
     };
     let mut size = viewport();
     window.set_title(&gpu.creative.title(size));
+    if let Some(t) = resume {
+        yaw = t.yaw;
+        pitch = t.pitch;
+    }
+    let mut autosave = 0.;
     let mut player = player::Player::spawn(&world);
     if smoke {
         // Exercise real spawn, creative HUD, and edit remeshing without opening a player journal.
@@ -241,6 +256,14 @@ fn main() {
             Event::WindowEvent { event, .. } => match event {
                 WindowEvent::CloseRequested => {
                     if let Some(s) = &mut gpu.creative.survival {
+                        s.checkpoint(
+                            &mut stream.log,
+                            player.eye,
+                            yaw,
+                            pitch,
+                            gpu.creative.selected,
+                        )
+                        .expect("Save player");
                         s.smelt(0., &mut stream.log, true).expect("Flush furnaces");
                     }
                     el.exit()
@@ -285,12 +308,17 @@ fn main() {
                                             .as_ref()
                                             .is_some_and(|s| s.dead()) =>
                                     {
-                                        let spawn = world.start;
+                                        let bed =
+                                            gpu.creative.survival.as_ref().unwrap().travel.bed;
+                                        let spawn = bed.unwrap_or(origin);
+                                        world.start = spawn;
                                         while !stream
                                             .pump(&mut world, &mut gpu, spawn, true)
                                             .unwrap()
                                         {}
-                                        world.spawn().unwrap();
+                                        if bed.is_none() {
+                                            world.spawn().unwrap();
+                                        }
                                         player = player::Player::spawn(&world);
                                         gpu.creative.survival.as_mut().unwrap().revive();
                                     }
@@ -380,6 +408,20 @@ fn main() {
                                 return;
                             }
                             if button == MouseButton::Right {
+                                if let Some((p, _)) = world.pick(player.eye, direction(yaw, pitch))
+                                    && world.get(p) == 111
+                                {
+                                    s.sleep(p);
+                                    s.checkpoint(
+                                        &mut stream.log,
+                                        player.eye,
+                                        yaw,
+                                        pitch,
+                                        gpu.creative.selected,
+                                    )
+                                    .expect("Save bed");
+                                    return;
+                                }
                                 if world
                                     .pick(player.eye, direction(yaw, pitch))
                                     .is_some_and(|(hit, _)| s.interact(hit, world.get(hit)))
@@ -457,7 +499,7 @@ fn main() {
                     let forward = direction(yaw, 0.);
                     let movement = forward * axis(KeyW, KeyS)
                         + forward.cross(Vec3::Y) * axis(KeyD, KeyA)
-                        + Vec3::Y * axis(Space, ShiftLeft);
+                        + Vec3::Y * axis(Space, if player.fly { ShiftLeft } else { ControlLeft });
                     if let Err(e) = stream.pump(&mut world, &mut gpu, player.eye, false) {
                         eprintln!("Streaming failed: {e}");
                         el.exit();
@@ -469,6 +511,14 @@ fn main() {
                     if !gpu.creative.open
                         && !gpu.creative.survival.as_ref().is_some_and(|s| s.dead())
                     {
+                        let sprint = keys.contains(&ShiftLeft)
+                            && !keys.contains(&ControlLeft)
+                            && (movement.x != 0. || movement.z != 0.);
+                        if let Some(s) = &mut gpu.creative.survival {
+                            s.travel(dt, sprint, &mut player)
+                        } else {
+                            player.sprint = sprint
+                        }
                         player.advance(&world, movement, dt);
                         if let Some(s) = &mut gpu.creative.survival {
                             s.tick(
@@ -483,6 +533,18 @@ fn main() {
                                 },
                             )
                             .expect("Save survival");
+                            autosave += dt;
+                            if autosave >= 30. {
+                                autosave = 0.;
+                                s.checkpoint(
+                                    &mut stream.log,
+                                    player.eye,
+                                    yaw,
+                                    pitch,
+                                    gpu.creative.selected,
+                                )
+                                .expect("Save travel");
+                            }
                         }
                     }
                     match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
