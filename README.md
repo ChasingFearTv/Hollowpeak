@@ -31,6 +31,8 @@ Hollowpeak is about the freedom to create your own adventure.
 
 ![In-game map showing explored country, settlements and rivers](docs/pictures/world-map.jpg)
 
+![Smooth terrain beside a lake in Hollowpeak](docs/pictures/smooth-lakeshore.png)
+
 Beyond the horizon lies a world filled with natural beauty, forgotten history, and unexpected encounters.
 
 Every newly generated world offers its own landscapes, settlements, wilderness, and opportunities for discovery.
@@ -231,7 +233,7 @@ For those interested in the technology behind the game, additional information i
 
 ## Gallery
 
-Captured in Hollowpeak 1.0.3.
+Captured in Hollowpeak.
 
 ### Kingdoms and Architecture
 
@@ -244,6 +246,8 @@ Captured in Hollowpeak 1.0.3.
 ### Landscapes and Exploration
 
 ![Floating islands above a forest lake and snow-covered mountains](docs/pictures/sky-islands.jpg)
+
+![Smooth meadow and lakeshore in Hollowpeak](docs/pictures/smooth-meadow.png)
 
 ### Light and Atmosphere
 
