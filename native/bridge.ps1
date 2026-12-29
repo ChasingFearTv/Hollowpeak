@@ -14,16 +14,19 @@ $copy='if (Live.VERIFY) { ' + $interp[0] + ' } kernels.copy(ci,ny,F);'
 $gen=($source -join "`n").Replace($lattice[0],$hook).Replace($interp[0],$copy)
 $gen.Replace('public void generate(Chunk ck)', 'private final Kernels kernels=new Kernels(); public void generate(Chunk ck)') | Set-Content -Encoding utf8NoBOM "$dir/Gen.java"
 $mesh=Get-Content -Raw src/hp/Mesher.java
-$signature='private void spread(byte[] A, int qt) {'
+$signature='private void light() {'
 if(!$mesh.Contains($signature)){throw 'Review mesher adapter'}
 $mesh.Replace($signature,$signature+'
-    byte[] expected=Live.VERIFY?A.clone():null;
-    Kernels.flood(R,A,Q,qt);
+    Kernels.light(R,sky,warm,cool,top,low);
     if(Live.VERIFY){
-        originalSpread(expected,qt);
-        if(!Arrays.equals(expected,A))throw new AssertionError("Light propagation mismatch");
+        byte[] s=sky.clone(),w=warm.clone(),c=cool.clone();
+        int[] t=top.clone(),l=low.clone();
+        originalLight();
+        if(!Arrays.equals(s,sky)||!Arrays.equals(w,warm)||!Arrays.equals(c,cool)||
+           !Arrays.equals(t,top)||!Arrays.equals(l,low))throw new AssertionError("Mesher.light mismatch");
     }
 }
-private void originalSpread(byte[] A,int qt){') | Set-Content -Encoding utf8NoBOM "$dir/Mesher.java"
+private void originalLight(){') | Set-Content -Encoding utf8NoBOM "$dir/Mesher.java"
 javac -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java "$dir/Gen.java" "$dir/Mesher.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
+

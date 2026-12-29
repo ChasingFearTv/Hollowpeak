@@ -11,9 +11,9 @@ final class Kernels {
         return Linker.nativeLinker().downcallHandle(lib.find(name).orElseThrow(),FunctionDescriptor.ofVoid(args),Linker.Option.critical(true));
     }
     static final MethodHandle columns=bind("columns",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS);
-    static final MethodHandle spread=bind("spread",ADDRESS,ADDRESS,ADDRESS,ADDRESS,JAVA_INT);
-    static final byte[] opaque=new byte[65536];
-    static {for(int i=0;i<opaque.length;i++)opaque[i]=(byte)(Blocks.LOP[i]?1:0);}
+    static final MethodHandle lighting=bind("illuminate",ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static final byte[] opaque=new byte[65536+768];
+    static {for(int i=0;i<65536;i++)opaque[i]=(byte)(Blocks.LOP[i]?1:0);}
     private double[] data=new double[0];
     void generate(int seed,int x,int z,int h){
         if(h<1||h>130)throw new AssertionError();
@@ -29,10 +29,15 @@ final class Kernels {
             System.arraycopy(data,base,fields[q],0,h);
         }
     }
-    static void flood(short[] region,byte[] light,int[] queue,int n){
-        if(region.length!=2097152||light.length!=region.length||n<0||n>queue.length)throw new AssertionError();
-        if(n==0)return;
-        try{spread.invokeExact(MemorySegment.ofArray(region),MemorySegment.ofArray(opaque),MemorySegment.ofArray(light),MemorySegment.ofArray(queue),n);}
+    static {
+        System.arraycopy(Blocks.ATT,0,opaque,65536,256);
+        System.arraycopy(Blocks.EMW,0,opaque,65536+256,256);
+        System.arraycopy(Blocks.EMC,0,opaque,65536+512,256);
+    }
+    static void light(short[] r,byte[] sky,byte[] warm,byte[] cool,int[] top,int[] low){
+        if(r.length!=2097152||sky.length!=r.length||warm.length!=r.length||cool.length!=r.length||top.length!=4096||low.length!=4096)throw new AssertionError();
+        try{lighting.invokeExact(MemorySegment.ofArray(r),MemorySegment.ofArray(opaque),MemorySegment.ofArray(sky),
+            MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),MemorySegment.ofArray(top),MemorySegment.ofArray(low));}
         catch(Throwable t){throw new IllegalStateException(t);}
     }
 }
