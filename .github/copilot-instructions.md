@@ -1,0 +1,1 @@
+Read and follow the [Hollowpeak team workflow](../AGENTS.md) before editing. Check existing work and open PRs, use a separate task branch, coordinate Git LFS locks and run relevant checks. Never force-push or overwrite another contributor's changes. Report the branch, tests and outstanding locks.

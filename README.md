@@ -272,6 +272,12 @@ See the [update notes](docs/UPDATE.md) for startup troubleshooting, villager dia
 
 ## Community & Contributions
 
+**Working on Hollowpeak with others?** Start with the [team workflow](AGENTS.md). Use a separate branch for each task, reserve shared models and audio with Git LFS, and use the [pull request checklist](.github/pull_request_template.md).
+
+If your AI editor does not load project instructions automatically, give it the repository root and this prompt.
+
+> Read AGENTS.md before editing. Check my branch, local changes, open pull requests and relevant LFS locks. Tell me which files you plan to change and flag possible conflicts.
+
 Hollowpeak began as a personal passion project inspired by the possibilities of creating an entire fantasy world from the ground up.
 
 By making the project open source, Hollowpeak welcomes anyone who shares an interest in game development, fantasy worlds, creativity, and technical exploration.
