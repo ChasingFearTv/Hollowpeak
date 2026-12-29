@@ -1,0 +1,132 @@
+name: Team checks and merge
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, unlabeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Open pull request number to recheck against main
+        required: true
+        type: number
+
+permissions:
+  contents: read
+env:
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      base: ${{ steps.snapshot.outputs.base }}
+      head: ${{ steps.snapshot.outputs.head }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/pull/${{ env.PR }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - id: snapshot
+        shell: bash
+        run: |
+          echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD^2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Restore test assets and run Windows checks
+        shell: pwsh
+        run: |
+          git lfs install --local
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($attempt in 1..3) {
+            git lfs pull --include="res/icon.png,res/voices/w3.qoa,res/voices/m3.qoa"
+            if (!$LASTEXITCODE) { break }
+            if ($attempt -eq 3) { exit 1 }
+            Start-Sleep -Seconds 5
+          }
+          New-Item -ItemType Directory -Path out,out-test | Out-Null
+          javac -encoding UTF-8 -d out -cp 'lib/*' (Get-ChildItem src -Filter *.java -Recurse).FullName
+          if ($LASTEXITCODE) { exit 1 }
+          javac -encoding UTF-8 -d out-test -cp 'out;lib/*' (Get-ChildItem test -Filter *.java -Recurse).FullName
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($test in 'StartupCheck','StoryCheck','LauncherCheck','InstallerCheck') {
+            java '-Dengine.res=res' -cp 'out;out-test;lib/*' "hp.$test"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+  merge:
+    needs: check
+    if: >-
+      github.repository == 'ChasingFearTv/Hollowpeak' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'hold')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: write
+    steps:
+      # No checkout or execution of contributor code with this token.
+      - name: Merge only the tested revision and queue the Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.check.outputs.base }}
+          HEAD_SHA: ${{ needs.check.outputs.head }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$BASE" =~ ^[0-9a-f]{40}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          path="$repo/pulls/$PR"
+          for i in {1..12}; do
+            info=$(gh api "$path")
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$HEAD_SHA" '
+              .state == "open" and .base.ref == "main" and .head.repo.full_name == $repo
+              and .head.sha == $sha and .draft == false and
+              all(.labels[]; (.name | ascii_downcase) != "hold")' <<< "$info" >/dev/null ||
+              { echo "Held, closed, external, or superseded PR. Skipping."; exit 0; }
+            author=$(jq -r .user.login <<< "$info")
+            permission=$(gh api "$repo/collaborators/$author/permission" --jq .permission)
+            [[ "$permission" =~ ^(admin|write|maintain)$ ]] || { echo "Manual review required."; exit 0; }
+            if [[ $(gh api "$repo/commits/main" --jq .sha) != "$BASE" ]]; then
+              gh workflow run team.yml --ref main -f pr="$PR"
+              exit 0
+            fi
+            state=$(jq -r .mergeable_state <<< "$info")
+            case "$state" in
+              unknown) sleep 5; continue ;;
+              # GitHub counts this running merge job as unstable. Check each other result below.
+              clean|unstable) ;;
+              *) echo "Merge blocked ($state). Resolve on the task branch."; exit 1 ;;
+            esac
+            reviews=$(gh api --paginate "$path/reviews" --slurp)
+            jq -e 'add // [] | map(select(.state=="CHANGES_REQUESTED" or .state=="APPROVED"))
+              | group_by(.user.login) | all(.[]; max_by(.id).state=="APPROVED")' <<< "$reviews" >/dev/null
+            checks=$(gh api --paginate "$repo/commits/$HEAD_SHA/check-runs" --slurp)
+            statuses=$(gh api "$repo/commits/$HEAD_SHA/status" --jq 'if .total_count==0 then "success" else .state end')
+            if [[ "$statuses" != success ]] || ! jq -e 'all(.[].check_runs[];
+              .conclusion=="success" or .conclusion=="skipped" or .conclusion=="neutral" or
+              (.name=="merge" and (.details_url | contains("/actions/runs/'"$GITHUB_RUN_ID"'/"))))' <<< "$checks" >/dev/null; then
+              sleep 5
+              continue
+            fi
+            gh api -X PUT "$path/merge" -f sha="$HEAD_SHA" -f merge_method=merge | jq -e '.merged'
+            # Token-generated merges do not fire push workflows.
+            for attempt in 1 2 3; do
+              if gh workflow run publish.yml --ref main; then exit 0; fi
+              sleep 5
+            done
+            echo "Merged. Run Publish Windows manually."
+            exit 1
+          done
+          echo "Pending or failed checks. Resolve the problem and recheck."
+          exit 1

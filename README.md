@@ -284,7 +284,9 @@ The last command needs a graphics device and at least one existing save. It open
 
 ### Publishing a Windows update
 
-Set `res/version.txt` to the new numeric version before packaging, for example `1.0.2`. Publish a [GitHub release](https://github.com/ChasingFearTv/Hollowpeak/releases) tagged `v1.0.2` with the tested `Hollowpeak-Windows.zip` attached. Use a higher version for each beta build. The launcher checks the 30 most recent public releases, including betas, for an uploaded ZIP with Windows in its name. Keep the top-level `Hollowpeak/` folder, with `Hollowpeak.exe`, `runtime/` and `app/` inside. Use a filename such as `Hollowpeak-Windows-1.0.2.zip` without spaces. GitHub must provide a SHA-256 digest for automatic installation. Ordinary source commits and drafts do not trigger an update.
+Players with the launcher can choose **Check for Update**, then **Update**. No GitHub account is required. For a first install or an older build without the button, extract the Windows ZIP from the [latest public release](https://github.com/ChasingFearTv/Hollowpeak/releases/latest) and run `Hollowpeak.exe`.
+
+Ready team PRs merge after Windows checks. Use a draft or the `hold` label to wait for review. Game changes on main trigger [Publish Windows](.github/workflows/publish.yml). It increments the last public patch number or uses a higher version requested in `res/version.txt`. The packaged version is written into the ZIP. The workflow checks the archive and verifies the GitHub upload before publishing. Run it manually on main with **dry_run** to test packaging without releasing. See [team instructions](AGENTS.md#finish-the-update) for recovery.
 
 ## Community & Contributions
 
