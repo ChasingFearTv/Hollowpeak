@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP18 Harvest.fell and persistence
+
+Creative and survival tree removal follow Java's connected trunk and leaf queues. Direct bag rewards, one tool wear, fruit, saplings, sticks, tree/fall effects. No loose item physics, leaf particles, monster alarms or Growth yet. Full bags cancel without spending. Native HPE1 and HPS1 now support marker 5 for >10 cleared cells with a checked length, single checksum over header, optional survival snapshot and cell list, and one durability barrier. Do not open new worlds in old clients. check_felling.ps1 executed both loops from original Harvest.java against Rust fixtures (3+7 including glowfruit and 6+25). Cross-chunk mining/reopen, truncated tails, header corruption and snapshot consistency passed locally.
+
 ## CP17 river shaping
 
 --native-base now includes river.rs after base land. Java still traces springs and routes, owns tiles, joins and fall lists. RiverCheck.java in native/tools exercises 198,147 column samples in verification mode over seeds 5, -123 and 1337. Wet 9371, bank 8687, foam 343, fall 23, lake 7331. Adapter checks ten fields to absolute tolerance 1e-10 (trig and hypot). Exact HPL8 comparisons passed with candidate enabled for cubic 5 and smooth -123. Keep opt-in pending broader checks.

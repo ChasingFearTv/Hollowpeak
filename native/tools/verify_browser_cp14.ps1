@@ -34,6 +34,13 @@ function Invoke-Captured([string]$Name,[string]$Program,[string[]]$Arguments) {
     try {
         $stdout=$proc.StandardOutput.ReadToEndAsync()
         $stderr=$proc.StandardError.ReadToEndAsync()
+        if($Name -like 'bench-*'){
+            $peak=0L
+            while(!$proc.WaitForExit(100)){
+                try{$proc.Refresh();$peak=[Math]::Max($peak,$proc.PeakWorkingSet64)}catch [InvalidOperationException]{break}
+            }
+            Write-Host ("Client peak working set sampled through last poll (MiB, excludes worker and dedicated VRAM): {0:F1}" -f ($peak/1MB))
+        }
         $proc.WaitForExit()
         [IO.File]::WriteAllText($out,$stdout.GetAwaiter().GetResult())
         [IO.File]::WriteAllText($err,$stderr.GetAwaiter().GetResult())
@@ -109,6 +116,9 @@ try {
     $bridgeScript=if($FullPrepare){Join-Path $root 'native/prepare.ps1'}else{Join-Path $root 'native/bridge.ps1'}
     if((Invoke-Captured 'prepare-bridge' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$bridgeScript)) -ne 0){throw 'Preparation or bridge build failed'}
     Write-Host 'PASS: Rust FFM and Java HPL8 adapter build'
+    $cp='native/target/bridge;out;out-test;lib/*'
+    if((Invoke-Captured 'river-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverCheck.java')) -ne 0){throw 'River oracle compilation failed'}
+    if((Invoke-Captured 'river-check' 'java' @('--enable-native-access=ALL-UNNAMED','-Dhp.verify=true','-Xmx2g','-cp',$cp,'hp.RiverCheck')) -ne 0){throw 'River shaping mismatch'}
     if(!$FullPrepare){
         if((Invoke-Captured 'door-audio-compile' 'javac' @('-encoding','UTF-8','-d','out-test','-cp','out;lib/*','native/Effects.java')) -ne 0){throw 'Audio exporter compilation failed'}
         if((Invoke-Captured 'door-audio-prepare' 'java' @('--enable-native-access=ALL-UNNAMED','-Xmx1g','-cp','out;out-test;lib/*','hp.Effects')) -ne 0){throw 'Original audio bank refresh failed'}

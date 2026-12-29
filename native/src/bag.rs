@@ -21,19 +21,9 @@ enum Drops {
 fn num(it: &mut SplitWhitespace) -> u16 {
     it.next().unwrap().parse().unwrap()
 }
-impl Drops {
-    fn parse(it: &mut SplitWhitespace) -> Self {
-        match num(it) {
-            0 => Self::Give((0..num(it)).map(|_| (num(it), num(it))).collect()),
-            n => Self::Roll((0..n).map(|_| Self::parse(it)).collect()),
-        }
-    }
-    fn roll(&self, state: &mut u64) -> &[Stack] {
-        match self {
-            Self::Give(items) => items,
-            Self::Roll(options) => {
+fn next_int(state:&mut u64,bound:u32)->u32 {
                 // java.util.Random.nextInt(bound)
-                let bound = options.len() as u32;
+                
                 loop {
                     *state = state.wrapping_mul(0x5deece66d).wrapping_add(11) & ((1 << 48) - 1);
                     let bits = (*state >> 17) as u32;
@@ -46,8 +36,21 @@ impl Drops {
                         }
                         n
                     };
-                    return options[v as usize].roll(state);
+                    return v;
                 }
+}
+impl Drops {
+    fn parse(it: &mut SplitWhitespace) -> Self {
+        match num(it) {
+            0 => Self::Give((0..num(it)).map(|_| (num(it), num(it))).collect()),
+            n => Self::Roll((0..n).map(|_| Self::parse(it)).collect()),
+        }
+    }
+    fn roll(&self, state: &mut u64) -> &[Stack] {
+        match self {
+            Self::Give(items) => items,
+            Self::Roll(options) => {
+                options[next_int(state,options.len() as u32) as usize].roll(state)
             }
         }
     }
@@ -366,6 +369,21 @@ impl Rules {
         }
         self.add(&mut next, recipe.output).then_some(next)
     }
+    pub fn fell(&self,bag:&Bag,v:u16,slot:usize,wet:bool,rng:&mut u64,tree:&crate::felling::Tree)->Option<Bag>{
+        let mut trial=*rng;
+        let mut next=self.harvest(bag,v,slot,wet,&mut trial)?;
+        let item=self.blocks[v as u8 as usize].drops[0].roll(&mut trial).first()?.0;
+        let held=bag[slot].0;
+        let bonus=if self.tools.contains_key(&held)&&(held-TOOL)%8==5{tree.trunks/3}else{0};
+        if !self.add(&mut next,(item,tree.trunks-1+bonus))||!self.add(&mut next,(67,tree.fruit)){return None}
+        if let Some(first)=tree.first_leaf{
+            if matches!(first,40|44)&&!self.add(&mut next,(379,1+next_int(&mut trial,3) as u16)){return None}
+            if !self.add(&mut next,(64,1+next_int(&mut trial,2) as u16))||
+                !self.add(&mut next,(256,1+next_int(&mut trial,4) as u16)){return None}
+        }
+        *rng=trial;
+        Some(next)
+    }
     pub fn harvest(&self, bag: &Bag, v: u16, slot: usize, wet: bool, rng: &mut u64) -> Option<Bag> {
         let mut next = *bag;
         let mut trial_rng = *rng;
@@ -374,7 +392,7 @@ impl Rules {
         let tool = self.tools.get(&id);
         if block.mining(tool).1 {
             for &stack in block.drops[(v >> 15) as usize].roll(&mut trial_rng) {
-                let stack = if tool.is_some() && (id - TOOL) % 8 == 2 {
+                let stack = if !crate::felling::natural(v) && tool.is_some() && (id - TOOL) % 8 == 2 {
                     (*self.smelt.get(&stack.0).unwrap_or(&stack.0), stack.1)
                 } else {
                     stack

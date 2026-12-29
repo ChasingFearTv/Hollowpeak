@@ -7,6 +7,7 @@ mod collision;
 mod creative;
 mod doors;
 mod fauna;
+mod felling;
 mod furniture;
 mod gpu;
 mod journal;
@@ -658,6 +659,14 @@ fn main() {
                         {
                             if let Err(e) = stream.edit_plan(&mut world, &plan, None) {
                                 eprintln!("Cannot save door: {e}"); el.exit();
+                            }
+                            return;
+                        }
+                        if button==MouseButton::Left && creative.survival.is_none()
+                            && world.word(hit).is_some_and(felling::natural) {
+                            if let Some(tree)=felling::Tree::plan(&world,hit)
+                                && let Err(e)=stream.edit_cells(&mut world,&tree.edits,None) {
+                                eprintln!("Cannot save tree removal: {e}"); el.exit();
                             }
                             return;
                         }

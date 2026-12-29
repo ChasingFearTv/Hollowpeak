@@ -18,6 +18,10 @@ const TX_CONTAINER: u8 = 2;
 // Older clients cannot read these records. Existing records remain readable.
 const TX_BATCH: u8 = 3;
 pub(crate) const MAX_BATCH: usize = 10;
+// Multi-cell removals use a bounded variable-length record. The header
+// checksum protects the count before recovery decides a torn tail is safe.
+const CLEAR_MARKER: [u8;4] = [0,128,5,0];
+const MAX_CLEAR:usize=5712; // 700 trunks + 5000 leaves plus final neighbours
 const BATCH_MARKER: [u8; 4] = [0, 128, 4, 0];
 pub(crate) type Edit = (IVec3, u16);
 pub(crate) type Snapshot = ([u8; 168], [crate::bag::Stack; 6]);
@@ -28,6 +32,11 @@ pub(crate) fn valid_batch(edits: &[Edit]) -> bool {
 }
 
 
+fn valid_clear(edits:&[Edit])->bool {
+    if !(MAX_BATCH+1..=MAX_CLEAR).contains(&edits.len()) {return false}
+    let mut seen=std::collections::HashSet::with_capacity(edits.len());
+    edits.iter().all(|&(p,id)|id==0 && (1..512).contains(&p.y) && seen.insert(p))
+}
 pub enum Mutation<'a> {
     Player,
     Block(IVec3, u16),
@@ -91,6 +100,34 @@ impl Journal {
                 if got < base {
                     incomplete = got != 0;
                     break;
+                }
+                if record[8..12] == CLEAR_MARKER {
+                    let count = u32::from_le_bytes(record[..4].try_into().unwrap()) as usize;
+                    if !(11..=MAX_CLEAR).contains(&count) || record[4..8] != [0;4]
+                        || checksum(&record[..12]) != record[12..16] {
+                        return Err(InvalidData.into());
+                    }
+                    let start = if state.is_some() {208} else {16};
+                    let n = start + count * 10 + 4;
+                    let mut buf=vec![0;n];
+                    buf[..base].copy_from_slice(&record[..base]);
+                    if read_prefix(&mut reader,&mut buf[base..])? != n-base {
+                        incomplete=true;
+                        break;
+                    }
+                    if checksum(&buf[..n-4]) != buf[n-4..] {return Err(InvalidData.into());}
+                    let mut edits=Vec::with_capacity(count);
+                    for b in buf[start..n-4].as_chunks::<10>().0 {
+                        let p=IVec3::new(i32::from_le_bytes(b[..4].try_into().unwrap()),
+                            u16::from_le_bytes([b[8],b[9]]) as i32,
+                            i32::from_le_bytes(b[4..8].try_into().unwrap()));
+                        edits.push((p,0));
+                    }
+                    if !valid_clear(&edits) {return Err(InvalidData.into());}
+                    let snapshot=state.map(|_|(buf[16..184].try_into().unwrap(),decode_worn(&buf[184..208])));
+                    log.publish_batch(&edits,snapshot);
+                    valid_end+=n as u64;
+                    continue;
                 }
                 let extended = state.is_some() && record[9] & 128 != 0;
                 let batch_marker = record[8..12] == BATCH_MARKER;
@@ -212,11 +249,32 @@ impl Journal {
         }
     }
     pub(crate) fn batch(&mut self, edits: &[Edit], snapshot: Option<Snapshot>) -> io::Result<()> {
-        if !valid_batch(edits) { return Err(io::ErrorKind::InvalidInput.into()); }
+        if !valid_batch(edits) && !valid_clear(edits) { return Err(io::ErrorKind::InvalidInput.into()); }
         match (self.state.is_some(), snapshot.is_some()) {
             (true, false) => return Err(io::ErrorKind::InvalidInput.into()),
             (false, true) if self.file.is_some() => return Err(io::ErrorKind::InvalidInput.into()),
             _ => (),
+        }
+        if edits.len()>MAX_BATCH {
+            let mut bytes=Vec::with_capacity(212+edits.len()*10);
+            bytes.extend((edits.len() as u32).to_le_bytes());
+            bytes.extend([0;4]);
+            bytes.extend(CLEAR_MARKER);
+            bytes.extend(checksum(&bytes));
+            if let Some((state,worn))=snapshot {
+                bytes.extend(state);
+                bytes.extend([0;24]);
+                encode_worn(&mut bytes[184..208],worn);
+            }
+            for &(p,_) in edits{
+                bytes.extend(p.x.to_le_bytes());
+                bytes.extend(p.z.to_le_bytes());
+                bytes.extend((p.y as u16).to_le_bytes());
+            }
+            bytes.extend(checksum(&bytes));
+            self.durable_record(&bytes)?;
+            self.publish_batch(edits,snapshot);
+            return Ok(());
         }
         let mut r = [0; TX_SIZE];
         r[8..12].copy_from_slice(&BATCH_MARKER);
@@ -665,6 +723,41 @@ fn atomic_batch_recovery_in_both_save_modes() {
         std::fs::write(&path,&corrupt).unwrap();
         assert!(Journal::load(&path,31,before).is_err());
         assert_eq!(std::fs::read(&path).unwrap(),corrupt);
+        std::fs::remove_file(&path).unwrap();
+    }
+}
+
+#[test]
+fn tree_recovery_and_corruption() {
+    let path = std::env::temp_dir().join(format!("hp-tree-{}.save",std::process::id()));
+    let edits: Vec<_> = (-60..=60).map(|x|(IVec3::new(x,314,-33),0)).collect();
+    for survival in [false,true] {
+        let before=survival.then_some([1;168]);
+        let after=survival.then_some(([2;168],[(4096,1);6]));
+        let mut j=Journal::load(&path,31,before).unwrap();
+        j.batch(&edits,after).unwrap();
+        drop(j);
+        let all=std::fs::read(&path).unwrap();
+        for n in [9,23,24,25,191,192,215,all.len()-1] {
+            std::fs::write(&path,&all[..n]).unwrap();
+            let j=Journal::load(&path,31,before).unwrap();
+            assert!(j.edits.is_empty());
+            assert_eq!(j.state,before);
+            assert_eq!(std::fs::metadata(&path).unwrap().len(),8);
+        }
+        for at in [8,12,21,225,all.len()-1] {
+            let mut damaged=all.clone();
+            damaged[at]^=1;
+            std::fs::write(&path,&damaged).unwrap();
+            assert!(Journal::load(&path,31,before).is_err());
+            assert_eq!(std::fs::read(&path).unwrap(),damaged);
+        }
+        std::fs::write(&path,&all).unwrap();
+        let j=Journal::load(&path,31,before).unwrap();
+        for &(p,_) in &edits {assert_eq!(j.edits[&key(p)][&index(p)],0);}
+        assert_eq!(j.state,after.map(|s|s.0));
+        assert_eq!(j.worn,after.map(|s|s.1));
+        drop(j);
         std::fs::remove_file(&path).unwrap();
     }
 }

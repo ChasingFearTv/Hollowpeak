@@ -20,6 +20,7 @@ pub struct Survival {
     wet: bool,
     pub travel: crate::travel::Travel,
     pub notice: f32,
+    tree_fall:f32,
     pub containers: std::collections::HashMap<IVec3, crate::storage::Container>,
     opened: Option<IVec3>,
     ovens: std::collections::HashSet<IVec3>,
@@ -55,6 +56,7 @@ impl Survival {
         Self {
             travel: Default::default(),
             notice: 0.,
+            tree_fall:0.,
             screen: 0,
             respawning: false,
             audio: Default::default(),
@@ -415,6 +417,10 @@ impl Survival {
             }
         }
         self.travel.advance(dt);
+        if self.tree_fall>0.{
+            self.tree_fall-=dt;
+            if self.tree_fall<=0.{self.audio.sound("fall")}
+        }
         self.notice = (self.notice - dt).max(0.);
         if self.travel.rested > 0. && !self.dead() {
             self.hp = (self.hp + dt * 0.25).min(20.)
@@ -536,17 +542,24 @@ impl Survival {
                     return self.save(s);
                 }
                 let prior_rng = self.rng;
-                if let Some(next) = self.rules.harvest(
-                    &self.bag,
-                    v,
-                    slot,
-                    w.get(eye.floor().as_ivec3() - IVec3::Y) == 30,
-                    &mut self.rng,
-                ) {
+                let wet=w.get(eye.floor().as_ivec3() - IVec3::Y)==30;
+                let tree=if crate::felling::natural(v){
+                    let Some(tree)=crate::felling::Tree::plan(w,p) else{
+                        self.message="Waiting for nearby terrain".into();
+                        return self.save(s);
+                    };
+                    Some(tree)
+                }else{None};
+                let next=match &tree{
+                    Some(t)=>self.rules.fell(&self.bag,v,slot,wet,&mut self.rng,t),
+                    None=>self.rules.harvest(&self.bag,v,slot,wet,&mut self.rng),
+                };
+                if let Some(next) = next {
                     let before = self.bag;
                     let block_id = w.get(p);
                     self.bag = next;
-                    if let Err(e) = s.edit_plan(w, &plan, Some((self.encode(), self.worn))) {
+                    let edits=tree.as_ref().map_or(plan.edits(),|t|t.edits.as_slice());
+                    if let Err(e) = s.edit_cells(w, edits, Some((self.encode(), self.worn))) {
                         self.bag = before;
                         self.rng = prior_rng;
                         return Err(e);
@@ -555,6 +568,7 @@ impl Survival {
                         self.containers.remove(&q);
                         self.ovens.remove(&q);
                     }
+                    if tree.is_some_and(|t|t.trunks>2){ self.audio.sound("tree"); self.tree_fall=0.7; }
                     self.audio.emit(crate::audio::Cue::Dig(block_id), 0.75);
                     self.dirty = false;
                 } else {
@@ -1410,5 +1424,40 @@ fn respawn_state_and_location_are_one_durable_record() {
     assert_eq!(recovered.state, Some(state));
     assert_eq!(recovered.travel.unwrap().eye, eye);
     drop(recovered);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires game packs and generator"]
+fn fell_save_reopen() {
+    let path=std::env::temp_dir().join(format!("hp-felling-{}.save",std::process::id()));
+    let mut s=Survival::new(5);
+    let before=s.encode();
+    let log=crate::journal::Journal::load(&path,5,Some(before)).unwrap();
+    let (mut stream,_)=Stream::start(5,true,log).unwrap();
+    let mut w=World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let p=IVec3::new(95,450,95);
+    for i in 0..6 {assert!(w.edit(p+IVec3::Y*i,32));}
+    for x in -2..=2 {for z in -2..=2 {
+        assert!(w.edit(p+IVec3::new(x,6,z),40));
+    }}
+    let tree=crate::felling::Tree::plan(&w,p).unwrap();
+    assert_eq!(tree.edits.len(),31);
+    let mut rng=s.rng;
+    assert!(s.rules.fell(&[(80,99);36],32,0,false,&mut rng,&tree).is_none());
+    assert_eq!(rng,s.rng);
+    s.mining=true;
+    for _ in 0..100{
+        s.tick(&mut w,&mut stream,Frame{eye:p.as_vec3()+Vec3::new(0.5,0.5,2.5),dir:Vec3::NEG_Z,dt:0.05,impact:0.,slot:0}).unwrap();
+        if w.get(p)==0 {break}
+    }
+    for &(q,_) in &tree.edits{assert_eq!(w.get(q),0);}
+    assert!(s.bag.contains(&(85,6)));
+    for id in [379,64,256]{assert!(s.bag.iter().any(|&(i,n)|i==id&&n>0));}
+    drop(stream);
+    let j=crate::journal::Journal::load(&path,5,Some(before)).unwrap();
+    assert_eq!(j.state.unwrap(),s.encode());
+    for &(q,_) in &tree.edits{assert_eq!(j.edits[&key(q)][&index(q)],0);}
+    drop(j);
     std::fs::remove_file(path).unwrap();
 }

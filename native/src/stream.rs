@@ -308,7 +308,9 @@ impl Stream {
         Ok(())
     }
     pub(crate) fn edit_plan(&mut self, w: &mut World, plan: &crate::doors::Plan, snapshot: Option<crate::journal::Snapshot>) -> io::Result<()> {
-        let edits = plan.edits();
+        self.edit_cells(w,plan.edits(),snapshot)
+    }
+    pub(crate) fn edit_cells(&mut self,w:&mut World,edits:&[crate::journal::Edit],snapshot:Option<crate::journal::Snapshot>)->io::Result<()> {
         if edits.iter().any(|&(p, _)| !w.can_edit(p)) { return Err(io::ErrorKind::InvalidInput.into()); }
         if let [(p, word)] = edits {
             if let Some((state, worn)) = snapshot {
