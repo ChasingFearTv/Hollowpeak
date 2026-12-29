@@ -7,7 +7,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows-4682B4?style=for-the-badge)
 ![Engine](https://img.shields.io/badge/Engine-Custom-8B4513?style=for-the-badge)
 
-![Sunset over a village market in Hollowpeak](docs/pictures/market-sunset.jpg)
+![Block terrain beside a lake in Hollowpeak](docs/pictures/block-terrain-lake.png)
 
 **[Download](https://github.com/ChasingFearTv/Hollowpeak/releases) · [Discover](#the-world-of-hollowpeak) · [Contribute](#community--contributions) · [Report an Issue](https://github.com/ChasingFearTv/Hollowpeak/issues)**
 
@@ -29,7 +29,7 @@ Hollowpeak is about the freedom to create your own adventure.
 
 ## The World of Hollowpeak
 
-![In-game map showing explored country, settlements and rivers](docs/pictures/world-map.jpg)
+
 
 ![Smooth terrain beside a lake in Hollowpeak](docs/pictures/smooth-lakeshore.png)
 
@@ -151,7 +151,7 @@ Not every creature needs to become an enemy. Taming, animal companions, and hors
 
 ## Build Something of Your Own
 
-![Moon Mill farmhouse and windmill beside the wheat fields](docs/pictures/moon-mill.jpg)
+
 
 The world is not merely a place to explore. It is also a place to create.
 
@@ -176,7 +176,7 @@ Your imagination determines what the landscape becomes.
 
 ## Beneath the Surface
 
-![Exploring crystal terraces by torchlight with the current HUD](docs/pictures/cave-exploration.jpg)
+
 
 Not every wonder exists beneath the open sky.
 
@@ -192,7 +192,7 @@ The deeper you venture, the more there is to discover.
 
 ## A World with Atmosphere
 
-![Lanterns lighting the village square after dark](docs/pictures/lantern-square.jpg)
+
 
 Hollowpeak places an emphasis on atmosphere and the feeling of inhabiting a fantasy world.
 
@@ -235,27 +235,9 @@ For those interested in the technology behind the game, additional information i
 
 Captured in Hollowpeak.
 
-### Kingdoms and Architecture
-
-![Willowcrown Castle and its snow-covered gatehouse](docs/pictures/willowcrown.jpg)
-
-### Workshop Materials
-
-![Oak furniture, iron barrel hoops and a forged anvil with 4K materials](docs/pictures/workshop.jpg)
-
-### Landscapes and Exploration
-
-![Floating islands above a forest lake and snow-covered mountains](docs/pictures/sky-islands.jpg)
+### Smooth terrain
 
 ![Smooth meadow and lakeshore in Hollowpeak](docs/pictures/smooth-meadow.png)
-
-### Light and Atmosphere
-
-![Sunlight through the blossoms in a tea house courtyard](docs/pictures/tea-house.jpg)
-
-### Underground Adventures
-
-![Glowing mushrooms and violet crystals in a limestone cavern](docs/pictures/crystal-cavern.jpg)
 
 ---
 
