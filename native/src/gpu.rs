@@ -21,6 +21,12 @@ pub struct Gpu {
     queue: Queue,
     config: SurfaceConfiguration,
     terrain: RenderPipeline,
+    shadows: [RenderPipeline; 2],
+    shadow_map: TextureView,
+    shadow_group: BindGroup,
+    sky: crate::sky::Sky,
+    sky_pipeline: RenderPipeline,
+    bench: bool,
     hud: RenderPipeline,
     camera: Buffer,
     group: BindGroup,
@@ -97,7 +103,7 @@ impl Gpu {
         let shader = device.create_shader_module(include_wgsl!("terrain.wgsl"));
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 112,
+            size: 240,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -192,16 +198,80 @@ impl Gpu {
                 count: None,
             }],
         });
-        let pl = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        let shadow_map = device
+            .create_texture(&TextureDescriptor {
+                label: Some("Sun depth"),
+                size: Extent3d {
+                    width: 2048,
+                    height: 2048,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Depth32Float,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let comparison = device.create_sampler(&SamplerDescriptor {
+            compare: Some(CompareFunction::LessEqual),
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let shadow_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[
+                BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Depth,
+                        view_dimension: TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Sampler(SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
+        });
+        let shadow_group = device.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &shadow_layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::TextureView(&shadow_map),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Sampler(&comparison),
+                },
+            ],
+        });
+        let shadow_pl = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[&layout, &origins],
             push_constant_ranges: &[],
         });
+        let pl = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[&layout, &origins, &shadow_layout],
+            push_constant_ranges: &[],
+        });
         let pipeline = |entry: &str, stride: u64, attributes: &[VertexAttribute]| {
-            let hud = entry == "hud";
+            let hud = entry == "hud" || entry == "sky";
+            let shadow = entry.starts_with("caster");
+            let targets = [Some(config.format.into())];
             let buffers = [VertexBufferLayout {
                 array_stride: stride,
-                step_mode: if entry == "vs" {
+                step_mode: if entry == "vs" || entry == "caster" {
                     VertexStepMode::Vertex
                 } else {
                     VertexStepMode::Instance
@@ -210,7 +280,7 @@ impl Gpu {
             }];
             device.create_render_pipeline(&RenderPipelineDescriptor {
                 label: None,
-                layout: Some(&pl),
+                layout: Some(if shadow { &shadow_pl } else { &pl }),
                 vertex: VertexState {
                     module: &shader,
                     entry_point: Some(entry),
@@ -219,8 +289,13 @@ impl Gpu {
                 },
                 fragment: Some(FragmentState {
                     module: &shader,
-                    entry_point: Some(if hud { "crosshair" } else { "fs" }),
-                    targets: &[Some(config.format.into())],
+                    entry_point: Some(match entry {
+                        "hud" => "crosshair",
+                        "sky" => "atmosphere",
+                        "caster" | "caster_leaf" => "shadow",
+                        _ => "fs",
+                    }),
+                    targets: if shadow { &[] } else { &targets },
                     compilation_options: Default::default(),
                 }),
                 primitive: PrimitiveState {
@@ -236,7 +311,15 @@ impl Gpu {
                         CompareFunction::Less
                     },
                     stencil: Default::default(),
-                    bias: Default::default(),
+                    bias: if shadow {
+                        DepthBiasState {
+                            constant: 2,
+                            slope_scale: 1.6,
+                            clamp: 0.,
+                        }
+                    } else {
+                        Default::default()
+                    },
                 }),
                 multisample: Default::default(),
                 multiview: None,
@@ -247,8 +330,23 @@ impl Gpu {
         let grass = pipeline("grass", 16, &vertex_attr_array![0=>Uint32x4]);
         let leaves = pipeline("leaves", 20, &vertex_attr_array![0=>Uint32x4,1=>Uint32]);
         let hud = pipeline("hud", 0, &[]);
+        let sky_pipeline = pipeline("sky", 0, &[]);
+        let shadows = [
+            pipeline("caster", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]),
+            pipeline(
+                "caster_leaf",
+                20,
+                &vertex_attr_array![0=>Uint32x4,1=>Uint32],
+            ),
+        ];
         Self {
             terrain,
+            shadows,
+            shadow_map,
+            shadow_group,
+            sky: Default::default(),
+            sky_pipeline,
+            bench,
             hud,
             group,
             camera,
@@ -316,13 +414,29 @@ impl Gpu {
     pub fn wait(&self) {
         let _ = self.device.poll(Maintain::Wait);
     }
-    pub fn draw(&self, w: &World, eye: Vec3, dir: Vec3, capture: bool) -> Result<(), SurfaceError> {
+    pub fn draw(
+        &mut self,
+        w: &World,
+        eye: Vec3,
+        dir: Vec3,
+        capture: bool,
+    ) -> Result<(), SurfaceError> {
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&Default::default());
         let (width, height) = (self.config.width as f32, self.config.height as f32);
         let vp = Mat4::perspective_rh(68f32.to_radians(), width / height, 0.04, 180.)
             * Mat4::look_to_rh(eye, dir, Vec3::Y);
         let hit = w.pick(eye, dir).map_or(Vec3::NEG_ONE, |p| p.0.as_vec3());
+        let seconds = self.clock.elapsed().as_secs_f64();
+        self.sky.set(if self.bench {
+            0.42
+        } else {
+            0.32 + seconds / 1200.
+        });
+        let sky = &self.sky;
+        let center = (eye / 4.).round() * 4.;
+        let sun_vp = Mat4::orthographic_rh(-58., 58., -58., 58., 0.1, 440.)
+            * Mat4::look_to_rh(center + sky.sun * 220., -sky.sun, Vec3::Y);
         self.queue.write_buffer(
             &self.camera,
             0,
@@ -332,11 +446,55 @@ impl Gpu {
                 vp.z_axis,
                 vp.w_axis,
                 eye.extend(1.),
-                hit.extend(0.),
-                glam::vec4(width, height, self.clock.elapsed().as_secs_f32(), 0.),
+                hit.extend(if hit == Vec3::NEG_ONE { -1. } else { 1. }),
+                glam::vec4(width, height, seconds as f32, sky.day),
+                sun_vp.x_axis,
+                sun_vp.y_axis,
+                sun_vp.z_axis,
+                sun_vp.w_axis,
+                sky.sun.extend(0.),
+                sky.color.extend(0.),
+                sky.ambient.extend(0.),
+                sky.ground.extend(0.),
             ]),
         );
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Sun shadows"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &self.shadow_map,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.),
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                occlusion_query_set: None,
+                timestamp_writes: None,
+            });
+            pass.set_bind_group(0, &self.group, &[]);
+            for (mode, pipeline) in self.shadows.iter().enumerate() {
+                pass.set_pipeline(pipeline);
+                for (k, b) in &self.chunks {
+                    if (k.as_vec2() * 32. + 16. - glam::vec2(eye.x, eye.z)).length_squared()
+                        > 105. * 105.
+                    {
+                        continue;
+                    }
+                    pass.set_bind_group(1, &b.origin, &[]);
+                    if mode == 0 && b.indices > 0 {
+                        pass.set_vertex_buffer(0, b.v.slice(..));
+                        pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
+                        pass.draw_indexed(0..b.indices, 0, 0..1);
+                    } else if mode == 1 && b.leaves > 0 {
+                        pass.set_vertex_buffer(0, b.l.slice(..));
+                        pass.draw(0..6, 0..b.leaves);
+                    }
+                }
+            }
+        }
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: None,
@@ -365,6 +523,10 @@ impl Gpu {
                 timestamp_writes: None,
             });
             pass.set_bind_group(0, &self.group, &[]);
+            pass.set_bind_group(2, &self.shadow_group, &[]);
+            pass.set_bind_group(1, &self.chunks.values().next().unwrap().origin, &[]);
+            pass.set_pipeline(&self.sky_pipeline);
+            pass.draw(0..3, 0..1);
             for mode in 0..3 {
                 pass.set_pipeline(match mode {
                     0 => &self.terrain,

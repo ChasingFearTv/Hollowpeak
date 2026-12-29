@@ -2,6 +2,7 @@ mod gpu;
 mod journal;
 mod noise;
 mod player;
+mod sky;
 mod stream;
 mod world;
 use glam::Vec3;
@@ -73,18 +74,19 @@ fn main() {
     let eye = world.start;
     let (mut yaw, mut pitch) = (40f32.to_radians(), -8f32.to_radians());
     if bench {
-        let draw = || gpu.draw(&world, eye, direction(yaw, pitch), false).unwrap();
-        draw();
+        let draw =
+            |gpu: &mut gpu::Gpu| gpu.draw(&world, eye, direction(yaw, pitch), false).unwrap();
+        draw(&mut gpu);
         gpu.wait();
         println!("First frame {:?}", start.elapsed());
         for _ in 0..90 {
-            draw()
+            draw(&mut gpu)
         }
         gpu.wait();
         let mut times = Vec::with_capacity(1200);
         let mut last = Instant::now();
         for i in 0..1200 {
-            draw();
+            draw(&mut gpu);
             if i == 1199 {
                 gpu.wait()
             }
