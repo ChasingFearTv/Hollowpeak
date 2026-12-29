@@ -644,7 +644,7 @@ public class Play {
         g.goal("house");ok("builder award",g.player.growth.xp==xp+45);
         String world=g.name;
         g.save();g.open(world,0,false,false);
-        until(6000,()->g.state==Game.PLAY);
+        if (!until(90,()->g.state==Game.PLAY)) throw new AssertionError("Timed out reloading the achievement save");
         xp=g.player.growth.xp;
         g.goal("house");
         ok("reload keeps award without repeat XP",g.done.contains("house") && xp==g.player.growth.xp);

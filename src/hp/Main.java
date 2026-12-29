@@ -31,6 +31,7 @@ public final class Main {
             Game g;
             try (Startup boot=new Startup()) {
                 Path icon=Gpu.res.resolve("icon.png");
+                Startup.checkIcon(icon);
                 boot.begin(!hidden,icon);
                 boot.step(5,"Checking graphics hardware");
                 boolean fresh=!Files.exists(settings);

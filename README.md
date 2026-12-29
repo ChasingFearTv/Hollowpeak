@@ -264,6 +264,12 @@ Hollowpeak is an independently developed game and remains an evolving experience
 
 ---
 
+### Working from source
+
+Install Git LFS and run `git lfs pull` in your clone before building. The game needs the actual models, sounds, images and animation clips. If you only want to play, use the packaged Windows build. The GitHub source ZIP does not include the Windows launcher or bundled runtime.
+
+See the [update notes](docs/UPDATE.md) for startup troubleshooting, villager dialogue and the achievements journal.
+
 ## Community & Contributions
 
 Hollowpeak began as a personal passion project inspired by the possibilities of creating an entire fantasy world from the ground up.

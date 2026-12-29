@@ -20,6 +20,17 @@ final class Startup implements AutoCloseable {
     private Timer timer;
     private long elapsed() {return (System.nanoTime()-start)/1_000_000;}
 
+    static void checkIcon(Path icon) throws java.io.IOException {
+        // Check a required LFS asset before entering the native image loader.
+        if (Files.isRegularFile(icon)) {
+            try (var in = new java.io.DataInputStream(Files.newInputStream(icon))) {
+                if (Files.size(icon) >= 8 && in.readLong()==0x89504e470d0a1a0aL) return;
+            }
+        }
+        throw new java.io.IOException("Missing or damaged game files ("+icon+"). "
+            +"Extract the entire Windows game ZIP. For a source checkout, run git lfs pull.");
+    }
+
     void begin(boolean visible,Path icon) throws Exception {
         Log.info("Startup on "+System.getProperty("os.name")+" / "+System.getProperty("os.arch")
             +" / Java "+Runtime.version()+" / "+Runtime.getRuntime().availableProcessors()

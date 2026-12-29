@@ -1,5 +1,10 @@
 # Hollowpeak update
 
+## Villagers and achievements
+
+* Open **Journal > Achievements** to see all 24 milestones, their goals and base XP. Felling your first tree earns 15 XP, breeding a foal earns 80 XP and defeating a dragon earns 200 XP. Each milestone pays once per world. Previously completed goals stay unlocked. Creative mode and characters at the level cap can unlock achievements without earning more XP.
+* Villagers have six different temperaments and two new regional voices with 40 recorded lines between them. Listen for changes as you make friends, turn up wounded or wear out your welcome. Other conversations use written replies.
+
 ## Windows startup fix
 
 Extract the entire ZIP into a new folder and open Hollowpeak.exe. A small loading window shows the current step and elapsed time. The game chooses first-launch graphics settings from the GPU and CPU. Existing settings take priority.

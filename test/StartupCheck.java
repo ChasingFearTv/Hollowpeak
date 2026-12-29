@@ -4,7 +4,27 @@ import engine.gfx.Quality;
 
 public final class StartupCheck {
     static void check(boolean value) { if(!value)throw new AssertionError(); }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        var res=engine.gfx.Gpu.res;
+        Startup.checkIcon(res.resolve("icon.png"));
+        var tmp=java.nio.file.Files.createTempDirectory("hollowpeak-test");
+        var clip=tmp.resolve("moves/broken.bin");
+        try {
+            java.nio.file.Files.createDirectory(clip.getParent());
+            engine.gfx.Gpu.res=tmp;
+            for (String bad:new String[]{"", "version https://git-lfs.github.com/spec/v1", "12345678"}) {
+                java.nio.file.Files.writeString(clip,bad);
+                try { Startup.checkIcon(clip); throw new AssertionError(); }
+                catch (java.io.IOException e) { check(e.getMessage().contains("git lfs pull")); }
+                try { engine.anim.Moves.look("broken"); throw new AssertionError(); }
+                catch (IllegalArgumentException e) { check(e.getMessage().contains("broken.bin")); }
+            }
+        } finally {
+            engine.gfx.Gpu.res=res;
+            java.nio.file.Files.deleteIfExists(clip);
+            java.nio.file.Files.deleteIfExists(clip.getParent());
+            java.nio.file.Files.deleteIfExists(tmp);
+        }
         check(Startup.tier("Intel UHD",0,16)==0);
         check(Startup.tier("NVIDIA",3072,16)==0);
         check(Startup.tier("AMD Radeon(TM) Graphics",0,8)==0);
