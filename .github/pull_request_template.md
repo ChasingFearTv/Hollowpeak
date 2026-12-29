@@ -1,3 +1,5 @@
+**Ready team PRs can merge and publish automatically.** Keep this PR in draft or add the `hold` label while review or testing is pending.
+
 ## What changed and why?
 
 <!-- Include the issue or task, how to try it, and any change to existing saves. -->
