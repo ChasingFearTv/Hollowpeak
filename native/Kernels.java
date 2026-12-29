@@ -276,10 +276,12 @@ final class Kernels {
                 throw new AssertionError("Rivers.shape ("+x+","+z+") field "+i+" Java "+expected[i]+" Rust "+values[i]);
         }
     }
-    static final MethodHandle growTree=bind("grow_tree",JAVA_INT,JAVA_INT,ADDRESS,ADDRESS);
+    static final MethodHandle growTree=bind("grow_tree",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
     static final ThreadLocal<Canopy> canopy=ThreadLocal.withInitial(Canopy::new);
     static final class Canopy{
         final int[] output=new int[4096*4],count=new int[1];
+        final double[] density=new double[4096];
+        boolean dense;
         int draw(Gen.Tree t){
             int kind=switch(t.t){
                 case "oak"->0; case "autumn"->1; case "joak"->2; case "birch"->3;
@@ -287,10 +289,12 @@ final class Kernels {
                 case "palm"->8; case "cactus"->9; case "willow"->10; case "giant"->11;
                 case "bush_oak"->12; case "bush_autumn"->13; case "bush_cherry"->14;
                 case "bush_acacia"->15; case "bush_jungle"->16; case "bush_willow"->17;
+                case "rock"->18;case "mossrock"->19;case "redrock"->20;case "shroom"->21;
                 default->-1;
             };
             if(kind<0)return -1;
-            try{growTree.invokeExact(kind,t.seed,MemorySegment.ofArray(output),MemorySegment.ofArray(count));}
+            dense=kind>=18;
+            try{growTree.invokeExact(kind,t.seed,t.x,t.y+1,t.z,MemorySegment.ofArray(output),MemorySegment.ofArray(count),MemorySegment.ofArray(density));}
             catch(Throwable failure){throw new IllegalStateException(failure);}
             return count[0];
         }

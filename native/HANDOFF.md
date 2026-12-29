@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP21 Gen.growTree density features
+
+outcrops.rs adds the remaining four branches (three boulder materials and giant mushrooms). All 22 types checked for 256 seeds each. Verified ordered coordinates, materials, density sign and 8-bit quantization plus 1e-9 density tolerance. No fallback in 5632 samples. Native-base full stream equality repeated cubic 5 and smooth -123. Java still selects feature positions and applies Put rules.
+
 ## CP20 shared tree generator
 
 trees.rs ports 18 Gen.growTree branches used by terrain and player saplings. TreeCheck.java verified 675,885 ordered writes from 4,608 trees and shrubs. Native-base HPL8 production, verification and out-first reference matched cubic seed 5 and smooth -123. Saplings advance only in loaded chunks. Stable per-position randomness replaces Game's global sequence, resolution one second, one mature tree per second. Markers 5 (mixed canopy) and 6 (timers, every 30 s and clean exit) require current clients. Loaded and missing neighbour, obstruction, growth, creative and survival reopen tested. No growth particle burst.

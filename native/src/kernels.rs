@@ -370,15 +370,23 @@ unsafe extern "C" fn mesh_vertices(r:*const u16,rd:*const i8,kind:*const u8,ed:*
 }
 
 mod trees;
+mod outcrops;
 // The Java adapter pins 4096 ordered x,y,z,block tuples. On overflow
 // discard the whole result and let Gen use its original implementation.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn grow_tree(kind:i32,seed:i32,output:*mut i32,length:*mut i32){
+unsafe extern "C" fn grow_tree(kind:i32,seed:i32,x:i32,y:i32,z:i32,output:*mut i32,length:*mut i32,density:*mut f64){
     let buf=unsafe { std::slice::from_raw_parts_mut(output.cast::<[i32;4]>(),4096) };
     let mut len=0;
     if (0..18).contains(&kind){
         trees::grow(kind,seed,&mut |[x,y,z],id|{
             if let Some(row)=buf.get_mut(len){*row=[x,y,z,id]}
+            len+=1;
+        });
+    }
+    if (18..=21).contains(&kind){
+        let values=unsafe {std::slice::from_raw_parts_mut(density,4096)};
+        outcrops::draw(kind,seed,[x,y,z],|[a,b,c],id,d|{
+            if let Some(row)=buf.get_mut(len){*row=[a,b,c,id];values[len]=d;}
             len+=1;
         });
     }

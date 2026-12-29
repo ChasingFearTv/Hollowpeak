@@ -2,7 +2,7 @@
 //! Keep duplicate writes and iteration order for Gen.Put overlap semantics.
 #[path = "gen_rng.rs"]
 mod gen_rng;
-use gen_rng::Rng;
+pub(crate) use gen_rng::Rng;
 type Pos = [i32; 3];
 struct Tree<'a> {
     r: Rng,

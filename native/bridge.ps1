@@ -88,6 +88,27 @@ $gen=$gen.Replace($tree,'static void growTree(Tree t, Put p) {
     int n=tree.draw(t);
     if(n<0){originalGrowTree(t,p);return;}
     int[] a=tree.output;
+    if(tree.dense){
+        if(Live.VERIFY){
+            int[] cursor={0};
+            originalGrowTree(t,new Put(){
+                public void put(int x,int y,int z,int id){throw new AssertionError("Unexpected tree block");}
+                public void dens(int x,int y,int z,int id,double d){
+                    int i=cursor[0]; cursor[0]+=4;
+                    if(i>=n*4||a[i]+t.x!=x||a[i+1]+t.y+1!=y||a[i+2]+t.z!=z||a[i+3]!=id)
+                        throw new AssertionError("density order "+t.t+" "+i);
+                    double value=tree.density[i/4];
+                    if(!(Math.abs(value-d)<1e-9)||(value>0)!=(d>0)||Math.round(clamp(value,-1,1)*127)!=Math.round(clamp(d,-1,1)*127))
+                        throw new AssertionError("density mismatch "+t.t+" "+value+" "+d);
+                    p.dens(x,y,z,id,d);
+                }
+            });
+            if(cursor[0]!=4*n)throw new AssertionError("density count "+t.t);
+        }else{
+            for(int i=0;i<n*4;i+=4)p.dens(t.x+a[i],t.y+1+a[i+1],t.z+a[i+2],a[i+3],tree.density[i/4]);
+        }
+        return;
+    }
     if(Live.VERIFY){
         int[] cursor={0};
         originalGrowTree(t,(x,y,z,id)->{
