@@ -40,6 +40,10 @@ def assets(paths, previous, made):
     if previous:
         with zipfile.ZipFile(previous) as source:
             for name in source.namelist():
+                # Paint caches contain atlas tiles at the old sizes. Bake them from
+                # this revision during the UV audit instead of shipping stale data.
+                if name.startswith("Hollowpeak/app/made/paint_"):
+                    continue
                 if re.fullmatch(r"Hollowpeak/app/made/[A-Za-z0-9_.-]+\.bin", name):
                     with source.open(name) as src, (made / Path(name).name).open("wb") as dst:
                         shutil.copyfileobj(src, dst)
@@ -128,6 +132,8 @@ def build(out, version, previous):
                                    b"".join(Path("res/sounds/CREDITS.txt").read_bytes().splitlines(True)[2:]))
     for check in ("StartupCheck", "StoryCheck", "LauncherCheck", "InstallerCheck"):
         run(java/"java.exe", f"-Dengine.res={app/'res'}", "-cp", f"{app}/*;{tests}", "hp."+check)
+    run(java/"java.exe", "-Xmx6g", "--enable-native-access=ALL-UNNAMED",
+        f"-Dengine.art={app/'art'}", "-cp", f"{app}/*;{tests}", "engine.anim.MaterialCheck", app/"made")
     archive(game, out/f"Hollowpeak-Windows-{version}.zip")
 
 

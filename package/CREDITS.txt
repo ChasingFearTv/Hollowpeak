@@ -3,6 +3,8 @@ HOLLOWPEAK
 
 A free game, made to play and share, not to sell.
 
+Oak, steel, limestone and linen texture sheet (res/surfaces.png) generated with OpenAI for Hollowpeak and distributed with this project under its MIT license.
+
 3D models: made with Tripo AI (https://www.tripo3d.ai).
 Adult bodies adapted from MakeHuman CC0 geometry and shape targets (https://github.com/makehumancommunity/mpfb2).
 Pictures: textures, cards and menu art made with ChatGPT for this game.

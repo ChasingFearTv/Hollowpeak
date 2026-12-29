@@ -20,8 +20,51 @@ public final class Renderer {
         Targets(int w, int h) { this.w = w; this.h = h; hw = (w + 1) / 2; hh = (h + 1) / 2; int L = GL_LINEAR, N = GL_NEAREST, C = GL_CLAMP_TO_EDGE; depth = Gpu.tex(GL_DEPTH_COMPONENT32F, w, h, 1, N, C); depthC = Gpu.tex(GL_DEPTH_COMPONENT32F, w, h, 1, N, C); g0 = Gpu.tex(GL_RGBA8, w, h, 1, N, C); g1 = Gpu.tex(GL_RGBA16F, w, h, 1, N, C); g2 = Gpu.tex(GL_RGBA8, w, h, 1, N, C); hdr = Gpu.tex(GL_RGBA16F, w, h, 1, L, C); hdrC = Gpu.tex(GL_RGBA16F, w, h, 1, L, C); ao = Gpu.tex(GL_R8, hw, hh, 1, L, C); ao2 = Gpu.tex(GL_R8, hw, hh, 1, L, C); clLow = Gpu.tex(GL_RGBA16F, (hw + 1) / 2, (hh + 1) / 2, 1, L, C); for (int i = 0; i < 4; i++) { gi[i] = Gpu.tex(GL_RGBA16F, hw, hh, 1, i < 2 ? L : N, C); sh[i] = Gpu.tex(GL_RGBA16F, hw, hh, 1, i < 2 ? L : N, C); glClearTexImage(gi[i], 0, GL_RGBA, GL_FLOAT, (ByteBuffer) null); glClearTexImage(sh[i], 0, GL_RGBA, GL_FLOAT, (ByteBuffer) null); } for (int i = 0; i < 2; i++) cl[i] = Gpu.tex(GL_RGBA16F, hw, hh, 1, L, C); fG = Gpu.fbo(depth, g0, g1, g2); fL = Gpu.fbo(0, hdr); fW = Gpu.fbo(depth, hdr); }
         void free() { glDeleteTextures(new int[]{depth, depthC, g0, g1, g2, hdr, hdrC, ao, ao2, clLow, gi[0], gi[1], gi[2], gi[3], sh[0], sh[1], sh[2], sh[3], cl[0], cl[1]}); glDeleteFramebuffers(new int[]{fG, fL, fW}); } }
 
+    private final Gpu.Prog makeSurfaces;
+    private int surfaceTexture, surfaceSize;
+    // Unit 32 is independent of the colour/trim sheets on 10 and 18.
+    private void updateSurfaces() {
+        int size = q.materialSize();
+        if (size == surfaceSize) return;
+        int levels = Integer.numberOfTrailingZeros(size) + 1;
+        int next = Gpu.tex(GL_RGBA8, size, size, levels, GL_LINEAR, GL_REPEAT);
+        glTextureParameterf(next, GL_TEXTURE_MAX_ANISOTROPY, 4);
+        // Read once per quality change. Release the source after baking the four channels.
+        int source = 0;
+        try {
+            ByteBuffer pixels = Gpu.picture(Gpu.res.resolve("surfaces.png"));
+            try {
+                int side = (int)Math.sqrt(pixels.remaining() / 4);
+                if (side * side * 4 != pixels.remaining() || side < 64)
+                    throw new java.io.IOException("Expected four material swatches in a square");
+                source = Gpu.tex(GL_RGBA8, side, side, 1, GL_LINEAR, GL_CLAMP_TO_EDGE);
+                glTextureSubImage2D(source, 0, 0, 0, side, side, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+                tex(34, source);
+            } finally {
+                org.lwjgl.stb.STBImage.stbi_image_free(pixels);
+            }
+        } catch (java.io.IOException e) {
+            Log.info("Using procedural materials: " + e.getMessage());
+        }
+        makeSurfaces.use().i("hasSwatches", source == 0 ? 0 : 1);
+        img(0, next, GL_RGBA8);
+        Gpu.dispatch(size, size);
+        glMemoryBarrier(GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+        if (source != 0) glDeleteTextures(source);
+        glGenerateTextureMipmap(next);
+        tex(32, next);
+        if (surfaceTexture != 0) glDeleteTextures(surfaceTexture);
+        surfaceTexture = next;
+        surfaceSize = size;
+        cut();
+        Log.info("Shared model materials: " + size + " px, four packed channels");
+    }
+
     public Renderer(Quality q) {
-        this.q = q; vao = glCreateVertexArrays(); glBindVertexArray(vao); glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE); glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS); ubo = Gpu.buffer(2048); lutT = Gpu.tex(GL_RGBA16F, 256, 64, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); lutM = Gpu.tex(GL_RGBA16F, 32, 32, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); lutS = Gpu.tex(GL_RGBA16F, 192, 128, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); clear = Gpu.tex3(GL_TEXTURE_3D, GL_RGBA16F, 1, 1, 1, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); glClearTexImage(clear, 0, GL_RGBA, GL_FLOAT, new float[]{0, 0, 0, 1}); mistTex = Gpu.tex(GL_RG16F, MIST, MIST, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); airLut = Gpu.prog("", "airlut.comp"); fogVol = Gpu.prog("", "fogvol.comp"); paint = Paint.paint(); noise3 = Paint.volume(); maskTex = Gpu.tex(GL_R8UI, 64, 64, 1, GL_NEAREST, GL_REPEAT); hiz = Gpu.tex(GL_R32F, 1024, 512, 10, GL_NEAREST, GL_CLAMP_TO_EDGE); cloudSh = Gpu.tex(GL_R8, 1024, 1024, 1, GL_LINEAR, GL_REPEAT);
+        makeSurfaces = Gpu.prog("", "surfaces.comp");
+        this.q = q;
+        updateSurfaces();
+        vao = glCreateVertexArrays(); glBindVertexArray(vao); glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE); glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS); ubo = Gpu.buffer(2048); lutT = Gpu.tex(GL_RGBA16F, 256, 64, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); lutM = Gpu.tex(GL_RGBA16F, 32, 32, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); lutS = Gpu.tex(GL_RGBA16F, 192, 128, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); clear = Gpu.tex3(GL_TEXTURE_3D, GL_RGBA16F, 1, 1, 1, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); glClearTexImage(clear, 0, GL_RGBA, GL_FLOAT, new float[]{0, 0, 0, 1}); mistTex = Gpu.tex(GL_RG16F, MIST, MIST, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); airLut = Gpu.prog("", "airlut.comp"); fogVol = Gpu.prog("", "fogvol.comp"); paint = Paint.paint(); noise3 = Paint.volume(); maskTex = Gpu.tex(GL_R8UI, 64, 64, 1, GL_NEAREST, GL_REPEAT); hiz = Gpu.tex(GL_R32F, 1024, 512, 10, GL_NEAREST, GL_CLAMP_TO_EDGE); cloudSh = Gpu.tex(GL_R8, 1024, 1024, 1, GL_LINEAR, GL_REPEAT);
         cull = Gpu.prog("", "cull.comp"); hizP = Gpu.prog("", "hiz.comp"); solid = Gpu.prog("", "mesh.vert", "gbuf.frag"); cut = solid; water = Gpu.prog("", "mesh.vert", "water.frag"); grass = Gpu.prog("GRASS", "foliage.vert", "foliage.frag"); leaf = Gpu.prog("LEAF", "foliage.vert", "foliage.frag"); body = Gpu.prog("", "body.vert", "body.frag"); shSolid = Gpu.prog("SHADOW", "mesh.vert", "shadow.frag"); shCut = shSolid; shLeaf = Gpu.prog("SHADOW LEAF", "foliage.vert", "foliage.frag"); shBody = Gpu.prog("SHADOW", "body.vert", "body.frag");
         light = Gpu.prog("", "fs.vert", "light.frag"); clouds = Gpu.prog("", "clouds.comp"); cloudShP = Gpu.prog("", "fs.vert", "cloudsh.frag"); ao = Gpu.prog("", "ao.comp"); rt = Gpu.prog("", "rt.comp"); atrous = Gpu.prog("", "atrous.comp"); fxP = Gpu.prog("", "fx.vert", "fx.frag"); taa = Gpu.prog("", "taa.comp"); bloomP = Gpu.prog("", "bloom.comp"); post = Gpu.prog("", "fs.vert", "post.frag"); vox = new Voxels(); bodies = new Bodies(); fx = new Fx(); fx.paint(); ui = new Ui(); cloudFbo = Gpu.fbo(0, cloudSh); newScene();
     }
@@ -58,6 +101,7 @@ public final class Renderer {
     private final float[] glow = new float[64]; private int glows; /** Draws very small and fast, for tests that only look now and then. */ public boolean sketch; /** Adds a moving light for the next frame (up to eight; the farthest are left out). Position relative to the camera, colour in light units, reach in metres. */
     public void glow(double x, double y, double z, double r, double g, double b, double reach) { int k = glows; if (k == 8) { double far = x * x + y * y + z * z; k = -1; for (int i = 0; i < 8; i++) { double d = glow[i * 8] * glow[i * 8] + glow[i * 8 + 1] * glow[i * 8 + 1] + glow[i * 8 + 2] * glow[i * 8 + 2]; if (d > far) { far = d; k = i; } } if (k < 0) return; } else glows++; k *= 8; glow[k] = (float) x; glow[k + 1] = (float) y; glow[k + 2] = (float) z; glow[k + 3] = (float) reach; glow[k + 4] = (float) r; glow[k + 5] = (float) g; glow[k + 6] = (float) b; }
     public void frame(double dt) {
+        updateSurfaces();
         Targets T = targets(dt); frame++; sky.clock += dt; int hw = T.hw, hh = T.hh; double cx = cam.x, cy = cam.y, cz = cam.z; if (shadowRes != q.shadowSize) { if (shadowTex != 0) glDeleteTextures(shadowTex); shadowRes = q.shadowSize; shadowTex = Gpu.tex3(GL_TEXTURE_2D_ARRAY, GL_DEPTH_COMPONENT32F, shadowRes, shadowRes, 4, 1, GL_LINEAR, GL_CLAMP_TO_EDGE); glTextureParameteri(shadowTex, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTextureParameteri(shadowTex, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL); if (shadowFbo == 0) shadowFbo = glCreateFramebuffers(); glNamedFramebufferDrawBuffer(shadowFbo, GL_NONE); java.util.Arrays.fill(casc, null); }
         // ---- camera and cascades
         float[] P = M4.persp(cam.fov, (double) W / H, NEAR), V = M4.view(cam.yaw, cam.pitch, cam.roll), VPn = M4.mul(P, V); int jn = frame % 16 + 1; double jx = hal(jn, 2) - .5, jy = hal(jn, 3) - .5; float[] Pj = P.clone(); Pj[8] = (float) (-2 * jx / T.w); Pj[9] = (float) (-2 * jy / T.h); float[] VP = M4.mul(Pj, V), prev = prevCam == null ? VPn : M4.mul(prevVP, M4.translate(cx - prevCam[0], cy - prevCam[1], cz - prevCam[2]));

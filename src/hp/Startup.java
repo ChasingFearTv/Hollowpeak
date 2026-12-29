@@ -71,6 +71,7 @@ final class Startup implements AutoCloseable {
 
     static void configure(Quality q,int preset,boolean safe) {
         q.preset(preset);
+        if (safe) q.materialQuality = 0;
         q.rt(preset==2 ? 2 : 0);
         q.fullscreen=preset==2;
         q.dynamic=true;
