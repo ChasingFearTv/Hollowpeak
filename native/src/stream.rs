@@ -38,17 +38,8 @@ fn words(r: &mut impl Read) -> io::Result<Vec<u32>> {
     r.read_exact(bytemuck::cast_slice_mut(&mut data))?;
     Ok(data)
 }
-fn receive(
-    r: &mut impl Read,
-    w: &mut impl Write,
-    noise: &crate::noise::Noise,
-) -> io::Result<Packet> {
-    let mut n = number(r)?;
-    while n == u32::MAX {
-        noise.lattice(number(r)? as i32, number(r)? as i32, number(r)?, w)?;
-        n = number(r)?;
-    }
-    let n = n as usize;
+fn receive(r: &mut impl Read) -> io::Result<Packet> {
+    let n = number(r)? as usize;
     if n > 4 * 1024 * 1024 {
         return Err(InvalidData.into());
     }
@@ -122,6 +113,7 @@ impl Stream {
             .current_dir(root)
             .args([
                 "-Xmx2g",
+                "--enable-native-access=ALL-UNNAMED",
                 if cfg!(test) {
                     "-Dhp.verify=true"
                 } else {
@@ -145,7 +137,7 @@ impl Stream {
         let mut w = BufWriter::new(child.stdin.take().unwrap());
         let mut magic = [0; 4];
         r.read_exact(&mut magic)?;
-        if magic != *b"HPL3" {
+        if magic != *b"HPL4" {
             return Err(InvalidData.into());
         }
         let x = f32::from_bits(number(&mut r)?);
@@ -156,12 +148,11 @@ impl Stream {
         let (results, rx) = mpsc::channel();
         // Exactly one outstanding chunk. Re-evaluate priority after every reply.
         std::thread::spawn(move || {
-            let noise = crate::noise::Noise::new(seed);
             for request in requests {
                 let reply = w
                     .write_all(&request)
                     .and_then(|_| w.flush())
-                    .and_then(|_| receive(&mut r, &mut w, &noise));
+                    .and_then(|_| receive(&mut r));
                 let failed = reply.is_err();
                 if results.send(reply).is_err() || failed {
                     break;

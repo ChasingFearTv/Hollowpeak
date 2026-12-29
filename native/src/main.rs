@@ -2,7 +2,6 @@ mod creative;
 mod furniture;
 mod gpu;
 mod journal;
-mod noise;
 mod player;
 mod sky;
 mod stream;

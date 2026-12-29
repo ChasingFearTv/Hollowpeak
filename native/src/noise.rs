@@ -1,5 +1,4 @@
 //! hp.Noise and the four 4-metre fields sampled in hp.Gen.generate.
-use std::io::{self, Write};
 pub struct Noise([usize; 512]);
 impl Noise {
     pub fn new(seed: i32) -> Self {
@@ -72,16 +71,13 @@ impl Noise {
         };
         32. * (corner([0; 3], 0.) + corner(a, 1. / 6.) + corner(b, 2. / 6.) + corner([1; 3], 0.5))
     }
-    pub fn lattice(&self, x0: i32, z0: i32, ny: u32, w: &mut impl Write) -> io::Result<()> {
-        if ny > 130 {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
+    pub fn lattice(&self, x0: i32, z0: i32, ny: usize, dst: &mut [[f64; 4]]) {
         for lz in 0..9 {
             for lx in 0..9 {
                 let x = f64::from(x0 + lx * 4);
                 let z = f64::from(z0 + lz * 4);
                 for k in 0..ny {
-                    let y = f64::from(k * 4);
+                    let y = (k * 4) as f64;
                     let over = if y > 90. {
                         self.n3(x * 0.023, y * 0.031, z * 0.023) * 0.84
                             + self.n3(x * 0.062, y * 0.075, z * 0.062) * 0.13
@@ -95,12 +91,9 @@ impl Noise {
                         self.n3(x * 0.011, y * 0.019, z * 0.011 + 90.) * 0.75
                             + self.n3(x * 0.03, y * 0.038, z * 0.03) * 0.3,
                     ];
-                    for f in fields {
-                        w.write_all(&f.to_be_bytes())?
-                    }
+                    dst[(lz * 9 + lx) as usize * ny + k] = fields;
                 }
             }
         }
-        w.flush()
     }
 }
