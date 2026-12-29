@@ -1,0 +1,71 @@
+// Four seamless height fields in one fetch. Coordinates are cycles per tile,
+// so a change of graphics quality adds detail without changing the grain size.
+layout(local_size_x=8, local_size_y=8) in;
+layout(rgba8, binding=0) writeonly uniform image2D surfaces;
+layout(binding=34) uniform sampler2D swatches;
+uniform bool hasSwatches;
+
+float sampleGrain(vec2 uv) {
+    return dot(textureLod(swatches,uv,0.).rgb, vec3(.299,.587,.114));
+}
+vec4 sampleSheet(vec2 p) {
+    // Ignore four edge texels, including any stray pixels from the next quadrant.
+    vec2 pad = vec2(4.)/vec2(textureSize(swatches,0));
+    vec2 uv = mix(pad,vec2(.5)-pad,clamp(p,0.,1.));
+    return vec4(sampleGrain(uv), sampleGrain(uv+vec2(.5,0)),
+                sampleGrain(uv+vec2(0,.5)), sampleGrain(uv+vec2(.5)));
+}
+vec4 tile(vec2 p) {
+    // Cross-fade overlapping strips so both value and slope wrap on both axes.
+    vec2 t = p*.875+.125;
+    vec2 fade = smoothstep(vec2(.875),vec2(1.),t);
+    vec4 row = sampleSheet(t);
+    if (fade.x > 0.) row = mix(row,sampleSheet(t-vec2(.875,0)),fade.x);
+    if (fade.y > 0.) {
+        vec4 other = sampleSheet(t-vec2(0,.875));
+        if (fade.x > 0.) other = mix(other,sampleSheet(t-.875),fade.x);
+        row = mix(row,other,fade.y);
+    }
+    return row;
+}
+
+const float TAU = 6.28318530718;
+
+float randomAt(ivec2 cell, ivec2 period) {
+    uvec2 c = uvec2((cell % period + period) % period);
+    uint n = c.x * 1597334677u ^ c.y * 3812015801u;
+    n = (n ^ (n >> 16)) * 2246822519u;
+    n = (n ^ (n >> 13)) * 3266489917u;
+    return float(n ^ (n >> 16)) * (1.0 / 4294967296.0) - .5;
+}
+float grain(vec2 uv, ivec2 period) {
+    vec2 p = uv * vec2(period);
+    ivec2 a = ivec2(floor(p));
+    vec2 t = smoothstep(vec2(0),vec2(1),fract(p));
+    return mix(mix(randomAt(a,period), randomAt(a+ivec2(1,0),period), t.x),
+               mix(randomAt(a+ivec2(0,1),period), randomAt(a+1,period), t.x), t.y);
+}
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    float size = float(imageSize(surfaces).x);
+    vec2 p = (vec2(pixel)+.5)/size;
+    float coarse = grain(p,ivec2(9)), chips = grain(p,ivec2(42));
+    float pores = grain(p,ivec2(206)), grit = grain(p,ivec2(480));
+    float dust = grain(p,ivec2(int(size*.75)));
+    vec2 cut = p + vec2(0.,.025*grain(p,ivec2(5,10)) + .004*grain(p,ivec2(17,38)));
+    float rings = sin(TAU*(cut.y*41.+.38*grain(cut,ivec2(5,32))));
+    float timber = .54 + .13*rings + .36*grain(cut,ivec2(17,280))
+                 + .23*grain(cut,ivec2(65,int(size*.6))) - .20*smoothstep(.68,1.,rings);
+    float scratches = grain(p,ivec2(35,int(size*.68)));
+    float steel = .51 + .22*chips + .26*grit + .36*scratches - .24*smoothstep(.26,.43,scratches);
+    float stone = .52 + .23*coarse + .29*chips + .35*pores + .38*grit - .14*smoothstep(.26,.4,pores);
+    vec2 thread = TAU*vec2(144.,160.)*p;
+    float crossing = sin(thread.x)*sin(thread.y);
+    float weave = .49 + .24*crossing + .07*(cos(2.*thread.x)+cos(2.*thread.y)) + .14*pores;
+    vec4 height = vec4(timber,steel,stone,weave);
+    if (hasSwatches) {
+        vec4 relief = (tile(p) - vec4(.553,.475,.652,.817)) * vec4(1.65,2.05,1.95,1.75);
+        height = .5 + relief + (height-.5)*.56;
+    }
+    imageStore(surfaces,pixel,height+dust*vec4(.09,.16,.2,.13));
+}

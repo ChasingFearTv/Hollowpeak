@@ -33,7 +33,7 @@ public class Play {
     public static void main(String[] args) throws Exception {
         Path home = Path.of("test-home", String.join("_", args).isEmpty() ? "all" : String.join("_", args)); System.setProperty("hp.script", "true"); int W = Integer.getInteger("w", 1600), H = Integer.getInteger("h", 900); w = new Window("play", W, H, false, true, Boolean.getBoolean("gldebug")); w.vsync(false); Quality q = new Quality(); q.preset(Integer.getInteger("preset", 2)); q.rt(Integer.getInteger("rt", 1)); q.dynamic = Boolean.getBoolean("dynamic"); g = new Game(w, q, home, Boolean.getBoolean("sound"));
         Set<String> want = new HashSet<>(List.of(args)); /* -Dstraight: for scenes that open a world of their own */ if (!Boolean.getBoolean("straight")) { g.open("t" + System.nanoTime() % 1000000, Integer.getInteger("seed", 1337), Lands.of(Integer.getInteger("style", 0)), Boolean.getBoolean("creative"), false); int n = 0; /* nothing needs to be drawn while the land is made */ g.blind = true; long t0 = System.nanoTime(); while (g.state != Game.PLAY && System.nanoTime() - t0 < 45e9) { if (n++ == 1200) g.blind = false; step(1); } System.out.printf("        open after %.1f s, %d steps%n", (System.nanoTime() - t0) / 1e9, n); for (int i = 0; i < 30; i++) step(1); g.blind = false; step(20); ok("world opens and the player stands on the ground (" + g.state + (g.player == null ? "" : " " + g.player.a.m.y + " " + g.player.a.m.wet) + ")", g.state == Game.PLAY && g.player.a.m.ground); } g.R.sketch = !FULL; g.opt.showFps = true; g.opt.levelUps = false;
-        for (String s : new String[]{"doors", "stories", "beta", "gripcheck", "scenery", "figurecheck", "identity", "frontier", "updatecheck", "horses", "choir", "start", "keys", "credits", "eyes", "reel", "fight1", "fight2", "fiends3", "fiends4", "fiends5", "zoo", "kin", "sizes", "deaths", "welllife", "court", "joints", "still", "music", "measure", "effects", "fitting", "figure", "lizards", "lizfight", "dens", "kits", "voices", "deepwell", "gaze", "own", "ease", "wild", "powers", "trinkets", "lairs", "tame", "oldsave", "spells1", "spells2", "hero", "level", "decor", "furniture", "home", "homeuse", "rough", "smoke", "rooms", "shapes", "sounds", "looks", "title", "cards", "barter", "pets", "spirits", "arts", "menus", "brew", "quests", "story", "wall", "guide", "label", "walk", "tree", "dig", "craft", "fight", "guns", "limbs", "build", "flush", "plans", "village", "routine", "sit", "folk", "siege", "dungeon", "summit", "places", "road", "strip", "bares", "soft", "tresses", "gothic", "bust", "faces2", "lagging", "piglet", "feud", "toil", "visit", "upgrade", "kit", "old", "lock", "swim", "swim2", "drown", "charms", "grave", "travel", "map", "cavemap", "wind", "suits", "lamps", "nature", "hearts", "memory", "pace", "herd", "stock", "habitat", "fiends1", "fiends2", "dragon", "worlds", "houses", "ledge", "climb", "cave", "save", "mobs", "mats", "sail", "spells", "loot", "ground", "art", "armor", "faces", "styles"}) if (want.isEmpty() || want.contains(s)) { System.out.println(s); g.road.quiet = !Boolean.getBoolean("chance"); try { Play.class.getDeclaredMethod(s).invoke(null); } catch (java.lang.reflect.InvocationTargetException e) { failed++; e.getCause().printStackTrace(System.out); } }
+        for (String s : new String[]{"doors", "stories", "beta", "gripcheck", "scenery", "figurecheck", "identity", "frontier", "updatecheck", "horses", "choir", "start", "keys", "credits", "eyes", "reel", "fight1", "fight2", "fiends3", "fiends4", "fiends5", "zoo", "kin", "sizes", "deaths", "welllife", "court", "joints", "still", "music", "measure", "effects", "fitting", "figure", "lizards", "lizfight", "dens", "kits", "voices", "deepwell", "gaze", "own", "ease", "wild", "powers", "trinkets", "lairs", "tame", "oldsave", "spells1", "spells2", "hero", "level", "decor", "furniture", "materials", "home", "homeuse", "rough", "smoke", "rooms", "shapes", "sounds", "looks", "title", "cards", "barter", "pets", "spirits", "arts", "menus", "brew", "quests", "story", "wall", "guide", "label", "walk", "tree", "dig", "craft", "fight", "guns", "limbs", "build", "flush", "plans", "village", "routine", "sit", "folk", "siege", "dungeon", "summit", "places", "road", "strip", "bares", "soft", "tresses", "gothic", "bust", "faces2", "lagging", "piglet", "feud", "toil", "visit", "upgrade", "kit", "old", "lock", "swim", "swim2", "drown", "charms", "grave", "travel", "map", "cavemap", "wind", "suits", "lamps", "nature", "hearts", "memory", "pace", "herd", "stock", "habitat", "fiends1", "fiends2", "dragon", "worlds", "houses", "ledge", "climb", "cave", "save", "mobs", "mats", "sail", "spells", "loot", "ground", "art", "armor", "faces", "styles"}) if (want.isEmpty() || want.contains(s)) { System.out.println(s); g.road.quiet = !Boolean.getBoolean("chance"); try { Play.class.getDeclaredMethod(s).invoke(null); } catch (java.lang.reflect.InvocationTargetException e) { failed++; e.getCause().printStackTrace(System.out); } }
         System.out.println(checks - failed + " of " + checks + " checks passed, errors logged " + Log.errors); w.destroy(); System.exit(failed + Log.errors > 0 ? 1 : 0);
     }
     private static void give(Items.Stack s) { Player p = g.player; p.bag.s[0] = s; p.slot = 0; step(2); }
@@ -213,6 +213,43 @@ public class Play {
         arena(); g.creative = true; g.time = .42; Actor a = g.player.a; int x = (int) Math.floor(a.m.x), y = (int) Math.floor(a.m.y), z = (int) Math.floor(a.m.z) - 6; int[] id = {Blocks.P_OAK, Blocks.LOG_OAK, Blocks.ROOF_RED, Blocks.ROOF_BLUE, Blocks.GOLD, Blocks.IRON, Blocks.COAL, Blocks.STONE, Blocks.GRASS, Blocks.WOOL_RED}; g.world.begin(); for (int i = 0; i < id.length; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) g.world.set(x - 9 + i * 2 + k, y + j, z, id[i] | Blocks.PLACED, 0); for (int i = -4; i < 5; i++) for (int k = 1; k < 4; k++) if (((i + k) & 1) == 0) { g.world.set(x + i, y - 1, z + k, Blocks.GRASS, 0); g.world.set(x + i, y, z + k, i < 0 ? Blocks.FL_RED : i < 3 ? Blocks.FL_WHITE : Blocks.TALLGRASS, 0); } g.world.end(); g.hud(false); g.player.first = true; g.opt.first = true; g.player.yaw = 0; g.player.pitch = -.08; step(50); shot("art_wall"); look(x + .5, y + .6, z + 2); shot("art_near"); g.hud(true);
         Bag b = g.player.bag; b.clear(); for (int i : id) b.add(of(i, 9)); for (int i : new int[]{Items.RUBY_GEM, Items.IRON_BAR, Items.ROAST, Blocks.FL_RED}) b.add(of(i, 3)); b.s[0] = new Items.Stack(new Items.Tool(Items.Type.SWORD, 3, 0, 0)); g.player.slot = 0; step(60); shot("art_hud"); tap(GLFW_KEY_E); w.fakeCursor(5, 5); step(40); shot("art_bag"); g.menu.close(); step(3); tap(GLFW_KEY_ESCAPE); step(20); shot("art_pause"); g.menu.close(); g.player.first = g.opt.first = false; for (Wear.Slot s : new Wear.Slot[]{Wear.Slot.HEAD, Wear.Slot.CHEST, Wear.Slot.LEGS, Wear.Slot.FEET}) a.worn[s.ordinal()] = new Wear(s, 5, Rarity.COMMON, Wear.Boon.NONE); g.player.dressed(); g.opt.view = 2.6f; g.hud(false); g.player.yaw = 2.6; g.player.pitch = -.10; step(60); shot("art_worn"); w.fake(GLFW_KEY_W, true); for (int i = 0; i < 22; i++) { step(1); w.fake(GLFW_KEY_W, true); } shot("art_run"); w.fake(GLFW_KEY_W, false); g.hud(true); g.opt.view = 3.9f; System.out.println("        models in use: " + engine.anim.Models.asked + " of " + engine.anim.Models.names()); ok("pictures are shown (" + System.getProperty("engine.art", "art") + ")", Log.errors == 0); g.creative = false;
     }
+    // Exercise the real graphics controls and read back the allocated GPU texture.
+    static void materials() {
+        arena();
+        Actor a = g.player.a;
+        int x = (int)Math.floor(a.m.x), y = (int)Math.floor(a.m.y + .05), z = (int)Math.floor(a.m.z)-2;
+        g.world.begin();
+        for (int i = -2; i <= 2; i++) {
+            g.world.set(x+i,y-1,z,Blocks.P_PINE | Blocks.PLACED,0);
+            int id = new int[]{Props.TABLE,Props.CHAIR,Props.BARREL,Props.ANVIL,Props.CHAIR}[i+2];
+            g.world.set(x+i,y,z,Props.at(id,(i+2)%4),0);
+        }
+        g.world.end();
+        give(null);
+        g.player.first = g.opt.first = true;
+        g.hud(false);
+        put(x+.5,z+1.85);
+        look(x+.5,y+.73,z+.5);
+        for (int k : new int[]{1,2,4}) {
+            g.menu.options(0);
+            step(4);
+            on("Model materials: "+k+"K");
+            step(4);
+            if (k == 2) shot("materials_settings");
+            int id = org.lwjgl.opengl.GL46C.glGetIntegeri(org.lwjgl.opengl.GL46C.GL_TEXTURE_BINDING_2D,32);
+            ok(k+"K material active", id != 0 && g.R.q.materialSize() == k*1024 &&
+                org.lwjgl.opengl.GL46C.glGetTextureLevelParameteri(id,0,org.lwjgl.opengl.GL46C.GL_TEXTURE_WIDTH) == k*1024);
+            on("Done");
+            tap(GLFW_KEY_ESCAPE);
+            step(16);
+            shot("materials_"+k+"k");
+        }
+        g.R.q.materialQuality = 0;
+        step(3);
+        g.hud(true);
+        g.player.first = g.opt.first = false;
+    }
+
     /** Furniture along two walls, seen by day, by night and from afar; with -Dengine.art its models take the place of the game's own shapes. */
     static void rooms() {
         arena(); g.mobs.clear(); g.time = .42; Actor a = g.player.a; double[] f = flat(a.m.x, a.m.z); put(f[0], f[1]); step(10); int x = (int) Math.floor(a.m.x), y = (int) Math.floor(a.m.y + .05), z = (int) Math.floor(a.m.z) - 4; int[] id = {Blocks.CHEST, Blocks.BENCH, Props.BARREL, Props.ANVIL, Props.TABLE, Props.CHAIR, Blocks.BED, Blocks.FURNACE, Blocks.TORCH}; g.world.begin(); for (int i = -6; i <= 6; i++) for (int k = 0; k < 9; k++) { for (int j = 0; j < 5; j++) g.world.set(x + i, y + j, z + k, 0, 0); g.world.set(x + i, y - 1, z + k, Blocks.P_PINE | Blocks.PLACED, 0); } for (int i = -6; i <= 6; i++) for (int j = 0; j < 4; j++) g.world.set(x + i, y + j, z, Blocks.PLASTER | Blocks.PLACED, 0); for (int k = 0; k < 9; k++) for (int j = 0; j < 4; j++) g.world.set(x - 6, y + j, z + k, Blocks.PLASTER | Blocks.PLACED, 0);

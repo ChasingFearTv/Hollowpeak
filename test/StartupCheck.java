@@ -32,7 +32,25 @@ public final class StartupCheck {
         check(Startup.tier("AMD Radeon RX",0,12)==1);
         check(Startup.tier("NVIDIA",8192,12)==2);
         var q=new Quality();
+        for (int i=0; i<4; i++) {
+            q.preset(i);
+            check(q.materialSize() == new int[]{1024,1024,2048,4096}[i]);
+        }
+        q.preset(1);
+        q.materialQuality = 3;
+        var settings = tmp.resolveSibling(tmp.getFileName()+".txt");
+        try {
+            q.save(settings);
+            var saved = new Quality();
+            saved.load(settings);
+            check(saved.materialSize() == 4096);
+            saved.materialQuality = 999;
+            check(saved.materialSize() == 1024);
+        } finally {
+            java.nio.file.Files.deleteIfExists(settings);
+        }
         Startup.configure(q,0,true);
+        check(q.materialSize() == 1024);
         check(!q.fullscreen && !q.clouds && !q.rtLight && !q.shafts && q.renderScale==77);
         System.out.println("Startup profile checks passed");
     }

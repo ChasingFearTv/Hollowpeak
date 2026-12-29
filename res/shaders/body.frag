@@ -9,6 +9,9 @@ layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(locat
 #endif
 int lay; vec3 PX, PY; /* how the place changes from pixel to pixel; must be taken before anything is discarded */
 vec3 bump(vec3 N, float h, float k) { vec3 px = PX, py = PY; float hx = dFdx(h), hy = dFdy(h); vec3 r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1); vec3 g = sign(det) * (hx * r1 + hy * r2); return normalize(abs(det) * N - k * g); }
+#ifndef SHADOW
+#include "surfaces.glsl"
+#endif
 vec4 noi(vec3 p) { vec3 w = pow(abs(normalize(i.rn)), vec3(4.)); w /= w.x + w.y + w.z; return texture(uPaint, p.zy) * w.x + texture(uPaint, p.xz) * w.y + texture(uPaint, p.xy) * w.z; }
 float edge(float d) { float w = max(fwidth(d), 1e-5); return 1. - smoothstep(-w * .7, w * .7, d); } // inside where d < 0
 #define FACE_PAINT
@@ -100,9 +103,20 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     if (i.mat == 15) { vec4 g = noi(vec3(s.x * 2.6, s.y * .8, s.z * 2.6)); c *= mix(.80, 1.08, g.r) * mix(.88, 1., smoothstep(.0, .05, noi(s * 1.8).g)); /* old bone: polished where it bulges, porous in the pits */ float po = noi(s * 9.).b; gloss = mix(.10, .32, g.r) * mix(.6, 1.1, po); N = bump(N, g.r * .0035 + po * .0010 * nr, .7); }
     if (i.mat == 16) { float v = abs(fract(s.y * 44. + abs(fract((s.x + s.z) * 34.) - .5)) - .5) * 2.; c *= mix(1., .78 + .3 * v, nr) * mix(.9, 1.08, lo.r); gloss = .05 * v; N = bump(N, v * .0024 * nr, .8); }
     if (i.mat == 17) { float v = fract(s.y * 11. + texture(uPaint, vec2(s.x * 3., s.z * 3.)).r); c *= mix(.80, 1.10, v); gloss = mix(.05, .20, v); N = bump(N, v * .0012 * nr, .6); }
-    if (i.mat == 20) { /* painted: the picture, its relief, and another colour where the thing is of another material; col is white for the picture's own */
-        vec4 a = texture(uGear, vec3(i.uv, i.layer)), m = texture(uGearM, vec3(i.uv, i.layer)); bool back = i.glow > .5; c = a.rgb; float L = luma(c); if (i.ink.r < 0.) c *= i.col * 1.12; else if (i.col.r + i.col.g + i.col.b < 2.98) c = mix(c, i.col * L * 2. + L * L * L * .22, m.b);
+    if (i.mat == 20 || i.mat >= 32) { /* painted: the picture, its relief, and another colour where the thing is of another material; col is white for the picture's own */
+        vec4 a, m;
+        if (i.mat >= 32) {
+            int tile = 8 << (i.mat >> 5);
+            vec2 dx = dFdx(i.uv), dy = dFdy(i.uv);
+            a = propPaint(uGear,tile,dx,dy);
+            m = propPaint(uGearM,tile,dx,dy);
+        } else {
+            a = texture(uGear, vec3(i.uv, i.layer));
+            m = texture(uGearM, vec3(i.uv, i.layer));
+        }
+        bool back = i.glow > .5; c = a.rgb; float L = luma(c); if (i.ink.r < 0.) c *= i.col * 1.12; else if (i.col.r + i.col.g + i.col.b < 2.98) c = mix(c, i.col * L * 2. + L * L * L * .22, m.b);
         glow = back ? 0. : a.a; gloss = m.a; vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), s2 = (m.rg * 255. - 128.) / 120.; float dt = ux.x * uy.y - ux.y * uy.x; vec3 TU = (PX * uy.y - PY * ux.y) * sign(dt), TV = (PY * ux.x - PX * uy.x) * sign(dt); if (dot(TU, TU) > 0. && dot(TV, TV) > 0.) N = normalize(N - (normalize(TU) * s2.x + normalize(TV) * s2.y) * .75);
+        if (i.mat >= 32) finishProp(c,N,gloss,m.b,glow);
         if (back) c = mix(vec3(L), vec3(.42, .30, .20) * (.6 + L), .75) * .62; vec3 v = normalize(-i.rel);
 #ifdef PORTRAIT
         v = vec3(0, 0, 1);
