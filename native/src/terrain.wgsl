@@ -7,41 +7,114 @@ struct Camera {
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(0) @binding(1) var tiles: texture_2d_array<f32>;
 @group(0) @binding(2) var linear_sampler: sampler;
+// Port of the MeshWriter ABI in mesh.vert, foliage.vert and common.glsl.
+@group(1) @binding(0) var<uniform> origin:vec4f;
 struct Vertex {
-    @builtin(position) clip: vec4f,
-    @location(0) world: vec3f,
-    @location(1) color: vec3f,
-    @location(2) uv: vec2f,
-    @location(3) selected: f32,
-    @location(4) @interpolate(flat) layer: u32,
+    @builtin(position) clip:vec4f,
+    @location(0) world:vec3f,
+    @location(1) color:vec3f,
+    @location(2) uv:vec2f,
+    @location(3) normal:vec3f,
+    @location(4) light:vec4f,
+    @location(5) @interpolate(flat) layer:u32,
+    @location(6) @interpolate(flat) flag:u32,
 }
-@vertex fn vs(@builtin(vertex_index) vi:u32, @location(0) face:vec2u) -> Vertex {
-    let p=vec3f(vec3u(face.x & 255u,(face.x>>16u)&511u,(face.x>>8u)&255u));
-    let side=(face.x>>25u)&7u;
-    let axis=side%3u;
-    let n=vec3f(vec3u(axis,axis,axis)==vec3u(0,1,2))*select(-1.,1.,side<3u);
-    let u=n.zxy*select(-1.,1.,side<3u);
-    let v=cross(n,u);
-    let uv=vec2f(select(0.,1.,vi==1u||vi==2u||vi==4u),select(0.,1.,vi==2u||vi>=4u));
-    let world=p+0.5+n*0.5+u*(uv.x-0.5)+v*(uv.y-0.5);
+fn position(a:vec4u)->vec3f{
+    let packed=vec3u(a.x&65535u,a.x>>16u,a.y&65535u);
+    return vec3f(packed)/vec3f(1024.,120.,1024.)+vec3f(origin.x-4.,0.,origin.y-4.);
+}
+fn oct(v:u32)->vec3f{
+    let p=unpack2x16snorm(v);
+    let y=1.-abs(p.x)-abs(p.y);
+    let xz=select(p,(1.-abs(p.yx))*select(vec2f(-1),vec2f(1),p>=vec2f(0)),y<0.);
+    return normalize(vec3f(xz.x,y,xz.y));
+}
+fn lin(v:u32)->vec3f{let c=unpack4x8unorm(v).rgb;return c*c;}
+@vertex fn vs(@location(0) a:vec4u,@location(1) b:vec3u)->Vertex {
+    var p=position(a);
+    let flag=(a.y>>16u)&127u;
+    let uv=vec2f(vec2u(b.z&65535u,b.z>>16u))/16384.;
+    let n=oct(b.y);
+    let t=cam.size.z;
+    if flag==7u && n.y>0.5 {
+        let fade=1.-smoothstep(48.,115.,distance(p,cam.eye.xyz));
+        p.y+=fade*(0.047*sin(dot(p.xz,vec2f(0.86,0.47))-t*1.77)+0.024*sin(dot(p.xz,vec2f(-0.56,1.31))-t*2.26));
+    }else if flag==5u{
+        p.y+=0.019*sin(dot(p.xz,vec2f(1.12,0.82))-t*1.05)+0.012*sin(dot(p.xz,vec2f(-0.93,1.54))-t*0.78);
+    }else if flag==6u{
+        p.x+=unpack4x8unorm(a.w).x*0.04*sin(t*2.1+p.x);
+    }
+    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),uv,n,unpack4x8unorm(b.x),a.y>>24u,flag);
+}
+@vertex fn leaves(@builtin(vertex_index) vi:u32,@location(0) a:vec4u,@location(1) normal:u32)->Vertex {
+    var p=position(a);
+    let d=distance(p,cam.eye.xyz);
+    let r=f32((a.y>>16u)&255u)/255.;
+    let size=f32(a.y>>24u)/255.*6.*mix(0.12,1.,smoothstep(0.5,2.4,d));
+    let q=vec2f(select(-1.,1.,vi==1u||vi==2u||vi==4u),select(-1.,1.,vi==2u||vi>=4u));
+    let angle=r*6.283185;
+    let qr=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle))*q;
+    let axes=transpose(cam.vp);
+    let offset=normalize(axes[0].xyz)*qr.x+normalize(axes[1].xyz)*qr.y;
+    let t=cam.size.z;
+    p+=vec3f(sin(t*1.7+r*30.),cos(t*1.4+r*50.),sin(t*1.9+r*20.))*0.035+offset*size*0.5;
+    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),q*0.5+0.5,normalize(oct(normal)+offset*0.28),unpack4x8unorm(a.w),a.z>>24u,9u);
+}
+@vertex fn grass(@builtin(vertex_index) vi:u32,@location(0) a:vec4u)->Vertex{
+    var p=position(a);
+    let d=distance(p,cam.eye.xyz);
+    let delta=p.xz-cam.eye.xz;
+    let far=length(origin.xy+16.-cam.eye.xz)>=38.;
+    let count=select(9u,3u,far);
+    let blade=vi/count;
+    let k=vi%count;
+    // T = 0,1,3,0,3,2,2,3,4
+    let j=select(select((0x32230310u>>(4u*k))&15u,4u,k==8u),select(k,4u,k==2u),far);
+    let t=select(select(0.,0.52,j>=2u),1.,j==4u);
+    let sx=select(select(-1.,1.,(j&1u)==1u),0.,j==4u);
+    let r=f32(a.z>>24u)/255.;
+    let angle=r*41.+f32(blade)*2.17;
+    let r2=fract(r*7.13+f32(blade)*0.37);
+    let f=vec2f(cos(angle),sin(angle));
+    let h=(0.24+0.30*r2)*(1.-smoothstep(0.72,1.,d/48.))*mix(0.25,1.,smoothstep(0.4,1.5,d));
+    let wd=(0.013+0.010*r2)*(1.+d*0.085)*select(1.,0.72,t>0.3);
+    let off=vec2f(cos(angle*1.7),sin(angle*1.7))*(0.04+0.19*r2);
+    let wind=vec2f(0.1+0.07*sin(cam.size.z*2.6+r*40.+p.x),0.05);
+    let drift=off+f*sx*wd+(wind+f*0.22+normalize(delta+0.0001)*1.7*(1.-smoothstep(0.25,1.,length(delta))))*h*t*t;
+    p+=vec3f(drift.x,t*h,drift.y);
+    let nn=unpack4x8snorm(a.y).zw;
+    let n=normalize(vec3f(nn.x,sqrt(max(1.-dot(nn,nn),0.05)),nn.y)+vec3f(f.x,0,f.y)*0.16);
+    let light=unpack4x8unorm(a.w);
+    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),vec2f(0),n,vec4f(light.xyz,light.w*mix(0.74,1.,t)),0u,10u);
+}
+@fragment fn fs(i:Vertex)->@location(0) vec4f {
+    let d=distance(i.world,cam.eye.xyz);
+    let n=normalize(i.normal);
+    var color=i.color;
+    let tile=textureSample(tiles,linear_sampler,i.uv,i.layer);
+    let ground=textureSample(tiles,linear_sampler,i.world.xz*0.36,11);
+    if i.flag==9u || i.flag==6u{
+        if tile.a<0.42{discard;}
+        color*=tile.rgb*select(1.75,1.,all(color>vec3f(0.98)));
+    }else if i.flag==1u||i.flag==4u{
+        color=tile.rgb*select(color*1.25,vec3f(1.),i.flag==4u||all(color>vec3f(0.98)));
+    }else if i.flag==0u{
+        color*=mix(vec3f(1.),ground.rgb*3.,max(0.,n.y));
+    }else if i.flag==7u||i.flag==8u{
+        color=vec3f(0.05,0.29,0.42);
+    }
     let sun=max(0.,dot(n,normalize(vec3f(-0.45,0.86,0.28))));
-    let light=vec3f(0.48,0.56,0.68)+n.y*0.15+sun*vec3f(0.74,0.65,0.49);
-    let rgb=unpack4x8unorm(face.y).rgb;
-    let sky=unpack4x8unorm(face.y).a;
-    let layer=face.x>>28u;
-    let tint=select(vec3f(1.),pow(rgb,vec3f(2.2)),layer<=1u || (layer>=12u && layer<=14u));
-    let tex=select(select(uv,vec2f(uv.x,1.-uv.y),side==5u),vec2f(uv.y,uv.x),axis==0u);
-    return Vertex(cam.vp*vec4f(world,1.),world,tint*light*sky,tex,select(0.,1.,all(p==cam.hit.xyz)),layer);
-}
-@fragment fn fs(in:Vertex)->@location(0) vec4f {
-    let d=distance(in.world,cam.eye.xyz);
-    let tile=textureSample(tiles,linear_sampler,in.uv,in.layer);
-    let leaves=in.layer>=12u && in.layer<=14u;
-    if leaves && tile.a<0.42 {discard;}
-    let color=in.color*tile.rgb*select(1.,1.8,leaves);
-    let edge=max(abs(in.uv.x-0.5),abs(in.uv.y-0.5));
-    let outlined=mix(color,vec3f(1.,0.8,0.4),in.selected*smoothstep(0.48,0.49,edge));
-    return vec4f(mix(outlined,vec3f(0.48,0.72,0.93),smoothstep(21.,96.,d)),1.);
+    let lt=i.light;
+    let ambient=vec3f(0.38,0.49,0.65)+n.y*0.12;
+    let direct=sun*vec3f(1.,0.92,0.78)*smoothstep(0.72,1.,lt.x);
+    let lamps=lt.y*lt.y*vec3f(1.6,0.8,0.35)+lt.z*lt.z*vec3f(0.38,0.83,1.55);
+    color*=0.025+(ambient*lt.x+direct+lamps)*lt.w;
+    if i.flag==5u{color+=vec3f(1.,0.19,0.01);}
+    let q=abs(i.world-cam.hit.xyz-0.5);
+    let m=max(q.x,max(q.y,q.z));
+    let mid=q.x+q.y+q.z-m-min(q.x,min(q.y,q.z));
+    if m<0.515 {color=mix(color,vec3f(1.,0.97,0.82),smoothstep(0.44,0.49,mid)*0.55);}
+    return vec4f(mix(color,vec3f(0.48,0.72,0.93),smoothstep(28.,96.,d)),1.);
 }
 @vertex fn hud(@builtin(vertex_index) vi:u32)->@builtin(position) vec4f{
     let xy=vec2f(select(-1.,3.,vi==1u),select(-1.,3.,vi==2u));

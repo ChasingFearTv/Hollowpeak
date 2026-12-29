@@ -1,4 +1,4 @@
-use crate::world::{SIDE, World};
+use crate::world::{World, key};
 use glam::{IVec3, Vec3};
 
 pub struct Player {
@@ -29,7 +29,7 @@ impl Player {
     }
     fn blocked(w: &World, eye: Vec3) -> bool {
         let (lo, hi) = Self::bounds(eye);
-        if lo.min_element() < 0 || hi.x >= SIDE || hi.z >= SIDE || hi.y >= 512 {
+        if lo.y < 0 || hi.y >= 512 {
             return true;
         }
         for x in lo.x..=hi.x {
@@ -55,11 +55,11 @@ impl Player {
         while self.remaining >= STEP {
             self.remaining -= STEP;
             if self.fly {
-                self.eye += input.normalize_or_zero() * STEP * 8.;
-                self.eye = self.eye.clamp(
-                    Vec3::ONE,
-                    Vec3::new((SIDE - 1) as f32, 511., (SIDE - 1) as f32),
-                );
+                let next = self.eye + input.normalize_or_zero() * STEP * 8.;
+                if w.chunks.contains_key(&key(next.floor().as_ivec3())) {
+                    self.eye = next;
+                    self.eye.y = self.eye.y.clamp(1., 511.)
+                }
                 continue;
             }
             if input.y > 0. && self.speed <= 0. && Self::blocked(w, self.eye - Vec3::Y * 0.01) {

@@ -1,5 +1,7 @@
 mod gpu;
+mod journal;
 mod player;
+mod stream;
 mod world;
 use glam::Vec3;
 use std::{collections::HashSet, sync::Arc, time::Instant};
@@ -10,7 +12,6 @@ use winit::{
     keyboard::{KeyCode::*, PhysicalKey},
     window::{CursorGrabMode, Window},
 };
-use world::World;
 
 fn direction(yaw: f32, pitch: f32) -> Vec3 {
     Vec3::new(
@@ -23,52 +24,50 @@ fn direction(yaw: f32, pitch: f32) -> Vec3 {
 fn main() {
     let start = Instant::now();
     let bench = std::env::args().any(|s| s == "--bench");
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/forest.hp1");
-    let mut world =
-        World::decode(&std::fs::read(path).expect("Run hp.Export first")).expect("Invalid forest");
-    let materials = std::fs::read(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/materials.hp1"),
-    )
-    .expect("Run hp.Bake first");
-    assert_eq!(materials.len(), 772 + 16 * 1398100);
-    assert_eq!(&materials[..4], b"HPM1");
-    world.layers.copy_from_slice(&materials[4..772]);
-    assert!(world.layers.iter().all(|&i| i < 16));
-    println!("Decoded {:?}, eye {:?}", start.elapsed(), world.start);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let seed = if bench {
+        5
+    } else {
+        std::env::args()
+            .find_map(|s| {
+                s.strip_prefix("--seed=")
+                    .map(|n| n.parse::<i32>().expect("Invalid seed"))
+            })
+            .unwrap_or(1337)
+    };
+    let log = if bench {
+        journal::Journal::default()
+    } else {
+        std::fs::create_dir_all(root.join("saves")).unwrap();
+        journal::Journal::open(&root.join(format!("saves/wild-{seed}.hpe")), seed)
+            .expect("Cannot safely open native edit journal")
+    };
+    let (mut stream, mut world) =
+        stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
+    let materials =
+        std::fs::read(root.join("target/materials.hp2")).expect("Run native/prepare.ps1 first");
+    assert_eq!(materials.len(), 4 + 88 * 1398100);
+    assert_eq!(&materials[..4], b"HPM2");
     let events = EventLoop::new().unwrap();
     let size = if bench { (2560, 1440) } else { (1280, 720) };
     #[allow(deprecated)]
     let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD · Space jump · F fly · Shift down · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials[772..]));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials[4..]));
     drop(materials);
     let mesh = Instant::now();
-    let mut total = 0;
-    std::thread::scope(|scope| {
-        let w = &world;
-        let workers = std::thread::available_parallelism()
-            .map_or(1, usize::from)
-            .min(8);
-        let mut receivers = Vec::new();
-        for k in 0..workers {
-            let (tx, rx) = std::sync::mpsc::sync_channel(1);
-            receivers.push(rx);
-            scope.spawn(move || {
-                for i in (k..49).step_by(workers) {
-                    tx.send(w.mesh(i)).unwrap()
-                }
-            });
+    let spawn = world.start;
+    loop {
+        let settled = stream.pump(&mut world, &mut gpu, spawn, true).unwrap();
+        if settled || (!bench && world.chunks.len() >= 9) {
+            break;
         }
-        for i in 0..49 {
-            let faces = receivers[i % workers].recv().unwrap();
-            total += faces.len();
-            gpu.upload(i, &faces);
-        }
-    });
+    }
+    world.spawn().expect("No valid spawn");
     println!(
-        "Mesh + upload {:?}, {} faces, {} bytes",
+        "{} live chunks in {:?}, eye {:?}",
+        world.chunks.len(),
         mesh.elapsed(),
-        total,
-        total * 8
+        world.start
     );
     let eye = world.start;
     let (mut yaw, mut pitch) = (40f32.to_radians(), -8f32.to_radians());
@@ -167,14 +166,9 @@ fn main() {
                             MouseButton::Right if !player.overlaps(place) => (place, 80),
                             _ => return,
                         };
-                        if world.edit(cell, id) {
-                            for i in 0..49 {
-                                let x = cell.x - i as i32 % 7 * 32;
-                                let z = cell.z - i as i32 / 7 * 32;
-                                if (-1..=32).contains(&x) && (-1..=32).contains(&z) {
-                                    gpu.upload(i, &world.mesh(i))
-                                }
-                            }
+                        if let Err(e) = stream.edit(&mut world, cell, id) {
+                            eprintln!("Cannot save block edit: {e}");
+                            el.exit()
                         }
                     }
                 }
@@ -192,6 +186,11 @@ fn main() {
                     let movement = forward * axis(KeyW, KeyS)
                         + forward.cross(Vec3::Y) * axis(KeyD, KeyA)
                         + Vec3::Y * axis(Space, ShiftLeft);
+                    if let Err(e) = stream.pump(&mut world, &mut gpu, player.eye, false) {
+                        eprintln!("Streaming failed: {e}");
+                        el.exit();
+                        return;
+                    }
                     player.advance(&world, movement, dt);
                     match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
