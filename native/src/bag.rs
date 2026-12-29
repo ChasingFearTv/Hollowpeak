@@ -1,0 +1,206 @@
+//! Item rules baked from hp.Items. Ordinary stacks only, without equipment metadata.
+use std::str::SplitWhitespace;
+pub type Stack = (u16, u16);
+pub type Bag = [Stack; 36];
+#[derive(Default)]
+pub struct Item {
+    pub name: String,
+    pub max: u16,
+    pub heal: f32,
+    pub stamina: f32,
+}
+pub struct Recipe {
+    pub output: Stack,
+    pub bench: bool,
+    pub needs: Vec<(u16, Vec<u16>)>,
+}
+enum Drops {
+    Roll(Vec<Drops>),
+    Give(Vec<Stack>),
+}
+fn num(it: &mut SplitWhitespace) -> u16 {
+    it.next().unwrap().parse().unwrap()
+}
+impl Drops {
+    fn parse(it: &mut SplitWhitespace) -> Self {
+        match num(it) {
+            0 => Self::Give((0..num(it)).map(|_| (num(it), num(it))).collect()),
+            n => Self::Roll((0..n).map(|_| Self::parse(it)).collect()),
+        }
+    }
+    fn roll(&self, state: &mut u64) -> &[Stack] {
+        match self {
+            Self::Give(items) => items,
+            Self::Roll(options) => {
+                // java.util.Random.nextInt(bound)
+                let bound = options.len() as u32;
+                loop {
+                    *state = state.wrapping_mul(0x5deece66d).wrapping_add(11) & ((1 << 48) - 1);
+                    let bits = (*state >> 17) as u32;
+                    let v = if bound.is_power_of_two() {
+                        ((bits as u64 * bound as u64) >> 31) as u32
+                    } else {
+                        let n = bits % bound;
+                        if bits - n + bound - 1 > i32::MAX as u32 {
+                            continue;
+                        }
+                        n
+                    };
+                    return options[v as usize].roll(state);
+                }
+            }
+        }
+    }
+}
+pub struct Block {
+    pub seconds: f32,
+    pub tier: u16,
+    drops: [Drops; 2],
+}
+pub struct Rules {
+    pub items: Vec<Item>,
+    pub recipes: Vec<Recipe>,
+    pub blocks: Vec<Block>,
+    pub bench: u16,
+    pub kit: Bag,
+}
+impl Rules {
+    pub fn load() -> Self {
+        let data = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rules.hp1"),
+        )
+        .expect("Run hp.Rules");
+        let mut lines = data.lines();
+        let mut header = lines.next().unwrap().split_whitespace();
+        assert_eq!(header.next(), Some("HPR1"));
+        let mut kit = [(0, 0); 36];
+        kit[0] = (num(&mut header), 5);
+        kit[1] = (num(&mut header), 6);
+        let mut rules = Self {
+            kit,
+            bench: num(&mut header),
+            recipes: vec![],
+            items: vec![],
+            blocks: vec![],
+        };
+        for line in lines {
+            let mut it = line.split_whitespace();
+            match it.next().unwrap() {
+                "I" => {
+                    let id = num(&mut it) as usize;
+                    rules.items.resize_with(id + 1, Item::default);
+                    rules.items[id] = Item {
+                        max: num(&mut it),
+                        heal: it.next().unwrap().parse().unwrap(),
+                        stamina: it.next().unwrap().parse().unwrap(),
+                        name: it.collect::<Vec<_>>().join(" "),
+                    };
+                }
+                "D" => {
+                    assert_eq!(num(&mut it) as usize, rules.blocks.len());
+                    rules.blocks.push(Block {
+                        seconds: it.next().unwrap().parse().unwrap(),
+                        tier: num(&mut it),
+                        drops: [Drops::parse(&mut it), Drops::parse(&mut it)],
+                    });
+                }
+                "R" => rules.recipes.push(Recipe {
+                    output: (num(&mut it), num(&mut it)),
+                    bench: num(&mut it) != 0,
+                    needs: it
+                        .map(|s| {
+                            let (n, ids) = s.split_once(':').unwrap();
+                            (
+                                n.parse().unwrap(),
+                                ids.split_terminator(',')
+                                    .map(|i| i.parse().unwrap())
+                                    .collect(),
+                            )
+                        })
+                        .collect(),
+                }),
+                _ => panic!("Invalid rules"),
+            }
+        }
+        rules
+    }
+    pub fn add(&self, bag: &mut Bag, (id, mut n): Stack) -> bool {
+        if n == 0 {
+            return true;
+        }
+        let cap = self.items[id as usize].max;
+        for want in [id, 0] {
+            for slot in &mut *bag {
+                if slot.0 == want {
+                    let take = n.min(cap - slot.1);
+                    *slot = (id, slot.1 + take);
+                    n -= take;
+                    if n == 0 {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+    pub fn craft(&self, bag: &Bag, recipe: &Recipe, bench: bool) -> Option<Bag> {
+        if recipe.bench && !bench {
+            return None;
+        }
+        let mut next = *bag;
+        for (count, ids) in &recipe.needs {
+            let mut left = *count;
+            for slot in next.iter_mut().rev() {
+                if ids.contains(&slot.0) {
+                    let take = slot.1.min(left);
+                    left -= take;
+                    slot.1 -= take;
+                    if slot.1 == 0 {
+                        slot.0 = 0
+                    }
+                    if left == 0 {
+                        break;
+                    }
+                }
+            }
+            if left != 0 {
+                return None;
+            }
+        }
+        self.add(&mut next, recipe.output).then_some(next)
+    }
+    pub fn harvest(&self, bag: &Bag, v: u16, rng: &mut u64) -> Option<Bag> {
+        let mut next = *bag;
+        let block = &self.blocks[v as u8 as usize];
+        if block.tier == 0 {
+            for &stack in block.drops[(v >> 15) as usize].roll(rng) {
+                if !self.add(&mut next, stack) {
+                    return None;
+                }
+            }
+        }
+        Some(next)
+    }
+}
+#[test]
+#[ignore = "requires hp.Rules"]
+fn crafting() {
+    let r = Rules::load();
+    let mut seed = 5;
+    let bag = r.harvest(&r.kit, 32, &mut seed).unwrap();
+    assert_eq!(bag[2], (85, 1));
+    let planks = r.craft(&bag, &r.recipes[0], false).unwrap();
+    assert_eq!(planks[2], (80, 4));
+    let bench = r.craft(&planks, &r.recipes[8], false).unwrap();
+    assert_eq!(bench[2], (108, 1));
+    let mut mixed = [(0, 0); 36];
+    mixed[0] = (81, 4);
+    mixed[35] = (80, 4);
+    let chest = r.recipes.iter().find(|q| q.output.0 == 110).unwrap();
+    assert!(r.craft(&mixed, chest, false).is_none());
+    assert!(r.craft(&mixed, chest, true).is_some());
+    assert!(r.craft(&[(80, 99); 36], &r.recipes[5], false).is_none());
+    for q in &r.recipes {
+        assert!(!r.items[q.output.0 as usize].name.is_empty());
+    }
+}

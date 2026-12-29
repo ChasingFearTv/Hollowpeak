@@ -2,6 +2,7 @@ use crate::world::{World, key};
 use glam::{IVec3, Vec3};
 
 pub struct Player {
+    pub impact: f32,
     pub eye: Vec3,
     pub fly: bool,
     speed: f32,
@@ -12,6 +13,7 @@ impl Player {
     pub fn new(eye: Vec3) -> Self {
         Self {
             eye,
+            impact: 0.,
             fly: false,
             speed: 0.,
             remaining: 0.,
@@ -59,6 +61,7 @@ impl Player {
         }
     }
     pub fn advance(&mut self, w: &World, input: Vec3, dt: f32) {
+        self.impact = 0.;
         const STEP: f32 = 1. / 120.;
         self.remaining += dt.min(0.05);
         while self.remaining >= STEP {
@@ -87,6 +90,7 @@ impl Player {
                 if axis == 1 {
                     // Stop flush on the floor so jumping works after a long fall.
                     if self.speed < 0. {
+                        self.impact = self.impact.max(-self.speed);
                         self.eye.y = (next.y - 1.6999).floor() + 2.7
                     }
                     self.speed = 0.;

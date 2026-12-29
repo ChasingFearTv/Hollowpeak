@@ -83,7 +83,12 @@ fn depth(d: &Device, c: &SurfaceConfiguration) -> TextureView {
 }
 
 impl Gpu {
-    pub async fn new(window: Arc<Window>, bench: bool, mut materials: std::fs::File) -> Self {
+    pub async fn new(
+        window: Arc<Window>,
+        bench: bool,
+        smoke: bool,
+        mut materials: std::fs::File,
+    ) -> Self {
         let size = window.inner_size();
         let instance = Instance::new(&InstanceDescriptor {
             backends: Backends::VULKAN,
@@ -122,7 +127,7 @@ impl Gpu {
         if bench {
             assert_eq!((size.width, size.height), (2560, 1440))
         }
-        if bench && caps.usages.contains(TextureUsages::COPY_SRC) {
+        if (bench || smoke) && caps.usages.contains(TextureUsages::COPY_SRC) {
             config.usage |= TextureUsages::COPY_SRC;
         }
         surface.configure(&device, &config);
@@ -210,13 +215,13 @@ impl Gpu {
             ..Default::default()
         });
         let data = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/icons.hp1"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/icons.hp2"),
         )
         .expect("Run hp.Icons");
         let (creative, pixels) = crate::creative::Creative::load(&data);
         let icons = device.create_buffer(&BufferDescriptor {
             label: Some("Creative slots"),
-            size: 540 * 16,
+            size: 4096 * 16,
             usage: BufferUsages::COPY_DST | BufferUsages::VERTEX,
             mapped_at_creation: false,
         });
@@ -227,7 +232,7 @@ impl Gpu {
                     label: Some("HPI1"),
                     size: Extent3d {
                         width: 16 * 96,
-                        height: 17 * 96,
+                        height: 34 * 96,
                         depth_or_array_layers: 1,
                     },
                     mip_level_count: 1,

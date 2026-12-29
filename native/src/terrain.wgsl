@@ -204,9 +204,9 @@ fn sky_color(ray:vec3f)->vec3f{
 struct Quad{@builtin(position) clip:vec4f,@location(0) uv:vec2f}
 @vertex fn slot(@builtin(vertex_index) vi:u32,@location(0) rect:vec4f)->Quad{
     let uv=vec2f(select(0.,1.,vi==1u||vi==2u||vi==4u),select(0.,1.,vi==2u||vi>=4u));
-    let pos=(rect.xy+rect.z*uv)/cam.size.xy*vec2f(2,-2)+vec2f(-1,1);
+    let pos=(rect.xy+rect.z*uv*vec2f(1.,select(1.,0.59,rect.w==512.)))/cam.size.xy*vec2f(2,-2)+vec2f(-1,1);
     let tile=vec2f(rect.w%16.,floor(rect.w/16.));
-    return Quad(vec4f(pos,0,1),(tile+(0.5+95.*uv)/96.)/vec2f(16,17));
+    return Quad(vec4f(pos,0,1),(tile+(0.5+95.*uv)/96.)/vec2f(16,34));
 }
 @fragment fn icon(q:Quad)->@location(0) vec4f{return textureSample(ui,linear_sampler,q.uv);}
 // Static Gear models use the color and material sheets from engine.anim.Models.
@@ -279,3 +279,4 @@ fn object_vertex(i:ObjectIn)->Vertex{
     let foam=select(i.color.y,0.65,i.flag==8u);
     return vec4f(mix(color,light,foam),mix(opacity,1.,foam));
 }
+

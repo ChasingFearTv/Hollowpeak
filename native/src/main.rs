@@ -1,3 +1,4 @@
+mod bag;
 mod creative;
 mod furniture;
 mod gpu;
@@ -5,6 +6,7 @@ mod journal;
 mod player;
 mod sky;
 mod stream;
+mod survival;
 mod world;
 use glam::Vec3;
 use std::{collections::HashSet, sync::Arc, time::Instant};
@@ -39,12 +41,25 @@ fn main() {
             })
             .unwrap_or(1337)
     };
+    let mut run = (!bench && std::env::args().any(|a| a == "--survival"))
+        .then(|| survival::Survival::new(seed));
     let log = if bench || smoke {
         journal::Journal::default()
     } else {
         std::fs::create_dir_all(root.join("saves")).unwrap();
-        journal::Journal::open(&root.join(format!("saves/wild-{seed}.hpe")), seed)
-            .expect("Cannot safely open native edit journal")
+        if let Some(game) = &mut run {
+            let log = journal::Journal::load(
+                &root.join(format!("saves/survival-{seed}.hps")),
+                seed,
+                Some(game.encode()),
+            )
+            .expect("Cannot open survival save");
+            game.restore(log.state.unwrap());
+            log
+        } else {
+            journal::Journal::open(&root.join(format!("saves/wild-{seed}.hpe")), seed)
+                .expect("Cannot safely open native edit journal")
+        }
     };
     let (mut stream, mut world) =
         stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
@@ -63,8 +78,12 @@ fn main() {
         .with_inner_size(PhysicalSize::new(size.0, size.1));
     #[allow(deprecated)]
     let window = Arc::new(events.create_window(attrs).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, materials));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials));
 
+    if run.is_some() {
+        gpu.creative.selected = 0;
+        gpu.creative.survival = run;
+    }
     let mesh = Instant::now();
     let spawn = world.start;
     loop {
@@ -194,7 +213,8 @@ fn main() {
         assert_eq!(world.get(p), 80);
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
-        gpu.draw(&world, player.eye, direction(yaw, pitch), false)
+        gpu.creative.open = gpu.creative.survival.is_some();
+        gpu.draw(&world, player.eye, direction(yaw, pitch), gpu.creative.open)
             .unwrap();
         gpu.wait();
         println!("Seed {seed} smoke passed at {:?}", player.eye);
@@ -227,6 +247,9 @@ fn main() {
                         },
                     ..
                 } => {
+                    if let Some(s) = &mut gpu.creative.survival {
+                        s.cancel()
+                    }
                     gpu.creative.open = false;
                     keys.clear();
                     captured = false;
@@ -247,14 +270,38 @@ fn main() {
                                     gpu.creative.selected = i
                                 }
                                 match key {
+                                    Enter
+                                        if gpu
+                                            .creative
+                                            .survival
+                                            .as_ref()
+                                            .is_some_and(|s| s.dead()) =>
+                                    {
+                                        let spawn = world.start;
+                                        while !stream
+                                            .pump(&mut world, &mut gpu, spawn, true)
+                                            .unwrap()
+                                        {}
+                                        world.spawn().unwrap();
+                                        player = player::Player::spawn(&world);
+                                        gpu.creative.survival.as_mut().unwrap().revive();
+                                    }
                                     KeyE => {
+                                        if let Some(s) = &mut gpu.creative.survival {
+                                            s.cancel();
+                                            s.bench = false;
+                                        }
                                         gpu.creative.open = !gpu.creative.open;
                                         captured = false;
                                         keys.clear();
                                         let _ = window.set_cursor_grab(CursorGrabMode::None);
                                         window.set_cursor_visible(true);
                                     }
-                                    KeyF if !gpu.creative.open => player.toggle(&world),
+                                    KeyF if gpu.creative.survival.is_none()
+                                        && !gpu.creative.open =>
+                                    {
+                                        player.toggle(&world)
+                                    }
                                     KeyR if !gpu.creative.open => {
                                         gpu.creative.forms.cycle(keys.contains(&ShiftLeft))
                                     }
@@ -282,6 +329,10 @@ fn main() {
                     window.set_title(&gpu.creative.title(size));
                 }
                 WindowEvent::CursorMoved { position, .. } if gpu.creative.open => {
+                    if gpu.creative.survival.is_some() {
+                        gpu.creative.cursor = glam::vec2(position.x as f32, position.y as f32);
+                        return;
+                    }
                     let old = gpu.creative.hover(size);
                     gpu.creative.cursor = glam::vec2(position.x as f32, position.y as f32);
                     if old != gpu.creative.hover(size) {
@@ -290,9 +341,54 @@ fn main() {
                 }
                 WindowEvent::MouseInput {
                     button,
+                    state: ElementState::Released,
+                    ..
+                } => {
+                    if let Some(s) = &mut gpu.creative.survival {
+                        match button {
+                            MouseButton::Left => s.mining = false,
+                            MouseButton::Right => s.using = false,
+                            _ => (),
+                        }
+                    }
+                }
+                WindowEvent::MouseInput {
+                    button,
                     state: ElementState::Pressed,
                     ..
                 } => {
+                    if let Some(s) = &mut gpu.creative.survival {
+                        if s.dead() {
+                            return;
+                        }
+                        if gpu.creative.open {
+                            s.click(size, gpu.creative.cursor, button == MouseButton::Right);
+                            s.save(&mut stream).expect("Save inventory");
+                            return;
+                        }
+                        if captured {
+                            if button == MouseButton::Left {
+                                s.mining = true;
+                                return;
+                            }
+                            if button == MouseButton::Right {
+                                if world
+                                    .pick(player.eye, direction(yaw, pitch))
+                                    .is_some_and(|(hit, _)| s.is_bench(world.get(hit)))
+                                {
+                                    s.cancel();
+                                    s.bench = true;
+                                    gpu.creative.open = true;
+                                    captured = false;
+                                    keys.clear();
+                                    let _ = window.set_cursor_grab(CursorGrabMode::None);
+                                    window.set_cursor_visible(true);
+                                    return;
+                                }
+                                s.using = true;
+                            }
+                        }
+                    }
                     if gpu.creative.open {
                         if let Some(id) = gpu.creative.hover(size) {
                             gpu.creative.slots[gpu.creative.selected] = id;
@@ -330,7 +426,12 @@ fn main() {
                             }
                             _ => return,
                         };
-                        if let Err(e) = stream.edit(&mut world, cell, id) {
+                        let result = if let Some(s) = &mut gpu.creative.survival {
+                            s.place(gpu.creative.selected, cell, id, &mut world, &mut stream)
+                        } else {
+                            stream.edit(&mut world, cell, id)
+                        };
+                        if let Err(e) = result {
                             eprintln!("Cannot save block edit: {e}");
                             el.exit()
                         }
@@ -356,8 +457,24 @@ fn main() {
                         el.exit();
                         return;
                     }
-                    if !gpu.creative.open {
+                    if !gpu.creative.open
+                        && !gpu.creative.survival.as_ref().is_some_and(|s| s.dead())
+                    {
                         player.advance(&world, movement, dt);
+                        if let Some(s) = &mut gpu.creative.survival {
+                            s.tick(
+                                &mut world,
+                                &mut stream,
+                                survival::Frame {
+                                    dt,
+                                    eye: player.eye,
+                                    dir: direction(yaw, pitch),
+                                    slot: gpu.creative.selected,
+                                    impact: player.impact,
+                                },
+                            )
+                            .expect("Save survival");
+                        }
                     }
                     match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {

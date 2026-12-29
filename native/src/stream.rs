@@ -112,7 +112,7 @@ pub struct Stream {
     pending: Option<Key>,
     stale: bool,
     dirty: HashSet<Key>,
-    log: Journal,
+    pub log: Journal,
 }
 impl Stream {
     pub fn start(seed: i32, bench: bool, log: Journal) -> io::Result<(Self, World)> {

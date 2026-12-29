@@ -63,6 +63,7 @@ impl Forms {
     }
 }
 pub struct Creative {
+    pub survival: Option<crate::survival::Survival>,
     pub forms: Forms,
     pub selected: usize,
     pub open: bool,
@@ -74,7 +75,7 @@ pub struct Creative {
 }
 impl Creative {
     pub fn load(data: &[u8]) -> (Self, &[u8]) {
-        assert_eq!(&data[..4], b"HPI1");
+        assert_eq!(&data[..4], b"HPI2");
         let end = 8 + u32::from_be_bytes(data[4..8].try_into().unwrap()) as usize;
         let mut names = vec![String::new(); 256];
         let mut entries = vec![];
@@ -84,10 +85,11 @@ impl Creative {
             names[id as usize] = name.to_owned();
             entries.push(id);
         }
-        assert_eq!(data.len() - end, 96 * 96 * 16 * 17 * 4);
+        assert_eq!(data.len() - end, 96 * 96 * 16 * 34 * 4);
         // The first three slots are reserved for the sword, rifle and pick.
         (
             Self {
+                survival: None,
                 forms: Forms::load(),
                 selected: 3,
                 open: false,
@@ -101,9 +103,14 @@ impl Creative {
         )
     }
     pub fn held(&self) -> u8 {
-        self.slots[self.selected]
+        self.survival
+            .as_ref()
+            .map_or(self.slots[self.selected], |s| s.held(self.selected))
     }
     pub fn pick(&mut self, mut id: u8) {
+        if let Some(s) = &mut self.survival {
+            return s.pick(id, &mut self.selected);
+        }
         if (32..=36).contains(&id) {
             id += 85 - 32;
         }
@@ -117,11 +124,22 @@ impl Creative {
         }
     }
     pub fn scroll(&mut self, delta: f32) {
+        if self.open
+            && let Some(s) = &mut self.survival
+        {
+            return s.scroll(delta);
+        }
         if delta != 0. {
             self.selected = (self.selected as i32 - delta.signum() as i32).rem_euclid(9) as usize;
         }
     }
     pub fn title(&self, size: Vec2) -> String {
+        if self.survival.is_some() {
+            return format!(
+                "Hollowpeak | Survival | E Inventory | R {} | Y Pick",
+                self.forms.names[self.forms.choice]
+            );
+        }
         let id = if self.open {
             self.hover(size).unwrap_or(self.held())
         } else {
@@ -165,6 +183,15 @@ impl Creative {
     }
     pub fn layout(&mut self, size: Vec2) {
         self.instances.clear();
+        if let Some(s) = &self.survival {
+            return s.layout(
+                size,
+                self.cursor,
+                self.selected,
+                self.open,
+                &mut self.instances,
+            );
+        }
         if self.open {
             let (base, step) = self.grid(size);
             let hover = self.hover(size);
@@ -192,7 +219,7 @@ impl Creative {
 #[test]
 #[ignore = "requires hp.Icons"]
 fn pick_and_scroll() {
-    let (mut c, _) = Creative::load(&std::fs::read("target/icons.hp1").unwrap());
+    let (mut c, _) = Creative::load(&std::fs::read("target/icons.hp2").unwrap());
     assert_eq!(c.held(), 80);
     c.pick(32);
     assert_eq!(c.held(), 85);

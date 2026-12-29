@@ -1,0 +1,558 @@
+use crate::{
+    bag::{Bag, Rules},
+    stream::Stream,
+    world::{World, index, key},
+};
+use glam::{IVec3, Vec2, Vec3};
+use std::io;
+
+pub struct Survival {
+    rules: Rules,
+    bag: Bag,
+    rng: u64,
+    hp: f32,
+    stamina: f32,
+    breath: f32,
+    ep: f32,
+    since_hit: f32,
+    regen: f32,
+    walk: f32,
+    last: Option<Vec3>,
+    pub mining: bool,
+    pub using: bool,
+    target: Option<IVec3>,
+    progress: f32,
+    eat: f32,
+    pub bench: bool,
+    pub page: usize,
+    source: Option<usize>,
+    pub message: String,
+    pub dirty: bool,
+}
+impl Survival {
+    pub fn new(seed: i32) -> Self {
+        let rules = Rules::load();
+        Self {
+            bag: rules.kit,
+            rules,
+            rng: (seed as u64 ^ 0x5deece66d) & ((1 << 48) - 1),
+            hp: 20.,
+            stamina: 100.,
+            breath: 20.,
+            ep: 0.,
+            since_hit: 0.,
+            regen: 0.,
+            walk: 0.,
+            last: None,
+            mining: false,
+            using: false,
+            target: None,
+            progress: 0.,
+            eat: 0.,
+            bench: false,
+            page: 0,
+            source: None,
+            message: String::new(),
+            dirty: false,
+        }
+    }
+    pub fn encode(&self) -> [u8; 168] {
+        let mut b = [0; 168];
+        for (i, &(id, n)) in self.bag.iter().enumerate() {
+            b[i * 4..i * 4 + 2].copy_from_slice(&id.to_le_bytes());
+            b[i * 4 + 2..i * 4 + 4].copy_from_slice(&n.to_le_bytes());
+        }
+        b[144..152].copy_from_slice(&self.rng.to_le_bytes());
+        for (chunk, x) in b[152..].as_chunks_mut::<4>().0.iter_mut().zip([
+            self.hp,
+            self.stamina,
+            self.breath,
+            self.ep,
+        ]) {
+            chunk.copy_from_slice(&x.to_le_bytes())
+        }
+        b
+    }
+    pub fn restore(&mut self, b: [u8; 168]) {
+        for (slot, c) in self.bag.iter_mut().zip(b.as_chunks::<4>().0.iter()) {
+            *slot = (
+                u16::from_le_bytes([c[0], c[1]]),
+                u16::from_le_bytes([c[2], c[3]]),
+            );
+            assert!(slot.1 <= self.rules.items[slot.0 as usize].max);
+        }
+        self.rng = u64::from_le_bytes(b[144..152].try_into().unwrap());
+        for (v, c) in [
+            &mut self.hp,
+            &mut self.stamina,
+            &mut self.breath,
+            &mut self.ep,
+        ]
+        .into_iter()
+        .zip(b[152..].as_chunks::<4>().0.iter())
+        {
+            *v = f32::from_le_bytes(*c);
+        }
+    }
+    pub fn held(&self, i: usize) -> u8 {
+        u8::try_from(self.bag[i].0).unwrap_or(0)
+    }
+    pub fn pick(&mut self, id: u8, slot: &mut usize) {
+        let id = if (32..=36).contains(&id) { id + 53 } else { id };
+        if let Some(i) = self.bag.iter().position(|x| x.0 == id as u16) {
+            if i < 9 {
+                *slot = i
+            } else {
+                self.bag.swap(*slot, i);
+                self.dirty = true
+            }
+        }
+    }
+    pub fn save(&mut self, stream: &mut Stream) -> io::Result<()> {
+        if self.dirty {
+            stream.log.state = Some(self.encode());
+            stream.log.append(IVec3::ZERO, 0)?;
+            self.dirty = false
+        }
+        Ok(())
+    }
+    fn spend(&mut self, i: usize) {
+        self.bag[i].1 -= 1;
+        if self.bag[i].1 == 0 {
+            self.bag[i] = (0, 0)
+        }
+        self.dirty = true;
+    }
+    pub fn place(
+        &mut self,
+        i: usize,
+        p: IVec3,
+        v: u16,
+        w: &mut World,
+        s: &mut Stream,
+    ) -> io::Result<()> {
+        if !w.can_edit(p) || p.y >= 511 || self.held(i) == 0 || self.held(i) != v as u8 {
+            return Ok(());
+        }
+        self.spend(i);
+        s.log.state = Some(self.encode());
+        s.edit(w, p, v)?;
+        self.dirty = false;
+        Ok(())
+    }
+    pub fn cancel(&mut self) {
+        self.mining = false;
+        self.using = false;
+        self.target = None;
+        self.progress = 0.;
+        self.eat = 0.;
+        self.source = None;
+    }
+    pub fn dead(&self) -> bool {
+        self.hp <= 0.
+    }
+    pub fn revive(&mut self) {
+        self.hp = 20.;
+        self.breath = 20.;
+        self.stamina = 100.;
+        self.last = None;
+        self.cancel();
+        self.dirty = true;
+    }
+    fn hurt(&mut self, n: f32) {
+        self.hp = (self.hp - n).max(0.);
+        self.since_hit = 0.;
+        self.regen = 0.;
+        self.dirty = true
+    }
+    pub fn tick(&mut self, w: &mut World, s: &mut Stream, frame: Frame) -> io::Result<()> {
+        let Frame {
+            dt,
+            eye,
+            dir,
+            slot,
+            impact,
+        } = frame;
+        if impact > 14. {
+            self.hurt((impact - 14.) * 1.1)
+        }
+        if w.get(eye.floor().as_ivec3()) == 30 {
+            self.breath -= dt;
+            if self.breath < 0. {
+                self.breath = 1.;
+                self.hurt(2.)
+            }
+        } else {
+            self.breath = (self.breath + dt * 8.).min(20.)
+        }
+        if self.dead() {
+            self.cancel();
+            return self.save(s);
+        }
+        if let Some(prev) = self.last {
+            let d = eye.distance(prev);
+            if d < 40. * dt + 0.5 {
+                self.walk += d
+            }
+            if self.walk > 100. {
+                self.walk -= 100.;
+                self.ep += 0.22;
+                self.dirty = true
+            }
+        }
+        self.last = Some(eye);
+        self.since_hit += dt;
+        if self.since_hit > 7. {
+            self.regen += dt;
+            if self.hp < 20. && self.regen > 3.2 {
+                self.hp = (self.hp + 1.).min(20.);
+                self.regen = 0.;
+                self.dirty = true
+            }
+        }
+        let food = &self.rules.items[self.bag[slot].0 as usize];
+        if self.using && food.heal + food.stamina > 0. && (self.hp < 20. || self.stamina < 95.) {
+            self.eat += dt;
+            if self.eat > 1. {
+                self.hp = (self.hp + food.heal).min(20.);
+                self.stamina = (self.stamina + food.stamina).min(100.);
+                self.spend(slot);
+                self.ep += 0.11;
+                self.eat = 0.;
+                self.using = false;
+            }
+        } else {
+            self.eat = 0.
+        }
+        let hit = if self.mining {
+            w.pick(eye, dir)
+                .map(|v| v.0)
+                .filter(|&p| w.can_edit(p) && !matches!(w.get(p), 30 | 31))
+        } else {
+            None
+        };
+        if self.target != hit {
+            self.target = hit;
+            self.progress = 0.;
+            self.message.clear()
+        }
+        if let Some(p) = hit {
+            let block = &self.rules.blocks[w.get(p) as usize];
+            self.progress += dt / block.seconds.max(0.01);
+            if block.tier > 0 {
+                self.message = format!("Requires tier {} pick for drops", block.tier)
+            }
+            if self.progress >= 1. {
+                let v = w.chunks[&key(p)].cells[index(p)];
+                if let Some(next) = self.rules.harvest(&self.bag, v, &mut self.rng) {
+                    self.bag = next;
+                    s.log.state = Some(self.encode());
+                    s.edit(w, p, 0)?;
+                    self.dirty = false;
+                } else {
+                    self.message = "Bag full".into();
+                    self.mining = false
+                }
+                self.progress = 0.;
+            }
+        }
+        self.save(s)
+    }
+    pub fn scroll(&mut self, d: f32) {
+        if d == 0. {
+            return;
+        }
+        let pages = self.rules.recipes.len().div_ceil(12);
+        self.page = (self.page as i32 - d.signum() as i32).rem_euclid(pages as i32) as usize;
+    }
+    pub fn click(&mut self, size: Vec2, cursor: Vec2, right: bool) {
+        let p = (cursor - size * 0.5) / scale(size) + Vec2::new(600., 355.);
+        if p.x >= 32. && p.x < 572. && p.y >= 110. && p.y < 350. {
+            let i = ((p.y - 110.) / 60.) as usize * 9 + ((p.x - 32.) / 60.) as usize;
+            if let Some(src) = self.source.take() {
+                if src == i {
+                    return;
+                }
+                let (id, n) = self.bag[src];
+                if self.bag[i].0 == 0 || self.bag[i].0 == id {
+                    let k = (if right { 1 } else { n })
+                        .min(self.rules.items[id as usize].max - self.bag[i].1);
+                    self.bag[i] = (id, self.bag[i].1 + k);
+                    self.bag[src].1 -= k;
+                    if self.bag[src].1 == 0 {
+                        self.bag[src] = (0, 0)
+                    }
+                } else {
+                    self.bag.swap(src, i)
+                }
+                self.dirty = true;
+            } else if self.bag[i].0 != 0 {
+                self.source = Some(i)
+            }
+        } else if p.x >= 600. && p.x < 1190. && p.y >= 90. && p.y < 630. {
+            let idx = self.page * 12 + ((p.y - 90.) / 45.) as usize;
+            if let Some(q) = self.rules.recipes.get(idx) {
+                if let Some(next) = self.rules.craft(&self.bag, q, self.bench) {
+                    self.bag = next;
+                    self.ep += 0.22;
+                    self.message = format!(
+                        "Made {} x{}",
+                        self.rules.items[q.output.0 as usize].name, q.output.1
+                    );
+                    self.dirty = true;
+                } else {
+                    self.message = if q.bench && !self.bench {
+                        "Right click a workbench"
+                    } else {
+                        "Check ingredients and space"
+                    }
+                    .into()
+                }
+            }
+        }
+    }
+}
+pub struct Frame {
+    pub dt: f32,
+    pub eye: Vec3,
+    pub dir: Vec3,
+    pub slot: usize,
+    pub impact: f32,
+}
+fn scale(size: Vec2) -> f32 {
+    (size.x / 1220.).min(size.y / 820.)
+}
+
+type Draw = Vec<[f32; 4]>;
+fn text(out: &mut Draw, p: Vec2, h: f32, s: &str) {
+    for (j, c) in s.chars().take(80).enumerate() {
+        if c != ' ' {
+            out.push([
+                p.x + j as f32 * h * 0.487,
+                p.y,
+                h,
+                384. + if c.is_ascii() { c as u8 as f32 } else { 63. },
+            ]);
+        }
+    }
+}
+fn tile(out: &mut Draw, p: Vec2, h: f32, (id, n): (u16, u16), on: bool) {
+    out.push([p.x, p.y, h, if on { 257. } else { 256. }]);
+    if id > 0 {
+        out.push([p.x, p.y, h, if id >= 256 { id + 2 } else { id } as f32]);
+        if n > 1 {
+            text(out, p + Vec2::new(0.46, 0.54) * h, h * 0.44, &n.to_string())
+        }
+    }
+}
+impl Survival {
+    pub fn is_bench(&self, id: u8) -> bool {
+        self.rules.bench == id as u16
+    }
+    pub fn layout(&self, size: Vec2, cursor: Vec2, selected: usize, open: bool, out: &mut Draw) {
+        let k = scale(size);
+        let base = size * 0.5 - Vec2::new(600., 355.) * k;
+        let pos = |x, y| base + Vec2::new(x, y) * k;
+        let held = &self.rules.items[self.bag[selected].0 as usize].name;
+        if open {
+            out.push([base.x, base.y, 1200. * k, 512.]);
+            text(out, pos(30., 20.), 42. * k, "Inventory");
+            text(
+                out,
+                pos(32., 71.),
+                25. * k,
+                "Select a stack, then left move / right one",
+            );
+            for (i, &stack) in self.bag.iter().enumerate() {
+                let p = pos(32. + (i % 9) as f32 * 60., 110. + (i / 9) as f32 * 60.);
+                tile(out, p, 58. * k, stack, self.source == Some(i));
+                let d = (cursor - p) / k;
+                if d.min_element() >= 0. && d.max_element() < 58. {
+                    text(
+                        out,
+                        pos(30., 370.),
+                        32. * k,
+                        &self.rules.items[stack.0 as usize].name,
+                    )
+                }
+            }
+            text(
+                out,
+                pos(32., 435.),
+                26. * k,
+                "1-9  Hotbar     R  Shape     E  Close",
+            );
+            text(
+                out,
+                pos(32., 478.),
+                26. * k,
+                "Hold left to gather, right to eat or place",
+            );
+            text(out, pos(32., 525.), 25. * k, "Logs > planks > workbench");
+            text(out, pos(32., 605.), 28. * k, &self.message);
+            text(
+                out,
+                pos(600., 20.),
+                37. * k,
+                if self.bench { "Workbench" } else { "Crafting" },
+            );
+            text(
+                out,
+                pos(600., 60.),
+                23. * k,
+                &format!(
+                    "Wheel {}/{}    + Ready    * Needs bench",
+                    self.page + 1,
+                    self.rules.recipes.len().div_ceil(12)
+                ),
+            );
+            for (i, r) in self
+                .rules
+                .recipes
+                .iter()
+                .skip(self.page * 12)
+                .take(12)
+                .enumerate()
+            {
+                let y = 90. + 45. * i as f32;
+                let ready = self.rules.craft(&self.bag, r, self.bench).is_some();
+                tile(out, pos(600., y), 44. * k, r.output, ready);
+                let mark = if ready {
+                    "+"
+                } else if r.bench && !self.bench {
+                    "*"
+                } else {
+                    "-"
+                };
+                let line = format!(
+                    "{mark} {} x{}",
+                    self.rules.items[r.output.0 as usize].name, r.output.1
+                );
+                text(out, pos(648., y), 24. * k, &line);
+                let need = r
+                    .needs
+                    .iter()
+                    .map(|(n, ids)| {
+                        format!(
+                            "{n} {}",
+                            match ids.first() {
+                                Some(80) if ids.len() > 1 => "Any plank",
+                                Some(85) if ids.len() > 1 => "Any log",
+                                Some(3) if ids.len() > 1 => "Any stone",
+                                Some(id) => &self.rules.items[*id as usize].name,
+                                None => "?",
+                            }
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" + ");
+                text(
+                    out,
+                    pos(648., y + 22.),
+                    (1060. / need.len().max(1) as f32).min(21.) * k,
+                    &need,
+                );
+            }
+        } else {
+            text(
+                out,
+                Vec2::splat(14.),
+                29. * k,
+                &format!(
+                    "HP {:.0}/20   Air {:.0}   EP {:.1}   E Inventory",
+                    self.hp.ceil(),
+                    self.breath,
+                    self.ep
+                ),
+            );
+            let prompt = if self.dead() {
+                "You died   Enter to respawn".into()
+            } else if self.progress > 0. {
+                format!("Mining {:.0}%  {}", self.progress * 100., self.message)
+            } else if self.eat > 0. {
+                format!("Eating {:.0}%", self.eat * 100.)
+            } else {
+                held.clone()
+            };
+            text(
+                out,
+                Vec2::new(
+                    size.x * 0.5 - prompt.len() as f32 * 7. * k,
+                    size.y - 123. * k,
+                ),
+                29. * k,
+                &prompt,
+            );
+        }
+        for (i, &stack) in self.bag.iter().take(9).enumerate() {
+            let on = i == selected;
+            tile(
+                out,
+                Vec2::new(
+                    size.x * 0.5 + (69. * i as f32 - 307.) * k,
+                    size.y - (86. + if on { 5. } else { 0. }) * k,
+                ),
+                62. * k,
+                stack,
+                on,
+            );
+        }
+    }
+}
+#[test]
+#[ignore = "requires hp.Rules"]
+fn survival_loop() {
+    let mut game = Survival::new(1337);
+    let mut world = World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let (mut stream, _) = Stream::start(5, true, crate::journal::Journal::default()).unwrap();
+    let eye = world.start;
+    let p = eye.floor().as_ivec3() - IVec3::Y;
+    world.edit(p, 32);
+    game.mining = true;
+    for _ in 0..58 {
+        game.tick(
+            &mut world,
+            &mut stream,
+            Frame {
+                dt: 0.05,
+                eye,
+                dir: Vec3::NEG_Y,
+                slot: 0,
+                impact: 0.,
+            },
+        )
+        .unwrap()
+    }
+    assert_eq!(game.bag[2], (85, 1));
+    assert_eq!(world.get(p), 0);
+    game.cancel();
+    let size = Vec2::new(1220., 820.);
+    for row in [0., 8.] {
+        game.click(size, Vec2::new(655., 160. + row * 45.), false)
+    }
+    assert_eq!(game.bag[2], (108, 1));
+    game.place(2, p, 108, &mut world, &mut stream).unwrap();
+    assert_eq!(world.get(p), 108);
+    assert_eq!(game.bag[2], (0, 0));
+    game.hurt(4.);
+    game.using = true;
+    for _ in 0..22 {
+        game.tick(
+            &mut world,
+            &mut stream,
+            Frame {
+                dt: 0.05,
+                eye,
+                dir: Vec3::NEG_Y,
+                slot: 0,
+                impact: 0.,
+            },
+        )
+        .unwrap()
+    }
+    assert_eq!(game.bag[0].1, 4);
+    assert_eq!(game.hp, 17.);
+    let mut loaded = Survival::new(1);
+    loaded.restore(stream.log.state.unwrap());
+    assert_eq!(loaded.encode(), game.encode());
+}

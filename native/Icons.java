@@ -23,7 +23,7 @@ public final class Icons {
         g.drawImage(image,x+(N-w)/2,y+(N-h)/2,w,h,null);
     }
     public static void main(String[] args)throws Exception{
-        var atlas=new BufferedImage(N*16,N*17,BufferedImage.TYPE_INT_ARGB);
+        var atlas=new BufferedImage(N*16,N*34,BufferedImage.TYPE_INT_ARGB);
         var g=atlas.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -55,10 +55,26 @@ public final class Icons {
         var gui=Pictures.list("gui");
         draw(g,256,picture(gui.get(Pictures.key("slot"))),0);
         draw(g,257,picture(gui.get(Pictures.key("slot on"))),0);
+        for(int id=256;id<Items.DEF.length;id++)if(Items.DEF[id]!=null){
+            String name=Items.DEF[id].name();
+            Path p=art.get(Pictures.key(name));
+            if(p!=null)draw(g,id+2,picture(p),12);
+            else{
+                g.setColor(new Color(0xffebc0));g.setFont(new Font("Serif",Font.BOLD,23));
+                g.drawString(name.substring(0,Math.min(4,name.length())),(id+2)%16*N+17,(id+2)/16*N+55);
+            }
+        }
+        g.setFont(new Font("Monospaced",Font.BOLD,76));
+        for(int c=32;c<127;c++){
+            int tile=384+c,x=tile%16*N+25,y=tile/16*N+72;
+            g.setColor(Color.BLACK);g.drawString(""+(char)c,x+3,y+3);
+            g.setColor(new Color(0xffedc2));g.drawString(""+(char)c,x,y);
+        }
+        g.setColor(new Color(13,21,26,235));g.fillRect(0,32*N,N,N);
         g.dispose();
-        var file=Path.of("native/target/icons.hp1");
+        var file=Path.of("native/target/icons.hp2");
         try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(file)))){
-            out.writeBytes("HPI1");
+            out.writeBytes("HPI2");
             byte[] text=index.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
             out.writeInt(text.length);out.write(text);
             for(int y=0;y<atlas.getHeight();y++)for(int x=0;x<atlas.getWidth();x++){
