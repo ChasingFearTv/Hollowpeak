@@ -6,7 +6,7 @@ import java.nio.*;
 import java.util.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL4 binary stream. */
+/** Transitional generator worker. stdout is exclusively the HPL5 binary stream. */
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
     final Gen gen;
@@ -59,6 +59,17 @@ public final class Live {
                 if((id==AIR||id==WATER)&&y>0)id=c.t()[i-1]&255;
                 layer=128+Grounds.of(id);
             }
+            if((word>>16&127)==7){
+                int x=((m.v[j]&65535)>>10)-4,z=((word&65535)>>10)-4;
+                int y=Math.min(H-1,(m.v[j]>>>16)/120),depth=0;
+                short[] cells=area[4+(x>>5)+3*(z>>5)].t();
+                for(int h=y;h>=0 && depth<48;h--){
+                    int id=cells[Chunk.idx(x&31,h,z&31)]&255;
+                    if(id!=WATER && id!=AIR)break;
+                    depth++;
+                }
+                m.v[j+3]=depth;
+            }
             m.v[j+1]=(word&0xffffff)|(mapping[layer]<<24);
         }
         for(int j=2;j<m.l.length;j+=5)m.l[j]=(m.l[j]&0xffffff)|(mapping[m.l[j]>>>24]<<24);
@@ -95,7 +106,7 @@ public final class Live {
         furniture();
         materials();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL4");
+        out.writeBytes("HPL5");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
         for(boolean solid:SOLID)out.writeBoolean(solid);
         out.flush();
@@ -127,7 +138,7 @@ public final class Live {
             resolve(m,area);
             byte[] data=area[4].pack();
             out.writeInt(data.length);out.write(data);
-            write(m.v);write(m.i);write(m.g);write(m.l);
+            write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
             out.writeBoolean(m.deep!=null);
             if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
             write(instances(area,m.light));

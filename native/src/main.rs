@@ -182,8 +182,18 @@ fn main() {
         // Exercise real spawn, creative HUD, and edit remeshing without opening a player journal.
         let p = player.eye.floor().as_ivec3() + glam::ivec3(2, 0, 0);
         stream.edit(&mut world, p, 80).unwrap();
+        let pool = p + glam::ivec3(0, -1, -3);
+        for x in -1..=1 {
+            for z in -1..=1 {
+                let q = pool + glam::ivec3(x, 0, z);
+                stream.edit(&mut world, q, 30).unwrap();
+                stream.edit(&mut world, q + glam::IVec3::Y, 0).unwrap();
+            }
+        }
         while !stream.pump(&mut world, &mut gpu, player.eye, true).unwrap() {}
         assert_eq!(world.get(p), 80);
+        assert_eq!(world.get(pool), 30);
+        assert!(gpu.has_water());
         gpu.draw(&world, player.eye, direction(yaw, pitch), false)
             .unwrap();
         gpu.wait();

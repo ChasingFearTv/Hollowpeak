@@ -46,11 +46,15 @@ fn mesh_vertex(a:vec4u,b:vec3u)->Vertex {
     var p=position(a);
     let flag=(a.y>>16u)&127u;
     let uv=vec2f(vec2u(b.z&65535u,b.z>>16u))/16384.;
-    let n=oct(b.y);
+    var n=oct(b.y);
     let t=cam.size.z;
     if flag==7u && n.y>0.5 {
         let fade=1.-smoothstep(48.,115.,distance(p,cam.eye.xyz));
         p.y+=fade*(0.047*sin(dot(p.xz,vec2f(0.86,0.47))-t*1.77)+0.024*sin(dot(p.xz,vec2f(-0.56,1.31))-t*2.26));
+        let a1=vec2f(0.86,0.47);
+        let a2=vec2f(-0.56,1.31);
+        let slope=fade*(0.047*a1*cos(dot(p.xz,a1)-t*1.77)+0.024*a2*cos(dot(p.xz,a2)-t*2.26));
+        n-=vec3f(slope.x,0.,slope.y);
     }else if flag==5u{
         p.y+=0.019*sin(dot(p.xz,vec2f(1.12,0.82))-t*1.05)+0.012*sin(dot(p.xz,vec2f(-0.93,1.54))-t*0.78);
     }else if flag==6u{
@@ -185,14 +189,16 @@ struct SkyPoint{@builtin(position) clip:vec4f,@location(0) ray:vec3f}
     return SkyPoint(vec4f(xy,1,1),d);
 }
 @fragment fn atmosphere(i:SkyPoint)->@location(0) vec4f{
-    let ray=normalize(i.ray);
+    return vec4f(sky_color(normalize(i.ray)),1.);
+}
+fn sky_color(ray:vec3f)->vec3f{
     let mu=dot(cam.sun.xyz,ray);
     let zenith=mix(vec3f(0.011,0.024,0.080),cam.ambient.xyz*vec3f(0.22,0.46,0.86),cam.size.w);
     let clear=mix(horizon(),zenith,sqrt(clamp(ray.y*1.45,0.,1.)));
     let disk=smoothstep(0.99994,0.99998,mu);
     let g=0.78;
     let phase=0.119366*(1.-g*g)*(1.+mu*mu)/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5));
-    return vec4f(clear+cam.sun_color.xyz*(disk+phase*0.09),1.);
+    return clear+cam.sun_color.xyz*(disk+phase*0.09);
 }
 @group(0) @binding(4) var ui:texture_2d<f32>;
 struct Quad{@builtin(position) clip:vec4f,@location(0) uv:vec2f}
@@ -249,4 +255,27 @@ fn object_vertex(i:ObjectIn)->Vertex{
     let lamp=vec3f(1.6,0.8,0.35)*i.light.y*i.light.y+vec3f(0.38,0.83,1.55)*i.light.z*i.light.z;
     let c=a.rgb*(sky+lamp+0.025+sun*max(0.,dot(n,cam.sun.xyz))+a.a)+sun*spec;
     return vec4f(mix(c,horizon(),smoothstep(28.,96.,distance(i.world,cam.eye.xyz))),1.);
+}
+@vertex fn water(@location(0) a:vec4u,@location(1) b:vec3u)->Vertex{
+    var v=mesh_vertex(a,b);
+    v.color=vec3f(f32(a.w&255u),unpack4x8unorm(a.z).a,0.);
+    return v;
+}
+// water.frag sky fallback with column depth instead of resolved scene depth.
+@fragment fn liquid(i:Vertex)->@location(0) vec4f{
+    let ray=normalize(i.world-cam.eye.xyz);
+    let normal=normalize(i.normal);
+    let th=max(0.1,i.color.x-0.12)/max(0.15,abs(ray.y));
+    let sh=visibility(i.world,vec3f(0,1,0));
+    let light=cam.sun_color.rgb*sh*0.42+cam.ambient.rgb*i.light.x*i.light.x+
+        vec3f(1.6,0.8,0.35)*i.light.y*i.light.y*0.6+vec3f(0.38,0.83,1.55)*i.light.z*i.light.z*0.8+0.006;
+    let body=mix(vec3f(0.035,0.30,0.36),vec3f(0.012,0.12,0.24),clamp(th*0.07,0.,1.))*light;
+    let r=reflect(ray,normal);
+    let f=0.03+0.8*pow(1.-clamp(dot(normal,-ray),0.,1.),4.6);
+    let sky=sky_color(vec3f(r.x,abs(r.y),r.z))*max(i.light.x,0.04);
+    let spec=pow(max(0.,dot(normal,normalize(cam.sun.xyz-ray))),340.);
+    let opacity=1.-exp(-0.12*th)*(1.-f);
+    let color=mix(body,sky,f/opacity)+cam.sun_color.xyz*smoothstep(0.2,0.6,spec)*sh*1.6;
+    let foam=select(i.color.y,0.65,i.flag==8u);
+    return vec4f(mix(color,light,foam),mix(opacity,1.,foam));
 }

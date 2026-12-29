@@ -31,6 +31,7 @@ struct Batch {
     l: Buffer,
     heights: (f32, f32),
     indices: u32,
+    end: u32,
     grass: u32,
     leaves: u32,
 }
@@ -49,6 +50,7 @@ pub struct Gpu {
     sky: crate::sky::Sky,
     sky_pipeline: RenderPipeline,
     bench: bool,
+    water: RenderPipeline,
     hud: RenderPipeline,
     pub creative: crate::creative::Creative,
     slots: RenderPipeline,
@@ -423,7 +425,7 @@ impl Gpu {
             let slots = entry == "slot";
             let targets = [Some(ColorTargetState {
                 format: config.format,
-                blend: slots.then_some(BlendState::ALPHA_BLENDING),
+                blend: (slots || entry == "water").then_some(BlendState::ALPHA_BLENDING),
                 write_mask: ColorWrites::ALL,
             })];
             let model_buffers = [
@@ -440,7 +442,7 @@ impl Gpu {
             ];
             let buffers = [VertexBufferLayout {
                 array_stride: stride,
-                step_mode: if entry == "vs" || entry == "caster" {
+                step_mode: if entry == "water" || entry == "vs" || entry == "caster" {
                     VertexStepMode::Vertex
                 } else {
                     VertexStepMode::Instance
@@ -470,6 +472,7 @@ impl Gpu {
                         "sky" => "atmosphere",
                         "caster" | "caster_leaf" | "caster_model" => "shadow",
                         "model" => "model_color",
+                        "water" => "liquid",
                         _ => "fs",
                     }),
                     targets: if shadow { &[] } else { &targets },
@@ -503,6 +506,7 @@ impl Gpu {
                 cache: None,
             })
         };
+        let water = pipeline("water", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]);
         let terrain = pipeline("vs", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]);
         let grass = pipeline("grass", 16, &vertex_attr_array![0=>Uint32x4]);
         let leaves = pipeline("leaves", 20, &vertex_attr_array![0=>Uint32x4,1=>Uint32]);
@@ -520,6 +524,7 @@ impl Gpu {
             ),
         ];
         Self {
+            water,
             terrain,
             furniture,
             models,
@@ -553,6 +558,9 @@ impl Gpu {
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
         self.depth = depth(&self.device, &self.config);
+    }
+    pub fn has_water(&self) -> bool {
+        self.chunks.values().any(|b| b.end > b.indices)
     }
     pub fn furniture_count(&self) -> usize {
         self.chunks.values().map(|b| b.furniture.len() / 6).sum()
@@ -596,7 +604,8 @@ impl Gpu {
                 g: make(&m.grass, vertex),
                 l: make(&m.leaves, vertex),
                 heights: m.heights,
-                indices: m.i.len() as u32,
+                indices: m.i.len() as u32 - m.water,
+                end: m.i.len() as u32,
                 grass: m.grass.len() as u32 / 4,
                 leaves: m.leaves.len() as u32 / 5,
             },
@@ -767,6 +776,16 @@ impl Gpu {
             }
             pass.set_pipeline(&self.models);
             self.furniture.draw(&mut pass);
+            pass.set_pipeline(&self.water);
+            for (k, b) in &self.chunks {
+                if b.end == b.indices || !intersects(vp, *k, b.heights) {
+                    continue;
+                }
+                pass.set_bind_group(1, &b.origin, &[]);
+                pass.set_vertex_buffer(0, b.v.slice(..));
+                pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
+                pass.draw_indexed(b.indices..b.end, 0, 0..1);
+            }
             if !self.creative.open {
                 pass.set_pipeline(&self.hud);
                 pass.draw(0..3, 0..1);

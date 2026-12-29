@@ -13,6 +13,7 @@ use std::{
 };
 
 pub struct Mesh {
+    pub water: u32,
     pub furniture: Vec<u32>,
     pub heights: (f32, f32),
     pub v: Vec<u32>,
@@ -52,6 +53,11 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
     }
     let mut v = words(r)?;
     let mut i = words(r)?;
+    let water = number(r)?;
+    if water as usize > i.len() || water % 3 != 0 {
+        return Err(InvalidData.into());
+    }
+    let wet = i.split_off(i.len() - water as usize);
     let grass = words(r)?;
     let leaves = words(r)?;
     let mut deep = [0];
@@ -61,6 +67,7 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
         v.extend(words(r)?);
         i.extend(words(r)?.into_iter().map(|j| j + base));
     }
+    i.extend(wet);
     if v.len() % 7 != 0
         || i.len() % 3 != 0
         || grass.len() % 4 != 0
@@ -88,6 +95,7 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
     Ok(Packet {
         chunk,
         mesh: Mesh {
+            water,
             furniture,
             heights: (lo.min(hi) as f32 / 120., hi as f32 / 120.),
             v,
@@ -137,7 +145,7 @@ impl Stream {
         let mut w = BufWriter::new(child.stdin.take().unwrap());
         let mut magic = [0; 4];
         r.read_exact(&mut magic)?;
-        if magic != *b"HPL4" {
+        if magic != *b"HPL5" {
             return Err(InvalidData.into());
         }
         let x = f32::from_bits(number(&mut r)?);
