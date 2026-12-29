@@ -95,26 +95,35 @@ final class Kernels {
         return length[0];
     }
     static final MethodHandle classifyStage=bind("classify_stage",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,
-        ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+        ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
     private static final int[] materialColors=new int[768];
     static {for(int i=0;i<256;i++)if(Blocks.MAT[i]!=null)System.arraycopy(Blocks.MAT[i],0,materialColors,i*3,3);}
-    private final double[] materialParams=new double[20];
+    private final double[] materialParams=new double[20],islandLayers=new double[512*7];
     private final byte[] materialExt=new byte[514],materialD=new byte[512],materialMap=new byte[3];
     private final short[] materialT=new short[512];
     private final int[] materialWalls=new int[512],materialCount=new int[1];
-    boolean classify(int seed,int x,int z,int ci,int yg,int ytop,Gen.Col o,boolean inH,double[] raw,boolean[] ext,boolean[] sky,Chunk ck){
+    boolean classify(int seed,int x,int z,int ci,int yg,int ytop,Gen.Col o,boolean inH,double[] raw,boolean[] ext,boolean[] sky,Chunk ck,Isles.Isle[] of,double[] up,double[] deep,double wet){
         if(ci<0||ci>=1024||yg<0||ytop<yg||ytop>510||raw.length!=514||ext.length!=514||sky.length!=514)throw new AssertionError("material extent");
-        // The original Isles.rock path stays authoritative for any island-bearing column.
-        for(int y=0;y<=ytop;y++)if(sky[y])return false;
+
         double[] p=materialParams;
         p[0]=o.h;p[1]=o.A;p[2]=o.T;p[3]=o.edge;p[4]=o.foam;p[5]=o.mm;p[6]=o.land;p[7]=o.wd;p[8]=o.scar;
         p[9]=o.s;p[10]=o.sx;p[11]=o.sz;p[12]=o.wl;p[13]=o.fall;p[14]=o.r;p[15]=o.g;p[16]=o.b;p[17]=o.surfaceBio;p[18]=o.bio;p[19]=inH?1:0;
-        for(int y=0;y<=ytop;y++)materialExt[y]=(byte)(ext[y]?1:0);
+        for(int y=0;y<=ytop;y++){
+            materialExt[y]=(byte)(ext[y]?1:0);
+            if(sky[y]){
+                materialExt[y]|=2;
+                Isles.Isle island=of[y];
+                int j=y*7;
+                islandLayers[j]=island.bio; islandLayers[j+1]=island.seed; islandLayers[j+2]=island.kind==Isles.CRAG?1:0;
+                islandLayers[j+3]=island.y; islandLayers[j+4]=island.brook&&wet<.9?1:0;
+                islandLayers[j+5]=up[y];islandLayers[j+6]=deep[y];
+            }
+        }
         System.arraycopy(ck.T,ci*512,materialT,0,512);System.arraycopy(ck.D,ci*512,materialD,0,512);
         System.arraycopy(ck.map,ci*3,materialMap,0,3);
         try{classifyStage.invokeExact(seed,x,z,yg,ytop,MemorySegment.ofArray(p),MemorySegment.ofArray(raw),MemorySegment.ofArray(materialExt),
             MemorySegment.ofArray(materialT),MemorySegment.ofArray(materialD),MemorySegment.ofArray(materialMap),MemorySegment.ofArray(materialWalls),
-            MemorySegment.ofArray(materialColors),MemorySegment.ofArray(materialCount));}
+            MemorySegment.ofArray(materialColors),MemorySegment.ofArray(materialCount),MemorySegment.ofArray(islandLayers));}
         catch(Throwable t){throw new IllegalStateException(t);}
         if(materialCount[0]<0||materialCount[0]>512)throw new AssertionError("material wall count");
         return true;
@@ -297,6 +306,47 @@ final class Kernels {
             try{growTree.invokeExact(kind,t.seed,t.x,t.y+1,t.z,MemorySegment.ofArray(output),MemorySegment.ofArray(count),MemorySegment.ofArray(density));}
             catch(Throwable failure){throw new IllegalStateException(failure);}
             return count[0];
+        }
+    }
+    static final MethodHandle islandColumn=bind("island_column",JAVA_INT,JAVA_DOUBLE,JAVA_DOUBLE,
+        JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+    final IslandScratch island=new IslandScratch();
+    static final class IslandScratch{
+        Isles.Isle previous;
+        double[] fields,lobes;
+        final double[] out=new double[2+3*512];
+        void prepare(Isles.Isle s){
+            fields=new double[]{s.x,s.z,s.y,s.R,s.reach,s.seed,s.tx,s.tz,s.peakH,s.px,s.pz,s.kind==Isles.SPLIT?1:0,
+                s.ca,s.sa,s.brook?1:0,s.lx,s.lz,s.dx,s.dz,s.sx,s.sz,s.w,s.sr,s.level};
+            lobes=new double[Math.max(1,Math.multiplyExact(7,s.lobes.length))];
+            int j=0;
+            for(Isles.Lobe l:s.lobes){
+                lobes[j++]=l.x;lobes[j++]=l.z;lobes[j++]=l.r;lobes[j++]=l.deep;
+                lobes[j++]=l.top;lobes[j++]=l.pow;lobes[j++]=l.loose?1:0;
+            }
+            previous=s;
+        }
+        int evaluate(int seed,Isles islands,Isles.Isle s,double x,double z,int lo,int hi){
+            if(previous!=s)prepare(s);
+            out[3]=islands.topAt;out[4]=islands.deepAt;
+            int len=Math.max(0,hi-lo+1);
+            if(len>512||fields.length!=24||s.lobes.length>lobes.length/7)throw new AssertionError("island extent");
+            try{islandColumn.invokeExact(seed,x,z,lo,len,s.lobes.length,MemorySegment.ofArray(fields),MemorySegment.ofArray(lobes),MemorySegment.ofArray(out));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+            return (int)out[0];
+        }
+        void check(int seed,Isles islands,Isles.Isle s,double x,double z,int lo,int hi){
+            int n=evaluate(seed,islands,s,x,z,lo,hi);
+            if(n!=islands.column(s,x,z,true))throw new AssertionError("island column");
+            if(n==0)return;
+            if(!(Math.abs(out[1]-islands.wet)<1e-9))throw new AssertionError("island water");
+            for(int y=lo;y<=hi;y++){
+                int i=2+3*(y-lo);
+                double d=islands.at(s,x,y+.5,z,true);
+                if(!(Math.abs(d-out[i])<1e-9)||(d>0)!=(out[i]>0)||
+                    d>0&&(!(Math.abs(islands.topAt-out[i+1])<1e-9)||!(Math.abs(islands.deepAt-out[i+2])<1e-9)))
+                    throw new AssertionError("island sample "+x+","+y+","+z+" "+d+" vs "+out[i]);
+            }
         }
     }
     static final class GroundScratch {

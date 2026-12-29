@@ -60,13 +60,34 @@ $sealReplacement='if(hold!=null){
  if(Live.VERIFY&&sealed&&(!Arrays.equals(bankT,T)||!Arrays.equals(bankD,D)))throw new AssertionError("final bank mismatch");}
 }'
 $gen=$gen.Replace($sealOriginal,$sealReplacement)
-# Ground material classification; original island columns are deliberately retained.
+# Sample rough island density in one call per intersecting column.
+$isle=@($source | Where-Object { $_.Contains('if (isles.column(s, px, pz, true) == 0)') })
+if($isle.Count -ne 1){throw 'Review island union'}
+$gen=$gen.Replace($isle[0],'if(Live.VERIFY||!Live.NATIVE_LAND){
+    if(Live.VERIFY)for(Isles.Isle s:isl)kernels.island.check(S.seed,isles,s,px,pz,Math.max(3,s.lo),Math.min(yTop,s.hi));
+    '+$isle[0]+'
+}else for(Isles.Isle s:isl){
+    int lo=Math.max(3,s.lo),hi=Math.min(yTop,s.hi);
+    if(kernels.island.evaluate(S.seed,isles,s,px,pz,lo,hi)==0)continue;
+    double[] samples=kernels.island.out;
+    isles.wet=samples[1];
+    if(hi>=lo){isles.topAt=samples[3+3*(hi-lo)];isles.deepAt=samples[4+3*(hi-lo)];}
+    for(int y=lo;y<=hi;y++){
+        int j=2+3*(y-lo);
+        double d=samples[j];
+        if(d>raw[y]){
+            raw[y]=d;
+            if(d>0){sky[y]=true;ext[y]=false;of[y]=s;upA[y]=samples[j+1]-y-.5;inA[y]=samples[j+2];}
+        }
+    }
+}')
+# Classify terrestrial and floating island materials together.
 $matFirst=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Contains('int depth = 99, cv = STONE;')})
 $matLast=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Contains('Rng R = new Rng((int) (N.hash(ck.cx, ck.cz, 5)')})-2
 if($matFirst -lt 0 -or $matLast-$matFirst -ne 19 -or $source[$matLast].Trim() -ne '}'){throw 'Review material stage extent'}
 $matOriginal=$source[$matFirst..$matLast] -join "`n"
 if(!$gen.Contains($matOriginal)){throw 'Original material stage not found'}
-$matReplacement='int firstWall=wn; boolean classified=kernels.classify(S.seed,wx,wz,ci,yG,yTop,o,inH,raw,ext,sky,ck);
+$matReplacement='int firstWall=wn; boolean classified=kernels.classify(S.seed,wx,wz,ci,yG,yTop,o,inH,raw,ext,sky,ck,of,upA,inA,isles.wet);
 if(Live.VERIFY||!classified){'+$matOriginal+'}
 if(classified)wn=kernels.applyMaterial(ck,ci,walls,firstWall,Live.VERIFY,wn);'
 $gen=$gen.Replace($matOriginal,$matReplacement)

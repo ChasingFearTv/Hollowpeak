@@ -1,5 +1,4 @@
-//! Original Gen.cover and the non-island material classification stage.
-//! Floating island columns stay on the original Java path until Isles is ported.
+//! Gen.cover, Isles.rock and material classification for all columns.
 use super::noise::Noise;
 const SEA: f64 = 114.;
 const GRASS:u16=1; const DIRT:u16=2; const STONE:u16=3; const SAND:u16=4;
@@ -28,9 +27,32 @@ fn cover(n:&Noise,p:&[f64;20],ny:f64,y:f64,x:f64,z:f64)->u16 {
 }
 fn rounded(v:f64)->i32 {let f=v.floor(); (f+f64::from(u8::from(v-f>=0.5))) as i32}
 fn pixel(map:&mut [u8],color:[i32;3],shade:f64){for (v,c) in map.iter_mut().zip(color){*v=(f64::from(c)*shade).clamp(0.,255.) as u8;}}
+// hp.Isles.rock. A single column can intersect different floating islands.
+fn rock(n:&Noise,world_seed:i32,x:f64,y:f64,z:f64,depth:i32,ny:f64,s:&[f64;7])->u16{
+    let [bio,seed,crag,height,wet,up,t]=*s;
+    let bio=bio as i32;
+    let dry=matches!(bio,4|17|5);
+    if depth==0&&up<3.&&ny>0.42{
+        if wet!=0.{return if n.n2(x*0.3,z*0.3)>0.{STONE}else{SAND}}
+        if bio==7||y>SEA+200.+12.*n.n2(x*0.08,z*0.08){return SNOW}
+        if bio==4{return SAND}
+        if bio==17&&n.n2(x*0.06,z*0.06)>0.05{return REDROCK}
+        return if ny<0.6{STONE}else{GRASS}
+    }
+    let soil=2.3+1.3*n.n2(x*0.12,z*0.12+seed);
+    if up<soil&&(crag==0.||ny>0.5||y<height+3.){return if bio==4{SAND}else{DIRT}}
+    if depth==0&&ny>0.55&&t<0.6&&n.n2(x*0.13+5.,z*0.13)> -0.15{return if dry{REDROCK}else{MOSS}}
+    if t>0.28&&depth<2&&t<1.1&&n.n3(x*0.23,y*0.23,z*0.23+seed)>0.66{return 124}
+    let q=(y+2.6*n.n2(x*0.037,z*0.037+seed)+0.7*n.n2(x*0.15,z*0.15))*0.27;
+    let h=super::world_hash::hash(world_seed,q.floor() as i32,seed as i32,7);
+    if t>0.72{return if h<0.55{SLATE}else{11}}
+    if dry{
+        if h<0.46{REDROCK}else if h<0.66{CLAY}else if h<0.84{STONE}else{SLATE}
+    }else if h<0.44{STONE}else if h<0.66{SLATE}else if h<0.80{11}else if h<0.90{CLAY}else{STONE}
+}
 // Map table is supplied by the original Blocks.MAT, not a second material registry.
 #[allow(clippy::too_many_arguments)]
-pub fn classify(n:&Noise,x:f64,z:f64,yg:usize,ytop:usize,p:&[f64;20],raw:&[f64],ext:&[u8],t:&mut [u16],d:&mut [i8],map:&mut [u8],walls:&mut [i32],mat:&[i32])->usize{
+pub fn classify(n:&Noise,x:f64,z:f64,yg:usize,ytop:usize,p:&[f64;20],raw:&[f64],ext:&[u8],t:&mut [u16],d:&mut [i8],map:&mut [u8],walls:&mut [i32],mat:&[i32],seed:i32,islands:&[[f64;7]])->usize{
     let wet=if p[12]<0. {0} else {p[12].max(p[13]-0.3).ceil() as usize};
     let mut depth=99; let mut cv=STONE; let mut top_done=false; let mut wn=0;
     let ns=n.n2(x*0.05,z*0.05);
@@ -51,6 +73,14 @@ pub fn classify(n:&Noise,x:f64,z:f64,yg:usize,ytop:usize,p:&[f64;20],raw:&[f64],
         if y<2 {t[y]=BEDROCK;continue;}
         let nyv=((raw[y-1]-raw[y+1])*0.5).clamp(0.,1.);
         let fy=y as f64;
+        if ext[y]&2!=0{
+            t[y]=rock(n,seed,x,fy,z,depth,nyv,&islands[y]);
+            if depth==0&&!top_done{
+                top_done=true;
+                pixel(map,[p[14] as i32,p[15] as i32,p[16] as i32],1.15);
+            }
+            continue;
+        }
         let near=p[0]-fy<7.+p[1]*1.2&&!(in_h&&y<92);
         if depth==0 {
             if near {cv=cover(n,p,nyv,fy+0.5,x,z);}

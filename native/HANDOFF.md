@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP22 floating island columns
+
+islands.rs ports rough column sampling, brook, split, peak, rock masses and density union inputs on --native-base. terrain_material.rs now includes Isles.rock in both modes. IslandCheck compares 56,634 intersecting procedural columns at 1e-9 and 90,112 synthetic island material cells (exact), plus existing material oracle. Island site selection, lobe generation, decoration and waterfalls still Java. CP20 full Windows gate passed with 64 ordinary and 23 live tests. Default vs candidate 1440p fixed-view 367.8 / 376.2 FPS, lows 225.0 / 241.9, traversal lows 246.0 / 281.3. Large run-to-run variation versus CP18. Do not attribute the change to code alone.
+
 ## CP21 Gen.growTree density features
 
 outcrops.rs adds the remaining four branches (three boulder materials and giant mushrooms). All 22 types checked for 256 seeds each. Verified ordered coordinates, materials, density sign and 8-bit quantization plus 1e-9 density tolerance. No fallback in 5632 samples. Native-base full stream equality repeated cubic 5 and smooth -123. Java still selects feature positions and applies Put rules.

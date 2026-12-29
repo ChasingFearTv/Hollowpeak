@@ -321,7 +321,7 @@ unsafe extern "C" fn pack_stage(t: *const u16, d: *const i8, out: *mut u8, lengt
 #[unsafe(no_mangle)]
 unsafe extern "C" fn classify_stage(seed:i32,x:i32,z:i32,yg:i32,ytop:i32,p:*const f64,
     raw:*const f64,ext:*const u8,t:*mut u16,d:*mut i8,map:*mut u8,walls:*mut i32,
-    mat:*const i32,count:*mut i32) {
+    mat:*const i32,count:*mut i32,islands:*const [f64;7]) {
     unsafe {
         FIELD.with_borrow_mut(|cache| {
             if cache.as_ref().map(|v|v.0)!=Some(seed) {*cache=Some((seed,noise::Noise::new(seed)));}
@@ -329,7 +329,7 @@ unsafe extern "C" fn classify_stage(seed:i32,x:i32,z:i32,yg:i32,ytop:i32,p:*cons
                 yg as usize,ytop as usize,&*p.cast::<[f64;20]>(),std::slice::from_raw_parts(raw,514),
                 std::slice::from_raw_parts(ext,514),std::slice::from_raw_parts_mut(t,512),
                 std::slice::from_raw_parts_mut(d,512),std::slice::from_raw_parts_mut(map,3),
-                std::slice::from_raw_parts_mut(walls,512),std::slice::from_raw_parts(mat,768)) as i32;
+                std::slice::from_raw_parts_mut(walls,512),std::slice::from_raw_parts(mat,768),seed,std::slice::from_raw_parts(islands,512)) as i32;
         });
     }
 }
@@ -371,6 +371,7 @@ unsafe extern "C" fn mesh_vertices(r:*const u16,rd:*const i8,kind:*const u8,ed:*
 
 mod trees;
 mod outcrops;
+mod islands;
 // The Java adapter pins 4096 ordered x,y,z,block tuples. On overflow
 // discard the whole result and let Gen use its original implementation.
 #[unsafe(no_mangle)]

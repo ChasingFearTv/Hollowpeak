@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 mod noise;
 mod terrain_material;
+mod world_hash;
 #[test]
 fn java_material_oracle() {
     let expected=[0x711f1b0601422bb6u64,0x98c4a545bd0b91ef,0x986b82919e3688ee,0x432d4046ead4954c,0x6b0a0dcfdff7d90c,0xe0f780c97a480039,0xe97a1ccc41ea16a9,0x420fbd2f96512f31,0xc6d423c98cc7d69d,0x5dd453482baeef5c,0xc045a7dac87f3288,0x7aa2ed62992b74a7];
@@ -31,7 +32,7 @@ fn java_material_oracle() {
                 if y>2&&(y as f64)<h-4.&&((y as i32+c*3)%31<6||y<12&&c%2==0){raw[y]=-2.25;ext[y]=0;}
                 if y>yg {raw[y]=-5.;ext[y]=1;}
             }
-            let wn=terrain_material::classify(&n,f64::from(x),f64::from(z),yg,ytop,&p,&raw,&ext,&mut t,&mut d,&mut map,&mut walls,&mat);
+            let wn=terrain_material::classify(&n,f64::from(x),f64::from(z),yg,ytop,&p,&raw,&ext,&mut t,&mut d,&mut map,&mut walls,&mat,0,&[]);
             for v in t {hash=mix(hash,u64::from(v));} for v in d {hash=mix(hash,u64::from(v as u8));}
             for v in map {hash=mix(hash,u64::from(v));} hash=mix(hash,wn as u64);
             for v in &walls[..wn] {hash=mix(hash,*v as u64);}
