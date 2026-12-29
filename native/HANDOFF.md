@@ -1,44 +1,54 @@
-# Native checkpoint
+# Hollowpeak native handoff
 
-## Run from the repository root
+Branch `experimental/renderer-optimization`. Java remains canonical. The native client now runs a live creative world with a Java generation and meshing worker. No runtime HPF1 snapshot. No Java player saves opened.
 
-Windows, PowerShell 7, JDK 25, Rust 1.100 MSVC, Vulkan driver. The first Cargo build needs registry access.
+## Build and run
+
+From the repository root on Windows with PowerShell 7, JDK 25 on PATH, Rust 1.100 MSVC and Vulkan. First Cargo build needs registry access.
 
 ```powershell
 ./native/prepare.ps1
-cargo test --release --locked --manifest-path native/Cargo.toml -- --include-ignored
-cargo run --release --locked --manifest-path native/Cargo.toml
-cargo run --release --locked --manifest-path native/Cargo.toml -- --bench
+Set-Location native
+cargo build --release --locked
+cargo test --release --locked -- --include-ignored
+cargo clippy --release --locked --all-targets -- -D warnings
+./target/release/hollowpeak.exe --seed=1337
+./target/release/hollowpeak.exe --smoke
+./target/release/hollowpeak.exe --bench --traverse
+./target/release/hollowpeak.exe --bench --furniture
+Set-Location ..
 ./native/reference.ps1
 ```
 
-Click to capture the mouse. Escape releases it. WASD moves, Space jumps, F toggles flight, left Shift descends in flight. Left click digs and right click places oak planks. Close the window to exit. **Edits are temporary.** No player worlds are opened. The executable currently resolves data relative to its build-time crate directory.
+Keep the checkout and Java classes available. The exe resolves paths from its compile-time crate directory. Preparation rebuilds Java, an isolated Gen adapter, a test fixture and three packs under native/target. Run it again after upstream changes. Use ./native/bridge.ps1 alone for changes to Live.java after preparation. Keep the original Java build and art untouched. Seven LFS pointers remain under docs/pictures only.
 
-## Architecture and asset contract
+Click to capture. WASD moves, Space jumps, F toggles flight and left Shift descends. Left digs, right places. E opens the creative block grid, click assigns the highlighted slot, Y picks a block and digits 1–9 or wheel select slots. Esc releases the mouse. Default seed 1337. Each seed has a native/saves/wild-<seed>.hpe edit journal outside target. Only block edits persist. Smoke and benchmark runs use memory-only edits.
 
-- Export.java follows test/View.java's B1 search for seed 5. HPF1 stores big-endian dimensions and local camera X/Z, 256 RGB/flag entries, then 7×7 Java Chunk.pack streams in Z-major order. Each contains 32×512×32 cells, Y contiguous. world.rs bounds-checks RLE and retains packed block words and signed densities. This interchange format is separate from game saves.
-- Bake.java invokes Java's own painter, surface detail, finishing and mip routines offline. Reflection is isolated here and sensitive to upstream method changes. HPM1 carries 256 top/side/bottom layer triples then 16 layer-major 512² sRGB RGBA mip chains down to 1². Alpha carries height or foliage coverage. Edit source art in art/materials and rerun preparation. Layer zero falls back to the average palette. Preserve original files, units and UV direction. Version incompatible changes.
-- main.rs schedules bounded parallel chunk meshing and uploads. world.rs emits eight-byte face instances and probes vertical visibility. gpu.rs uses wgpu's Vulkan backend and WGSL with an sRGB swapchain. player.rs advances AABB motion at 120 Hz. The view is finite. Edits synchronously rebuild nearby chunks.
-- Keep the original Java renderer intact. Smooth terrain, shaped blocks, vegetation, weather, water, lighting and GPU culling still need parity. No native persistence, streaming, survival systems, mod runtime, RT, upscaling, mobile or XR yet.
+## Feature parity checklist
 
-## Validation and measurements
+| Java reference | Native implementation | Status and next work |
+|---|---|---|
+| Noise.Rng, Noise.n3, Gen.generate | src/noise.rs, bridge.ps1 | Rust supplies all four cave and overhang fields on the 4 m lattice. Test mode checks each sample bitwise. Port column, biome, river, island and feature generation next. |
+| World, Chunk.pack, Gen, Mesher | src/stream.rs, world.rs, Live.java | Rust schedules a moving 7×7 window, prioritizes edits, drops stale replies, and decodes packed chunks. Java still generates the remaining world, flood light and meshes from 3×3 neighborhoods. One request in flight and 100 generated chunks cached. No distant terrain yet. |
+| World.set, Game save | src/journal.rs | HPE1 locked append log with seed, checksum and partial-tail recovery. Synchronous flush per edit. No compaction, player state, legacy import or Java save writes. |
+| MeshWriter, mesh.vert, foliage.vert, gbuf.frag | src/gpu.rs, terrain.wgsl | Indexed smooth terrain, building shapes, plants, animated grass and leaf instances. CPU frustum culling. Ground material sampled per vertex. Water remains opaque. Restore GPU visibility, voxel material blending, water and postprocessing. |
+| Air, Sky, lighting.glsl, shadow.frag | src/sky.rs, terrain.wgsl | Native atmospheric light integration and 1200 s cycle, single 2048² sun shadow map and vertex light channels. Sky background approximate. Missing cascades, clouds, weather, volumetrics, AO and optional voxel RT. |
+| Textures, Art, Grounds, Surfaces | Bake.java, src/gpu.rs | HPM3 deduplicated 37×512 and 96×1024 layers with mip chains, face mappings and UV turns. Includes 99 authored pictures. Block relief and surface maps incomplete. |
+| Gear, Furniture, Models, Bodies | Furnish.java, src/furniture.rs | HPO1 stores ten fitted GLBs, two LODs and one pair of color/material sheets. Instancing, normal detail and shadows. No hinged animation, moving bodies, complete model set or model mip chains. |
+| Key, Player, Game.kit, Hud, Items | Icons.java, src/creative.rs, player.rs | Nine slots, six creative starting blocks, 199 placeable entries, 82 pictures and text fallback. Slots 1–3 reserved for unported tools. Basic fixed-step AABB locomotion and voxel targeting. Restore shape-aware physics, placement rules, inventory, menus and interaction semantics. |
+| Game, Mob, Battle, engine.anim/audio | Pending | No survival, crafting, creatures, combat, character animation or audio. Preserve original playtests as acceptance criteria. |
+| Platform and mods | Pending | Defer SDKs, WASM, XR and mobile until baseline parity. |
 
-Java build.sh compiled game and tests with JB pointing to installed JDK 25. Java View reported zero errors. prepare.ps1 generated 4,282,994-byte HPF1 and 22,370,372-byte HPM1. Release build, four tests including fixtures, and release Clippy with warnings denied passed. Inspected GPU readback against the Java screenshot. Manual mouse and keyboard play remains unverified. Dynamic vertex indexing of local WGSL arrays crashed pipeline creation on this driver. Direct vertex calculations passed.
+## Validation and benchmarks
 
-Windows RTX 3070 Ti driver 617.42, hidden 2560×1440 windows, Whisperwood (2089.707, 159.7, 1858.266), yaw 40°, pitch −8°, 90 warmup and 1,200 timed frames. One sample run per path. Times include submission and final GPU drain. These are throughput intervals, not display latency. P99.9 is noisy at this length.
+Full prepare.ps1, release build, fmt, Clippy with warnings denied, eight tests, default spawn smoke, Vulkan captures and traversal passed. Live seed 5 center chunk matched Java HPF1 block words and densities. Negative seed and coordinates also passed lattice checks. Sky colors matched Java within 1e-6 at three times. Journal test checks locking, seed mismatch, partial tail and replay. Captured chest, chair and anvil with --bench --furniture. Add --show-blocks to --bench for the grid capture. Manual input and long-running play remain unverified.
 
-| Workload | FPS | mean ms | p50 | p95 | p99 | p99.9 |
-|---|---:|---:|---:|---:|---:|---:|
-| Java preset 2, RT 0 | 81 | 12.32 | 12.263 | 13.332 | 13.889 | 16.888 |
-| Rust simplified cubic fixture, Immediate | 1106.9 | 0.903 | 0.900 | 1.022 | 1.204 | 1.583 |
+RTX 3070 Ti 617.42, hidden 2560×1440 Immediate, seed 5 B1 Whisperwood, eye (2089.7073,159.7,1858.2665), yaw 40°, pitch −8°, time .42. Final run loaded 49 live chunks in 5.10 s, first GPU-complete frame at 9.08 s including startup. After 90 warmups, 1200 frame intervals including final drain averaged 2.332 ms (428.8 FPS), p50 2.318, p95 2.561, p99 2.736, p99.9 3.672 ms. Peak sampled client working set 655 MB excluding Java and VRAM. Throughput varies substantially between runs. Same HPM3 scene before bounded uploads and culling peaked at 1642 MB, immediately after at 646 MB. No sustained FPS gain established.
 
-**Different workloads and visual quality. No speedup established.** Java built the live scene, renderer ready in 57,481 ms, scene settled in 21,596 ms. Surface pass 7.14 ms, shadows 0.95 ms, 7.90M triangles. Java reported cloud cover 0.15 despite requesting 0.45. Rust loaded prebaked data in 35.3 ms, meshed and uploaded in 36.8 ms, first completed frame at 401 ms excluding offline preparation. 1,038,263 faces, 8.31 MB instance payload. Sampled peak process working set 348 MiB including benchmark readback. Actual VRAM, Java peak RAM, moving-camera streaming and input latency remain unmeasured. Captures in out-test/reference/forest.png and native/target/forest.ppm when surface copy is supported.
-
-Git LFS reported 7,944 populated entries and seven pointers in docs/pictures only (castle, cave_hud, lamps, map_cave, map_land, place_castle1, wind2 PNGs). No fetch performed.
+Traversal moved four chunks east and back in 32 m steps, waiting for settlement while drawing. Verified eviction and replay of one edit, 1347 frames over 2.70 s, p50 2.013, p99 2.940, p99.9 5.117, max 5.533 ms. No disk flush in this test. Neither run measures display latency. Reference Java preset 2 RT 0 previously measured 12.32 ms mean and 13.889 ms p99. Java has more distant geometry, lighting and gameplay. **No equivalent-quality performance comparison yet.** Capture paths are native/target/forest.ppm and out-test/reference/forest.png.
 
 ## Next gates
 
-1. Match Java geometry and surface shading in the same camera. Start with hp/Mesher and res/shaders. Compare captures and GPU timestamps before tuning. Recheck transparent faces, canopy shade and frame tails during edits.
-2. Add a bounded chunk stream with generation cancellation and dirty mesh revisions. Measure a fixed traversal and edit burst. Provisional 1440p desktop targets at 120 Hz are CPU ≤5 ms and GPU ≤8 ms overlapping, p99 ≤8.33 ms, RAM ≤6 GiB and VRAM ≤5 GiB. Validate on target hardware.
-3. Port Java save semantics behind read-only golden fixtures first. Test recovery and compatibility on copies before enabling writes. Expand survival, inventory and crafting against existing Java playtests.
-4. Defer WIT permissions and resource limits, PBR import tooling, optional graphics SDKs and platform work until core parity is testable.
+1. Expand paired Java and Rust frame and generation tests across a village, cave, water and negative coordinates. Port Gen.column and density interpolation behind the same verification hook. Preserve Java as an independent oracle.
+2. Match material, water, lighting and view-distance passes. Profile GPU timestamps and traversal with disk edits. Provisional 1440p desktop budgets at 120 Hz are CPU ≤5 ms and GPU ≤8 ms overlapping, p99 ≤8.33 ms, total RAM ≤6 GiB and VRAM ≤5 GiB.
+3. Restore canonical movement, menus, items and save round trips against disposable worlds. Test crash recovery before enabling legacy writes.
