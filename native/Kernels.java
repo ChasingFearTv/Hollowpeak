@@ -220,6 +220,27 @@ final class Kernels {
         try{meshLight.invokeExact(MemorySegment.ofArray(r),MemorySegment.ofArray(opaque),MemorySegment.ofArray(sky),MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),MemorySegment.ofArray(top),MemorySegment.ofArray(out));}
         catch(Throwable t){throw new IllegalStateException(t);}
     }
+    private static final MethodHandle cubes=Linker.nativeLinker().downcallHandle(lib.find("mesh_cube").orElseThrow(),
+        FunctionDescriptor.of(JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_DOUBLE,JAVA_INT,JAVA_INT,
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS),
+        Linker.Option.critical(true));
+    static int cube(int i,int id,int seed,int col,double em,int flags,int base,int[] layers,byte[] rules,
+                    short[] r,byte[] sky,byte[] warm,byte[] cool,int[] vertices,float[] coords,
+                    int[] indices,int offset,int[] grass,int patch){
+        int x=i/512%64,z=i/512/64;
+        if(x<16||x>=48||z<16||z>=48||i%512<1||i%512>510||r.length!=2097152||
+           sky.length!=r.length||warm.length!=r.length||cool.length!=r.length||rules.length!=256||
+           layers.length<3||((layers[0]|layers[1]|layers[2])&~255)!=0||
+           base<0||base>vertices.length/7-24||base>coords.length/6-24||
+           offset<0||offset>indices.length-36||patch<0||patch>grass.length-4)throw new AssertionError("cube buffers");
+        try{return (int)cubes.invokeExact(i,id,seed,col,em,flags,base,MemorySegment.ofArray(layers),
+            MemorySegment.ofArray(rules),MemorySegment.ofArray(r),MemorySegment.ofArray(meshKind),
+            MemorySegment.ofArray(meshFull),MemorySegment.ofArray(opaque),MemorySegment.ofArray(sky),
+            MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),MemorySegment.ofArray(vertices).asSlice(base*28L),
+            MemorySegment.ofArray(coords).asSlice(base*24L),MemorySegment.ofArray(indices).asSlice(offset*4L),
+            MemorySegment.ofArray(grass).asSlice(patch*4L));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
     static final class GroundScratch {
         static final int CAPACITY=65536;
         final int[] ids=new int[CAPACITY], count=new int[1];

@@ -223,7 +223,8 @@ fn main() {
         creative.open = std::env::args().any(|s| s == "--show-blocks");
         draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(eye, direction(yaw, pitch), true)).unwrap();
         times.sort_by(f64::total_cmp);
-        let ms = times.iter().sum::<f64>() / 1200.;
+        let ms = times.iter().sum::<f64>() / times.len() as f64;
+        println!("Fixed view 1% low {:.1} FPS", profile::low_one_percent(&times));
         println!(
             "{:.1} FPS mean {:.3} ms p50 {:.3} p95 {:.3} p99 {:.3} p99.9 {:.3}",
             1000. / ms,
@@ -261,6 +262,7 @@ fn main() {
             assert_eq!(world.get(p), 80);
             frames.sort_by(f64::total_cmp);
             let n = frames.len();
+            println!("Traversal 1% low {:.1} FPS", profile::low_one_percent(&frames));
             println!(
                 "Traversal + edit replay {:?}, frames {n}, p50 {:.3} p99 {:.3} p99.9 {:.3} max {:.3} ms",
                 timer.elapsed(),

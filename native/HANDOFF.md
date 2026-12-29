@@ -1,8 +1,12 @@
 # Hollowpeak native handoff
 
+## CP16 cube emission and corrected oracle
+
+Rust cube.rs handles Mesher.fullCube for natural ground, logs, glass and full placed blocks, including UV, bevel bits, per-corner light/AO, indices and grass patches. Texture rules refresh after HPM3 load. Java retains dispatch, shapes, fluids, plants, grass expansion, props and final assembly. PowerShell 7 compare_worker.ps1 now asserts HPL8 mode. Full stream matches across Java, verification and production for seed 5 cubic (29,650,689 bytes), seed 5 smooth (23,674,907) and -123 smooth --native-base (18,868,505). Benchmark now prints slowest-ceil(1%) throughput. Release, strict Clippy and tail metric test passed. Watch per-visible-cube FFM overhead.
+
 ## CP15 smooth ground
 
-Rust ground.rs now finishes surface-net shading, AO, packed vertices, triangle winding and grass patch selection. Original loop remains for verification and the >65,536-vertex fallback. Run native/tools/compare_worker.ps1 under pwsh after rebuilding the bridge. It compares six complete HPL8 replies (including neighbour edits and negative coordinates) from out-first Java, verified adapter and production. Smooth seed 5 matched at 29,650,689 bytes, seed -123 -NativeBase at 25,124,847 bytes. live_smooth passed. CP14's second 1440p run with --native-base measured 215.8 FPS and p99 5.717 ms, traversal p99 6.547 ms. Single runs only. Base remains opt-in.
+Rust ground.rs now finishes surface-net shading, AO, packed vertices, triangle winding and grass patch selection. Original loop remains for verification and the >65,536-vertex fallback. Run native/tools/compare_worker.ps1 under pwsh after rebuilding the bridge. It compares six complete HPL8 replies (including neighbour edits and negative coordinates) from out-first Java, verified adapter and production. Correction at CP16: those first two comparisons used cubic mode because Java requires lowercase false. The separate live_smooth test did exercise smooth. The harness now checks HPL8 mode and the corrected results are above. CP14's second 1440p run with --native-base measured 215.8 FPS and p99 5.717 ms, traversal p99 6.547 ms. Single runs only. Base remains opt-in.
 
 ## Local CP14 qualification
 

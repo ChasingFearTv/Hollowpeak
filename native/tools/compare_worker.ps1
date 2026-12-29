@@ -14,7 +14,7 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify){
     $info.CreateNoWindow=$true
     $info.RedirectStandardInput=$true
     $info.RedirectStandardOutput=$true
-    foreach($arg in @('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$verify","-Dcubic=$($Cubic.IsPresent)","-Dhp.nativeLand=$($NativeBase.IsPresent)",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')){
+    foreach($arg in @('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$verify","-Dcubic=$($Cubic.IsPresent.ToString().ToLowerInvariant())","-Dhp.nativeLand=$($NativeBase.IsPresent)",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')){
         $info.ArgumentList.Add($arg)
     }
     $path=Join-Path $dir "$name.hpl"
@@ -48,6 +48,20 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify){
         $out.Dispose()
         if($proc){if(!$proc.HasExited){$proc.Kill($true)};$proc.Dispose()}
     }
+    # Blocks.look uses an exact lowercase "false" test. Check the actual
+    # negotiated mode in HPL8 independently of command-line formatting.
+    $reader=[IO.BinaryReader]::new([IO.File]::OpenRead($path))
+    try{
+        if([Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)) -ne 'HPL8'){throw 'Unexpected protocol'}
+        $reader.BaseStream.Position=12+256
+        $groups=[Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
+        for($g=0;$g -lt $groups;$g++){
+            $length=[Net.IPAddress]::NetworkToHostOrder($reader.ReadInt16())
+            $reader.BaseStream.Position+=24*$length
+        }
+        $reader.BaseStream.Position+=65536*2
+        if($reader.ReadBoolean() -ne $Cubic.IsPresent){throw 'Unexpected terrain mode'}
+    }finally{$reader.Dispose()}
     $hash=(Get-FileHash $path).Hash
     Write-Host "$name $((Get-Item $path).Length) bytes $hash"
     return $hash

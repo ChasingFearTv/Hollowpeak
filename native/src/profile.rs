@@ -55,3 +55,19 @@ fn ring_is_bounded_and_lifetime_maximum_retained() {
     assert!(report.contains("max 2000.000"));
     assert!(report.contains("p99 1.000"));
 }
+
+/// Throughput over the slowest ceil(N/100) frames, with the same samples as
+/// the percentile report. A single percentile does not capture the tail mean.
+pub fn low_one_percent(sorted_ms: &[f64]) -> f64 {
+    let n = sorted_ms.len().div_ceil(100);
+    let tail = &sorted_ms[sorted_ms.len() - n..];
+    let elapsed = tail.iter().sum::<f64>();
+    if elapsed > 0.0 { n as f64 * 1000.0 / elapsed } else { 0.0 }
+}
+#[test]
+fn low_fps_includes_stalls() {
+    let mut frames = vec![1.; 199];
+    frames.extend([4., 5., 21.]);
+    assert_eq!(low_one_percent(&frames), 100.);
+    assert_eq!(low_one_percent(&[]), 0.);
+}

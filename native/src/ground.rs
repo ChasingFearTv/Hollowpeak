@@ -2,7 +2,7 @@
 //! accumulation order, including single precision diagonal comparisons.
 use super::mesh_stage::{C, H, REGION, RS, W, WINDOW};
 
-fn pack(v: [f64; 4]) -> u32 {
+pub(super) fn pack(v: [f64; 4]) -> u32 {
     u32::from_le_bytes(v.map(|x| (x * 255. + 0.5) as u8))
 }
 fn quant(x: f64) -> u32 {
@@ -10,7 +10,7 @@ fn quant(x: f64) -> u32 {
     let lo = x.floor();
     (lo as i32 + i32::from(x - lo >= 0.5)) as u32 & 65535
 }
-fn oct(mut x: f64, y: f64, mut z: f64) -> u32 {
+pub(super) fn oct(mut x: f64, y: f64, mut z: f64) -> u32 {
     let s = x.abs() + y.abs() + z.abs();
     if s < 1e-9 {
         return 0;

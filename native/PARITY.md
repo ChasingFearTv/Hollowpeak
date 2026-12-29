@@ -1,5 +1,7 @@
 # Native parity inventory
 
+CP15–16 partial Mesher and MeshWriter port. ground.rs and cube.rs emit smooth ground and standard cubes, validated against Java HPL8 streams including negative coordinates and border edits. Dense overflow and non-cube geometry still use Java.
+
 Local CP14 gate cleared the build, 81 Cargo tests, strict Clippy and five Vulkan smokes. The candidate entries below describe partial coverage. Manual interactive and full Java visual checks remain open.
 
 CP14 candidate: application-owned Creative/Survival state; immutable frame description for camera, HUD, environment and actor rendering; bounded UI/material validation, cumulative furniture mesh bounds, adaptive HUD instance buffer and dimension-correct screenshot capture. No new full gameplay/world generation/graphics parity claim. Ten inherited Java suites reproduced; Rust and real asset/GPU checks pending. CP08 remains latest owner-compiled regression pass. See HANDOFF.md.

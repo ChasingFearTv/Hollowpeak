@@ -160,6 +160,31 @@ private void nativeGround(int n){
 '
 $adaptedMesh=$adaptedMesh.Insert($end,$after)
 
+$objects='private void objects(int X0, int Z0, int yMax) {'
+if(!$adaptedMesh.Contains($objects)){throw 'Review object adapter'}
+$adaptedMesh=$adaptedMesh.Replace($objects,$objects+' refreshCubeRules();')
+$cube='private void fullCube(int x, int y, int z, int i, int id, int[] F, int col, double em, int seed) {'
+if(!$adaptedMesh.Contains($cube)){throw 'Review fullCube adapter'}
+$adaptedMesh=$adaptedMesh.Replace($cube,'private static final byte[] cubeRules=new byte[256];
+private static void refreshCubeRules(){
+    for(int la=0;la<TURNS.length;la++){
+        boolean flip=la!=X_LOGTOP && !(la>=X_BARK_OAK && la<=X_BARK_ANCIENT)
+          && !(la>=X_P_OAK && la<=X_MARBLE) && la!=X_THATCH && la!=X_PLASTER && la!=X_WOOL && la!=X_ROOF && la!=X_COBBLE;
+        cubeRules[la]=(byte)(TURNS[la]?2:flip?1:0);
+    }
+}
+'+$cube+'
+    if(!Live.VERIFY){
+        Buf dest=id==GLASS?ci:cur;
+        int base=v.n/7;
+        v.need(24*7); dest.need(36); gq.need(4);
+        if(vf.length<(base+24)*6)vf=Arrays.copyOf(vf,vf.length*2);
+        int counts=Kernels.cube(i,id,seed,col,em,(CUBIC?1:0)|(shallow?2:0),base,F,cubeRules,
+            R,sky,warm,cool,v.a,vf,dest.a,dest.n,gq.a,gq.n);
+        int faces=counts&255;
+        dest.n+=faces*6; v.n+=faces*28; gq.n+=counts>>>8;
+        return;
+    }')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Mesher.java"), $adaptedMesh, $utf8)
 javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
