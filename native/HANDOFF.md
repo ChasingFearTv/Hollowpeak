@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP17 river shaping
+
+--native-base now includes river.rs after base land. Java still traces springs and routes, owns tiles, joins and fall lists. RiverCheck.java in native/tools exercises 198,147 column samples in verification mode over seeds 5, -123 and 1337. Wet 9371, bank 8687, foam 343, fall 23, lake 7331. Adapter checks ten fields to absolute tolerance 1e-10 (trig and hypot). Exact HPL8 comparisons passed with candidate enabled for cubic 5 and smooth -123. Keep opt-in pending broader checks.
+
 ## CP16 cube emission and corrected oracle
 
 Rust cube.rs handles Mesher.fullCube for natural ground, logs, glass and full placed blocks, including UV, bevel bits, per-corner light/AO, indices and grass patches. Texture rules refresh after HPM3 load. Java retains dispatch, shapes, fluids, plants, grass expansion, props and final assembly. PowerShell 7 compare_worker.ps1 now asserts HPL8 mode. Full stream matches across Java, verification and production for seed 5 cubic (29,650,689 bytes), seed 5 smooth (23,674,907) and -123 smooth --native-base (18,868,505). Benchmark now prints slowest-ceil(1%) throughput. Release, strict Clippy and tail metric test passed. Watch per-visible-cube FFM overhead.

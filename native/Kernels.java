@@ -241,6 +241,41 @@ final class Kernels {
             MemorySegment.ofArray(grass).asSlice(patch*4L));}
         catch(Throwable t){throw new IllegalStateException(t);}
     }
+    static final MethodHandle riverShape=bind("river_shape",JAVA_INT,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_INT,ADDRESS,ADDRESS);
+    static final class RiverTile {
+        Rivers.Seg[] previous;
+        float[] packed=new float[0];
+        final double[] values=new double[10];
+        void sample(int seed,double x,double z,Gen.Col col,Rivers.Seg[] segs){
+            if(previous!=segs){
+                int length=Math.multiplyExact(segs.length,19);
+                if(packed.length<length)packed=new float[length];
+                int i=0;
+                for(Rivers.Seg s:segs){
+                    packed[i++]=s.x0; packed[i++]=s.z0; packed[i++]=s.x1; packed[i++]=s.z1;
+                    packed[i++]=s.l0; packed[i++]=s.l1; packed[i++]=s.w; packed[i++]=s.slope;
+                    packed[i++]=s.up; packed[i++]=s.depth; packed[i++]=s.dx; packed[i++]=s.dz;
+                    packed[i++]=s.side; packed[i++]=s.lake?1:0;
+                    Rivers.Seg c=s.cliff;
+                    packed[i++]=c==null?0:1;
+                    if(c==null)i+=4;
+                    else{packed[i++]=c.x0;packed[i++]=c.z0;packed[i++]=c.dx;packed[i++]=c.dz;}
+                }
+                previous=segs;
+            }
+            try{riverShape.invokeExact(seed,x,z,col.h,col.mm,col.river,segs.length,MemorySegment.ofArray(packed),MemorySegment.ofArray(values));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+        }
+        void apply(Gen.Col o){
+            o.h=values[0];o.river=values[1];o.wl=values[2];o.edge=values[3];o.fall=values[4];
+            o.fx=values[5];o.fz=values[6];o.foam=values[7];o.near=values[8];o.ww=values[9];
+        }
+        void verify(double x,double z,Gen.Col o){
+            double[] expected={o.h,o.river,o.wl,o.edge,o.fall,o.fx,o.fz,o.foam,o.near,o.ww};
+            for(int i=0;i<10;i++)if(!(Math.abs(expected[i]-values[i])<=1e-10))
+                throw new AssertionError("Rivers.shape ("+x+","+z+") field "+i+" Java "+expected[i]+" Rust "+values[i]);
+        }
+    }
     static final class GroundScratch {
         static final int CAPACITY=65536;
         final int[] ids=new int[CAPACITY], count=new int[1];

@@ -186,7 +186,24 @@ private static void refreshCubeRules(){
         return;
     }')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Mesher.java"), $adaptedMesh, $utf8)
-javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java"
+# Rivers.shape uses the vanilla sorted tile. Leave source tracing and joins
+# unchanged. New floating point code stays on the candidate path.
+$rivers=Get-Content -Raw -Encoding UTF8 src/hp/Rivers.java
+$shape='void shape(double x, double z, Gen.Col o) {'
+if(!$rivers.Contains($shape)){throw 'Review Rivers.shape adapter'}
+$rivers=$rivers.Replace($shape,'private final Kernels.RiverTile riverTile=new Kernels.RiverTile();
+void shape(double x,double z,Gen.Col o){
+    if(!Live.VERIFY&&!Live.NATIVE_LAND){originalShape(x,z,o);return;}
+    Gen.dry(o);
+    Seg[] segments=near(x,z);
+    if(segments.length==0)return;
+    riverTile.sample(gen.S.seed,x,z,o,segments);
+    if(Live.VERIFY){originalShape(x,z,o);riverTile.verify(x,z,o);}
+    else riverTile.apply(o);
+}
+private void originalShape(double x,double z,Gen.Col o){')
+[IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Rivers.java"), $rivers, $utf8)
+javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
 
 
