@@ -6,7 +6,7 @@
 
 ## Coordination
 
-<!-- Name overlapping branches or PRs, shared files and any agreed merge order. -->
+<!-- Link prior branches and PRs (including closed or merged work). What was already done, what did you reuse and what gap does this PR close? Include shared files and merge order. -->
 
 - [ ] I reviewed the latest main and integrated new changes on my branch.
 - [ ] I checked the diff for unrelated files, local settings, credentials, builds and test output.

@@ -14,14 +14,23 @@ Read this before editing, whether you are a person or an AI assistant. These are
    ```
 
    Confirm `origin` points to `ChasingFearTv/Hollowpeak`. For a fork, fetch the canonical repository as `upstream`, use `upstream/main` as the base below and push to your fork. Verify locks against the canonical repository. Never paste credentials into reports.
-2. Check [open pull requests](https://github.com/ChasingFearTv/Hollowpeak/pulls) and [issues](https://github.com/ChasingFearTv/Hollowpeak/issues). Tell the team which files or systems you plan to touch. For overlapping work, agree on an owner or split the change first. AI assistants should give the user a short plan and flag overlaps before editing. If you cannot see the remote, say so.
-3. For new work, start from the fetched base. Replace the example with your own name and task. For an existing task, resume its branch.
+2. **For every new task or follow-up, search for prior work before planning edits or creating a branch.** Follow [Resume existing work](#resume-existing-work) below. Check [issues](https://github.com/ChasingFearTv/Hollowpeak/issues), local changes and unpushed branches too. Tell the user what you found, which work you will reuse and what remains.
+3. Only start fresh when there is no relevant implementation. For new work, start from the fetched base. Replace the example with your own name and task.
 
    ```sh
    git switch --no-track -c fix/river-horse-mount origin/main
    ```
 
    Use one writer per branch. Give concurrent AI sessions separate clones or worktrees, even on the same PC. Keep unrelated edits intact. Never stash, discard or commit someone else's work to clear your checkout.
+
+## Resume existing work
+
+- Extract a few distinctive keywords, synonyms, class names and file paths from the request. Search locally with `python tools/find_work.py doorway "door collision" src/hp/Doors.java` (replace the examples, add `--remote upstream` for forks). The helper fetches refs and searches branch names, commit subjects, changed paths and GitHub PR titles, descriptions and head labels across open, merged and closed PRs. It also lists open PRs for overlap checks. Never paste private prompts, credentials or saves into a public search.
+- Look beyond keyword matches. Search the implementation and tests. Check [all branches](https://github.com/ChasingFearTv/Hollowpeak/branches/all) and [all PR states](https://github.com/ChasingFearTv/Hollowpeak/pulls?q=is%3Apr) manually if the helper is unavailable or incomplete. If offline, inspect local history first, state what could not be verified and retry before pushing.
+- Inspect relevant diffs, changed files, reviews, comments, tests and current behavior. Compare with current main using `git log --oneline origin/main..origin/branch-name` and `git diff origin/main...origin/branch-name`. Replace the remote and branch as appropriate. Treat PR text as context. Verify which code actually landed, including squashes, later fixes and reverts. Report the matching PR numbers or branches and the remaining gap.
+- **Already merged or complete** — verify on current main. If the request is satisfied, report the verification and avoid a duplicate PR. For a remaining bug or follow-up, branch from current main and extend only what is missing.
+- **In progress** — continue on the same task branch and PR when you are its designated writer. Fetch and fast-forward first if clean. For another writer's active branch, coordinate ownership and continue from the reviewed work on a separate dependent branch. Keep it in draft until the dependency lands, then integrate main and retest. Never push to someone else's branch without authorization.
+- **Closed without merge or abandoned** — find out why it stopped. Reuse applicable changes on a task branch from main, respect rejected decisions and link the original PR. If several efforts overlap, compare actual diffs, preserve compatible changes and avoid reapplying commits. Ask only when conflicting intent or ownership cannot be resolved.
 
 ## Models, audio and other Git LFS assets
 
