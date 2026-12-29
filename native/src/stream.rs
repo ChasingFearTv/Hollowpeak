@@ -36,8 +36,17 @@ fn words(r: &mut impl Read) -> io::Result<Vec<u32>> {
     r.read_exact(bytemuck::cast_slice_mut(&mut data))?;
     Ok(data)
 }
-fn receive(r: &mut impl Read) -> io::Result<Packet> {
-    let n = number(r)? as usize;
+fn receive(
+    r: &mut impl Read,
+    w: &mut impl Write,
+    noise: &crate::noise::Noise,
+) -> io::Result<Packet> {
+    let mut n = number(r)?;
+    while n == u32::MAX {
+        noise.lattice(number(r)? as i32, number(r)? as i32, number(r)?, w)?;
+        n = number(r)?;
+    }
+    let n = n as usize;
     if n > 4 * 1024 * 1024 {
         return Err(InvalidData.into());
     }
@@ -93,12 +102,17 @@ impl Stream {
             .current_dir(root)
             .args([
                 "-Xmx2g",
+                if cfg!(test) {
+                    "-Dhp.verify=true"
+                } else {
+                    "-Dhp.verify=false"
+                },
                 "-Dhp.made=test-home/made",
                 "-cp",
                 if cfg!(windows) {
-                    "out;out-test;lib/*"
+                    "native/target/bridge;out;out-test;lib/*"
                 } else {
-                    "out:out-test:lib/*"
+                    "native/target/bridge:out:out-test:lib/*"
                 },
                 "hp.Live",
                 &seed.to_string(),
@@ -111,7 +125,7 @@ impl Stream {
         let mut w = BufWriter::new(child.stdin.take().unwrap());
         let mut magic = [0; 4];
         r.read_exact(&mut magic)?;
-        if magic != *b"HPL1" {
+        if magic != *b"HPL2" {
             return Err(InvalidData.into());
         }
         let x = f32::from_bits(number(&mut r)?);
@@ -122,11 +136,12 @@ impl Stream {
         let (results, rx) = mpsc::channel();
         // Exactly one outstanding chunk. Re-evaluate priority after every reply.
         std::thread::spawn(move || {
+            let noise = crate::noise::Noise::new(seed);
             for request in requests {
                 let reply = w
                     .write_all(&request)
                     .and_then(|_| w.flush())
-                    .and_then(|_| receive(&mut r));
+                    .and_then(|_| receive(&mut r, &mut w, &noise));
                 let failed = reply.is_err();
                 if results.send(reply).is_err() || failed {
                     break;
@@ -236,4 +251,30 @@ impl Stream {
             Ok(true)
         }
     }
+}
+#[test]
+#[ignore = "requires generator bridge and hp.Export"]
+fn live_reference() {
+    let fixture = World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let (mut s, mut world) = Stream::start(5, true, Journal::default()).unwrap();
+    let k = key(world.start.floor().as_ivec3());
+    s.request(k);
+    let packet = s.rx.recv().unwrap().unwrap();
+    let expected = &fixture.chunks[&Key::splat(3)];
+    assert!(expected.cells == packet.chunk.cells);
+    assert!(expected.density == packet.chunk.density);
+    assert!(!packet.mesh.leaves.is_empty() && !packet.mesh.grass.is_empty());
+    world.chunks.insert(k, packet.chunk);
+    world.spawn().unwrap();
+    let p = world.start.floor().as_ivec3() - IVec3::Y;
+    s.edit(&mut world, p, 80).unwrap();
+    s.request(k);
+    let changed = s.rx.recv().unwrap().unwrap();
+    assert_eq!(
+        changed.chunk.cells[crate::world::index(p)],
+        crate::world::block(80)
+    );
+    let (mut other, _) = Stream::start(-123, false, Journal::default()).unwrap();
+    other.request(Key::new(-4, -5));
+    assert!(!other.rx.recv().unwrap().unwrap().mesh.v.is_empty());
 }

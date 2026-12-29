@@ -6,8 +6,9 @@ try {
     Get-ChildItem src -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' } | Set-Content -Encoding utf8NoBOM native/target/sources.txt
     javac -d out -cp 'lib/*' '@native/target/sources.txt'
     if ($LASTEXITCODE) { throw 'Game compilation failed' }
-    javac -d out-test -cp 'out;lib/*' native/Export.java native/Bake.java native/Live.java test/View.java
+    javac -d out-test -cp 'out;lib/*' native/Export.java native/Bake.java test/View.java
     if ($LASTEXITCODE) { throw 'Tools compilation failed' }
+    & "$PSScriptRoot/bridge.ps1"
     foreach ($tool in 'hp.Export','hp.Bake') {
         java '-Dhp.made=test-home/made' -cp 'out;out-test;lib/*' $tool
         if ($LASTEXITCODE) { throw "$tool failed" }

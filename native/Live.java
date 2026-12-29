@@ -6,8 +6,24 @@ import java.nio.*;
 import java.util.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL1 binary stream. */
+/** Transitional generator worker. stdout is exclusively the HPL2 binary stream. */
 public final class Live {
+    static final boolean VERIFY=Boolean.getBoolean("hp.verify");
+    private static Live worker;
+    static void lattice(int x,int z,int ny,double[][] fields){
+        try {
+            var out=worker.out;
+            out.writeInt(-1);out.writeInt(x);out.writeInt(z);out.writeInt(ny);out.flush();
+            int stride=fields[0].length/81;
+            for(int c=0;c<81;c++) for(int y=0;y<ny;y++) for(var field:fields){
+                double value=worker.in.readDouble();
+                int i=c*stride+y;
+                if(VERIFY && Double.doubleToLongBits(field[i])!=Double.doubleToLongBits(value))
+                    throw new AssertionError("Lattice mismatch at "+x+","+z+" sample "+i+" "+field[i]+" vs "+value);
+                field[i]=value;
+            }
+        }catch(IOException e){throw new UncheckedIOException(e);}
+    }
     final Gen gen;
     final Mesher mesher;
     final Map<Long,Chunk> cache=new LinkedHashMap<>(128,.75f,true) {
@@ -19,6 +35,7 @@ public final class Live {
     final IntBuffer words=ByteBuffer.wrap(scratch).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
 
     Live(int seed) {
+        worker=this;
         System.setOut(System.err);
         gen=new Gen(new Gen.Shared(seed));
         mesher=new Mesher(gen);
@@ -33,7 +50,7 @@ public final class Live {
     }
     void run(boolean reference) throws IOException {
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL1");
+        out.writeBytes("HPL2");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
         for(boolean solid:SOLID)out.writeBoolean(solid);
         out.flush();
@@ -41,15 +58,23 @@ public final class Live {
             int cx;
             try{cx=in.readInt();}catch(EOFException end){return;}
             int cz=in.readInt();
+            // Drain the entire request before generation can request a lattice.
+            int[][] edits=new int[9][];
+            for(int k=0;k<9;k++){
+                edits[k]=new int[in.readInt()*2];
+                for(int j=0;j<edits[k].length;j+=2){
+                    edits[k][j]=in.readInt();edits[k][j+1]=in.readShort();
+                }
+            }
             Chunk[] area=new Chunk[9];
             for(int k=0;k<9;k++){
                 int x=cx+k%3-1,z=cz+k/3-1;
                 Chunk c=area[k]=cache.computeIfAbsent(Chunk.key(x,z),key->{
                     Chunk v=new Chunk(x,z); gen.generate(v); return v;
                 });
-                for(int n=in.readInt();n>0;n--){
-                    int i=in.readInt();
-                    c.t()[i]=in.readShort();
+                for(int j=0;j<edits[k].length;j+=2){
+                    int i=edits[k][j];
+                    c.t()[i]=(short)edits[k][j+1];
                     c.d()[i]=-128;
                 }
             }

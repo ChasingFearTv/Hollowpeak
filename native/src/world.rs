@@ -14,7 +14,7 @@ pub fn index(p: IVec3) -> usize {
 
 pub struct Chunk {
     pub cells: Vec<u16>,
-    density: Vec<i8>,
+    pub density: Vec<i8>,
 }
 pub struct World {
     pub chunks: HashMap<Key, Chunk>,

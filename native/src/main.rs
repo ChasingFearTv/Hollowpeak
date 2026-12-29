@@ -1,5 +1,6 @@
 mod gpu;
 mod journal;
+mod noise;
 mod player;
 mod stream;
 mod world;
