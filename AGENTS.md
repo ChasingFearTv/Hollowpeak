@@ -41,6 +41,15 @@ Install Git LFS and run `git lfs install --local` once per clone. Run `git lfs p
 - If a file is taken, wait or work elsewhere. If locking is unavailable, agree on a single editor with the team before making changes. Never force an unlock. Keep a lock through review and merge. Release your own lock with `git lfs unlock "path/to/file.glb"` after merge or abandonment.
 - Keep related files together, such as a voice recording and its line index. Record the origin and license of new assets. Check `git lfs status` before committing. If an LFS upload fails, resolve it before sharing the branch. Never bypass the pre-push hook.
 
+## Held weapons and tools
+
+Apply these rules when adding or replacing a weapon, tool, handle, skin or pose. They apply to imported models, generated variants and both hands.
+
+- Start with [Gear.tool](src/hp/Gear.java) and [Grips](src/hp/Grips.java). Work in metres. After fitting, the gripping hand is at the origin and the shaft extends along +Z. Use the gun orientation for firearms. The [bow](src/hp/Bow.java) has a vertical grip along Y. Keep save IDs, reach and damage separate from visual fitting.
+- Use the shared fitter once before upload. Fit both mesh resolutions together. Aim for a 14.5 mm grip radius, 16 mm maximum at the palm. Keep a continuous shaft through the whole hand with smooth transitions at the fittings. Adjust the seat, shaft limits and support position for a new shape as needed. Never squeeze just the middle, move a guard into the fingers or exempt a model to make a test pass.
+- Inspect the full weapon and both hands in first and third person. Check idle, sprint, swing or draw, both hand slots, two-handed support, aiming and reload where applicable. Check guard and pommel clearance, sling or chain attachments, muzzle alignment, material seams, shadows and distant detail. Preserve UVs, shading and silhouette. Check file size and triangle count before reducing geometry. Fewer triangles do not fix a thick grip.
+- On a full LFS checkout after building, run `bash run-test.sh hp.GripCheck` and `T=480 bash run-test.sh -Dtag=grips_ -Dall=true Play gripcheck reel frontier`. Inspect the new captures in `shots/` locally. Use a unique tag for each session. Extend the checks for any new grip axis or equipment path. Record measurements, visual review and any untested poses in the PR. The Windows packager repeats the geometry check before publishing.
+
 ## Build and test
 
 Game code lives in `src/hp`, the engine in `src/engine`, assets in `res` and `art`, and checks in `test`. Keep changes focused. Preserve existing world saves, stable IDs and settings. Test loading an old save on a copy when changing persistence.

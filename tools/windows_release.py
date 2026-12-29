@@ -134,6 +134,9 @@ def build(out, version, previous):
         run(java/"java.exe", f"-Dengine.res={app/'res'}", "-cp", f"{app}/*;{tests}", "hp."+check)
     run(java/"java.exe", "-Xmx6g", "--enable-native-access=ALL-UNNAMED",
         f"-Dengine.art={app/'art'}", "-cp", f"{app}/*;{tests}", "engine.anim.MaterialCheck", app/"made")
+    run(java/"java.exe", "-Xmx6g", "--enable-native-access=ALL-UNNAMED",
+        f"-Dengine.art={app/'art'}", f"-Dengine.res={app/'res'}",
+        "-cp", f"{app}/*;{tests}", "hp.GripCheck", app/"made")
     archive(game, out/f"Hollowpeak-Windows-{version}.zip")
 
 

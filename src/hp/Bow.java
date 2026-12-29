@@ -7,6 +7,7 @@ import static engine.anim.Sculpt.*;
 final class Bow {
     private static final int GOLD=0xc38b43, LIGHT=0xf3cc80, DARK=0x442619, YEW=0x99502a, INLAY=0x25666a;
     static final int FRAMES=16;
+    static final double GRIP=.015;
     static double nock(double draw){return -.155-.42*draw;}
     static void make(Shape s,double draw) {
         // Glued strips of heartwood and sapwood with horn recurves.
@@ -43,9 +44,9 @@ final class Bow {
         }
         for(int i=-6;i<=6;i++){
             double y=i*.012;
-            s.paint(LEATHER,i%2==0?0x512c22:0x704030).bar(14,0,y-.007,0,.028,0,y+.007,0,.026);
+            s.paint(LEATHER,i%2==0?0x512c22:0x704030).bar(14,0,y-.007,0,GRIP,0,y+.007,0,GRIP-.001);
         }
-        s.paint(METAL,GOLD).box(.038,.05,0,.023,.004,.017);
+        s.paint(METAL,GOLD).box(.031,.05,0,.023,.004,.017);
     }
     static void arrow(Shape s,int tip) {
         int k=tip-Items.ARROW;
