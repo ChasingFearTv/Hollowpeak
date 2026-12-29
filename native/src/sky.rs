@@ -105,15 +105,16 @@ impl Default for Sky {
         }
     }
 }
+fn sun_direction(time: f64) -> V {
+    let a = (time.fract() - 0.25) * 2. * PI;
+    V::new(a.cos() * 0.88, a.sin(), 0.47 * (a.sin().abs() * 0.55 + 0.45)).normalize()
+}
+pub fn daylight(time: f64) -> f32 {
+    ((sun_direction(time).y + 0.12) / 0.4).clamp(0., 1.) as f32
+}
 impl Sky {
     pub fn set(&mut self, time: f64) {
-        let a = (time.fract() - 0.25) * 2. * PI;
-        let real = V::new(
-            a.cos() * 0.88,
-            a.sin(),
-            0.47 * (a.sin().abs() * 0.55 + 0.45),
-        )
-        .normalize();
+        let real = sun_direction(time);
         let e = real.y;
         if (e - self.last).abs() > 0.0002 {
             self.last = e;

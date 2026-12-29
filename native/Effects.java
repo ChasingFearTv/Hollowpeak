@@ -12,7 +12,7 @@ public class Effects {
       var in=jar.getInputStream(jar.getEntry("windows/x64/org/lwjgl/openal/OpenAL.dll"))){
    Files.copy(in,target.resolve("OpenAL.dll"),StandardCopyOption.REPLACE_EXISTING);
   }
-  var names=new TreeSet<>(List.of("step_water","jump_m","jump_f","wake","hammer","splash","chest","click","swing","bigswing","hit","break","eat","pickup","place","place_wood","break_wood","grukhurt","sheep","bear"));
+  var names=new TreeSet<>(List.of("step_water","jump_m","jump_f","wake","hammer","splash","chest","click","swing","bigswing","hit","break","eat","pickup","place","place_wood","break_wood","grukhurt","sheep","bear","door","door_open"));
   for(int i=0;i<256;i++){names.add(Harvest.stepSound(i,false));names.add(Harvest.digSound(i));}
   try(var o=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(target.resolve("effects.hp1"))))){
    o.writeBytes("HPEF");

@@ -21,6 +21,143 @@ final class Kernels {
         try{columns.invokeExact(seed,x,z,h,MemorySegment.ofArray(data));}
         catch(Throwable t){throw new IllegalStateException(t);}
     }
+    // Fixed column layout shared with column_prep.rs. Reuse per-generator scratch.
+    static final MethodHandle prepare=bind("prepare_columns",JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+    private static final int COLS=34*34, STRIDE=12;
+    private double[] prepared;
+    private int[] waterHold;
+    private final double[] maximum=new double[1];
+    private static void packColumn(Gen.Col o,double[] a,int i){
+        a[i]=o.h; a[i+1]=o.wl; a[i+2]=o.fall; a[i+3]=o.edge;
+        a[i+4]=o.fx; a[i+5]=o.fz; a[i+6]=o.foam; a[i+7]=o.mm;
+        a[i+8]=o.sx; a[i+9]=o.sz; a[i+10]=o.s; a[i+11]=o.A;
+    }
+    void prepareColumns(Gen.Col[] cols,boolean cubic){
+        if(cols.length!=COLS)throw new AssertionError("column preparation extent");
+        if(prepared==null){prepared=new double[COLS*STRIDE];waterHold=new int[32*32];}
+        for(int k=0;k<COLS;k++)packColumn(cols[k],prepared,k*STRIDE);
+        try{prepare.invokeExact(cubic?1:0,MemorySegment.ofArray(prepared),MemorySegment.ofArray(waterHold),MemorySegment.ofArray(maximum));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    int[] applyColumns(Gen.Col[] cols,boolean cubic){
+        for(int k=0;k<COLS;k++){
+            Gen.Col o=cols[k]; int i=k*STRIDE;
+            o.h=prepared[i]; o.wl=prepared[i+1]; o.fall=prepared[i+2]; o.edge=prepared[i+3];
+            o.fx=prepared[i+4]; o.fz=prepared[i+5]; o.foam=prepared[i+6]; o.mm=prepared[i+7];
+            o.sx=prepared[i+8]; o.sz=prepared[i+9]; o.s=prepared[i+10]; o.A=prepared[i+11];
+        }
+        return cubic?waterHold:null;
+    }
+    double maxHeight(){return maximum[0];}
+    void verifyColumns(Gen.Col[] cols,int[] hold,double mh){
+        double[] actual=new double[STRIDE];
+        for(int k=0;k<COLS;k++){
+            packColumn(cols[k],actual,0);
+            for(int i=0;i<STRIDE;i++)if(Double.doubleToLongBits(actual[i])!=Double.doubleToLongBits(prepared[k*STRIDE+i]))
+                throw new AssertionError("column preparation "+k+" field "+i+" Java "+actual[i]+" Rust "+prepared[k*STRIDE+i]);
+        }
+        if(hold!=null&&!Arrays.equals(hold,waterHold))throw new AssertionError("water containment mismatch");
+        if(Double.doubleToLongBits(mh)!=Double.doubleToLongBits(maximum[0]))throw new AssertionError("max column height mismatch");
+    }
+    static final MethodHandle oreStage=bind("ore_stage",ADDRESS,ADDRESS,JAVA_INT,JAVA_INT,JAVA_INT);
+    static final MethodHandle sealStage=bind("seal_stage",ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static final MethodHandle packStage=bind("pack_stage",ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static final int PACK_CAPACITY=1+5*Blocks.VOX;
+    private double[] bankWater;
+    static void ores(short[] t,int[] walls,int count,int seed,int flags){
+        if(t.length!=Blocks.VOX||count<0||count>walls.length)throw new AssertionError("ore extent");
+        // Valid wall indices originate in Gen.generate. Check before entering native code.
+        for(int i=0;i<count;i++)if(walls[i]<0||walls[i]>=t.length)throw new AssertionError("ore wall index");
+        try{oreStage.invokeExact(MemorySegment.ofArray(t),MemorySegment.ofArray(walls),count,seed,flags);}
+        catch(Throwable e){throw new IllegalStateException(e);}
+    }
+    boolean sealBanks(short[] t,byte[] d,short[] level,Gen.Col[] cols){
+        if(t.length!=Blocks.VOX||d.length!=Blocks.VOX||level.length!=1024||cols.length!=COLS||Blocks.KIND.length!=256)
+            throw new AssertionError("bank extent");
+        if(bankWater==null)bankWater=new double[COLS*2];
+        for(int i=0;i<COLS;i++){
+            Gen.Col c=cols[i];
+            // If an unusual generator emits an invalid level, leave handling to the original Java path.
+            if(!Double.isFinite(c.wl)||(c.wl>=Blocks.SEA&&c.fall==0&&Math.ceil(c.wl)>Blocks.H))return false;
+            bankWater[i*2]=c.wl;bankWater[i*2+1]=c.fall;
+        }
+        try{sealStage.invokeExact(MemorySegment.ofArray(t),MemorySegment.ofArray(d),MemorySegment.ofArray(level),
+            MemorySegment.ofArray(bankWater),MemorySegment.ofArray(Blocks.KIND));}
+        catch(Throwable e){throw new IllegalStateException(e);}
+        return true;
+    }
+    static int pack(short[] t,byte[] d,byte[] output,int[] length){
+        if(t.length!=Blocks.VOX||d.length!=Blocks.VOX||output.length!=PACK_CAPACITY||length.length!=1)
+            throw new AssertionError("pack extent");
+        try{packStage.invokeExact(MemorySegment.ofArray(t),MemorySegment.ofArray(d),MemorySegment.ofArray(output),MemorySegment.ofArray(length));}
+        catch(Throwable e){throw new IllegalStateException(e);}
+        if(length[0]<1||length[0]>output.length)throw new AssertionError("pack length");
+        return length[0];
+    }
+    static final MethodHandle classifyStage=bind("classify_stage",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,
+        ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    private static final int[] materialColors=new int[768];
+    static {for(int i=0;i<256;i++)if(Blocks.MAT[i]!=null)System.arraycopy(Blocks.MAT[i],0,materialColors,i*3,3);}
+    private final double[] materialParams=new double[20];
+    private final byte[] materialExt=new byte[514],materialD=new byte[512],materialMap=new byte[3];
+    private final short[] materialT=new short[512];
+    private final int[] materialWalls=new int[512],materialCount=new int[1];
+    boolean classify(int seed,int x,int z,int ci,int yg,int ytop,Gen.Col o,boolean inH,double[] raw,boolean[] ext,boolean[] sky,Chunk ck){
+        if(ci<0||ci>=1024||yg<0||ytop<yg||ytop>510||raw.length!=514||ext.length!=514||sky.length!=514)throw new AssertionError("material extent");
+        // The original Isles.rock path stays authoritative for any island-bearing column.
+        for(int y=0;y<=ytop;y++)if(sky[y])return false;
+        double[] p=materialParams;
+        p[0]=o.h;p[1]=o.A;p[2]=o.T;p[3]=o.edge;p[4]=o.foam;p[5]=o.mm;p[6]=o.land;p[7]=o.wd;p[8]=o.scar;
+        p[9]=o.s;p[10]=o.sx;p[11]=o.sz;p[12]=o.wl;p[13]=o.fall;p[14]=o.r;p[15]=o.g;p[16]=o.b;p[17]=o.surfaceBio;p[18]=o.bio;p[19]=inH?1:0;
+        for(int y=0;y<=ytop;y++)materialExt[y]=(byte)(ext[y]?1:0);
+        System.arraycopy(ck.T,ci*512,materialT,0,512);System.arraycopy(ck.D,ci*512,materialD,0,512);
+        System.arraycopy(ck.map,ci*3,materialMap,0,3);
+        try{classifyStage.invokeExact(seed,x,z,yg,ytop,MemorySegment.ofArray(p),MemorySegment.ofArray(raw),MemorySegment.ofArray(materialExt),
+            MemorySegment.ofArray(materialT),MemorySegment.ofArray(materialD),MemorySegment.ofArray(materialMap),MemorySegment.ofArray(materialWalls),
+            MemorySegment.ofArray(materialColors),MemorySegment.ofArray(materialCount));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+        if(materialCount[0]<0||materialCount[0]>512)throw new AssertionError("material wall count");
+        return true;
+    }
+    int applyMaterial(Chunk ck,int ci,int[] walls,int first,boolean verify,int actualEnd){
+        int base=ci*512, count=Math.min(walls.length-first,materialCount[0]);
+        if(verify){
+            if(!Arrays.equals(ck.T,base,base+512,materialT,0,512)||!Arrays.equals(ck.D,base,base+512,materialD,0,512)||
+                !Arrays.equals(ck.map,ci*3,ci*3+3,materialMap,0,3)||actualEnd!=first+count)
+                throw new AssertionError("material stage mismatch at column "+ci);
+            for(int i=0;i<count;i++)if(walls[first+i]!=base+materialWalls[i])throw new AssertionError("material wall order mismatch");
+        }else{
+            System.arraycopy(materialT,0,ck.T,base,512);System.arraycopy(materialD,0,ck.D,base,512);System.arraycopy(materialMap,0,ck.map,ci*3,3);
+            for(int i=0;i<count;i++)walls[first+i]=base+materialWalls[i];
+        }
+        return first+count;
+    }
+    static final MethodHandle density=bind("density",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,
+        ADDRESS,ADDRESS,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+    private final double[] params=new double[9];
+    private final byte[] outside=new byte[512];
+    private final double[] reference=new double[512];
+    private double[] holes=new double[3];
+    void density(int seed,int x,int z,int ci,int h,int last,double height,double amp,double inv,double rough,
+                 boolean open,boolean tight,double heart,double halls,int hold,java.util.List<double[]> chs,double[] raw,boolean[] ext){
+        if(ci<0||ci>=1024||h<1||h>130||data.length<4096*h||last<0||last>=512||(last>>2)+1>=h||raw.length<=last||ext.length<=last)throw new AssertionError();
+        if(ci==0){
+            int size=Math.multiplyExact(chs.size(),3);
+            if(holes.length<size)holes=new double[size];
+            for(int i=0;i<chs.size();i++)System.arraycopy(chs.get(i),0,holes,i*3,3);
+        }
+        params[0]=height; params[1]=amp; params[2]=inv; params[3]=rough; params[4]=open?1:0;
+        params[5]=tight?1:0; params[6]=heart; params[7]=halls; params[8]=hold;
+        if(Live.VERIFY)System.arraycopy(raw,0,reference,0,last+1);
+        try{density.invokeExact(seed,x,z,ci,h,last+1,MemorySegment.ofArray(data),MemorySegment.ofArray(params),
+             chs.size(),MemorySegment.ofArray(holes),MemorySegment.ofArray(raw),MemorySegment.ofArray(outside));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+        for(int y=0;y<=last;y++){
+            if(Live.VERIFY&&(Double.doubleToLongBits(raw[y])!=Double.doubleToLongBits(reference[y])||ext[y]!=(outside[y]!=0)))
+                throw new AssertionError("density "+x+","+y+","+z+" "+raw[y]+" vs "+reference[y]);
+            ext[y]=outside[y]!=0;
+        }
+    }
     void copy(int c,int h,double[][] fields){
         for(int q=0;q<4;q++){
             int base=(4*c+q)*h;
@@ -40,4 +177,70 @@ final class Kernels {
             MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),MemorySegment.ofArray(top),MemorySegment.ofArray(low));}
         catch(Throwable t){throw new IllegalStateException(t);}
     }
+    // CP05: base-land arithmetic may differ in final transcendental bits across
+    // platforms. Qualification compares the independent original and requires
+    // exact biome IDs; normal save sessions keep the original backend for now.
+    static final MethodHandle baseLand=bind("base_land",JAVA_INT,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_INT,JAVA_INT,ADDRESS);
+    private static final ThreadLocal<double[]> landScratch=ThreadLocal.withInitial(()->new double[14]);
+    static void land(int seed,double x,double z,int style,boolean frontier,Gen.Col o,boolean verify){
+        if(style<0||style>=5||!Double.isFinite(x)||!Double.isFinite(z)||Math.abs(x)>2147483648.0||Math.abs(z)>2147483648.0)throw new AssertionError("base land input");
+        double[] a=landScratch.get();
+        try{baseLand.invokeExact(seed,x,z,style,frontier?1:0,MemorySegment.ofArray(a));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+        for(double v:a)if(!Double.isFinite(v))throw new AssertionError("nonfinite base land output");
+        if(verify){
+            double[] expected={o.h,o.mm,o.T,o.Hu,o.V,o.bio,o.wd,o.land,o.river,o.r,o.g,o.b,o.tree,o.surfaceBio};
+            for(int i=0;i<a.length;i++){
+                double tol=(i==5||i==13)?0:1e-9;
+                if(Math.abs(expected[i]-a[i])>tol)throw new AssertionError("base land "+seed+" "+x+","+z+" field "+i+" Java "+expected[i]+" Rust "+a[i]);
+            }
+        }else{
+            o.h=a[0];o.mm=a[1];o.T=a[2];o.Hu=a[3];o.V=a[4];o.bio=(int)a[5];o.wd=a[6];o.land=a[7];o.river=a[8];
+            o.r=a[9];o.g=a[10];o.b=a[11];o.tree=a[12];o.surfaceBio=(int)a[13];
+        }
+    }
+    static final MethodHandle meshDensity=bind("mesh_density",ADDRESS,ADDRESS,ADDRESS,ADDRESS,JAVA_INT,ADDRESS);
+    static final MethodHandle meshLight=bind("mesh_light",ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static final MethodHandle meshVertices=bind("mesh_vertices",ADDRESS,ADDRESS,ADDRESS,ADDRESS,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+    private static final byte[] meshKind=new byte[65536],meshFull=new byte[65536];
+    static void refreshBlockTables(){
+        for(int i=0;i<65536;i++){opaque[i]=(byte)(Blocks.LOP[i]?1:0);meshFull[i]=(byte)(Blocks.FOP[i]?1:0);}
+        System.arraycopy(Blocks.KV,0,meshKind,0,65536);
+        System.arraycopy(Blocks.ATT,0,opaque,65536,256);
+        System.arraycopy(Blocks.EMW,0,opaque,65536+256,256);
+        System.arraycopy(Blocks.EMC,0,opaque,65536+512,256);
+    }
+    static void densityWindow(short[] r,byte[] rd,int ymax,float[] ed){
+        if(r.length!=2097152||rd.length!=r.length||ed.length!=34*34*512||ymax<0||ymax>510)throw new AssertionError("mesh density extent");
+        try{meshDensity.invokeExact(MemorySegment.ofArray(r),MemorySegment.ofArray(rd),MemorySegment.ofArray(meshKind),MemorySegment.ofArray(meshFull),ymax,MemorySegment.ofArray(ed));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    static void packedLight(short[] r,byte[] sky,byte[] warm,byte[] cool,int[] top,short[] out){
+        if(r.length!=2097152||sky.length!=r.length||warm.length!=r.length||cool.length!=r.length||top.length!=4096||out.length!=524288)throw new AssertionError("packed light extent");
+        try{meshLight.invokeExact(MemorySegment.ofArray(r),MemorySegment.ofArray(opaque),MemorySegment.ofArray(sky),MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),MemorySegment.ofArray(top),MemorySegment.ofArray(out));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    static final class GroundScratch {
+        static final int CAPACITY=65536;
+        final int[] ids=new int[CAPACITY], count=new int[1];
+        final double[] vertices=new double[CAPACITY*6];
+        int verified;
+        int prepare(short[] r,byte[] rd,float[] ed,int ymax){
+            if(r.length!=2097152||rd.length!=r.length||ed.length!=34*34*512||ymax<0||ymax>510)throw new AssertionError("mesh vertex extent");
+            try{meshVertices.invokeExact(MemorySegment.ofArray(r),MemorySegment.ofArray(rd),MemorySegment.ofArray(meshKind),MemorySegment.ofArray(ed),ymax,MemorySegment.ofArray(ids),MemorySegment.ofArray(vertices),MemorySegment.ofArray(count));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+            if(count[0]<-1||count[0]>CAPACITY)throw new AssertionError("mesh vertex count");
+            verified=0;
+            return count[0];
+        }
+        void verify(int id,double px,double py,double pz,double nx,double ny,double nz){
+            if(count[0]<0)return; // Dense meshes use the full original loop.
+            if(verified>=count[0]||ids[verified]!=id)throw new AssertionError("surface vertex order at "+id);
+            double[] expect={px,py,pz,nx,ny,nz};
+            for(int i=0;i<6;i++)if(Double.doubleToLongBits(vertices[verified*6+i])!=Double.doubleToLongBits(expect[i]))throw new AssertionError("surface vertex "+id+" field "+i+" Java "+expect[i]+" Rust "+vertices[verified*6+i]);
+            verified++;
+        }
+        void finishVerify(){if(count[0]>=0&&verified!=count[0])throw new AssertionError("surface vertex count mismatch");}
+    }
+
 }

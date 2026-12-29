@@ -56,7 +56,7 @@ fn name(r: &mut &[u8]) -> String {
     s
 }
 fn play(rx: Receiver<(Cue, f32)>) -> Result<(), Box<dyn std::error::Error>> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+    let dir = crate::paths::root().join("target");
     let bytes = std::fs::read(dir.join("effects.hp1"))?;
     let mut r = bytes.strip_prefix(b"HPEF").ok_or("bad effects bank")?;
     let map: Vec<_> = (0..256).map(|_| (name(&mut r), name(&mut r))).collect();
@@ -142,12 +142,14 @@ fn play(rx: Receiver<(Cue, f32)>) -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 #[ignore = "requires Effects bank and OpenAL Soft null backend"]
 fn original_samples() {
-    let (tx, rx) = sync_channel(4);
+    let (tx, rx) = sync_channel(6);
     for c in [
         Cue::Named("swing"),
         Cue::Step(1),
         Cue::Dig(3),
         Cue::Named("chest"),
+        Cue::Named("door"),
+        Cue::Named("door_open"),
     ] {
         tx.send((c, 0.)).unwrap()
     }

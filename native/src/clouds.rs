@@ -4,29 +4,7 @@ use wgpu::*;
 mod noise;
 
 fn n2(noise: &noise::Noise, x: f64, y: f64) -> f64 {
-    let f = (3f64.sqrt() - 1.) * 0.5;
-    let g = (3. - 3f64.sqrt()) / 6.;
-    let s = (x + y) * f;
-    let i = (x + s).floor() as i32;
-    let j = (y + s).floor() as i32;
-    let t = (i + j) as f64 * g;
-    let x = x - i as f64 + t;
-    let y = y - j as f64 + t;
-    let a = usize::from(x > y);
-    let b = 1 - a;
-    let mut n = 0.;
-    for (dx, dy, shift) in [(0, 0, 0.), (a, b, g), (1, 1, 2. * g)] {
-        let u = x - dx as f64 + shift;
-        let v = y - dy as f64 + shift;
-        let q = 0.5 - u * u - v * v;
-        if q > 0. {
-            let h = noise.0[(i & 255) as usize + dx + noise.0[(j & 255) as usize + dy]];
-            let (sy, cx) = (h as f64 / 256. * std::f64::consts::TAU).sin_cos();
-            let q = q * q;
-            n += q * q * (cx * u + sy * v);
-        }
-    }
-    n * 99.2
+    noise.n2(x,y)
 }
 pub struct Clouds {
     pub frame: u32,
@@ -44,7 +22,7 @@ pub struct Clouds {
 impl Clouds {
     pub fn new(d: &Device, q: &Queue, camera: &Buffer, sampler: &Sampler) -> Self {
         let data = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/clouds.hp1"),
+            crate::paths::root().join("target/clouds.hp1"),
         )
         .expect("Run hp.WeatherMaps");
         let mut bytes = data.as_slice();

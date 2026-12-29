@@ -1,4 +1,5 @@
 //! hp.Noise and the four 4-metre fields sampled in hp.Gen.generate.
+include!("noise_gradients.in");
 pub struct Noise(pub(super) [usize; 512]);
 impl Noise {
     pub fn new(seed: i32) -> Self {
@@ -14,7 +15,30 @@ impl Noise {
         p.copy_within(..256, 256);
         Self(p)
     }
-    fn n3(&self, x: f64, y: f64, z: f64) -> f64 {
+    // Java Noise.n2, with original Java gradient bit patterns (no per-instance trig).
+    pub(super) fn n2(&self, x: f64, y: f64) -> f64 {
+        let f2=0.5*(3.0_f64.sqrt()-1.);
+        let g2=(3.-3.0_f64.sqrt())/6.;
+        let s=(x+y)*f2;
+        let i=(x+s).floor() as i32; let j=(y+s).floor() as i32;
+        let t=f64::from(i.wrapping_add(j))*g2;
+        let x0=x-f64::from(i)+t; let y0=y-f64::from(j)+t;
+        let i1=usize::from(x0>y0); let j1=1-i1;
+        let ii=(i&255) as usize; let jj=(j&255) as usize;
+        let corner=|x:f64,y:f64,di:usize,dj:usize| {
+            let q=0.5-x*x-y*y;
+            if q<=0. {return 0.;}
+            let g=self.0[ii+di+self.0[jj+dj]];
+            let q=q*q;
+            q*q*(f64::from_bits(GX[g])*x+f64::from_bits(GY[g])*y)
+        };
+        let mut n=0.;
+        n+=corner(x0,y0,0,0);
+        n+=corner(x0-i1 as f64+g2,y0-j1 as f64+g2,i1,j1);
+        n+=corner(x0-1.+2.*g2,y0-1.+2.*g2,1,1);
+        n*99.2
+    }
+    pub(super) fn n3(&self, x: f64, y: f64, z: f64) -> f64 {
         const E: [[i8; 3]; 12] = [
             [1, 1, 0],
             [-1, 1, 0],

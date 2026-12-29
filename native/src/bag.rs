@@ -119,7 +119,7 @@ pub struct Rules {
 impl Rules {
     pub fn load() -> Self {
         let data = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rules.hp1"),
+            crate::paths::root().join("target/rules.hp1"),
         )
         .expect("Run hp.Rules");
         let mut lines = data.lines();
@@ -302,11 +302,18 @@ impl Rules {
         }
         rules
     }
+    pub fn valid_stack(&self, (id, n): Stack) -> bool {
+        if id == 0 { return n == 0; }
+        n > 0 && self.items.get(id as usize).is_some_and(|item| !item.name.is_empty() && n <= item.max)
+            && (id < TOOL || self.tools.contains_key(&id) || self.armor.contains_key(&id))
+    }
     pub fn add(&self, bag: &mut Bag, (id, mut n): Stack) -> bool {
         if n == 0 {
             return true;
         }
+        if id == 0 || self.items.get(id as usize).is_none_or(|item| item.max == 0 || item.name.is_empty()) { return false; }
         if id >= TOOL {
+            if !self.valid_stack((id,n)) { return false; }
             if let Some(s) = bag.iter_mut().find(|s| s.0 == 0) {
                 *s = (id, n);
                 return true;
@@ -314,6 +321,11 @@ impl Rules {
             return false;
         }
         let cap = self.items[id as usize].max;
+        let room: u32 = bag.iter().map(|&(i, count)| {
+            if i == id { u32::from(cap.saturating_sub(count)) }
+            else if i == 0 { u32::from(cap) } else { 0 }
+        }).sum();
+        if room < u32::from(n) { return false; }
         for want in [id, 0] {
             for slot in &mut *bag {
                 if slot.0 == want {
@@ -356,11 +368,12 @@ impl Rules {
     }
     pub fn harvest(&self, bag: &Bag, v: u16, slot: usize, wet: bool, rng: &mut u64) -> Option<Bag> {
         let mut next = *bag;
+        let mut trial_rng = *rng;
         let block = &self.blocks[v as u8 as usize];
         let id = bag[slot].0;
         let tool = self.tools.get(&id);
         if block.mining(tool).1 {
-            for &stack in block.drops[(v >> 15) as usize].roll(rng) {
+            for &stack in block.drops[(v >> 15) as usize].roll(&mut trial_rng) {
                 let stack = if tool.is_some() && (id - TOOL) % 8 == 2 {
                     (*self.smelt.get(&stack.0).unwrap_or(&stack.0), stack.1)
                 } else {
@@ -377,6 +390,7 @@ impl Rules {
                 .saturating_sub(t.wear[wet as usize * 2 + (block.need == 1) as usize]);
             next[slot] = if n == 0 { (0, 0) } else { (id, n) };
         }
+        *rng = trial_rng;
         Some(next)
     }
 }
@@ -427,4 +441,22 @@ fn pick_progression() {
     assert_eq!(stone.tier, 2);
     bag[0].1 = 1;
     assert_eq!(r.harvest(&bag, 3, 0, false, &mut seed).unwrap()[0], (0, 0));
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn failed_inventory_insert_is_atomic() {
+    let r = Rules::load();
+    let cap = r.items[80].max;
+    let mut bag = [(80, cap); 36];
+    bag[0].1 -= 1;
+    let before = bag;
+    assert!(!r.add(&mut bag, (80, 2)));
+    assert_eq!(bag, before);
+    assert!(r.add(&mut bag, (80, 1)));
+    assert_eq!(bag[0].1, cap);
+    assert!(!r.valid_stack((0, 1)));
+    assert!(!r.valid_stack((u16::MAX, 1)));
+    assert!(!r.valid_stack((80, 0)));
+    assert!(r.valid_stack((80, cap)));
 }

@@ -22,7 +22,8 @@ impl Container {
             c.copy_from_slice(&v.to_le_bytes())
         }
     }
-    pub fn decode(b: &[u8]) -> Self {
+    pub fn decode(b: &[u8]) -> std::io::Result<Self> {
+        if b.len() != 120 { return Err(std::io::ErrorKind::InvalidData.into()); }
         let mut s = Self::default();
         for (slot, c) in s.slots.iter_mut().zip(b.as_chunks::<4>().0.iter()) {
             *slot = (
@@ -38,9 +39,16 @@ impl Container {
         s.burn = floats.next().unwrap();
         s.work = floats.next().unwrap();
         let max = floats.next().unwrap();
+        if !s.burn.is_finite() || !s.work.is_finite() || !max.is_finite()
+            || s.burn < 0. || !(0. ..1.).contains(&s.work)
+            || (max < 0. && max != -1.)
+            || (max >= 0. && s.burn > max)
+            || (max < 0. && (s.burn != 0. || s.work != 0.))
+            || (max >= 0. && s.slots[3..].iter().any(|&v| v != (0,0)))
+        { return Err(std::io::ErrorKind::InvalidData.into()); }
         s.furnace = max >= 0.;
         s.maximum = max.max(0.);
-        s
+        Ok(s)
     }
     pub fn occupied(&self) -> bool {
         self.slots.iter().any(|s| s.0 != 0)
@@ -127,7 +135,7 @@ fn smelting_and_storage() {
     assert_eq!(c.slots[..3], [(258, 1), (0, 0), (261, 1)]);
     let mut bytes = [0; 120];
     c.encode(&mut bytes);
-    assert_eq!(c, Container::decode(&bytes));
+    assert_eq!(c, Container::decode(&bytes).unwrap());
     for _ in 0..30 {
         c.tick(&r, 0.1);
     }
@@ -137,4 +145,21 @@ fn smelting_and_storage() {
     assert!(chest.transfer(26, &mut tool, true, &r));
     assert_eq!(tool, (0, 0));
     assert_eq!(chest.slots[26], (TOOL, 78));
+}
+
+#[test]
+fn reject_malformed_container_record() {
+    let mut bytes = [0;120];
+    Container::default().encode(&mut bytes);
+    assert!(Container::decode(&bytes[..119]).is_err());
+    assert!(Container::decode(&bytes).is_ok());
+    bytes[108..112].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(Container::decode(&bytes).is_err());
+    bytes[108..112].copy_from_slice(&0f32.to_le_bytes());
+    bytes[112..116].copy_from_slice(&1.1f32.to_le_bytes());
+    assert!(Container::decode(&bytes).is_err());
+    bytes[112..116].copy_from_slice(&0f32.to_le_bytes());
+    bytes[116..120].copy_from_slice(&5f32.to_le_bytes());
+    bytes[12] = 1;
+    assert!(Container::decode(&bytes).is_err());
 }

@@ -1,15 +1,17 @@
 use crate::{
+    collision::CollisionTable,
     gpu::Gpu,
     journal::Journal,
+    ray::RayRules,
     world::{Chunk, Key, World, key},
 };
 use glam::{IVec3, Vec3};
 use std::{
     collections::{HashMap, HashSet},
     io::{self, BufReader, BufWriter, ErrorKind::InvalidData, Read, Write},
-    path::Path,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver, Sender},
+    time::{Duration, Instant},
 };
 
 pub struct Mesh {
@@ -37,7 +39,39 @@ fn words(r: &mut impl Read) -> io::Result<Vec<u32>> {
     }
     let mut data = vec![0u32; n];
     r.read_exact(bytemuck::cast_slice_mut(&mut data))?;
+    // HPL8 word payloads are little-endian, irrespective of host endian.
+    #[cfg(target_endian = "big")]
+    for word in &mut data {
+        *word = u32::from_le(*word);
+    }
     Ok(data)
+}
+fn validate_mesh(v: &[u32], i: &[u32]) -> io::Result<()> {
+    if !v.len().is_multiple_of(7) || !i.len().is_multiple_of(3) || i.iter().any(|&j| j as usize >= v.len() / 7) {
+        return Err(InvalidData.into());
+    }
+    Ok(())
+}
+fn merge_deep(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Vec<u32>, di: Vec<u32>) -> io::Result<()> {
+    // Validate each mesh in its own index space before merging. Checking only
+    // the combined mesh could allow invalid shallow indices into deep vertices.
+    validate_mesh(v, i)?;
+    validate_mesh(&dv, &di)?;
+    let base = u32::try_from(v.len() / 7).map_err(|_| io::ErrorKind::InvalidData)?;
+    let count = v.len().checked_add(dv.len()).ok_or(InvalidData)? / 7;
+    if u32::try_from(count).is_err() { return Err(InvalidData.into()); }
+    v.extend(dv);
+    i.extend(di.into_iter().map(|j| j + base));
+    Ok(())
+}
+fn merge_deep_before_water(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Vec<u32>, di: Vec<u32>, water: usize) -> io::Result<()> {
+    if water > i.len() || !water.is_multiple_of(3) { return Err(InvalidData.into()); }
+    let dry = i.len() - water;
+    merge_deep(v, i, dv, di)?;
+    // The wire puts shallow water last. Deep opaque triangles must precede it.
+    // Rotate only when both spans exist; the common no-deep path does no copy.
+    i[dry..].rotate_left(water);
+    Ok(())
 }
 fn receive(r: &mut impl Read) -> io::Result<Packet> {
     let n = number(r)? as usize;
@@ -52,36 +86,30 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
     let mut farm = [0];
     r.read_exact(&mut farm)?;
     chunk.farm = farm[0] != 0;
-    if !src.is_empty() {
+    if farm[0] > 1 || !src.is_empty() {
         return Err(InvalidData.into());
     }
     let mut v = words(r)?;
     let mut i = words(r)?;
+    validate_mesh(&v, &i)?;
     let water = number(r)?;
-    if water as usize > i.len() || water % 3 != 0 {
+    if water as usize > i.len() || !water.is_multiple_of(3) {
         return Err(InvalidData.into());
     }
-    let wet = i.split_off(i.len() - water as usize);
     let grass = words(r)?;
     let leaves = words(r)?;
     let mut deep = [0];
     r.read_exact(&mut deep)?;
-    if deep[0] != 0 {
-        let base = (v.len() / 7) as u32;
-        v.extend(words(r)?);
-        i.extend(words(r)?.into_iter().map(|j| j + base));
+    match deep[0] {
+        0 => (),
+        1 => merge_deep_before_water(&mut v, &mut i, words(r)?, words(r)?, water as usize)?,
+        _ => return Err(InvalidData.into()),
     }
-    i.extend(wet);
-    if v.len() % 7 != 0
-        || i.len() % 3 != 0
-        || grass.len() % 4 != 0
-        || leaves.len() % 5 != 0
-        || i.iter().any(|&j| j as usize >= v.len() / 7)
-    {
+    if !grass.len().is_multiple_of(4) || !leaves.len().is_multiple_of(5) {
         return Err(InvalidData.into());
     }
     let furniture = words(r)?;
-    if furniture.len() % 6 != 0 {
+    if !furniture.len().is_multiple_of(6) {
         return Err(InvalidData.into());
     }
     let mut lo = u32::MAX;
@@ -109,28 +137,82 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
         },
     })
 }
+// Keep process ownership in Stream, not the blocking pipe reader thread.
+// Dropping a Stream kills/reaps its disposable generation worker, including
+// when a request is still outstanding or the startup handshake fails.
+struct WorkerChild(Child);
+impl Drop for WorkerChild {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 pub const RADIUS: i32 = 3;
+// A generous watchdog bounds a hung child, not the per-frame processing budget.
+// Normal streaming remains nonblocking. The worker is reaped on failure/drop.
+const WORKER_TIMEOUT: Duration = Duration::from_secs(180);
+fn wait_worker<T>(rx: &Receiver<io::Result<T>>, timeout: Duration) -> io::Result<T> {
+    match rx.recv_timeout(timeout) {
+        Ok(result) => result,
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::new(io::ErrorKind::BrokenPipe, "Generator stopped")),
+    }
+}
+struct WorkerHello {
+    start: Vec3,
+    solid_ids: [u8; 256],
+    collision: CollisionTable,
+    ray_rules: RayRules,
+}
+fn handshake(r: &mut impl Read, seed: i32) -> io::Result<WorkerHello> {
+    let mut magic = [0; 4];
+    r.read_exact(&mut magic)?;
+    if magic != *b"HPL8" { return Err(InvalidData.into()); }
+    let x = f32::from_bits(number(r)?);
+    let z = f32::from_bits(number(r)?);
+    let mut solid_ids = [0; 256];
+    r.read_exact(&mut solid_ids)?;
+    if !x.is_finite() || !z.is_finite() || solid_ids.iter().any(|&v| v > 1) { return Err(InvalidData.into()); }
+    let collision = CollisionTable::read(r)?;
+    let rules = RayRules::read(r, seed)?;
+    Ok(WorkerHello { start: Vec3::new(x, 0., z), solid_ids, collision, ray_rules: rules })
+}
 pub struct Stream {
     tx: Sender<Vec<u8>>,
     rx: Receiver<io::Result<Packet>>,
+    _child: WorkerChild,
     pending: Option<Key>,
+    deadline: Option<Instant>,
     stale: bool,
     dirty: HashSet<Key>,
+    settled_center: Option<Key>,
+    resident_center: Option<Key>,
     pub log: Journal,
 }
 impl Stream {
     pub fn start(seed: i32, bench: bool, log: Journal) -> io::Result<(Self, World)> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let mut child = Command::new("java")
+        let candidate = std::env::args().any(|a| a == "--native-base")
+            && (bench || std::env::args().any(|a| a == "--smoke"));
+        Self::start_backend(seed, bench, log, cfg!(test), candidate, std::env::args().any(|a| a=="--smooth"))
+    }
+    #[cfg(test)]
+    fn start_mode(seed: i32, bench: bool, log: Journal, verify: bool) -> io::Result<(Self, World)> {
+        Self::start_backend(seed, bench, log, verify, false, false)
+    }
+    fn start_backend(seed: i32, bench: bool, log: Journal, verify: bool, native_base: bool, smooth: bool) -> io::Result<(Self, World)> {
+        let root = crate::paths::root().parent().unwrap();
+        let mut child = WorkerChild(Command::new("java")
             .current_dir(root)
             .args([
                 "-Xmx2g",
                 "--enable-native-access=ALL-UNNAMED",
-                if cfg!(test) {
+                if verify {
                     "-Dhp.verify=true"
                 } else {
                     "-Dhp.verify=false"
                 },
+                if native_base { "-Dhp.nativeLand=true" } else { "-Dhp.nativeLand=false" },
+                if smooth { "-Dcubic=false" } else { "-Dcubic=true" },
                 "-Dhp.made=test-home/made",
                 "-cp",
                 if cfg!(windows) {
@@ -144,22 +226,17 @@ impl Stream {
             ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .spawn()?;
-        let mut r = BufReader::new(child.stdout.take().unwrap());
-        let mut w = BufWriter::new(child.stdin.take().unwrap());
-        let mut magic = [0; 4];
-        r.read_exact(&mut magic)?;
-        if magic != *b"HPL6" {
-            return Err(InvalidData.into());
-        }
-        let x = f32::from_bits(number(&mut r)?);
-        let z = f32::from_bits(number(&mut r)?);
-        let mut solid_ids = [0; 256];
-        r.read_exact(&mut solid_ids)?;
+            .spawn()?);
+        let mut r = BufReader::new(child.0.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?);
+        let mut w = BufWriter::new(child.0.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?);
         let (tx, requests) = mpsc::channel::<Vec<u8>>();
         let (results, rx) = mpsc::channel();
+        let (ready, ready_rx) = mpsc::sync_channel(1);
         // Exactly one outstanding chunk. Re-evaluate priority after every reply.
-        std::thread::spawn(move || {
+        std::thread::Builder::new().name("hollowpeak-generator".into()).spawn(move || {
+            let initial = handshake(&mut r, seed);
+            let ok = initial.is_ok();
+            if ready.send(initial).is_err() || !ok { return; }
             for request in requests {
                 let reply = w
                     .write_all(&request)
@@ -172,25 +249,36 @@ impl Stream {
             }
             drop(w);
             drop(r);
-            let _ = child.wait();
-        });
+        })?;
+        let WorkerHello { start, solid_ids, collision, ray_rules } = wait_worker(&ready_rx, WORKER_TIMEOUT).map_err(|e| {
+            io::Error::new(e.kind(), format!("Generator HPL8 startup seed={seed} reference={bench} verify={verify} native_base={native_base} smooth={smooth}: {e}"))
+        })?;
+        if ray_rules.cubic_mode()==smooth {
+            return Err(io::Error::new(InvalidData,"Generator returned the wrong terrain mode"));
+        }
         Ok((
             Self {
                 tx,
                 rx,
+                _child: child,
                 pending: None,
+                deadline: None,
                 stale: false,
                 dirty: HashSet::new(),
+                settled_center: None,
+                resident_center: None,
                 log,
             },
             World {
                 chunks: HashMap::new(),
                 solid_ids,
-                start: Vec3::new(x, 0., z),
+                collision: Some(collision), ray_rules: Some(ray_rules),
+                start,
             },
         ))
     }
-    fn request(&mut self, k: Key) {
+    fn request(&mut self, k: Key) -> io::Result<()> {
+        if self.pending.is_some() { return Err(io::Error::other("Generator already has a pending request")); }
         let mut msg = Vec::new();
         msg.extend(k.x.to_be_bytes());
         msg.extend(k.y.to_be_bytes());
@@ -206,15 +294,37 @@ impl Stream {
                 }
             }
         }
-        self.tx.send(msg).expect("Generator stopped");
+        self.tx.send(msg).map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "Generator stopped"))?;
         self.pending = Some(k);
+        self.deadline = Some(Instant::now() + WORKER_TIMEOUT);
+        Ok(())
     }
     pub fn edit(&mut self, w: &mut World, p: IVec3, id: u16) -> io::Result<()> {
         if !w.can_edit(p) {
             return Ok(());
         }
         self.log.append(p, id)?;
+        self.publish_edit(w, p, id);
+        Ok(())
+    }
+    pub(crate) fn edit_plan(&mut self, w: &mut World, plan: &crate::doors::Plan, snapshot: Option<crate::journal::Snapshot>) -> io::Result<()> {
+        let edits = plan.edits();
+        if edits.iter().any(|&(p, _)| !w.can_edit(p)) { return Err(io::ErrorKind::InvalidInput.into()); }
+        if let [(p, word)] = edits {
+            if let Some((state, worn)) = snapshot {
+                self.log.transaction(state, worn, crate::journal::Mutation::Block(*p, *word))?;
+            } else { self.log.append(*p, *word)?; }
+        } else {
+            self.log.batch(edits, snapshot)?;
+        }
+        // Durable success is the only point at which geometry and invalidation
+        // become visible. No request can observe half the pair.
+        for &(p, word) in edits { self.publish_edit(w, p, word); }
+        Ok(())
+    }
+    fn publish_edit(&mut self, w: &mut World, p: IVec3, id: u16) {
         w.edit(p, id);
+        self.settled_center = None;
         // Mesher samples a 16-cell halo, including diagonal light propagation.
         for z in (p.z - 16) >> 5..=(p.z + 16) >> 5 {
             for x in (p.x - 16) >> 5..=(p.x + 16) >> 5 {
@@ -227,22 +337,37 @@ impl Stream {
                 }
             }
         }
-        Ok(())
     }
     pub fn pump(&mut self, w: &mut World, g: &mut Gpu, eye: Vec3, wait: bool) -> io::Result<bool> {
         let center = key(eye.floor().as_ivec3());
+        if self.pending.is_none() && self.settled_center == Some(center) {
+            return Ok(true);
+        }
+        self.settled_center = None;
         let near = |k: Key| (k - center).abs().max_element() <= RADIUS;
+        // Evict outside the current neighborhood even while an old request is
+        // in flight. A stale or slow worker must not keep an obsolete view alive.
+        // Retain scans only run when the player actually crosses a chunk boundary.
+        if self.resident_center != Some(center) {
+            w.chunks.retain(|&k, _| near(k));
+            self.dirty.retain(|&k| near(k));
+            g.retain(near);
+            self.resident_center = Some(center);
+        }
         if let Some(k) = self.pending {
+            let remaining = self.deadline.ok_or_else(|| io::Error::other("Missing generator deadline"))?.saturating_duration_since(Instant::now());
             let packet = if wait {
-                self.rx.recv().expect("Generator stopped")?
+                wait_worker(&self.rx, remaining)?
             } else {
                 match self.rx.try_recv() {
                     Ok(r) => r?,
+                    Err(mpsc::TryRecvError::Empty) if remaining.is_zero() => return Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
                     Err(mpsc::TryRecvError::Empty) => return Ok(false),
                     Err(_) => return Err(io::ErrorKind::BrokenPipe.into()),
                 }
             };
             self.pending = None;
+            self.deadline = None;
             if near(k) && !self.stale {
                 g.upload(k, &packet.mesh);
                 w.chunks.insert(k, packet.chunk);
@@ -250,51 +375,234 @@ impl Stream {
             }
             self.stale = false;
         }
-        w.chunks.retain(|&k, _| near(k));
-        self.dirty.retain(|&k| near(k));
-        g.retain(near);
-        let mut best = None;
-        for z in -RADIUS..=RADIUS {
-            for x in -RADIUS..=RADIUS {
-                let k = center + Key::new(x, z);
-                let dirty = self.dirty.contains(&k);
-                if !dirty && w.chunks.contains_key(&k) {
-                    continue;
-                }
-                let score = x * x + z * z + if dirty { 0 } else { 32 };
-                if best.is_none_or(|(s, _)| score < s) {
-                    best = Some((score, k))
-                }
-            }
-        }
-        if let Some((_, k)) = best {
-            self.request(k);
+        if let Some(k) = next_request(center, |k| w.chunks.contains_key(&k), |k| self.dirty.contains(&k)) {
+            self.request(k)?;
             Ok(false)
         } else {
+            self.settled_center = Some(center);
             Ok(true)
         }
     }
 }
+// A missing chunk under or immediately beside the player must not be delayed
+// behind a distant remesh. Elsewhere retain the existing remesh preference and
+// deterministic z/x traversal. The caller owns all residency and dirty state.
+fn next_request(center: Key, loaded: impl Fn(Key) -> bool, dirty: impl Fn(Key) -> bool) -> Option<Key> {
+    let mut best = None;
+    for z in -RADIUS..=RADIUS {
+        for x in -RADIUS..=RADIUS {
+            let k = center + Key::new(x, z);
+            let resident = loaded(k);
+            let changed = dirty(k);
+            if resident && !changed { continue; }
+            let d2 = x*x + z*z;
+            let tier = if !resident && d2 <= 2 { 0 } else { 1 };
+            let score = (tier, d2 + if changed { 0 } else { 32 });
+            if best.is_none_or(|(old, _)| score < old) { best = Some((score, k)); }
+        }
+    }
+    best.map(|(_, k)| k)
+}
+
+#[test]
+fn near_missing_chunks_precede_distant_remesh() {
+    let c = Key::new(-15, 20);
+    let far = c + Key::new(3, 3);
+    let close = c + Key::new(0, -1);
+    let distant = c + Key::new(2, 1);
+    assert_eq!(next_request(c, |k| k != c && k != close, |k| k == far), Some(c));
+    assert_eq!(next_request(c, |k| k != close, |k| k == far), Some(close));
+    assert_eq!(next_request(c, |k| k != distant, |k| k == far), Some(far));
+    assert_eq!(next_request(c, |_| true, |_| false), None);
+    assert_eq!(next_request(c, |_| false, |_| false), Some(c));
+}
+
 #[test]
 #[ignore = "requires generator bridge and hp.Export"]
 fn live_reference() {
     let fixture = World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
     let (mut s, mut world) = Stream::start(5, true, Journal::default()).unwrap();
+    // Full real worker export, not the synthetic offline fixture.
+    let table = world.collision.as_ref().unwrap();
+    assert!(table.boxes(0).is_empty());
+    assert_eq!(table.boxes(80 | (1 << 8)), &[[0., 0., 0., 1., 0.5, 1.]]);
+    assert_eq!(table.boxes(80 | (2 << 8)), &[[0., 0.5, 0., 1., 1., 1.]]);
+    assert!(table.boxes(80 | (14 << 8))[0][4] > 1.);
     let k = key(world.start.floor().as_ivec3());
-    s.request(k);
-    let packet = s.rx.recv().unwrap().unwrap();
+    s.request(k).unwrap();
+    let packet = wait_worker(&s.rx, WORKER_TIMEOUT).unwrap();
+    s.pending = None;
     let expected = &fixture.chunks[&Key::splat(3)];
-    assert!(expected.cells == packet.chunk.cells);
-    assert!(expected.density == packet.chunk.density);
+    assert_same_slice(&packet.chunk.cells, &expected.cells, "forest blocks", 5, k);
+    assert_same_slice(&packet.chunk.density, &expected.density, "forest density", 5, k);
     assert!(!packet.mesh.leaves.is_empty() && !packet.mesh.grass.is_empty());
     world.chunks.insert(k, packet.chunk);
     world.spawn().unwrap();
     let p = world.start.floor().as_ivec3() - IVec3::Y;
     s.edit(&mut world, p, 80).unwrap();
-    s.request(k);
-    let changed = s.rx.recv().unwrap().unwrap();
+    s.request(k).unwrap();
+    let changed = wait_worker(&s.rx, WORKER_TIMEOUT).unwrap();
     assert_eq!(changed.chunk.cells[crate::world::index(p)], 80);
+    // Exercise the actual HPL8 material/shape metadata, not merely the synthetic
+    // ray fixture. All edits here are in-memory on a disposable reference world.
+    let slab = IVec3::new(k.x*32+12, 490, k.y*32+12);
+    assert!(world.edit(slab, 80 | (1 << 8)));
+    assert!(world.edit(slab + IVec3::Y, 30));
+    assert!(world.edit(slab + IVec3::Y*2, 0));
+    assert_eq!(world.pick(slab.as_vec3()+Vec3::new(0.5,2.5,0.5), Vec3::NEG_Y), Some((slab,slab+IVec3::Y)));
+    // Real original door collision metadata and pair reload through the worker.
+    let p=slab+IVec3::X*3;
+    let q=p+IVec3::Y;
+    assert!(world.edit(p,0));assert!(world.edit(q,0));
+    let plan=crate::doors::placement(&world,p,77,|_|false).unwrap();
+    s.edit_plan(&mut world,&plan,None).unwrap();
+    let (plan,open)=crate::doors::toggle(&world,q).unwrap();assert!(open);
+    s.edit_plan(&mut world,&plan,None).unwrap();
+    s.pending=None;
+    s.request(k).unwrap();
+    let packet=wait_worker(&s.rx,WORKER_TIMEOUT).unwrap();
+    assert_eq!(packet.chunk.cells[crate::world::index(p)],77|0x0400);
+    assert_eq!(packet.chunk.cells[crate::world::index(q)],77|0x0c00);
+    let table=world.collision.as_ref().unwrap();
+    assert_ne!(table.boxes(77),table.boxes(77|0x0400));
+    assert_eq!(table.boxes(77|0x0400),table.boxes(77|0x0c00));
     let (mut other, _) = Stream::start(-123, false, Journal::default()).unwrap();
-    other.request(Key::new(-4, -5));
-    assert!(!other.rx.recv().unwrap().unwrap().mesh.v.is_empty());
+    other.request(Key::new(-4, -5)).unwrap();
+    assert!(!wait_worker(&other.rx, WORKER_TIMEOUT).unwrap().mesh.v.is_empty());
+}
+
+// Verify the production branch too: the existing live_reference test enables
+// Java verification, which alone does not exercise applyColumns.
+#[test]
+#[ignore = "requires prepared generator bridge and game assets"]
+fn live_column_production() {
+    for (seed, k) in [(5, Key::new(65, 58)), (-123, Key::new(-4, -5))] {
+        let (mut oracle, _) = Stream::start_mode(seed, false, Journal::default(), true).unwrap();
+        oracle.request(k).unwrap();
+        let expected = wait_worker(&oracle.rx, WORKER_TIMEOUT).unwrap().chunk;
+        drop(oracle);
+        let (mut production, _) = Stream::start_mode(seed, false, Journal::default(), false).unwrap();
+        production.request(k).unwrap();
+        let actual = wait_worker(&production.rx, WORKER_TIMEOUT).unwrap().chunk;
+        assert_same_slice(&actual.cells, &expected.cells, "blocks", seed, k);
+        assert_same_slice(&actual.density, &expected.density, "density", seed, k);
+        assert_same_slice(&actual.bio, &expected.bio, "biomes", seed, k);
+        assert_eq!(actual.farm, expected.farm, "town at {seed} {k:?}");
+    }
+}
+
+#[test]
+fn worker_mesh_indices_are_local() {
+    let shallow = vec![0; 21];
+    let deep = vec![0; 21];
+    assert!(validate_mesh(&shallow, &[0, 1, 3]).is_err());
+    assert!(validate_mesh(&shallow[..20], &[0, 1, 2]).is_err());
+    let mut v = shallow.clone();
+    let mut i = vec![0, 1, 2];
+    assert!(merge_deep(&mut v, &mut i, deep.clone(), vec![0, 1, u32::MAX]).is_err());
+    assert_eq!(v, shallow);
+    assert_eq!(i, vec![0, 1, 2]);
+    merge_deep(&mut v, &mut i, deep, vec![2, 1, 0]).unwrap();
+    assert_eq!(v.len(), 42);
+    assert_eq!(i, vec![0, 1, 2, 5, 4, 3]);
+}
+
+#[test]
+fn worker_handshake_and_deadline() {
+    let mut bytes = b"HPL8".to_vec();
+    bytes.extend(1.5f32.to_bits().to_be_bytes());
+    bytes.extend((-20.0f32).to_bits().to_be_bytes());
+    bytes.extend([1u8; 256]);
+    bytes.extend(crate::collision::fixture(&[crate::collision::FULL], |_| 0));
+    bytes.extend([0u8; 513]);
+    assert_eq!(handshake(&mut &bytes[..], 5).unwrap().start, Vec3::new(1.5, 0., -20.));
+    assert!(handshake(&mut &bytes[..20], 5).is_err());
+    assert!(handshake(&mut &bytes[..bytes.len()-1], 5).is_err());
+    let mut old = bytes.clone();
+    old[3] = b'7';
+    assert!(handshake(&mut &old[..], 5).is_err());
+    bytes[12] = 2;
+    assert!(handshake(&mut &bytes[..], 5).is_err());
+    let (tx, rx) = mpsc::channel::<io::Result<u32>>();
+    assert_eq!(wait_worker(&rx, Duration::ZERO).unwrap_err().kind(), io::ErrorKind::TimedOut);
+    tx.send(Ok(42)).unwrap();
+    assert_eq!(wait_worker(&rx, Duration::ZERO).unwrap(), 42);
+    drop(tx);
+    assert_eq!(wait_worker(&rx, Duration::ZERO).unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+}
+
+#[test]
+#[ignore = "requires prepared bridge and original game assets"]
+fn live_native_base_production() {
+    for (seed, k) in [(5, Key::new(65, 58)), (-123, Key::new(-4, -5)), (1337, Key::new(150, -122)), (67, Key::new(-310, 262))] {
+        let (mut oracle, _) = Stream::start_backend(seed, false, Journal::default(), true, false, false).unwrap();
+        oracle.request(k).unwrap();
+        let expected = wait_worker(&oracle.rx, WORKER_TIMEOUT).unwrap();
+        drop(oracle);
+        let (mut candidate, _) = Stream::start_backend(seed, false, Journal::default(), false, true, false).unwrap();
+        candidate.request(k).unwrap();
+        let actual = wait_worker(&candidate.rx, WORKER_TIMEOUT).unwrap();
+        assert_same_slice(&actual.chunk.cells, &expected.chunk.cells, "blocks", seed, k);
+        assert_same_slice(&actual.chunk.density, &expected.chunk.density, "density", seed, k);
+        assert_same_slice(&actual.chunk.bio, &expected.chunk.bio, "biome", seed, k);
+        assert_eq!(actual.chunk.farm, expected.chunk.farm, "town {seed} {k:?}");
+        assert_same_slice(&actual.mesh.v, &expected.mesh.v, "vertices", seed, k);
+        assert_same_slice(&actual.mesh.i, &expected.mesh.i, "indices", seed, k);
+        assert_eq!(actual.mesh.water, expected.mesh.water, "water {seed} {k:?}");
+        assert_same_slice(&actual.mesh.grass, &expected.mesh.grass, "grass", seed, k);
+        assert_same_slice(&actual.mesh.leaves, &expected.mesh.leaves, "leaves", seed, k);
+        assert_same_slice(&actual.mesh.furniture, &expected.mesh.furniture, "furniture", seed, k);
+    }
+}
+
+#[test]
+#[ignore = "requires prepared generator bridge and game assets"]
+fn live_smooth_mode_uses_density_and_canonical_mesh() {
+    let (mut s,mut w)=Stream::start_backend(5,false,Journal::default(),false,false,true).unwrap();
+    assert!(w.has_smooth_terrain());
+    let k=key(w.start.floor().as_ivec3());
+    for z in -1..=1 { for x in -1..=1 {
+        let neighbor=k+Key::new(x,z);
+        s.request(neighbor).unwrap();
+        let packet=wait_worker(&s.rx,WORKER_TIMEOUT).unwrap();
+        s.pending=None;
+        s.deadline=None;
+        if neighbor==k { assert!(!packet.mesh.v.is_empty()); }
+        w.chunks.insert(neighbor,packet.chunk);
+    } }
+    w.spawn().unwrap();
+    let mut player=crate::player::Player::spawn(&w).unwrap();
+    for _ in 0..120 {player.advance(&w,Vec3::ZERO,0.01);}
+    assert!(player.eye.is_finite());
+    assert!(w.floor_surface(player.eye,5).is_some());
+    assert!(!w.solid_at(player.eye.as_dvec3()));
+}
+
+#[test]
+fn deep_merge_keeps_water_last() {
+    let mut v = vec![0; 21];
+    let mut i = vec![0,1,2,2,1,0];
+    merge_deep_before_water(&mut v, &mut i, vec![0;21], vec![0,2,1], 3).unwrap();
+    assert_eq!(i, vec![0,1,2,3,5,4,2,1,0]);
+    assert_eq!(v.len(), 42);
+    let before = i.clone();
+    assert!(merge_deep_before_water(&mut v, &mut i, vec![0;21], vec![0,1,3], 3).is_err());
+    assert_eq!(i, before);
+    assert_eq!(v.len(), 42);
+    let mut v = vec![0;21];
+    let mut i = vec![0,1,2];
+    merge_deep_before_water(&mut v, &mut i, vec![0;21], vec![2,0,1], 0).unwrap();
+    assert_eq!(i, vec![0,1,2,5,3,4]);
+    let mut v = vec![0;21];
+    let mut i = vec![0,1,2];
+    merge_deep_before_water(&mut v, &mut i, vec![0;21], vec![2,0,1], 3).unwrap();
+    assert_eq!(i, vec![5,3,4,0,1,2]);
+}
+
+#[cfg(test)]
+fn assert_same_slice<T: Eq + std::fmt::Debug>(actual: &[T], expected: &[T], label: &str, seed: i32, k: Key) {
+    assert_eq!(actual.len(), expected.len(), "{label} length seed={seed} chunk={k:?}");
+    if let Some(i) = actual.iter().zip(expected).position(|(a, b)| a != b) {
+        panic!("{label} seed={seed} chunk={k:?} first mismatch at {i}: Rust={:?}, Java={:?}", actual[i], expected[i]);
+    }
 }

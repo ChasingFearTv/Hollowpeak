@@ -1,20 +1,22 @@
-use crate::world::World;
+use crate::presentation::FrameView;
 use glam::{Mat4, Vec3};
 use std::{
-    io::{Read, Seek},
+    io::Read,
     sync::Arc,
 };
 // Conservative bounds for packed positions, animated cards and wind.
-fn intersects(vp: Mat4, k: Key, heights: (f32, f32)) -> bool {
+fn frustum(vp: Mat4) -> [glam::Vec4; 6] {
     let [x, y, z, w] = vp.transpose().to_cols_array_2d().map(glam::Vec4::from);
+    [w+x, w-x, w+y, w-y, z, w-z]
+}
+fn intersects(planes: &[glam::Vec4; 6], k: Key, heights: (f32, f32)) -> bool {
     let center = Vec3::new(
         (k.x * 32 + 16) as f32,
         (heights.0 + heights.1) * 0.5,
         (k.y * 32 + 16) as f32,
     );
     let extent = Vec3::new(25., (heights.1 - heights.0) * 0.5 + 5., 25.);
-    [w + x, w - x, w + y, w - y, z, w - z]
-        .iter()
+    planes.iter()
         .all(|p| p.dot(center.extend(1.)) + p.truncate().abs().dot(extent) >= 0.)
 }
 
@@ -37,7 +39,7 @@ struct Batch {
 }
 pub struct Gpu {
     pub clouds: crate::clouds::Clouds,
-    pub fauna: crate::fauna::Fauna,
+    fauna: crate::fauna::FaunaRenderer,
     animals: RenderPipeline,
     animal_shadows: RenderPipeline,
     furniture: crate::furniture::Furniture,
@@ -53,20 +55,46 @@ pub struct Gpu {
     shadow_group: BindGroup,
     pub sky: crate::sky::Sky,
     sky_pipeline: RenderPipeline,
-    bench: bool,
     water: RenderPipeline,
     hud: RenderPipeline,
-    pub creative: crate::creative::Creative,
     slots: RenderPipeline,
     icons: Buffer,
+    uploaded_icons: Vec<[f32; 4]>,
     camera: Buffer,
     group: BindGroup,
     depth: TextureView,
     chunks: std::collections::HashMap<Key, Batch>,
     origins: BindGroupLayout,
+    neutral_origin: BindGroup,
+    mesh_revision: u64,
+    furniture_prepared: Option<(Vec3,u64)>,
     grass: RenderPipeline,
     leaves: RenderPipeline,
-    clock: std::time::Instant,
+}
+fn reuse_capacity(capacity: u64, needed: u64) -> bool {
+    // Retain useful capacity, but return excessive allocations after a large
+    // mesh shrinks. No allocation-size rounding or extra VRAM for new chunks.
+    capacity >= needed && (capacity <= 1024 * 1024 || capacity <= needed.saturating_mul(4))
+}
+fn update_mesh_buffer(device: &Device, queue: &Queue, buffer: &mut Buffer, data: &[u32], usage: BufferUsages) {
+    let data = if data.is_empty() { &[0][..] } else { data };
+    let bytes = bytemuck::cast_slice(data);
+    if reuse_capacity(buffer.size(), bytes.len() as u64) {
+        queue.write_buffer(buffer, 0, bytes);
+    } else {
+        *buffer = device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("Chunk remesh"), contents: bytes,
+            usage: usage | BufferUsages::COPY_DST,
+        });
+    }
+}
+#[test]
+fn remesh_capacity_policy() {
+    assert!(reuse_capacity(4096, 2048));
+    assert!(reuse_capacity(4, 4));
+    assert!(!reuse_capacity(4, 8));
+    assert!(reuse_capacity(4*1024*1024, 1024*1024));
+    assert!(!reuse_capacity(4*1024*1024, 1024));
 }
 fn depth(d: &Device, c: &SurfaceConfiguration) -> TextureView {
     d.create_texture(&TextureDescriptor {
@@ -92,7 +120,9 @@ impl Gpu {
         bench: bool,
         smoke: bool,
         mut materials: std::fs::File,
-    ) -> Self {
+        banks: crate::ui_pack::MaterialBanks,
+        pixels: &[u8],
+    ) -> (Self, crate::fauna::Fauna) {
         let size = window.inner_size();
         let instance = Instance::new(&InstanceDescriptor {
             backends: Backends::VULKAN,
@@ -121,7 +151,9 @@ impl Gpu {
             .into_iter()
             .find(TextureFormat::is_srgb)
             .expect("sRGB surface required");
-        config.present_mode = if caps.present_modes.contains(&PresentMode::Immediate) {
+        config.present_mode = if !bench && !smoke && std::env::args().any(|s| s == "--vsync") {
+            PresentMode::Fifo
+        } else if caps.present_modes.contains(&PresentMode::Immediate) {
             PresentMode::Immediate
         } else {
             PresentMode::AutoNoVsync
@@ -143,17 +175,8 @@ impl Gpu {
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut header = [0; 12];
-        materials.read_exact(&mut header).unwrap();
-        assert_eq!(&header[..4], b"HPM3");
-        let low = u32::from_be_bytes(header[4..8].try_into().unwrap());
-        let high = u32::from_be_bytes(header[8..12].try_into().unwrap());
-        assert!((1..=128).contains(&low) && (1..=128).contains(&high));
-        assert_eq!(
-            materials.metadata().unwrap().len(),
-            4380 + low as u64 * 1398100 + high as u64 * 5592404
-        );
-        materials.seek(std::io::SeekFrom::Start(4380)).unwrap();
+        // Material handle was validated and positioned before world startup.
+        let crate::ui_pack::MaterialBanks { low, high } = banks;
         // Bound staging allocations to a few layers, independent of the size of the art library.
         let mut scratch = vec![0u8; 1024 * 1024 * 4];
         let mut bank = |size: u32, count: u32, mips: u32| {
@@ -218,11 +241,6 @@ impl Gpu {
             mipmap_filter: FilterMode::Linear,
             ..Default::default()
         });
-        let data = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/icons.hp2"),
-        )
-        .expect("Run hp.Icons");
-        let (creative, pixels) = crate::creative::Creative::load(&data);
         let icons = device.create_buffer(&BufferDescriptor {
             label: Some("Creative slots"),
             size: 4096 * 16,
@@ -235,8 +253,8 @@ impl Gpu {
                 &TextureDescriptor {
                     label: Some("HPI1"),
                     size: Extent3d {
-                        width: 16 * 96,
-                        height: 34 * 96,
+                        width: crate::ui_pack::ICON_WIDTH,
+                        height: crate::ui_pack::ICON_HEIGHT,
                         depth_or_array_layers: 1,
                     },
                     mip_level_count: 1,
@@ -250,7 +268,7 @@ impl Gpu {
                 pixels,
             )
             .create_view(&Default::default());
-        let fauna = crate::fauna::Fauna::load(&device);
+        let (fauna, simulation) = crate::fauna::FaunaRenderer::load(&device);
         let furniture = crate::furniture::Furniture::load(&device, &queue);
         let sheet = |binding| BindGroupLayoutEntry {
             binding,
@@ -396,6 +414,16 @@ impl Gpu {
                 },
                 count: None,
             }],
+        });
+        let neutral_buffer = device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("World-space draw origin"),
+            contents: bytemuck::cast_slice(&[0u32;4]),
+            usage: BufferUsages::UNIFORM,
+        });
+        let neutral_origin = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("World-space draw origin"),
+            layout: &origins,
+            entries: &[BindGroupEntry { binding: 0, resource: neutral_buffer.as_entire_binding() }],
         });
         let shadow_map = device
             .create_texture(&TextureDescriptor {
@@ -578,7 +606,7 @@ impl Gpu {
                 &vertex_attr_array![0=>Uint32x4,1=>Uint32],
             ),
         ];
-        Self {
+        (Self {
             water,
             terrain,
             furniture,
@@ -593,11 +621,10 @@ impl Gpu {
             clouds,
             sky: Default::default(),
             sky_pipeline,
-            bench,
             hud,
             slots,
             icons,
-            creative,
+            uploaded_icons: Vec::new(),
             group,
             camera,
             device,
@@ -607,10 +634,12 @@ impl Gpu {
             surface,
             chunks: Default::default(),
             origins,
+            neutral_origin,
+            mesh_revision: 0,
+            furniture_prepared: None,
             grass,
             leaves,
-            clock: std::time::Instant::now(),
-        }
+        }, simulation)
     }
     pub fn resize(&mut self, w: u32, h: u32) {
         self.clouds.prev = Mat4::ZERO;
@@ -619,6 +648,9 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
         self.depth = depth(&self.device, &self.config);
     }
+    pub fn actor_draw_counts(&self) -> (usize, usize) {
+        self.fauna.counts()
+    }
     pub fn has_water(&self) -> bool {
         self.chunks.values().any(|b| b.end > b.indices)
     }
@@ -626,14 +658,32 @@ impl Gpu {
         self.chunks.values().map(|b| b.furniture.len() / 6).sum()
     }
     pub fn retain(&mut self, near: impl Fn(Key) -> bool) {
-        self.chunks.retain(|&k, _| near(k))
+        let before = self.chunks.len();
+        self.chunks.retain(|&k, _| near(k));
+        if before != self.chunks.len() { self.mesh_revision = self.mesh_revision.wrapping_add(1); }
     }
     pub fn upload(&mut self, k: Key, m: &Mesh) {
+        self.mesh_revision = self.mesh_revision.wrapping_add(1);
+        if let Some(batch) = self.chunks.get_mut(&k) {
+            // WGPU orders queue writes after earlier submissions. Reuse GPU buffers
+            // for remeshes within capacity instead of recreating them on every edit.
+            update_mesh_buffer(&self.device, &self.queue, &mut batch.v, &m.v, BufferUsages::VERTEX);
+            update_mesh_buffer(&self.device, &self.queue, &mut batch.i, &m.i, BufferUsages::INDEX);
+            update_mesh_buffer(&self.device, &self.queue, &mut batch.g, &m.grass, BufferUsages::VERTEX);
+            update_mesh_buffer(&self.device, &self.queue, &mut batch.l, &m.leaves, BufferUsages::VERTEX);
+            batch.furniture.clone_from(&m.furniture);
+            batch.heights = m.heights;
+            batch.indices = m.i.len() as u32 - m.water;
+            batch.end = m.i.len() as u32;
+            batch.grass = m.grass.len() as u32 / 4;
+            batch.leaves = m.leaves.len() as u32 / 5;
+            return;
+        }
         let make = |data: &[u32], usage| {
             self.device.create_buffer_init(&util::BufferInitDescriptor {
                 label: None,
                 contents: bytemuck::cast_slice(if data.is_empty() { &[0] } else { data }),
-                usage,
+                usage: usage | BufferUsages::COPY_DST,
             })
         };
         let pos = make(
@@ -674,67 +724,19 @@ impl Gpu {
     pub fn wait(&self) {
         let _ = self.device.poll(Maintain::Wait);
     }
-    pub fn draw(
-        &mut self,
-        w: &World,
-        eye: Vec3,
-        dir: Vec3,
-        capture: bool,
-    ) -> Result<(), SurfaceError> {
+    pub fn viewport(&self) -> glam::Vec2 {
+        glam::vec2(self.config.width as f32, self.config.height as f32)
+    }
+    pub fn draw(&mut self, fauna: &crate::fauna::Fauna, scene: FrameView<'_>) -> Result<(), SurfaceError> {
+        let FrameView { authoritative_eye, sight, actor, target, seconds, sky_time, cloud_time, crosshair, icons, capture } = scene;
+        let eye = actor.eye;
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&Default::default());
         let (width, height) = (self.config.width as f32, self.config.height as f32);
-        let player = eye;
-        let mut look = [0; 4];
-        let mut eye = eye;
-        let mut sight = dir;
-        if let Some(s) = &self.creative.survival {
-            look = s.travel.look;
-            let preview = s.screen == 3;
-            let distance = if preview {
-                2.6
-            } else {
-                [0., 5.5, 2.3][s.travel.camera as usize]
-            };
-            if distance > 0. {
-                let axis = if preview {
-                    dir.with_y(0.).normalize_or_zero()
-                } else {
-                    -dir
-                };
-                let side = dir.cross(Vec3::Y).normalize_or_zero();
-                let delta = axis * distance
-                    + side * if preview { 0.94 } else { 0.4 }
-                    + Vec3::Y * if preview { -0.64 } else { 0.2 };
-                for i in 1..=64 {
-                    let p = player + delta * (i as f32 / 64.);
-                    if [p, p + side * 0.13, p - side * 0.13, p - Vec3::Y * 0.12]
-                        .iter()
-                        .any(|v| w.solid(v.floor().as_ivec3()))
-                    {
-                        break;
-                    }
-                    eye = p;
-                }
-                sight = if preview {
-                    -axis
-                } else {
-                    (player + dir * 3. - eye).normalize()
-                };
-            }
-        }
         let vp = Mat4::perspective_rh(68f32.to_radians(), width / height, 0.04, 180.)
             * Mat4::look_to_rh(eye, sight, Vec3::Y);
-        let hit = w.pick(player, dir).map_or(Vec3::NEG_ONE, |p| p.0.as_vec3());
-        let seconds = self.clock.elapsed().as_secs_f64();
-        self.sky.set(if self.bench {
-            0.42
-        } else {
-            self.creative
-                .survival
-                .as_ref()
-                .map_or(0.32 + seconds / 1200., |s| s.travel.time)
-        });
+        let hit = target.unwrap_or(Vec3::NEG_ONE);
+        self.sky.set(sky_time);
         let sky = &self.sky;
         let center = (eye / 4.).round() * 4.;
         let sun_vp = Mat4::orthographic_rh(-58., 58., -58., 58., 0.1, 440.)
@@ -748,7 +750,7 @@ impl Gpu {
                 vp.z_axis,
                 vp.w_axis,
                 eye.extend(1.),
-                hit.extend(if hit == Vec3::NEG_ONE { -1. } else { 1. }),
+                hit.extend(if target.is_none() { -1. } else { 1. }),
                 glam::vec4(width, height, seconds as f32, sky.day),
                 sun_vp.x_axis,
                 sun_vp.y_axis,
@@ -757,15 +759,7 @@ impl Gpu {
                 sky.sun.extend((self.clouds.frame & 255) as f32),
                 sky.color.extend(0.),
                 sky.ambient.extend(3.2e-5),
-                sky.ground
-                    .extend(self.clouds.cover(self.creative.survival.as_ref().map_or(
-                        if self.bench {
-                            0.42
-                        } else {
-                            0.32 + seconds / 1200.
-                        },
-                        |s| s.travel.day as f64 + s.travel.time,
-                    ))),
+                sky.ground.extend(self.clouds.cover(cloud_time)),
                 self.clouds.prev.x_axis,
                 self.clouds.prev.y_axis,
                 self.clouds.prev.z_axis,
@@ -774,23 +768,33 @@ impl Gpu {
         );
         self.clouds.prev = vp;
         self.clouds.frame = self.clouds.frame.wrapping_add(1);
-        self.fauna.prepare(
-            &self.queue,
-            eye,
-            player,
-            dir,
-            look,
-            self.creative
-                .survival
-                .as_ref()
-                .map_or(([0; 6], 0), |s| s.outfit()),
-        );
-        self.furniture.prepare(
-            &self.device,
-            &self.queue,
-            eye,
-            self.chunks.values().map(|b| b.furniture.as_slice()),
-        );
+        self.fauna.prepare(&self.queue, fauna, actor);
+        // LOD selection depends on eye position and mesh membership, not time.
+        if self.furniture_prepared != Some((authoritative_eye, self.mesh_revision)) {
+            self.furniture.prepare(
+                &self.device,
+                &self.queue,
+                authoritative_eye,
+                self.chunks.values().map(|b| b.furniture.as_slice()),
+            );
+            self.furniture_prepared = Some((authoritative_eye, self.mesh_revision));
+        }
+        if self.uploaded_icons.as_slice() != icons {
+            let needed = icons.len() as u64 * 16;
+            if needed > self.icons.size() {
+                let capacity = needed.next_power_of_two().min(self.device.limits().max_buffer_size);
+                assert!(capacity >= needed, "HUD instance buffer exceeds device limit");
+                self.icons = self.device.create_buffer(&BufferDescriptor {
+                    label: Some("HUD instances"), size: capacity,
+                    usage: BufferUsages::COPY_DST | BufferUsages::VERTEX, mapped_at_creation: false,
+                });
+            }
+            if !icons.is_empty() { self.queue.write_buffer(&self.icons, 0, bytemuck::cast_slice(icons)); }
+            self.uploaded_icons.clear();
+            self.uploaded_icons.extend_from_slice(icons);
+        }
+        let view_planes = frustum(vp);
+        let shadow_planes = frustum(sun_vp);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         self.clouds
             .render(&mut encoder, self.config.width, self.config.height);
@@ -810,7 +814,7 @@ impl Gpu {
                 timestamp_writes: None,
             });
             pass.set_bind_group(0, &self.group, &[]);
-            pass.set_bind_group(1, &self.chunks.values().next().unwrap().origin, &[]);
+            pass.set_bind_group(1, &self.neutral_origin, &[]);
             pass.set_pipeline(&self.animal_shadows);
             self.fauna.draw(&mut pass);
             pass.set_pipeline(&self.model_shadows);
@@ -818,7 +822,7 @@ impl Gpu {
             for (mode, pipeline) in self.shadows.iter().enumerate() {
                 pass.set_pipeline(pipeline);
                 for (k, b) in &self.chunks {
-                    if !intersects(sun_vp, *k, b.heights) {
+                    if !intersects(&shadow_planes, *k, b.heights) {
                         continue;
                     }
                     if (k.as_vec2() * 32. + 16. - glam::vec2(eye.x, eye.z)).length_squared()
@@ -867,7 +871,7 @@ impl Gpu {
             });
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_bind_group(2, &self.shadow_group, &[]);
-            pass.set_bind_group(1, &self.chunks.values().next().unwrap().origin, &[]);
+            pass.set_bind_group(1, &self.neutral_origin, &[]);
             pass.set_pipeline(&self.sky_pipeline);
             pass.draw(0..3, 0..1);
             for mode in 0..3 {
@@ -877,7 +881,7 @@ impl Gpu {
                     _ => &self.grass,
                 });
                 for (k, b) in &self.chunks {
-                    if !intersects(vp, *k, b.heights) {
+                    if !intersects(&view_planes, *k, b.heights) {
                         continue;
                     }
                     let dx = (k.x * 32 + 16) as f32 - eye.x;
@@ -911,7 +915,7 @@ impl Gpu {
             self.furniture.draw(&mut pass);
             pass.set_pipeline(&self.water);
             for (k, b) in &self.chunks {
-                if b.end == b.indices || !intersects(vp, *k, b.heights) {
+                if b.end == b.indices || !intersects(&view_planes, *k, b.heights) {
                     continue;
                 }
                 pass.set_bind_group(1, &b.origin, &[]);
@@ -919,27 +923,24 @@ impl Gpu {
                 pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
                 pass.draw_indexed(b.indices..b.end, 0, 0..1);
             }
-            if !self.creative.open {
+            if crosshair {
                 pass.set_pipeline(&self.hud);
                 pass.draw(0..3, 0..1);
             }
-            if !self.bench || self.creative.open {
-                self.creative.layout(glam::vec2(width, height));
-                self.queue.write_buffer(
-                    &self.icons,
-                    0,
-                    bytemuck::cast_slice(&self.creative.instances),
-                );
+            if !icons.is_empty() {
                 pass.set_pipeline(&self.slots);
                 pass.set_vertex_buffer(0, self.icons.slice(..));
-                pass.draw(0..6, 0..self.creative.instances.len() as u32);
+                pass.draw(0..6, 0..icons.len() as u32);
             }
         }
-        // The fixed 1440p benchmark has a 256-byte aligned row stride.
+        // Capture the actual drawable extent, including row padding. Never
+        // allocate a fixed 1440p buffer for a differently sized surface.
         let readback = if capture && self.config.usage.contains(TextureUsages::COPY_SRC) {
+            let size = frame.texture.size();
+            let layout = crate::capture::Layout::new(size.width, size.height).expect("Capture layout");
+            assert!(layout.bytes <= self.device.limits().max_buffer_size, "Capture exceeds device buffer limit");
             let buf = self.device.create_buffer(&BufferDescriptor {
-                label: None,
-                size: 2560 * 1440 * 4,
+                label: Some("Screenshot readback"), size: layout.bytes,
                 usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
                 mapped_at_creation: false,
             });
@@ -947,37 +948,28 @@ impl Gpu {
                 frame.texture.as_image_copy(),
                 TexelCopyBufferInfo {
                     buffer: &buf,
-                    layout: TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(2560 * 4),
-                        rows_per_image: None,
-                    },
-                },
-                frame.texture.size(),
+                    layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(layout.pitch), rows_per_image: None },
+                }, size,
             );
-            Some(buf)
-        } else {
-            None
-        };
+            Some((buf, layout))
+        } else { None };
         self.queue.submit(Some(encoder.finish()));
-        if let Some(buf) = readback {
+        if let Some((buf, layout)) = readback {
             let slice = buf.slice(..);
-            slice.map_async(MapMode::Read, |r| r.unwrap());
+            let (tx, rx) = std::sync::mpsc::sync_channel(1);
+            slice.map_async(MapMode::Read, move |r| { let _ = tx.send(r); });
             self.wait();
+            rx.try_recv().expect("Capture map callback missing").expect("Capture mapping failed");
             let pixels = slice.get_mapped_range();
-            let mut rgb = b"P6\n2560 1440\n255\n".to_vec();
-            for px in pixels.as_chunks::<4>().0 {
-                if self.config.format == TextureFormat::Bgra8UnormSrgb {
-                    rgb.extend([px[2], px[1], px[0]])
-                } else {
-                    rgb.extend(&px[..3])
-                }
-            }
-            std::fs::write(
-                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/forest.ppm"),
-                rgb,
-            )
-            .unwrap();
+            let bgra = match self.config.format {
+                TextureFormat::Bgra8UnormSrgb => true,
+                TextureFormat::Rgba8UnormSrgb => false,
+                format => panic!("Unsupported capture surface format {format:?}"),
+            };
+            let file = std::fs::File::create(crate::paths::root().join("target/forest.ppm")).expect("Create screenshot");
+            layout.ppm(&pixels, bgra, std::io::BufWriter::new(file)).expect("Write screenshot");
+            drop(pixels);
+            buf.unmap();
         }
         frame.present();
         Ok(())

@@ -42,7 +42,7 @@ impl Travel {
             return false;
         }
         if self.time > 0.5 {
-            self.day += 1
+            self.day = self.day.saturating_add(1)
         }
         self.time = 0.262;
         self.rested = 1800.;
@@ -52,7 +52,7 @@ impl Travel {
         self.time += dt as f64 / 1200.;
         if self.time >= 1. {
             self.time -= 1.;
-            self.day += 1;
+            self.day = self.day.saturating_add(1);
         }
         self.rested = (self.rested - dt).max(0.);
     }
@@ -84,6 +84,7 @@ impl Travel {
         b[56] = self.muted as u8;
     }
     pub fn decode(b: &[u8]) -> io::Result<Self> {
+        if b.len() != 120 { return Err(io::ErrorKind::InvalidData.into()); }
         let f = |i: usize| f32::from_le_bytes(b.as_chunks::<4>().0[i]);
         let eye = Vec3::new(f(0), f(1), f(2));
         let bed = Vec3::new(f(5), f(6), f(7));
@@ -113,6 +114,8 @@ impl Travel {
             || !t.yaw.is_finite()
             || !t.pitch.is_finite()
             || !t.rested.is_finite()
+            || t.rested < 0.
+            || t.look.iter().zip([2, 15, 9, 13]).any(|(&v, limit)| v >= limit)
         {
             return Err(io::ErrorKind::InvalidData.into());
         }
@@ -136,4 +139,15 @@ fn night_and_day() {
     let mut b = [0; 120];
     t.encode(&mut b);
     assert_eq!(Travel::decode(&b).unwrap(), t);
+}
+
+#[test]
+fn reject_invalid_appearance_and_truncated_travel() {
+    let mut b = [0;120];
+    Travel::default().encode(&mut b);
+    assert!(Travel::decode(&b[..119]).is_err());
+    b[50] = 15;
+    assert!(Travel::decode(&b).is_err());
+    b[50] = 0;
+    assert!(Travel::decode(&b).is_ok());
 }

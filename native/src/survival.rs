@@ -5,12 +5,16 @@ use crate::{
 };
 use glam::{IVec3, Vec2, Vec3};
 use std::io;
+// Original Player look reach in survival. Camera offsets/perk semantics still
+// need their own parity pass; use the same limit in interaction and HUD.
+pub(crate) const REACH: f64 = 5.2;
 
 pub struct Survival {
     pub worn: [crate::bag::Stack; 6],
     armor: bool,
     armor_choice: [u16; 2],
     pub screen: u8,
+    pub respawning: bool,
     pub audio: crate::audio::Audio,
     tread: f32,
     wet: bool,
@@ -52,6 +56,7 @@ impl Survival {
             travel: Default::default(),
             notice: 0.,
             screen: 0,
+            respawning: false,
             audio: Default::default(),
             tread: 0.,
             wet: false,
@@ -105,26 +110,35 @@ impl Survival {
         }
         b
     }
-    pub fn restore(&mut self, b: [u8; 168]) {
-        for (slot, c) in self.bag.iter_mut().zip(b.as_chunks::<4>().0.iter()) {
-            *slot = (
-                u16::from_le_bytes([c[0], c[1]]),
-                u16::from_le_bytes([c[2], c[3]]),
-            );
-            assert!(slot.1 <= self.rules.items[slot.0 as usize].max);
+    pub fn restore(&mut self, b: [u8; 168]) -> io::Result<()> {
+        let bag: Bag = std::array::from_fn(|i| {
+            let c = &b[i*4..i*4+4];
+            (u16::from_le_bytes([c[0], c[1]]), u16::from_le_bytes([c[2], c[3]]))
+        });
+        let rng = u64::from_le_bytes(b[144..152].try_into().unwrap());
+        let [hp, stamina, breath, ep] = std::array::from_fn(|i| {
+            f32::from_le_bytes(b[152+i*4..156+i*4].try_into().unwrap())
+        });
+        if !bag.iter().all(|&v| self.rules.valid_stack(v)) || rng >= (1 << 48)
+            || !(0. ..=20.).contains(&hp) || !(0. ..=100.).contains(&stamina)
+            || !(0. ..=20.).contains(&breath) || !ep.is_finite() || ep < 0.
+        { return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid survival inventory or player stats")); }
+        self.bag = bag;
+        self.rng = rng;
+        self.hp = hp;
+        self.stamina = stamina;
+        self.breath = breath;
+        self.ep = ep;
+        Ok(())
+    }
+    pub fn validate_equipment_and_containers(&self) -> io::Result<()> {
+        if self.worn.iter().enumerate().any(|(i, &stack)| {
+            !self.rules.valid_stack(stack) || (stack.0 != 0 && (!self.rules.armor.contains_key(&stack.0)
+                || usize::from((stack.0 - ARMOR) / 64) != i))
+        }) || self.containers.values().any(|c| c.slots.iter().any(|&v| !self.rules.valid_stack(v))) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid equipment or container inventory"));
         }
-        self.rng = u64::from_le_bytes(b[144..152].try_into().unwrap());
-        for (v, c) in [
-            &mut self.hp,
-            &mut self.stamina,
-            &mut self.breath,
-            &mut self.ep,
-        ]
-        .into_iter()
-        .zip(b[152..].as_chunks::<4>().0.iter())
-        {
-            *v = f32::from_le_bytes(*c);
-        }
+        Ok(())
     }
     pub fn held(&self, i: usize) -> u8 {
         u8::try_from(self.bag[i].0).unwrap_or(0)
@@ -142,15 +156,12 @@ impl Survival {
     }
     pub fn save(&mut self, stream: &mut Stream) -> io::Result<()> {
         if self.dirty {
-            stream.log.state = Some(self.encode());
-            if stream.log.worn != Some(self.worn) && self.opened.is_none() {
-                stream.log.equipment(self.worn)?;
-            } else if let Some(p) = self.opened {
-                stream.log.store(p, &self.containers[&p])?;
-            } else {
-                stream.log.append(IVec3::ZERO, 0)?;
-            }
-            self.dirty = false
+            let mutation = match self.opened {
+                Some(p) => crate::journal::Mutation::Container(p, &self.containers[&p]),
+                None => crate::journal::Mutation::Player,
+            };
+            stream.log.transaction(self.encode(), self.worn, mutation)?;
+            self.dirty = false;
         }
         Ok(())
     }
@@ -164,20 +175,43 @@ impl Survival {
     pub fn place(
         &mut self,
         i: usize,
-        p: IVec3,
-        v: u16,
+        plan: &crate::doors::Plan,
         w: &mut World,
         s: &mut Stream,
     ) -> io::Result<()> {
-        if !w.can_edit(p) || p.y >= 511 || self.held(i) == 0 || self.held(i) != v as u8 {
-            return Ok(());
-        }
+        let v = plan.edits()[0].1;
+        if self.held(i) == 0 || self.held(i) != v as u8 || !self.clear_storage_for(plan) { return Ok(()); }
+        let before = self.bag;
+        let dirty = self.dirty;
         self.spend(i);
-        s.log.state = Some(self.encode());
-        s.edit(w, p, v)?;
+        if let Err(e) = s.edit_plan(w, plan, Some((self.encode(), self.worn))) {
+            self.bag = before;
+            self.dirty = dirty;
+            return Err(e);
+        }
+        for &(p, _) in plan.edits() {
+            self.containers.remove(&p);
+            self.ovens.remove(&p);
+        }
         self.audio.sound("place");
         self.dirty = false;
         Ok(())
+    }
+    fn clear_storage_for(&self, plan: &crate::doors::Plan) -> bool {
+        plan.edits().iter().all(|(p, _)| self.containers.get(p).is_none_or(|c| !c.occupied() && c.burn == 0.))
+    }
+    pub(crate) fn toggle_door(&mut self, w: &mut World, stream: &mut Stream, p: IVec3) -> io::Result<bool> {
+        let Some((plan, open)) = crate::doors::toggle(w, p) else { return Ok(false); };
+        if !self.clear_storage_for(&plan) { return Ok(false); }
+        stream.edit_plan(w, &plan, Some((self.encode(), self.worn)))?;
+        for &(q, _) in plan.edits() {
+            self.containers.remove(&q);
+            self.ovens.remove(&q);
+        }
+        self.dirty = false;
+        self.using = false;
+        self.audio.sound(if open { "door_open" } else { "door" });
+        Ok(true)
     }
     pub fn cancel(&mut self) {
         self.mining = false;
@@ -232,16 +266,54 @@ impl Survival {
         self.travel.yaw = yaw;
         self.travel.pitch = pitch;
         self.travel.slot = slot;
-        log.state = Some(self.encode());
-        log.checkpoint(&self.travel)
+        // A travel-only record still contains a player snapshot. Commit any
+        // outstanding inventory/equipment/container changes before it.
+        let state = self.encode();
+        if self.dirty || log.worn != Some(self.worn) {
+            let mutation = match self.opened {
+                Some(p) => crate::journal::Mutation::Container(p, &self.containers[&p]),
+                None => crate::journal::Mutation::Player,
+            };
+            log.transaction(state, self.worn, mutation)?;
+            self.dirty = false;
+        }
+        log.checkpoint_state(state, &self.travel)
     }
-    pub fn revive(&mut self) {
+    /// The existing travel record can carry the new player snapshot and
+    /// position together. If equipment needs a record, persist it while the
+    /// player is still dead. Never acknowledge a revived player at the old
+    /// death position if the travel write fails.
+    pub fn finish_respawn(&mut self, log: &mut crate::journal::Journal, eye: Vec3, yaw: f32, pitch: f32, slot: usize) -> io::Result<()> {
+        if !self.dead() || !eye.is_finite() || slot >= 9 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        if log.worn != Some(self.worn) {
+            log.transaction(self.encode(), self.worn, crate::journal::Mutation::Player)?;
+        }
+        let mut travel = self.travel;
+        travel.eye = eye;
+        travel.yaw = yaw;
+        travel.pitch = pitch;
+        travel.slot = slot;
+        travel.muted = self.audio.mute;
+        let mut state = self.encode();
+        for (bytes, v) in state[152..164].as_chunks_mut::<4>().0.iter_mut().zip([20f32, 100., 20.]) {
+            bytes.copy_from_slice(&v.to_le_bytes());
+        }
+        log.checkpoint_state(state, &travel)?;
         self.hp = 20.;
         self.breath = 20.;
         self.stamina = 100.;
+        self.travel = travel;
         self.last = None;
+        self.tread = 0.;
+        self.wet = false;
+        self.since_hit = 0.;
+        self.regen = 0.;
+        self.respawning = false;
         self.cancel();
-        self.dirty = true;
+        self.dirty = false;
+        Ok(())
     }
     pub fn weapon(&self, slot: usize) -> [f32; 5] {
         self.rules
@@ -271,7 +343,9 @@ impl Survival {
         self.bag[slot].0
     }
     pub fn loot(&mut self, item: u16, n: u16) -> bool {
-        self.rules.add(&mut self.bag, (item, n))
+        let added = self.rules.add(&mut self.bag, (item, n));
+        self.dirty |= added && n != 0;
+        added
     }
     pub fn outfit(&self) -> ([u16; 6], u16) {
         (
@@ -370,7 +444,7 @@ impl Survival {
                 self.audio.sound("splash")
             }
             let under = (eye - Vec3::Y * 1.72).floor().as_ivec3();
-            if w.solid(under) && dt > 0. {
+            if w.solid_at((eye - Vec3::Y * 1.74).as_dvec3()) && dt > 0. {
                 let dist = (eye - prev).with_y(0.).length();
                 let speed = dist / dt;
                 let u = ((speed - 0.8) / 5.2).clamp(0., 1.);
@@ -422,7 +496,7 @@ impl Survival {
             self.eat = 0.
         }
         let hit = if self.mining {
-            w.pick(eye, dir)
+            w.pick_at(eye, dir, REACH)
                 .map(|v| v.0)
                 .filter(|&p| w.can_edit(p) && !matches!(w.get(p), 30 | 31))
         } else {
@@ -454,6 +528,14 @@ impl Survival {
             }
             if self.progress >= 1. {
                 let v = w.chunks[&key(p)].cells[index(p)];
+                let Some(plan) = crate::doors::removal(w,p) else { return self.save(s); };
+                // Check all cells before spending durability or drawing loot.
+                if !self.clear_storage_for(&plan) {
+                    self.message = "Empty storage and let fuel burn out first".into();
+                    self.progress = 0.001;
+                    return self.save(s);
+                }
+                let prior_rng = self.rng;
                 if let Some(next) = self.rules.harvest(
                     &self.bag,
                     v,
@@ -461,10 +543,19 @@ impl Survival {
                     w.get(eye.floor().as_ivec3() - IVec3::Y) == 30,
                     &mut self.rng,
                 ) {
+                    let before = self.bag;
+                    let block_id = w.get(p);
                     self.bag = next;
-                    s.log.state = Some(self.encode());
-                    self.audio.emit(crate::audio::Cue::Dig(w.get(p)), 0.75);
-                    s.edit(w, p, 0)?;
+                    if let Err(e) = s.edit_plan(w, &plan, Some((self.encode(), self.worn))) {
+                        self.bag = before;
+                        self.rng = prior_rng;
+                        return Err(e);
+                    }
+                    for &(q, _) in plan.edits() {
+                        self.containers.remove(&q);
+                        self.ovens.remove(&q);
+                    }
+                    self.audio.emit(crate::audio::Cue::Dig(block_id), 0.75);
                     self.dirty = false;
                 } else {
                     self.message = "Bag full".into();
@@ -618,6 +709,7 @@ impl Survival {
         }
     }
 }
+#[derive(Clone, Copy)]
 pub struct Frame {
     pub dt: f32,
     pub eye: Vec3,
@@ -695,9 +787,9 @@ impl Survival {
     }
     pub fn resume_ovens(&mut self) {
         self.ovens.extend(
-            self.containers
-                .iter()
-                .filter_map(|(&p, c)| c.furnace.then_some(p)),
+            self.containers.iter().filter_map(|(&p, c)| {
+                (c.furnace && (c.burn > 0. || c.work > 0. || (c.slots[0].0 != 0 && c.slots[1].0 != 0))).then_some(p)
+            }),
         );
     }
     pub fn smelt(
@@ -714,11 +806,12 @@ impl Survival {
             return Ok(());
         }
         let step = std::mem::take(&mut self.elapsed);
+        let snapshot = self.encode();
         for p in &self.ovens {
             let c = self.containers.get_mut(p).unwrap();
             let active = c.burn > 0. || c.work > 0.;
             if c.tick(&self.rules, step) || active && (flush || c.burn == 0. && c.work == 0.) {
-                log.store(*p, c)?;
+                log.transaction(snapshot, self.worn, crate::journal::Mutation::Container(*p, c))?;
             }
         }
         self.ovens.retain(|p| {
@@ -1066,7 +1159,9 @@ impl Survival {
                     self.ep
                 ),
             );
-            let prompt = if self.dead() {
+            let prompt = if self.respawning {
+                "Preparing respawn...".into()
+            } else if self.dead() {
                 "You died   Enter to respawn".into()
             } else if self.notice > 0. {
                 self.message.clone()
@@ -1134,7 +1229,8 @@ fn survival_loop() {
         game.click(size, Vec2::new(655., 160. + row * 45.), false)
     }
     assert_eq!(game.bag[2], (108, 1));
-    game.place(2, p, 108, &mut world, &mut stream).unwrap();
+    let plan = crate::doors::placement(&world, p, 108, |_| false).unwrap();
+    game.place(2, &plan, &mut world, &mut stream).unwrap();
     assert_eq!(world.get(p), 108);
     assert_eq!(game.bag[2], (0, 0));
     game.hurt(4.);
@@ -1156,7 +1252,7 @@ fn survival_loop() {
     assert_eq!(game.bag[0].1, 4);
     assert_eq!(game.hp, 17.);
     let mut loaded = Survival::new(1);
-    loaded.restore(stream.log.state.unwrap());
+    loaded.restore(stream.log.state.unwrap()).unwrap();
     assert_eq!(loaded.encode(), game.encode());
 }
 
@@ -1183,7 +1279,7 @@ fn workbench_to_chest() {
     s.click(size, point(620., 130.), true);
     assert_eq!(s.bag[0], (TOOL, 90));
     let mut loaded = Survival::new(7);
-    loaded.restore(s.encode());
+    loaded.restore(s.encode()).unwrap();
     assert_eq!(loaded.bag, s.bag);
 }
 
@@ -1237,4 +1333,82 @@ fn bench_armor_and_damage() {
     click(&mut s, 42., 460., false);
     assert_eq!(s.worn[0], (0, 0));
     assert_eq!(s.bag[0], (ARMOR, 168));
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn reject_invalid_survival_snapshot_without_mutation() {
+    let mut s = Survival::new(5);
+    let original = s.encode();
+    let mut bad = original;
+    bad[..2].copy_from_slice(&u16::MAX.to_le_bytes());
+    assert!(s.restore(bad).is_err());
+    assert_eq!(s.encode(), original);
+    bad = original;
+    bad[152..156].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(s.restore(bad).is_err());
+    assert_eq!(s.encode(), original);
+    bad = original;
+    bad[144..152].copy_from_slice(&u64::MAX.to_le_bytes());
+    assert!(s.restore(bad).is_err());
+    assert_eq!(s.encode(), original);
+    s.restore(original).unwrap();
+    s.validate_equipment_and_containers().unwrap();
+    s.worn[0] = (80,1);
+    assert!(s.validate_equipment_and_containers().is_err());
+}
+
+#[test]
+#[ignore = "requires prepared rules, reference world and live bridge"]
+fn door_survival_inventory_and_pair() {
+    let mut game=Survival::new(9);
+    let mut w=World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let (mut stream,_)=Stream::start(5,true,crate::journal::Journal::default()).unwrap();
+    let start=w.start.floor().as_ivec3();
+    let p=IVec3::new(start.x,490,start.z);
+    let q=p+IVec3::Y;
+    assert!(w.edit(p,0));assert!(w.edit(q,0));assert!(w.edit(q+IVec3::Y,0));
+    game.bag=[(0,0);36];game.bag[0]=(77,1);
+    let plan=crate::doors::placement(&w,p,77,|_|false).unwrap();
+    game.place(0,&plan,&mut w,&mut stream).unwrap();
+    assert_eq!(game.bag[0],(0,0));
+    assert_eq!(w.word(p),Some(77));assert_eq!(w.word(q),Some(77|0x0800));
+    assert!(game.toggle_door(&mut w,&mut stream,q).unwrap());
+    assert_eq!(w.word(p),Some(77|0x0400));assert_eq!(w.word(q),Some(77|0x0c00));
+    assert!(game.toggle_door(&mut w,&mut stream,p).unwrap());
+    game.mining=true;
+    let eye=q.as_vec3()+Vec3::new(0.5,2.5,0.5);
+    // Clear intervening air even if a future reference fixture changes height.
+    assert!(w.edit(q+IVec3::Y*2,0));
+    for _ in 0..600 {
+        game.tick(&mut w,&mut stream,Frame{dt:0.05,eye,dir:Vec3::NEG_Y,slot:0,impact:0.}).unwrap();
+        if w.get(q)==0 {break;}
+    }
+    assert_eq!(w.get(p),0);assert_eq!(w.get(q),0);
+    assert_eq!(game.bag[0],(77,1));
+    assert_eq!(stream.log.state,Some(game.encode()));
+    assert_eq!(stream.log.edits[&key(p)][&index(p)],0);
+    assert_eq!(stream.log.edits[&key(q)][&index(q)],0);
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn respawn_state_and_location_are_one_durable_record() {
+    let path = std::env::temp_dir().join(format!("hp-respawn-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    let mut game = Survival::new(19);
+    game.hurt(20.);
+    let mut journal = crate::journal::Journal::load(&path, 19, Some(game.encode())).unwrap();
+    journal.transaction(game.encode(), game.worn, crate::journal::Mutation::Player).unwrap();
+    let eye = Vec3::new(9.5, 140., -22.5);
+    game.finish_respawn(&mut journal, eye, 0.2, -0.1, 4).unwrap();
+    assert!(!game.dead());
+    assert_eq!(journal.state, Some(game.encode()));
+    assert_eq!(journal.travel.unwrap().eye, eye);
+    let state = game.encode();
+    drop(journal);
+    let recovered = crate::journal::Journal::load(&path, 19, Some(Survival::new(19).encode())).unwrap();
+    assert_eq!(recovered.state, Some(state));
+    assert_eq!(recovered.travel.unwrap().eye, eye);
+    drop(recovered);
+    std::fs::remove_file(path).unwrap();
 }

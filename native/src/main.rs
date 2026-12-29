@@ -1,24 +1,38 @@
+mod actor_pack;
 mod audio;
 mod bag;
 mod clouds;
+mod capture;
+mod collision;
 mod creative;
+mod doors;
 mod fauna;
 mod furniture;
 mod gpu;
 mod journal;
+mod paths;
 mod player;
 mod sky;
+mod smooth_contact;
 mod storage;
 mod stream;
 mod survival;
 mod travel;
+mod timing;
+mod simulation;
+mod profile;
+mod presentation;
+mod ui_pack;
 mod world;
+mod ray;
+mod world_hash;
 use glam::Vec3;
+use presentation::{FrameInput, Presentation};
 use std::{collections::HashSet, sync::Arc, time::Instant};
 use winit::{
     dpi::PhysicalSize,
     event::*,
-    event_loop::EventLoop,
+    event_loop::{ControlFlow, EventLoop},
     keyboard::{KeyCode::*, PhysicalKey},
     window::{CursorGrabMode, Window},
 };
@@ -31,11 +45,52 @@ fn direction(yaw: f32, pitch: f32) -> Vec3 {
     )
 }
 
+fn draw_frame(gpu: &mut gpu::Gpu, world: &world::World, fauna: &fauna::Fauna, game: &creative::Creative,
+    presentation: &mut Presentation, input: FrameInput) -> Result<(), wgpu::SurfaceError> {
+    let frame = presentation.prepare(game, world, gpu.viewport(), input);
+    gpu.draw(fauna, frame)
+}
+
 fn main() {
+    if let Err(e) = paths::initialize() {
+        eprintln!("Cannot locate Hollowpeak: {e}");
+        std::process::exit(1);
+    }
+    // Validate actual prepared model data before starting the Java worker or
+    // opening a save. This is also a device-free owner validation gate.
+    if std::env::args().any(|s| s == "--check-actor-packs") {
+        let root = paths::root().join("target");
+        match actor_pack::validate_files(&root.join("animals.hp1"), &root.join("hero.hp1"), 256 * 1024 * 1024) {
+            Ok(_) => { println!("PASS: prepared HPA2 / HPH2 actor packs"); return; }
+            Err(e) => { eprintln!("Invalid prepared actor packs: {e}"); std::process::exit(1); }
+        }
+    }
+    // Check bounded UI and material data before creating a save or starting the worker.
+    let root = crate::paths::root();
+    let prepared = || -> std::io::Result<_> {
+        let icon_data = ui_pack::read_icons(&root.join("target/icons.hp2"))?;
+        let forms = creative::Forms::load()?;
+        let mut materials = std::fs::File::open(root.join("target/materials.hp3"))?;
+        let banks = ui_pack::materials(&mut materials)?;
+        Ok((icon_data, forms, materials, banks))
+    };
+    let (icon_data, forms, materials, banks) = prepared().unwrap_or_else(|e| {
+        eprintln!("Invalid prepared UI/material assets: {e}"); std::process::exit(1);
+    });
+    let (mut creative, pixels) = creative::Creative::load(&icon_data, forms).unwrap_or_else(|e| {
+        eprintln!("Invalid prepared icon catalog: {e}"); std::process::exit(1);
+    });
+    if std::env::args().any(|s| s == "--check-ui-packs") {
+        println!("PASS: prepared HPI2 / HPB1 / HPM3 packs"); return;
+    }
     let start = Instant::now();
     let bench = std::env::args().any(|s| s == "--bench");
     let smoke = std::env::args().any(|s| s == "--smoke");
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let smooth = std::env::args().any(|s| s == "--smooth");
+    let fps = match std::env::args().find_map(|s| s.strip_prefix("--fps=").map(timing::parse_fps)).transpose() {
+        Ok(value) => value.flatten(),
+        Err(e) => { eprintln!("{e}"); std::process::exit(2); }
+    };
     let seed = if bench {
         5
     } else {
@@ -54,27 +109,26 @@ fn main() {
         std::fs::create_dir_all(root.join("saves")).unwrap();
         if let Some(game) = &mut run {
             let mut log = journal::Journal::load(
-                &root.join(format!("saves/survival-{seed}.hps")),
+                &root.join("saves").join(paths::save_name(seed,true,smooth)),
                 seed,
                 Some(game.encode()),
             )
             .expect("Cannot open survival save");
-            game.restore(log.state.unwrap());
+            game.restore(log.state.unwrap()).expect("Invalid survival save; preserve it for recovery");
             if let Some(w) = log.worn {
                 game.worn = w;
             }
             game.containers = std::mem::take(&mut log.containers);
+            game.validate_equipment_and_containers().expect("Invalid equipment or container save; preserve it for recovery");
             game.resume_ovens();
             log
         } else {
-            journal::Journal::open(&root.join(format!("saves/wild-{seed}.hpe")), seed)
+            journal::Journal::open(&root.join("saves").join(paths::save_name(seed,false,smooth)), seed)
                 .expect("Cannot safely open native edit journal")
         }
     };
     let (mut stream, mut world) =
         stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
-    let materials = std::fs::File::open(root.join("target/materials.hp3"))
-        .expect("Run native/prepare.ps1 first");
 
     let events = EventLoop::new().unwrap();
     let size = if bench || smoke {
@@ -88,9 +142,11 @@ fn main() {
         .with_inner_size(PhysicalSize::new(size.0, size.1));
     #[allow(deprecated)]
     let window = Arc::new(events.create_window(attrs).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials));
+    let (mut gpu, mut fauna) = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials, banks, pixels));
+    drop(icon_data);
+    let mut presentation = Presentation::new(bench);
 
-    gpu.fauna.seed(seed);
+    fauna.seed(seed);
     gpu.clouds.seed(seed);
     let resume = stream.log.travel;
     let origin = world.start;
@@ -102,8 +158,8 @@ fn main() {
             s.travel = t;
             s.audio.mute = t.muted;
         }
-        gpu.creative.selected = s.travel.slot;
-        gpu.creative.survival = run;
+        creative.selected = s.travel.slot;
+        creative.survival = run;
     }
     let mesh = Instant::now();
     let spawn = resume.map_or(world.start, |t| t.eye);
@@ -143,8 +199,9 @@ fn main() {
             yaw = 0.;
             pitch = -0.11;
         }
-        let draw =
-            |gpu: &mut gpu::Gpu| gpu.draw(&world, eye, direction(yaw, pitch), false).unwrap();
+        let mut draw = |gpu: &mut gpu::Gpu| {
+            draw_frame(gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(eye, direction(yaw, pitch), false)).unwrap();
+        };
         draw(&mut gpu);
         gpu.wait();
         println!("First frame {:?}", start.elapsed());
@@ -163,8 +220,8 @@ fn main() {
             times.push((now - last).as_secs_f64() * 1000.);
             last = now;
         }
-        gpu.creative.open = std::env::args().any(|s| s == "--show-blocks");
-        gpu.draw(&world, eye, direction(yaw, pitch), true).unwrap();
+        creative.open = std::env::args().any(|s| s == "--show-blocks");
+        draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(eye, direction(yaw, pitch), true)).unwrap();
         times.sort_by(f64::total_cmp);
         let ms = times.iter().sum::<f64>() / 1200.;
         println!(
@@ -187,7 +244,7 @@ fn main() {
                 let at = eye + Vec3::new(offset, 10., 0.);
                 loop {
                     let done = stream.pump(&mut world, &mut gpu, at, false).unwrap();
-                    gpu.draw(&world, at, direction(yaw, pitch), false).unwrap();
+                    draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(at, direction(yaw, pitch), false)).unwrap();
                     let now = Instant::now();
                     frames.push((now - last).as_secs_f64() * 1000.);
                     last = now;
@@ -220,13 +277,16 @@ fn main() {
         glam::vec2(s.width as f32, s.height as f32).max(glam::Vec2::ONE)
     };
     let mut size = viewport();
-    window.set_title(&gpu.creative.title(size));
+    window.set_title(&creative.title(size));
     if let Some(t) = resume {
         yaw = t.yaw;
         pitch = t.pitch;
     }
-    let mut autosave = 0.;
-    let mut player = player::Player::spawn(&world);
+    let mut gameplay_clock = simulation::GameplayClock::default();
+    let mut player = match player::Player::spawn(&world) {
+        Ok(p) => p,
+        Err(e) => { eprintln!("Cannot spawn safely: {e}"); return; }
+    };
     if smoke {
         // Exercise real spawn, creative HUD, and edit remeshing without opening a player journal.
         let p = player.eye.floor().as_ivec3() + glam::ivec3(2, 0, 0);
@@ -247,25 +307,25 @@ fn main() {
         if std::env::args().any(|a| a == "--clouds") {
             pitch = 0.42;
             for _ in 0..32 {
-                gpu.draw(&world, player.eye, direction(yaw, pitch), false)
+                draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(player.eye, direction(yaw, pitch), false))
                     .unwrap();
             }
         }
         if cast {
-            gpu.fauna
+            fauna
                 .verify_cast(&world, player.eye, direction(yaw, 0.));
         }
         if std::env::args().any(|a| a == "--hero") {
-            gpu.creative.survival.as_mut().unwrap().screen = 3;
+            creative.survival.as_mut().unwrap().screen = 3;
         }
-        gpu.creative.open = gpu.creative.survival.is_some() && !cast;
-        gpu.draw(
-            &world,
-            player.eye,
-            direction(yaw, pitch),
-            gpu.creative.open || cast,
-        )
-        .unwrap();
+        creative.open = creative.survival.is_some() && !cast;
+        draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation,
+            FrameInput::still(player.eye, direction(yaw,pitch), creative.open || cast)).unwrap();
+        if cast {
+            let (visible, draws) = gpu.actor_draw_counts();
+            assert!(visible >= 4 && draws < visible, "same-kind cast must use instanced batches");
+            println!("Cast: {visible} visible creatures in {draws} mesh batches per pass");
+        }
         gpu.wait();
         println!("Seed {seed} smoke passed at {:?}", player.eye);
         return;
@@ -275,6 +335,19 @@ fn main() {
     let mut captured = false;
     let mut last = Instant::now();
     let mut active = true;
+    let mut focused = true;
+    let mut clock = timing::SimulationClock::default();
+    let mut pacer = timing::FramePacer::new(fps);
+    let mut profile = std::env::args().any(|s| s == "--profile").then(profile::RuntimeProfile::default);
+    let interpolate = !std::env::args().any(|s| s == "--no-interpolation");
+    let mut previous_eye = player.eye;
+    let mut jump_latched = false;
+    let mut was_simulating = false;
+    let mut was_clock_running = false;
+    // Target and whether it came from a bed. Streaming proceeds on redraw,
+    // so a distant respawn never blocks the window event handler.
+    let mut respawn: Option<(Vec3, bool)> = None;
+    println!("Simulation: 60 Hz (120 Hz player substeps); frame cap: {:?}", fps);
     #[allow(deprecated)]
     events
         .run(move |event, el| match event {
@@ -282,29 +355,34 @@ fn main() {
                 event: DeviceEvent::MouseMotion { delta: (x, y) },
                 ..
             } if captured => {
-                let (gain, sign) = gpu.creative.survival.as_ref().map_or((0.002, 1.), |s| {
+                let (gain, sign) = creative.survival.as_ref().map_or((0.002, 1.), |s| {
                     (
                         s.travel.sensitivity as f32 * 0.00021,
                         if s.travel.invert { -1. } else { 1. },
                     )
                 });
-                yaw += x as f32 * gain;
+                yaw = (yaw + x as f32 * gain).rem_euclid(std::f32::consts::TAU);
                 pitch = (pitch - y as f32 * gain * sign).clamp(-1.56, 1.56);
             }
             Event::WindowEvent { event, .. } => match event {
                 WindowEvent::CloseRequested => {
-                    if let Some(s) = &mut gpu.creative.survival {
-                        s.checkpoint(
-                            &mut stream.log,
-                            player.eye,
-                            yaw,
-                            pitch,
-                            gpu.creative.selected,
-                        )
-                        .expect("Save player");
-                        s.smelt(0., &mut stream.log, true).expect("Flush furnaces");
+                    println!("Simulation ticks: {}, overload time discarded: {:.3} s", clock.ticks, clock.discarded_ns as f64 / 1e9);
+                    if let Some(s) = &mut creative.survival
+                        && let Err(e) = s.checkpoint(&mut stream.log, player.eye, yaw, pitch, creative.selected)
+                            .and_then(|_| s.smelt(0., &mut stream.log, true)) {
+                            eprintln!("Final save failed; journal preserved for recovery: {e}");
                     }
                     el.exit()
+                }
+                WindowEvent::Focused(true) => {
+                    focused = true;
+                    was_clock_running = false;
+                    last = Instant::now();
+                    clock.reset();
+                    pacer.reset();
+                    previous_eye = player.eye;
+                    fauna.reset_interpolation();
+                    window.request_redraw();
                 }
                 WindowEvent::Focused(false)
                 | WindowEvent::KeyboardInput {
@@ -316,16 +394,23 @@ fn main() {
                         },
                     ..
                 } => {
+                    if matches!(event, WindowEvent::Focused(false)) { focused = false; }
+                    was_clock_running = false;
+                    fauna.reset_interpolation();
+                    clock.reset();
+                    jump_latched = false;
+                    previous_eye = player.eye;
+                    last = Instant::now();
                     let mut pause = false;
-                    if let Some(s) = &mut gpu.creative.survival {
+                    if let Some(s) = &mut creative.survival {
                         pause = !s.dead()
-                            && (!gpu.creative.open || matches!(event, WindowEvent::Focused(false)));
+                            && (!creative.open || matches!(event, WindowEvent::Focused(false)));
                         s.cancel();
                         if pause {
                             s.screen = 1;
                         }
                     }
-                    gpu.creative.open = pause;
+                    creative.open = pause;
                     keys.clear();
                     captured = false;
                     let _ = window.set_cursor_grab(CursorGrabMode::None);
@@ -335,6 +420,7 @@ fn main() {
                     if let PhysicalKey::Code(key) = event.physical_key {
                         if event.state.is_pressed() {
                             if keys.insert(key) && !event.repeat {
+                                if key == Space && !creative.open && focused { jump_latched = true; }
                                 if let Some(i) = [
                                     Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8,
                                     Digit9,
@@ -342,37 +428,34 @@ fn main() {
                                 .iter()
                                 .position(|&v| v == key)
                                 {
-                                    gpu.creative.selected = i
+                                    creative.selected = i
                                 }
                                 match key {
                                     Enter
-                                        if gpu
-                                            .creative
+                                        if creative
                                             .survival
                                             .as_ref()
                                             .is_some_and(|s| s.dead()) =>
                                     {
-                                        let bed =
-                                            gpu.creative.survival.as_ref().unwrap().travel.bed;
-                                        let spawn = bed.unwrap_or(origin);
-                                        world.start = spawn;
-                                        while !stream
-                                            .pump(&mut world, &mut gpu, spawn, true)
-                                            .unwrap()
-                                        {}
-                                        if bed.is_none() {
-                                            world.spawn().unwrap();
+                                        if respawn.is_none() {
+                                            let s = creative.survival.as_mut().unwrap();
+                                            let bed = s.travel.bed;
+                                            respawn = Some((bed.unwrap_or(origin), bed.is_some()));
+                                            s.respawning = true;
+                                            keys.clear();
+                                            jump_latched = false;
+                                            clock.reset();
+                                            was_clock_running = false;
+                                            fauna.cancel_attack();
                                         }
-                                        player = player::Player::spawn(&world);
-                                        gpu.creative.survival.as_mut().unwrap().revive();
                                     }
-                                    KeyV if !gpu.creative.open => {
-                                        if let Some(s) = &mut gpu.creative.survival {
+                                    KeyV if !creative.open => {
+                                        if let Some(s) = &mut creative.survival {
                                             s.travel.camera = (s.travel.camera + 1) % 3;
                                         }
                                     }
                                     F10 => {
-                                        if let Some(s) = &mut gpu.creative.survival {
+                                        if let Some(s) = &mut creative.survival {
                                             s.audio.mute = !s.audio.mute;
                                             s.message = if s.audio.mute {
                                                 "Sound off"
@@ -385,34 +468,34 @@ fn main() {
                                         }
                                     }
                                     KeyE => {
-                                        if let Some(s) = &mut gpu.creative.survival {
+                                        if let Some(s) = &mut creative.survival {
                                             s.cancel();
                                             s.bench = false;
                                         }
-                                        gpu.creative.open = !gpu.creative.open;
+                                        creative.open = !creative.open;
                                         captured = false;
                                         keys.clear();
                                         let _ = window.set_cursor_grab(CursorGrabMode::None);
                                         window.set_cursor_visible(true);
                                     }
-                                    KeyF if gpu.creative.survival.is_none()
-                                        && !gpu.creative.open =>
+                                    KeyF if creative.survival.is_none()
+                                        && !creative.open =>
                                     {
                                         player.toggle(&world)
                                     }
-                                    KeyR if !gpu.creative.open => {
-                                        gpu.creative.forms.cycle(keys.contains(&ShiftLeft))
+                                    KeyR if !creative.open => {
+                                        creative.forms.cycle(keys.contains(&ShiftLeft))
                                     }
-                                    KeyY if !gpu.creative.open => {
+                                    KeyY if !creative.open => {
                                         if let Some((hit, _)) =
-                                            world.pick(player.eye, direction(yaw, pitch))
+                                            world.pick_at(player.eye, direction(yaw, pitch), creative.reach())
                                         {
-                                            gpu.creative.pick(world.get(hit))
+                                            creative.pick(world.get(hit))
                                         }
                                     }
                                     _ => (),
                                 }
-                                window.set_title(&gpu.creative.title(size));
+                                window.set_title(&creative.title(size));
                             }
                         } else {
                             keys.remove(&key);
@@ -420,21 +503,21 @@ fn main() {
                     }
                 }
                 WindowEvent::MouseWheel { delta, .. } => {
-                    gpu.creative.scroll(match delta {
+                    creative.scroll(match delta {
                         MouseScrollDelta::LineDelta(_, y) => y,
                         MouseScrollDelta::PixelDelta(p) => p.y as f32,
                     });
-                    window.set_title(&gpu.creative.title(size));
+                    window.set_title(&creative.title(size));
                 }
-                WindowEvent::CursorMoved { position, .. } if gpu.creative.open => {
-                    if gpu.creative.survival.is_some() {
-                        gpu.creative.cursor = glam::vec2(position.x as f32, position.y as f32);
+                WindowEvent::CursorMoved { position, .. } if creative.open => {
+                    if creative.survival.is_some() {
+                        creative.cursor = glam::vec2(position.x as f32, position.y as f32);
                         return;
                     }
-                    let old = gpu.creative.hover(size);
-                    gpu.creative.cursor = glam::vec2(position.x as f32, position.y as f32);
-                    if old != gpu.creative.hover(size) {
-                        window.set_title(&gpu.creative.title(size));
+                    let old = creative.hover(size);
+                    creative.cursor = glam::vec2(position.x as f32, position.y as f32);
+                    if old != creative.hover(size) {
+                        window.set_title(&creative.title(size));
                     }
                 }
                 WindowEvent::MouseInput {
@@ -442,7 +525,7 @@ fn main() {
                     state: ElementState::Released,
                     ..
                 } => {
-                    if let Some(s) = &mut gpu.creative.survival {
+                    if let Some(s) = &mut creative.survival {
                         match button {
                             MouseButton::Left => s.mining = false,
                             MouseButton::Right => s.using = false,
@@ -455,28 +538,28 @@ fn main() {
                     state: ElementState::Pressed,
                     ..
                 } => {
-                    if let Some(s) = &mut gpu.creative.survival {
+                    if let Some(s) = &mut creative.survival {
                         if s.dead() {
                             return;
                         }
-                        if gpu.creative.open {
+                        if creative.open {
                             s.audio.sound("click");
                             if s.screen != 0 {
                                 let quit =
-                                    s.menu(size, gpu.creative.cursor, button == MouseButton::Right);
+                                    s.menu(size, creative.cursor, button == MouseButton::Right);
                                 s.checkpoint(
                                     &mut stream.log,
                                     player.eye,
                                     yaw,
                                     pitch,
-                                    gpu.creative.selected,
+                                    creative.selected,
                                 )
                                 .expect("Save options");
                                 if quit {
                                     s.smelt(0., &mut stream.log, true).expect("Flush furnaces");
                                     el.exit();
                                 } else if s.screen == 0 {
-                                    gpu.creative.open = false;
+                                    creative.open = false;
                                     captured = window
                                         .set_cursor_grab(CursorGrabMode::Locked)
                                         .or_else(|_| {
@@ -487,16 +570,16 @@ fn main() {
                                 }
                                 return;
                             }
-                            s.click(size, gpu.creative.cursor, button == MouseButton::Right);
+                            s.click(size, creative.cursor, button == MouseButton::Right);
                             s.save(&mut stream).expect("Save inventory");
                             return;
                         }
                         if captured {
                             if button == MouseButton::Left {
-                                if gpu.fauna.strike(
+                                if fauna.strike(
                                     &world,
                                     s,
-                                    gpu.creative.selected,
+                                    creative.selected,
                                     player.eye,
                                     direction(yaw, pitch),
                                 ) {
@@ -506,10 +589,19 @@ fn main() {
                                 return;
                             }
                             if button == MouseButton::Right {
-                                if let Some((p, _)) = world.pick(player.eye, direction(yaw, pitch))
+                                let target = world.pick_at(player.eye, direction(yaw, pitch), survival::REACH);
+                                if let Some((p, _)) = target
+                                    && world.get(p) == doors::DOOR
+                                {
+                                    if let Err(e) = s.toggle_door(&mut world, &mut stream, p) {
+                                        eprintln!("Cannot save door: {e}"); el.exit();
+                                    }
+                                    return;
+                                }
+                                if let Some((p, _)) = target
                                     && world.get(p) == 111
                                 {
-                                    if gpu.fauna.danger(player.eye) {
+                                    if fauna.danger(player.eye) {
                                         s.message = "Not while enemies are near".into();
                                         s.notice = 3.;
                                         return;
@@ -520,23 +612,21 @@ fn main() {
                                         player.eye,
                                         yaw,
                                         pitch,
-                                        gpu.creative.selected,
+                                        creative.selected,
                                     )
                                     .expect("Save bed");
                                     return;
                                 }
-                                if world
-                                    .pick(player.eye, direction(yaw, pitch))
-                                    .is_some_and(|(hit, _)| s.interact(hit, world.get(hit)))
+                                if target.is_some_and(|(hit, _)| s.interact(hit, world.get(hit)))
                                 {
-                                    gpu.creative.open = true;
+                                    creative.open = true;
                                     captured = false;
                                     keys.clear();
                                     let _ = window.set_cursor_grab(CursorGrabMode::None);
                                     window.set_cursor_visible(true);
                                     return;
                                 }
-                                if s.put_on(gpu.creative.selected) {
+                                if s.put_on(creative.selected) {
                                     s.save(&mut stream).expect("Save worn gear");
                                     return;
                                 }
@@ -544,11 +634,11 @@ fn main() {
                             }
                         }
                     }
-                    if gpu.creative.open {
-                        if let Some(id) = gpu.creative.hover(size) {
-                            gpu.creative.slots[gpu.creative.selected] = id;
-                            gpu.creative.open = false;
-                            window.set_title(&gpu.creative.title(size));
+                    if creative.open {
+                        if let Some(id) = creative.hover(size) {
+                            creative.slots[creative.selected] = id;
+                            creative.open = false;
+                            window.set_title(&creative.title(size));
                         } else {
                             return;
                         }
@@ -559,32 +649,30 @@ fn main() {
                             .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
                             .is_ok();
                         window.set_cursor_visible(!captured);
-                    } else if let Some((hit, place)) = world.pick(player.eye, direction(yaw, pitch))
+                    } else if let Some((hit, place)) = world.pick_at(player.eye, direction(yaw, pitch), creative.reach())
                     {
-                        let (cell, id) = match button {
-                            MouseButton::Left => (hit, 0),
-                            MouseButton::Right
-                                if gpu.creative.held() != 0
-                                    && world.get(place) == 0
-                                    && !player.overlaps(place) =>
-                            {
-                                (
-                                    place,
-                                    gpu.creative.forms.voxel(
-                                        gpu.creative.held(),
-                                        player.eye,
-                                        direction(yaw, pitch),
-                                        hit,
-                                        place,
-                                    ),
-                                )
+                        if button == MouseButton::Right && creative.survival.is_none()
+                            && let Some((plan, _)) = doors::toggle(&world, hit)
+                        {
+                            if let Err(e) = stream.edit_plan(&mut world, &plan, None) {
+                                eprintln!("Cannot save door: {e}"); el.exit();
+                            }
+                            return;
+                        }
+                        let plan = match button {
+                            MouseButton::Left => doors::removal(&world, hit),
+                            MouseButton::Right if creative.held() != 0 => {
+                                let word = creative.forms.voxel(creative.held(), player.eye,
+                                    direction(yaw, pitch), hit, place);
+                                doors::placement(&world, place, word, |p| player.overlaps(p))
                             }
                             _ => return,
                         };
-                        let result = if let Some(s) = &mut gpu.creative.survival {
-                            s.place(gpu.creative.selected, cell, id, &mut world, &mut stream)
+                        let Some(plan) = plan else { return; };
+                        let result = if let Some(s) = &mut creative.survival {
+                            s.place(creative.selected, &plan, &mut world, &mut stream)
                         } else {
-                            stream.edit(&mut world, cell, id)
+                            stream.edit_plan(&mut world, &plan, None)
                         };
                         if let Err(e) = result {
                             eprintln!("Cannot save block edit: {e}");
@@ -595,89 +683,123 @@ fn main() {
                 WindowEvent::Resized(s) => {
                     size = glam::vec2(s.width as f32, s.height as f32).max(glam::Vec2::ONE);
                     active = s.width > 0 && s.height > 0;
+                    was_clock_running = false;
+                    last = Instant::now();
+                    clock.reset();
+                    pacer.reset();
+                    previous_eye = player.eye;
+                    fauna.reset_interpolation();
+                    jump_latched = false;
                     if active {
                         gpu.resize(s.width, s.height)
                     }
                 }
                 WindowEvent::RedrawRequested if active => {
-                    let dt = last.elapsed().as_secs_f32().min(0.05);
-                    last = Instant::now();
+                    let now = Instant::now();
+                    let elapsed = now.saturating_duration_since(last);
+                    last = now;
                     let axis = |a, b| (keys.contains(&a) as i32 - keys.contains(&b) as i32) as f32;
                     let forward = direction(yaw, 0.);
-                    let movement = forward * axis(KeyW, KeyS)
-                        + forward.cross(Vec3::Y) * axis(KeyD, KeyA)
-                        + Vec3::Y * axis(Space, if player.fly { ShiftLeft } else { ControlLeft });
-                    if let Err(e) = stream.pump(&mut world, &mut gpu, player.eye, false) {
-                        eprintln!("Streaming failed: {e}");
+                    let horizontal = forward * axis(KeyW, KeyS) + forward.cross(Vec3::Y) * axis(KeyD, KeyA);
+                    let stream_start = profile.as_ref().map(|_| Instant::now());
+                    let center = respawn.map_or(player.eye, |(target, _)| target);
+                    let settled = match stream.pump(&mut world, &mut gpu, center, false) {
+                        Ok(settled) => settled,
+                        Err(e) => { eprintln!("Streaming failed: {e}"); el.exit(); return; }
+                    };
+                    if settled && let Some((target, bed)) = respawn {
+                        world.start = target;
+                        let next = if bed { player::Player::spawn(&world) }
+                            else { world.spawn().and_then(|_| player::Player::spawn(&world)) };
+                        match next {
+                            Ok(next) => {
+                                let s = creative.survival.as_mut().unwrap();
+                                if let Err(e) = s.finish_respawn(&mut stream.log, next.eye, yaw, pitch, creative.selected) {
+                                    eprintln!("Respawn persistence failed: {e}"); el.exit(); return;
+                                }
+                                player = next;
+                                previous_eye = player.eye;
+                                respawn = None;
+                                creative.open = false;
+                                gpu.clouds.prev = glam::Mat4::ZERO;
+                                fauna.cancel_attack();
+                                keys.clear();
+                                jump_latched = false;
+                                clock.reset();
+                                was_clock_running = false;
+                                last = Instant::now();
+                            }
+                            Err(e) if bed => {
+                                eprintln!("Bed respawn unavailable, loading origin: {e}");
+                                respawn = Some((origin, false));
+                            }
+                            Err(e) => { eprintln!("No safe respawn: {e}"); el.exit(); return; }
+                        }
+                    }
+                    if let (Some(p), Some(start)) = (&mut profile, stream_start) {
+                        p.stream.add(start.elapsed());
+                        if focused && was_clock_running { p.frame.add(elapsed); }
+                    }
+                    let sim_start = profile.as_ref().map(|_| Instant::now());
+                    let simulating = focused && respawn.is_none() && !creative.open
+                        && !creative.survival.as_ref().is_some_and(|s| s.dead());
+                    // Preserve existing inventory-open furnace behavior; explicit pause
+                    // menus and focus loss stop both clocks, not just rendering.
+                    let furnaces = focused && respawn.is_none() && creative.survival.as_ref().is_some_and(|s| s.screen == 0);
+                    if simulating != was_simulating {
+                        was_clock_running = false;
+                        clock.reset();
+                        previous_eye = player.eye;
+                        fauna.reset_interpolation();
+                        if !simulating { jump_latched = false; }
+                        was_simulating = simulating;
+                    }
+                    let running = simulating || furnaces;
+                    let admitted = if running && was_clock_running { elapsed } else { std::time::Duration::ZERO };
+                    was_clock_running = running;
+                    let batch = if running {
+                        clock.advance(admitted)
+                    } else {
+                        clock.reset();
+                        timing::StepBatch { steps: 0, alpha: 1.0 }
+                    };
+                    let result: std::io::Result<()> = (|| {
+                        for _ in 0..batch.steps {
+                            let dt = timing::TICK_SECONDS;
+                            if let Some(s) = &mut creative.survival && furnaces {
+                                s.smelt(dt, &mut stream.log, false)?;
+                            }
+                            if !simulating || creative.survival.as_ref().is_some_and(|s| s.dead()) { continue; }
+                            let tapped = std::mem::take(&mut jump_latched);
+                            let up = keys.contains(&Space) || tapped;
+                            let down = keys.contains(&if player.fly { ShiftLeft } else { ControlLeft });
+                            let sprint = keys.contains(&ShiftLeft) && !keys.contains(&ControlLeft)
+                                && horizontal.length_squared() > 0.;
+                            previous_eye = player.eye;
+                            let slot = creative.selected;
+                            gameplay_clock.step(simulation::StepContext {
+                                world: &mut world, stream: &mut stream, player: &mut player,
+                                fauna: &mut fauna, survival: creative.survival.as_mut(),
+                            }, simulation::Controls {
+                                horizontal, up, down, sprint, crouch: keys.contains(&ControlLeft),
+                                direction: direction(yaw, pitch), yaw, pitch, slot,
+                            })?;
+                        }
+                        Ok(())
+                    })();
+                    if let Err(e) = result {
+                        eprintln!("Simulation/persistence failed; stop to preserve saves: {e}");
                         el.exit();
                         return;
                     }
-                    if let Some(s) = &mut gpu.creative.survival
-                        && s.screen == 0
-                    {
-                        s.smelt(dt, &mut stream.log, false).expect("Save furnaces");
-                    }
-                    if !gpu.creative.open
-                        && !gpu.creative.survival.as_ref().is_some_and(|s| s.dead())
-                    {
-                        let sprint = keys.contains(&ShiftLeft)
-                            && !keys.contains(&ControlLeft)
-                            && (movement.x != 0. || movement.z != 0.);
-                        if let Some(s) = &mut gpu.creative.survival {
-                            s.travel(dt, sprint, &mut player)
-                        } else {
-                            player.sprint = sprint
-                        }
-                        let before = player.eye;
-                        player.advance(&world, movement, dt);
-                        gpu.fauna.hero(
-                            &world,
-                            player.eye,
-                            (player.eye - before).with_y(0.).length() / dt.max(0.0001),
-                            dt,
-                        );
-                        if let Some(s) = &mut gpu.creative.survival {
-                            gpu.fauna.update(
-                                &world,
-                                s,
-                                survival::Frame {
-                                    dt,
-                                    eye: player.eye,
-                                    dir: direction(yaw, pitch),
-                                    slot: gpu.creative.selected,
-                                    impact: player.impact,
-                                },
-                                keys.contains(&ControlLeft),
-                                (player.eye - before).with_y(0.).length() / dt.max(0.0001),
-                                gpu.sky.day < 0.3,
-                            );
-                            s.tick(
-                                &mut world,
-                                &mut stream,
-                                survival::Frame {
-                                    dt,
-                                    eye: player.eye,
-                                    dir: direction(yaw, pitch),
-                                    slot: gpu.creative.selected,
-                                    impact: player.impact,
-                                },
-                            )
-                            .expect("Save survival");
-                            autosave += dt;
-                            if autosave >= 30. {
-                                autosave = 0.;
-                                s.checkpoint(
-                                    &mut stream.log,
-                                    player.eye,
-                                    yaw,
-                                    pitch,
-                                    gpu.creative.selected,
-                                )
-                                .expect("Save travel");
-                            }
-                        }
-                    }
-                    match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
+                    if let (Some(p), Some(start)) = (&mut profile, sim_start) { p.simulation.add(start.elapsed()); }
+                    let alpha = if interpolate && simulating && !creative.survival.as_ref().is_some_and(|s| s.dead()) { batch.alpha } else { 1. };
+                    let rendered_eye = previous_eye.lerp(player.eye, alpha);
+                    let draw_start = profile.as_ref().map(|_| Instant::now());
+                    let drawn = draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput { authoritative_eye: player.eye, rendered_eye, direction: direction(yaw,pitch), alpha, capture: false });
+                    if let (Some(p), Some(start)) = (&mut profile, draw_start) { p.draw.add(start.elapsed()); }
+                    pacer.rendered(now, Instant::now());
+                    match drawn {
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
                             let s = window.inner_size();
                             gpu.resize(s.width, s.height)
@@ -691,7 +813,27 @@ fn main() {
                 }
                 _ => (),
             },
-            Event::AboutToWait if active => window.request_redraw(),
+            Event::LoopExiting => {
+                if let Some(p) = &profile {
+                    let mut report = p.report();
+                    report.push_str(&stream.log.durability_report());
+                    report.push_str(&format!("Scheduled simulation ticks: {} / overload discarded {:.3} s\n", clock.ticks, clock.discarded_ns as f64 / 1e9));
+                    let path = crate::paths::root().join("target/runtime-profile.txt");
+                    if let Err(e) = std::fs::write(&path, &report) { eprintln!("Cannot save CPU profile: {e}"); }
+                    println!("{report}");
+                }
+            }
+            Event::AboutToWait => {
+                if active && focused {
+                    let now = Instant::now();
+                    if pacer.due(now) {
+                        window.request_redraw();
+                        el.set_control_flow(ControlFlow::Wait);
+                    } else if let Some(deadline) = pacer.deadline() {
+                        el.set_control_flow(ControlFlow::WaitUntil(deadline));
+                    }
+                } else { el.set_control_flow(ControlFlow::Wait); }
+            }
             _ => (),
         })
         .unwrap();

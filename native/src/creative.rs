@@ -6,30 +6,17 @@ pub struct Forms {
     data: Vec<u8>,
 }
 impl Forms {
-    pub fn load() -> Self {
-        let raw = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/forms.hp1"),
-        )
-        .expect("Run hp.Forms");
-        assert_eq!(&raw[..4], b"HPB1");
-        let end = 8 + u32::from_be_bytes(raw[4..8].try_into().unwrap()) as usize;
-        let names: Vec<_> = std::str::from_utf8(&raw[8..end])
-            .unwrap()
-            .lines()
-            .map(str::to_owned)
-            .collect();
-        assert_eq!(raw.len() - end, 256 * 9 + names.len() * 768);
-        Self {
-            choice: 0,
-            names,
-            data: raw[end..].to_vec(),
-        }
+    pub fn load() -> std::io::Result<Self> {
+        let raw = crate::ui_pack::read_forms(&crate::paths::root().join("target/forms.hp1"))?;
+        let (names, data) = crate::ui_pack::forms(&raw)?;
+        Ok(Self { choice: 0, names, data: data.to_vec() })
     }
     pub fn cycle(&mut self, back: bool) {
         let n = self.names.len();
         self.choice = (self.choice + if back { n - 1 } else { 1 }) % n;
     }
     pub fn voxel(&self, id: u8, eye: Vec3, d: Vec3, hit: IVec3, place: IVec3) -> u16 {
+        if id == crate::doors::DOOR { return crate::doors::door_word(d); }
         let sector =
             ((d.x.atan2(-d.z) / std::f32::consts::FRAC_PI_4).floor() as i32).rem_euclid(8) as usize;
         let dir = [3, 0, 0, 2, 2, 1, 1, 3][sector];
@@ -71,36 +58,19 @@ pub struct Creative {
     pub slots: [u8; 9],
     entries: Vec<u8>,
     names: Vec<String>,
-    pub instances: Vec<[f32; 4]>,
 }
 impl Creative {
-    pub fn load(data: &[u8]) -> (Self, &[u8]) {
-        assert_eq!(&data[..4], b"HPI2");
-        let end = 8 + u32::from_be_bytes(data[4..8].try_into().unwrap()) as usize;
-        let mut names = vec![String::new(); 256];
-        let mut entries = vec![];
-        for line in std::str::from_utf8(&data[8..end]).unwrap().lines() {
-            let (id, name) = line.split_once('\t').unwrap();
-            let id = id.parse::<u8>().unwrap();
-            names[id as usize] = name.to_owned();
-            entries.push(id);
-        }
-        assert_eq!(data.len() - end, 96 * 96 * 16 * 34 * 4);
+    pub fn load(data: &[u8], forms: Forms) -> std::io::Result<(Self, &[u8])> {
+        let index = crate::ui_pack::icons(data)?;
         // The first three slots are reserved for the sword, rifle and pick.
-        (
-            Self {
-                survival: None,
-                forms: Forms::load(),
-                selected: 3,
-                open: false,
-                cursor: Vec2::ZERO,
-                slots: [0, 0, 0, 80, 90, 100, 97, 99, 76],
-                entries,
-                names,
-                instances: Vec::with_capacity(540),
-            },
-            &data[end..],
-        )
+        Ok((Self {
+            survival: None, forms, selected: 3, open: false, cursor: Vec2::ZERO,
+            slots: [0, 0, 0, 80, 90, 100, 97, 99, 76],
+            entries: index.entries, names: index.names,
+        }, index.pixels))
+    }
+    pub(crate) fn reach(&self) -> f64 {
+        if self.survival.is_some() { crate::survival::REACH } else { 8. }
     }
     pub fn held(&self) -> u8 {
         self.survival
@@ -174,30 +144,27 @@ impl Creative {
         }
         self.entries.get(p.y as usize * 16 + p.x as usize).copied()
     }
-    fn slot(&mut self, p: Vec2, s: f32, id: u8, on: bool) {
-        self.instances
-            .push([p.x, p.y, s, if on { 257. } else { 256. }]);
+    fn slot(out: &mut Vec<[f32;4]>, p: Vec2, s: f32, id: u8, on: bool) {
+        out.push([p.x, p.y, s, if on { 257. } else { 256. }]);
         if id != 0 {
-            self.instances.push([p.x, p.y, s, id as f32]);
+            out.push([p.x, p.y, s, id as f32]);
         }
     }
-    pub fn layout(&mut self, size: Vec2) {
-        self.instances.clear();
+    pub fn layout(&self, size: Vec2, out: &mut Vec<[f32;4]>) {
         if let Some(s) = &self.survival {
             return s.layout(
                 size,
                 self.cursor,
                 self.selected,
                 self.open,
-                &mut self.instances,
+                out,
             );
         }
         if self.open {
             let (base, step) = self.grid(size);
             let hover = self.hover(size);
-            for j in 0..self.entries.len() {
-                let id = self.entries[j];
-                self.slot(
+            for (j, &id) in self.entries.iter().enumerate() {
+                Self::slot(out,
                     base + Vec2::new((j % 16) as f32, (j / 16) as f32) * step,
                     step * 0.96,
                     id,
@@ -212,14 +179,14 @@ impl Creative {
                 size.x * 0.5 + (69. * i as f32 - 307.) * scale,
                 size.y - (86. + if on { 5. } else { 0. }) * scale,
             );
-            self.slot(p, 62. * scale, self.slots[i], on);
+            Self::slot(out, p, 62. * scale, self.slots[i], on);
         }
     }
 }
 #[test]
 #[ignore = "requires hp.Icons"]
 fn pick_and_scroll() {
-    let (mut c, _) = Creative::load(&std::fs::read("target/icons.hp2").unwrap());
+    let (mut c, _) = Creative::load(&std::fs::read("target/icons.hp2").unwrap(), Forms::load().unwrap()).unwrap();
     assert_eq!(c.held(), 80);
     c.pick(32);
     assert_eq!(c.held(), 85);
@@ -236,10 +203,33 @@ fn pick_and_scroll() {
 #[test]
 #[ignore = "requires hp.Forms"]
 fn shape_orientation() {
-    let mut f = Forms::load();
+    let mut f = Forms::load().unwrap();
     f.choice = 2;
     let clicked = |d: Vec3| f.voxel(80, Vec3::splat(0.5), d, d.as_ivec3(), IVec3::ZERO);
     assert_ne!(clicked(Vec3::X), clicked(Vec3::Z));
     assert_ne!(clicked(Vec3::X) >> 8, 0);
     assert_eq!(clicked(Vec3::X) as u8, 80);
+}
+
+#[cfg(test)]
+pub(crate) fn test_creative() -> Creative {
+    Creative {
+        survival: None,
+        forms: Forms { choice: 0, names: vec!["Block".to_owned()], data: vec![0;256*9+768] },
+        selected: 3, open: false, cursor: Vec2::ZERO,
+        slots: [0,0,0,80,90,100,97,99,76],
+        entries: vec![80,90], names: vec![String::new();256],
+    }
+}
+#[test]
+fn immutable_layout_reuses_caller_storage() {
+    let mut c = test_creative();
+    let mut out = Vec::with_capacity(64);
+    let size=Vec2::new(1280.,720.);
+    c.layout(size,&mut out);
+    assert_eq!(out.len(),15); // nine backplates and six item icons
+    let first=out.clone(); let capacity=out.capacity();
+    out.clear(); c.layout(size,&mut out); assert_eq!(out,first); assert_eq!(out.capacity(),capacity);
+    c.open=true; out.clear(); c.layout(size,&mut out); assert_eq!(out.len(),19);
+    assert_eq!(c.selected,3);
 }

@@ -6,9 +6,10 @@ import java.nio.*;
 import java.util.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL6 binary stream. */
+/** Transitional generator worker. stdout is exclusively the HPL8 binary stream. */
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
+    static final boolean NATIVE_LAND=Boolean.getBoolean("hp.nativeLand");
     final Gen gen;
     final Mesher mesher;
     final Map<Long,Chunk> cache=new LinkedHashMap<>(128,.75f,true) {
@@ -32,6 +33,15 @@ public final class Live {
             words.clear().put(a,i,n);
             out.write(scratch,0,n*4);
         }
+    }
+    // Reuse output storage across requests, avoiding Chunk.pack's allocation/growth/copy.
+    final byte[] packed=new byte[Kernels.PACK_CAPACITY];
+    final int[] packedLength=new int[1];
+    void writeChunk(Chunk c) throws IOException {
+        if(c.light()!=null){byte[] original=c.pack();out.writeInt(original.length);out.write(original);return;}
+        int n=Kernels.pack(c.t(),c.d(),packed,packedLength);
+        if(VERIFY){byte[] original=c.pack();if(!Arrays.equals(original,0,original.length,packed,0,n))throw new AssertionError("chunk pack mismatch");}
+        out.writeInt(n);out.write(packed,0,n);
     }
     final byte[] mapping=new byte[144];
     void materials() throws IOException {
@@ -104,11 +114,26 @@ public final class Live {
     }
     void run(boolean reference) throws IOException {
         furniture();
+        Kernels.refreshBlockTables();
         materials();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL6");
+        out.writeBytes("HPL8");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
         for(boolean solid:SOLID)out.writeBoolean(solid);
+        // Preserve the native controller's conservative natural terrain collision
+        // until the original density-aware Mover is fully ported and qualified.
+        CollisionTables.write(out,v->smooth(v)&&SOLID[v&255]?FULL:boxes(v));
+        // Ray metadata is independent of the conservative movement boxes.
+        // Preserve original Space.ray plant and fixture selection policy.
+        out.writeBoolean(CUBIC);
+        out.write(KIND);
+        for(int id=0;id<256;id++){
+            int k=KIND[id];
+            int fallback=k==K_LEAF||id==LADDER?1:k==K_PLANT?
+                (id==TALLGRASS||id==BERRY||id>=Props.WHEAT&&id<=Props.CROPS?2:3):
+                id==TORCH||id==LANTERN||Props.is(id)?4:0;
+            out.writeByte(fallback);
+        }
         out.flush();
         while(true){
             int cx;
@@ -117,9 +142,13 @@ public final class Live {
             // Drain the entire request before generation can request a lattice.
             int[][] edits=new int[9][];
             for(int k=0;k<9;k++){
-                edits[k]=new int[in.readInt()*2];
+                int count=in.readInt();
+                if(count<0||count>VOX)throw new IOException("Invalid edit count: "+count);
+                edits[k]=new int[count*2];
                 for(int j=0;j<edits[k].length;j+=2){
-                    edits[k][j]=in.readInt();edits[k][j+1]=in.readShort();
+                    int index=in.readInt();
+                    if(index<0||index>=VOX)throw new IOException("Invalid edit index: "+index);
+                    edits[k][j]=index;edits[k][j+1]=in.readShort();
                 }
             }
             Chunk[] area=new Chunk[9];
@@ -136,8 +165,7 @@ public final class Live {
             }
             MeshData m=mesher.mesh(area);
             resolve(m,area);
-            byte[] data=area[4].pack();
-            out.writeInt(data.length);out.write(data);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
+            writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
             write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
             out.writeBoolean(m.deep!=null);
             if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
