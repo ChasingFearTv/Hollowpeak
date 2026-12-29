@@ -59,6 +59,9 @@ fn main() {
             )
             .expect("Cannot open survival save");
             game.restore(log.state.unwrap());
+            if let Some(w) = log.worn {
+                game.worn = w;
+            }
             game.containers = std::mem::take(&mut log.containers);
             game.resume_ovens();
             log
@@ -522,6 +525,10 @@ fn main() {
                                     keys.clear();
                                     let _ = window.set_cursor_grab(CursorGrabMode::None);
                                     window.set_cursor_visible(true);
+                                    return;
+                                }
+                                if s.put_on(gpu.creative.selected) {
+                                    s.save(&mut stream).expect("Save worn gear");
                                     return;
                                 }
                                 s.using = true;

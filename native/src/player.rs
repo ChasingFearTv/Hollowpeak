@@ -6,6 +6,7 @@ pub struct Player {
     pub eye: Vec3,
     pub fly: bool,
     pub sprint: bool,
+    pub pace: f32,
     pub eating: bool,
     pub swim: bool,
     velocity: Vec3,
@@ -23,6 +24,7 @@ impl Player {
             impact: 0.,
             fly: false,
             sprint: false,
+            pace: 1.,
             eating: false,
             swim: false,
             velocity: Vec3::ZERO,
@@ -137,6 +139,7 @@ impl Player {
                 } else {
                     4.4
                 };
+                let s = s * self.pace;
                 let s = if self.eating { s * 0.55 } else { s };
                 if grounded {
                     (s, if moving { 13. } else { 15. })

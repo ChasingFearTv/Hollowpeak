@@ -303,18 +303,21 @@ fn skin(i:Skin)->Vertex{
  let rot=mat3x3f(vec3f(sc.y,0,-sc.x),vec3f(0,1,0),vec3f(sc.x,0,sc.y));
  let world=org.xyz+rot*p;
  var c=unpack4x8unorm(i.attrs.y).rgb;
- let dye=i.attrs.y>>24u;
+ let dye=(i.attrs.y>>24u)&3u;
+ let zone=i.attrs.y>>26u;
+ let hidden=i.id==32u && (u32(bones[base+385u].x)&(1u<<zone))!=0u;
  if i.id==32u && dye>0u{
  let rgb=u32(select(sc.z,sc.w,dye==2u));
  c*=vec3f(vec3u(rgb>>16u,(rgb>>8u)&255u,rgb&255u))/255.;
  }
- return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,0u);
+ return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,select(0u,7u,hidden));
 }
 @vertex fn animal(i:Skin)->Vertex{return skin(i);}
 @vertex fn caster_animal(i:Skin)->Vertex{
  var v=skin(i);v.clip=cam.sun_vp*vec4f(v.world,1);return v;
 }
 @fragment fn fur(i:Vertex)->@location(0) vec4f{
+ if i.flag==7u {discard;}
  let n=normalize(i.normal);
  let sky=mix(cam.ground.xyz,cam.ambient.xyz,n.y*.5+.5);
  let sun=cam.sun_color.xyz*visibility(i.world,n)*max(dot(n,cam.sun.xyz),0.);

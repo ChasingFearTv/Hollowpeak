@@ -93,7 +93,17 @@ impl Block {
         )
     }
 }
+pub const ARMOR: u16 = 40000;
+pub struct Wear {
+    pub recipe: Recipe,
+    pub stop: f32,
+    pub load: f32,
+    pub hide: u16,
+}
 pub struct Rules {
+    pub armor: std::collections::HashMap<u16, Wear>,
+    pub materials: u16,
+    pub starter: [Stack; 6],
     pub fists: [f32; 5],
     pub fuel: std::collections::HashMap<u16, u16>,
     pub storage: std::collections::HashMap<u8, bool>,
@@ -114,7 +124,7 @@ impl Rules {
         .expect("Run hp.Rules");
         let mut lines = data.lines();
         let mut header = lines.next().unwrap().split_whitespace();
-        assert_eq!(header.next(), Some("HPR2"));
+        assert_eq!(header.next(), Some("HPR3"));
         let mut kit = [(0, 0); 36];
         kit[0] = (num(&mut header), 5);
         kit[1] = (num(&mut header), 6);
@@ -125,6 +135,9 @@ impl Rules {
             dimensions: [0; 4],
             smelt: Default::default(),
             fists: [0.; 5],
+            armor: Default::default(),
+            materials: 0,
+            starter: [(0, 0); 6],
             kit,
             bench: num(&mut header),
             recipes: vec![],
@@ -135,6 +148,52 @@ impl Rules {
             let mut it = line.split_whitespace();
             match it.next().unwrap() {
                 "A" => rules.fists = std::array::from_fn(|_| it.next().unwrap().parse().unwrap()),
+                "W" => {
+                    let id = num(&mut it);
+                    let uses = num(&mut it);
+                    let stop = it.next().unwrap().parse().unwrap();
+                    let load = it.next().unwrap().parse().unwrap();
+                    let hide = num(&mut it);
+                    let name = it.next().unwrap().replace('_', " ");
+                    let needs = it
+                        .map(|s| {
+                            let (n, list) = s.split_once(':').unwrap();
+                            (
+                                n.parse().unwrap(),
+                                list.split_terminator(',')
+                                    .map(|v| v.parse().unwrap())
+                                    .collect(),
+                            )
+                        })
+                        .collect();
+                    let recipe = Recipe {
+                        output: (id, uses),
+                        bench: true,
+                        needs,
+                    };
+                    if rules.items.len() <= id as usize {
+                        rules.items.resize_with(id as usize + 1, Item::default);
+                    }
+                    rules.items[id as usize] = Item {
+                        name,
+                        max: uses,
+                        ..Default::default()
+                    };
+                    if (id - ARMOR) % 64 == 63 {
+                        rules.starter[((id - ARMOR) / 64) as usize] = (id, uses)
+                    } else {
+                        rules.materials = rules.materials.max((id - ARMOR) % 64 + 1)
+                    }
+                    rules.armor.insert(
+                        id,
+                        Wear {
+                            recipe,
+                            stop,
+                            load,
+                            hide,
+                        },
+                    );
+                }
                 "I" => {
                     let id = num(&mut it) as usize;
                     rules.items.resize_with(id + 1, Item::default);
@@ -302,7 +361,7 @@ impl Rules {
         let tool = self.tools.get(&id);
         if block.mining(tool).1 {
             for &stack in block.drops[(v >> 15) as usize].roll(rng) {
-                let stack = if id >= TOOL && (id - TOOL) % 8 == 2 {
+                let stack = if tool.is_some() && (id - TOOL) % 8 == 2 {
                     (*self.smelt.get(&stack.0).unwrap_or(&stack.0), stack.1)
                 } else {
                     stack

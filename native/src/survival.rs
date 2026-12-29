@@ -1,5 +1,5 @@
 use crate::{
-    bag::{Bag, Rules, TOOL, tool_id},
+    bag::{ARMOR, Bag, Rules, TOOL, tool_id},
     stream::Stream,
     world::{World, index, key},
 };
@@ -7,6 +7,9 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    pub worn: [crate::bag::Stack; 6],
+    armor: bool,
+    armor_choice: [u16; 2],
     pub screen: u8,
     pub audio: crate::audio::Audio,
     tread: f32,
@@ -52,6 +55,9 @@ impl Survival {
             audio: Default::default(),
             tread: 0.,
             wet: false,
+            worn: rules.starter,
+            armor: false,
+            armor_choice: [0; 2],
             bag: rules.kit,
             containers: Default::default(),
             opened: None,
@@ -137,7 +143,9 @@ impl Survival {
     pub fn save(&mut self, stream: &mut Stream) -> io::Result<()> {
         if self.dirty {
             stream.log.state = Some(self.encode());
-            if let Some(p) = self.opened {
+            if stream.log.worn != Some(self.worn) && self.opened.is_none() {
+                stream.log.equipment(self.worn)?;
+            } else if let Some(p) = self.opened {
                 stream.log.store(p, &self.containers[&p])?;
             } else {
                 stream.log.append(IVec3::ZERO, 0)?;
@@ -180,6 +188,7 @@ impl Survival {
         self.screen = 0;
         self.opened = None;
         self.bench = false;
+        self.armor = false;
         self.forge = false;
         self.source = None;
     }
@@ -188,6 +197,14 @@ impl Survival {
     }
     pub fn travel(&mut self, dt: f32, wants_sprint: bool, player: &mut crate::player::Player) {
         player.sprint = wants_sprint && self.stamina > 1.;
+        let load: f32 = self
+            .worn
+            .iter()
+            .filter_map(|s| self.rules.armor.get(&s.0))
+            .map(|a| a.load)
+            .sum();
+        player.pace =
+            (1. - (0.8 * load).min(0.3)) * if self.travel.rested > 0. { 1.08 } else { 1. };
         player.eating = self.eat > 0.;
         self.stamina = (self.stamina + dt * if player.sprint { -6. } else { 26. }).clamp(0., 100.);
     }
@@ -242,7 +259,7 @@ impl Survival {
         true
     }
     pub fn hit(&mut self, slot: usize, id: u16, notice: String) {
-        if id >= TOOL && self.bag[slot].0 == id {
+        if (TOOL..ARMOR).contains(&id) && self.bag[slot].0 == id {
             self.spend(slot);
         }
         self.audio.sound("hit");
@@ -255,6 +272,43 @@ impl Survival {
     }
     pub fn loot(&mut self, item: u16, n: u16) -> bool {
         self.rules.add(&mut self.bag, (item, n))
+    }
+    pub fn outfit(&self) -> ([u16; 6], u16) {
+        (
+            self.worn.map(|s| s.0),
+            self.worn
+                .iter()
+                .filter_map(|s| self.rules.armor.get(&s.0))
+                .fold(0, |mask, a| mask | a.hide),
+        )
+    }
+    pub fn put_on(&mut self, i: usize) -> bool {
+        let id = self.bag[i].0;
+        if id < ARMOR {
+            return false;
+        }
+        std::mem::swap(
+            &mut self.worn[((id - ARMOR) / 64) as usize],
+            &mut self.bag[i],
+        );
+        self.source = None;
+        self.dirty = true;
+        self.audio.sound("pickup");
+        true
+    }
+    pub fn struck(&mut self, n: f32) {
+        let mut stop = 0.;
+        for s in &mut self.worn {
+            if let Some(a) = self.rules.armor.get(&s.0) {
+                stop += a.stop;
+                s.1 -= 1;
+                if s.1 == 0 {
+                    *s = (0, 0);
+                    self.audio.sound("break")
+                }
+            }
+        }
+        self.hurt(n * (1. - stop.min(0.85)));
     }
     pub fn hurt(&mut self, n: f32) {
         self.hp = (self.hp - n).max(0.);
@@ -460,26 +514,42 @@ impl Survival {
         }
         if self.bench && p.x >= 600. && p.x < 1180. {
             if p.y >= 15. && p.y < 65. {
-                self.forge = !self.forge;
+                if p.x > 995. {
+                    self.armor = !self.armor;
+                    self.forge = true
+                } else {
+                    self.forge = !self.forge;
+                    self.armor = false
+                }
                 self.message.clear();
                 return;
             }
             if self.forge {
                 if (100. ..340.).contains(&p.y) {
                     let i = ((p.y - 100.) / 60.) as usize;
+                    if self.armor {
+                        if i < 2 {
+                            let n = [6, self.rules.materials][i];
+                            self.armor_choice[i] =
+                                (self.armor_choice[i] + if right { n - 1 } else { 1 }) % n;
+                        }
+                        return;
+                    }
                     let n = self.rules.dimensions[i];
                     self.parts[i] = (self.parts[i] + if right { n - 1 } else { 1 }) % n;
                 } else if (550. ..615.).contains(&p.y) {
-                    let t = &self.rules.tools[&tool_id(self.parts)];
-                    if let Some(next) = self.rules.craft(&self.bag, &t.recipe, true) {
+                    let recipe = if self.armor {
+                        &self.rules.armor[&self.armor_id()].recipe
+                    } else {
+                        &self.rules.tools[&tool_id(self.parts)].recipe
+                    };
+                    if let Some(next) = self.rules.craft(&self.bag, recipe, true) {
                         self.bag = next;
                         self.source = None;
                         self.dirty = true;
                         self.audio.sound("hammer");
-                        self.message = format!(
-                            "Forged {}",
-                            self.rules.items[t.recipe.output.0 as usize].name
-                        )
+                        self.message =
+                            format!("Forged {}", self.rules.items[recipe.output.0 as usize].name)
                     } else {
                         self.message = "Check ingredients and space".into()
                     }
@@ -487,8 +557,22 @@ impl Survival {
                 return;
             }
         }
+        if (32. ..392.).contains(&p.x) && (435. ..495.).contains(&p.y) && self.opened.is_none() {
+            let i = ((p.x - 32.) / 60.) as usize;
+            if self.worn[i].0 != 0
+                && let Some(slot) = self.bag.iter_mut().find(|s| s.0 == 0)
+            {
+                *slot = std::mem::take(&mut self.worn[i]);
+                self.source = None;
+                self.dirty = true;
+            }
+            return;
+        }
         if p.x >= 32. && p.x < 572. && p.y >= 110. && p.y < 350. {
             let i = ((p.y - 110.) / 60.) as usize * 9 + ((p.x - 32.) / 60.) as usize;
+            if right && self.source.is_none() && self.opened.is_none() && self.put_on(i) {
+                return;
+            }
             if let Some(src) = self.source.take() {
                 if src == i {
                     return;
@@ -560,7 +644,15 @@ fn text(out: &mut Draw, p: Vec2, h: f32, s: &str) {
 }
 fn tile(out: &mut Draw, p: Vec2, h: f32, (id, n): (u16, u16), on: bool) {
     out.push([p.x, p.y, h, if on { 257. } else { 256. }]);
-    if id >= TOOL {
+    if id >= ARMOR {
+        text(
+            out,
+            p + Vec2::splat(h * 0.06),
+            h * 0.34,
+            ["HEAD", "BODY", "LEGS", "FEET", "CAPE", "GUARD"][((id - ARMOR) / 64) as usize],
+        );
+        text(out, p + Vec2::new(0.04, 0.54) * h, h * 0.34, &n.to_string());
+    } else if id >= TOOL {
         let kind = ((id - TOOL) / 2048) as usize;
         text(
             out,
@@ -580,6 +672,9 @@ fn tile(out: &mut Draw, p: Vec2, h: f32, (id, n): (u16, u16), on: bool) {
     }
 }
 impl Survival {
+    fn armor_id(&self) -> u16 {
+        ARMOR + self.armor_choice[0] * 64 + self.armor_choice[1]
+    }
     pub fn interact(&mut self, p: IVec3, id: u8) -> bool {
         if self.rules.bench == id as u16 {
             self.cancel();
@@ -728,19 +823,33 @@ impl Survival {
                     )
                 }
             }
-            text(
-                out,
-                pos(32., 435.),
-                26. * k,
-                "1-9  Hotbar     R  Shape     E  Close",
-            );
-            text(
-                out,
-                pos(32., 478.),
-                26. * k,
-                "Hold left to gather, right to eat or place",
-            );
-            text(out, pos(32., 525.), 25. * k, "Logs > planks > workbench");
+            if self.opened.is_none() {
+                for (i, &s) in self.worn.iter().enumerate() {
+                    let p = pos(32. + 60. * i as f32, 435.);
+                    tile(out, p, 58. * k, s, false);
+                    let d = (cursor - p) / k;
+                    if d.min_element() >= 0. && d.max_element() < 58. {
+                        text(
+                            out,
+                            pos(32., 370.),
+                            27. * k,
+                            &self.rules.items[s.0 as usize].name,
+                        )
+                    }
+                }
+                text(
+                    out,
+                    pos(32., 510.),
+                    24. * k,
+                    "Right click to equip / click worn to remove",
+                );
+                text(
+                    out,
+                    pos(32., 550.),
+                    23. * k,
+                    "V Camera    E Close    Esc Options",
+                );
+            }
             text(out, pos(32., 605.), 28. * k, &self.message);
             if let Some(p) = self.opened {
                 let c = &self.containers[&p];
@@ -787,23 +896,63 @@ impl Survival {
                 );
             } else if self.forge && self.bench {
                 let t = &self.rules.tools[&tool_id(self.parts)];
-                text(out, pos(600., 20.), 37. * k, "Forge    [Crafting]");
-                text(out, pos(600., 65.), 22. * k, "Left next / right previous");
-                for (i, label) in ["Shape", "Head", "Handle", "Gem"].iter().enumerate() {
-                    text(
-                        out,
-                        pos(600., 108. + 60. * i as f32),
-                        32. * k,
-                        &format!("{label}   < {} >", t.parts[i]),
-                    );
-                }
                 text(
                     out,
-                    pos(600., 342.),
-                    27. * k,
-                    &format!("Tier {}    {} uses", t.tier, t.recipe.output.1),
+                    pos(600., 20.),
+                    33. * k,
+                    "[Crafting]   Forge       [Armor]",
                 );
-                for (i, (n, ids)) in t.recipe.needs.iter().enumerate() {
+                let recipe = if self.armor {
+                    &self.rules.armor[&self.armor_id()].recipe
+                } else {
+                    &t.recipe
+                };
+                text(out, pos(600., 65.), 22. * k, "Left next / right previous");
+                if self.armor {
+                    let id = self.armor_id();
+                    text(
+                        out,
+                        pos(600., 108.),
+                        32. * k,
+                        &format!(
+                            "Slot    < {} >",
+                            ["Head", "Chest", "Legs", "Feet", "Cloak", "Shield"]
+                                [self.armor_choice[0] as usize]
+                        ),
+                    );
+                    text(
+                        out,
+                        pos(600., 168.),
+                        29. * k,
+                        &format!("Material < {} >", self.rules.items[id as usize].name),
+                    );
+                    text(
+                        out,
+                        pos(600., 275.),
+                        26. * k,
+                        &format!(
+                            "Blunt protection {:.1}%   {} uses",
+                            self.rules.armor[&id].stop * 100.,
+                            recipe.output.1
+                        ),
+                    );
+                } else {
+                    for (i, label) in ["Shape", "Head", "Handle", "Gem"].iter().enumerate() {
+                        text(
+                            out,
+                            pos(600., 108. + 60. * i as f32),
+                            32. * k,
+                            &format!("{label}   < {} >", t.parts[i]),
+                        );
+                    }
+                    text(
+                        out,
+                        pos(600., 342.),
+                        27. * k,
+                        &format!("Tier {}    {} uses", t.tier, t.recipe.output.1),
+                    );
+                }
+                for (i, (n, ids)) in recipe.needs.iter().enumerate() {
                     let have: u32 = self
                         .bag
                         .iter()
@@ -824,7 +973,7 @@ impl Survival {
                         &format!("{have}/{n} {name}"),
                     );
                 }
-                let ready = self.rules.craft(&self.bag, &t.recipe, true).is_some();
+                let ready = self.rules.craft(&self.bag, recipe, true).is_some();
                 text(
                     out,
                     pos(600., 559.),
@@ -841,7 +990,7 @@ impl Survival {
                     pos(600., 20.),
                     37. * k,
                     if self.bench {
-                        "Workbench   [Forge]"
+                        "Workbench  [Forge]    [Armor]"
                     } else {
                         "Crafting"
                     },
@@ -1064,4 +1213,28 @@ impl Survival {
         }
         false
     }
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn bench_armor_and_damage() {
+    let mut s = Survival::new(7);
+    assert_eq!(s.worn.iter().filter(|q| q.0 != 0).count(), 4);
+    let size = Vec2::new(1220., 820.);
+    let click =
+        |s: &mut Survival, x: f32, y: f32, right| s.click(size, Vec2::new(x + 10., y + 55.), right);
+    s.bag[0] = (283, 4);
+    assert!(s.interact(IVec3::ONE, 108));
+    click(&mut s, 1070., 35., false);
+    click(&mut s, 640., 580., false);
+    assert_eq!(s.bag[0], (ARMOR, 169));
+    click(&mut s, 42., 130., true);
+    assert_eq!(s.worn[0], (ARMOR, 169));
+    assert_eq!(s.bag[0], (0, 0));
+    s.struck(5.);
+    assert!(s.hp > 15. && s.hp < 20.);
+    assert_eq!(s.worn[0], (ARMOR, 168));
+    click(&mut s, 42., 460., false);
+    assert_eq!(s.worn[0], (0, 0));
+    assert_eq!(s.bag[0], (ARMOR, 168));
 }

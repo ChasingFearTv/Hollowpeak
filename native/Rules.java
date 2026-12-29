@@ -26,7 +26,7 @@ public final class Rules {
     }
     public static void main(String[] args)throws Exception{
         try(var out=new PrintWriter(Files.newBufferedWriter(Path.of("native/target/rules.hp1")))){
-            out.println("HPR2 "+BERRIES+" "+Blocks.TORCH+" "+Blocks.BENCH);
+            out.println("HPR3 "+BERRIES+" "+Blocks.TORCH+" "+Blocks.BENCH);
             out.println("A "+strike(new engine.combat.Weapon("Fists",engine.combat.Weapon.Kind.FISTS,3)));
             for(int i=1;i<DEF.length;i++)if(DEF[i]!=null){
                 float[] f=FOOD[i];
@@ -66,6 +66,26 @@ public final class Rules {
                     for(int i=1;i<DEF.length;i++)if(DEF[i]!=null&&fits(want,i))out.print(i+",");
                 }
                 out.println();
+            }
+            int[] starter={-1,0,1,2,1,-1};
+            for(Wear.Slot slot:Wear.Slot.values()){
+                for(int j=0;j<Materials.GUARDS.length&&!Tree.lastGuard(j);j++){
+                    int i=slot.ordinal();
+                    for(int kit=0;kit<=(starter[i]==j?1:0);kit++){
+                        var w=new Wear(slot,j,kit!=0&&i==4?Rarity.UNCOMMON:Rarity.COMMON,Wear.Boon.NONE);
+                        var guard=w.guard();
+                        int id=40000+i*64+(kit==1?63:j);
+                        double stop=w.armor()*Math.clamp(2-guard.lets()[1],0.,1.6);
+                        out.print("W "+id+" "+w.uses()+" "+stop+" "+guard.weight()*slot.share+" "+Dress.hides(w)+" "+w.name.replace(' ','_'));
+                        if(kit==0){
+                            int item=guard.item(),want=item==Blocks.P_OAK?ANYPLANK:item==Blocks.COBBLE?ANYSTONE:item;
+                            out.print(" "+(item==FIBER?slot.parts*2:slot.parts)+":");
+                            for(int n=1;n<DEF.length;n++)if(DEF[n]!=null&&fits(want,n))out.print(n+",");
+                            if(item!=FIBER)out.print(" 2:"+FIBER+",");
+                        }
+                        out.println();
+                    }
+                }
             }
             for(var r:RECIPES){
                 out.print("R "+r.out()+" "+r.n()+" "+(r.bench()?1:0));

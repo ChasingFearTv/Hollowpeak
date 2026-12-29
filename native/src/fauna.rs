@@ -150,11 +150,36 @@ impl Fauna {
             draws: vec![],
         }
     }
-    pub fn prepare(&mut self, q: &Queue, eye: Vec3, player: Vec3, dir: Vec3, look: [u8; 4]) {
+    pub fn prepare(
+        &mut self,
+        q: &Queue,
+        eye: Vec3,
+        player: Vec3,
+        dir: Vec3,
+        look: [u8; 4],
+        wear: ([u16; 6], u16),
+    ) {
         self.hero.show = eye.distance_squared(player) > 0.64;
         if self.hero.show {
             let o = MAX * ROWS;
             self.hero.prepare(&mut self.rows[o..], look, player, dir);
+            self.hero.worn = wear.0;
+            self.rows[o + ROWS - 1][0] = wear.1 as f32;
+            let offsets = &self.hero.outfits[self.hero.body].offsets;
+            for id in wear.0 {
+                if let Some(&pos) = offsets.get(&id) {
+                    let key = id + self.hero.body as u16 * 512;
+                    if !self.hero.gear.contains_key(&key) {
+                        self.hero.file.seek(SeekFrom::Start(pos)).unwrap();
+                        self.hero
+                            .gear
+                            .insert(key, read_mesh(&self.hero.device, &mut self.hero.file));
+                    }
+                }
+            }
+            self.hero
+                .gear
+                .retain(|key, _| wear.0.contains(&(*key - self.hero.body as u16 * 512)));
             q.write_buffer(
                 &self.palette,
                 (o * 16) as u64,
@@ -194,8 +219,23 @@ impl Fauna {
     pub fn draw(&self, pass: &mut RenderPass<'_>) {
         if self.hero.show {
             let parts = &self.hero.outfits[self.hero.body].parts;
-            for i in (0..6).chain(std::iter::once(6 + self.hero.hair)) {
-                let m = &parts[i];
+            let gear = self.hero.worn[..5]
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &id)| {
+                    if id == 0 {
+                        None
+                    } else if (id - 40000) % 64 == 63 {
+                        Some(&parts[i - 1])
+                    } else {
+                        self.hero.gear.get(&(id + self.hero.body as u16 * 512))
+                    }
+                });
+            for m in parts[4..6]
+                .iter()
+                .chain(std::iter::once(&parts[6 + self.hero.hair]))
+                .chain(gear)
+            {
                 if m.count == 0 {
                     continue;
                 }
@@ -576,7 +616,7 @@ impl Fauna {
                             )
                         })
                     {
-                        s.hurt(
+                        s.struck(
                             k.damage
                                 * k.blow[2]
                                 * match a.action {
@@ -698,12 +738,33 @@ fn hunter(name: &str) -> bool {
     )
 }
 
+use std::io::{Read, Seek, SeekFrom};
+fn integer(f: &mut std::io::BufReader<std::fs::File>) -> u32 {
+    let mut b = [0; 4];
+    f.read_exact(&mut b).unwrap();
+    u32::from_be_bytes(b)
+}
+fn mesh_len(f: &mut std::io::BufReader<std::fs::File>) -> usize {
+    let n = integer(f) as usize * 28 + integer(f) as usize * 4;
+    f.seek_relative(-8).unwrap();
+    n + 8
+}
+fn read_mesh(d: &Device, f: &mut std::io::BufReader<std::fs::File>) -> Mesh {
+    let mut data = vec![0; mesh_len(f)];
+    f.read_exact(&mut data).unwrap();
+    mesh(d, &mut data.as_slice())
+}
 struct Outfit {
+    offsets: std::collections::HashMap<u16, u64>,
     parts: Vec<Mesh>,
     clips: [(f32, Vec<f32>); 5],
     bones: usize,
 }
 struct Hero {
+    file: std::io::BufReader<std::fs::File>,
+    device: Device,
+    worn: [u16; 6],
+    gear: std::collections::HashMap<u16, Mesh>,
     outfits: [Outfit; 2],
     colors: [Vec<u32>; 2],
     phase: f32,
@@ -715,15 +776,34 @@ struct Hero {
 }
 impl Hero {
     fn load(d: &Device) -> Self {
-        let bytes =
-            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/hero.hp1"))
-                .expect("Run hp.Heroes");
-        let mut r = bytes.as_slice();
-        assert_eq!(word(&mut r), u32::from_be_bytes(*b"HPH1"));
-        let colors = std::array::from_fn(|_| (0..word(&mut r)).map(|_| word(&mut r)).collect());
+        let mut file = std::io::BufReader::new(
+            std::fs::File::open(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/hero.hp1"),
+            )
+            .expect("Run hp.Heroes"),
+        );
+        assert_eq!(integer(&mut file), u32::from_be_bytes(*b"HPH2"));
+        let colors = std::array::from_fn(|_| {
+            (0..integer(&mut file))
+                .map(|_| integer(&mut file))
+                .collect()
+        });
         let outfits = std::array::from_fn(|_| {
-            let parts = (0..21).map(|_| mesh(d, &mut r)).collect();
-            let bones = word(&mut r) as usize;
+            let parts = (0..21).map(|_| read_mesh(d, &mut file)).collect();
+            let mut offsets = std::collections::HashMap::new();
+            loop {
+                let id = integer(&mut file);
+                if id == 0 {
+                    break;
+                }
+                offsets.insert(id as u16, file.stream_position().unwrap());
+                let len = mesh_len(&mut file);
+                file.seek_relative(len as i64).unwrap();
+            }
+            let bones = integer(&mut file) as usize;
+            let mut bytes = vec![0; 5 * (4 + bones * 12 * 32 * 4)];
+            file.read_exact(&mut bytes).unwrap();
+            let mut r = bytes.as_slice();
             assert!(bones * 3 + 2 <= ROWS);
             let clips = std::array::from_fn(|_| {
                 (
@@ -732,13 +812,17 @@ impl Hero {
                 )
             });
             Outfit {
+                offsets,
                 parts,
                 clips,
                 bones,
             }
         });
-        assert!(r.is_empty());
         Self {
+            file,
+            device: d.clone(),
+            worn: [0; 6],
+            gear: Default::default(),
             outfits,
             colors,
             phase: 0.,

@@ -17,13 +17,19 @@ public class Heroes {
   int[] v=src.v.clone();int[] idx=new int[src.i.length];int n=0;
   for(int i=0;i<src.i.length;i+=3){
    int flags=v[src.i[i]*9+7];
-   if((flags>>5&31)!=0||(hide>>(flags>>12&15)&1)!=0)continue;
+   if((flags>>5&31)!=0||hide!=-1&&(hide>>(flags>>12&15)&1)!=0)continue;
    for(int j=0;j<3;j++)idx[n++]=src.i[i+j];
   }
   for(int i=0;i<v.length;i+=9){
    int tint=v[i+7]>>10&3;
+   int material=v[i+7]>>16&255;
+   if(material>=21&&material<=24){
+    v[i+4]=switch(material){case 21->0xffffff;case 22->0x433326;case 23->0x25191c;default->0x393f8a;};
+    tint=material==21?1:0;
+   }
    int color=tint==1?a:tint==2?b:tint==3?c:0xffffff;
    int value=tint==1?dye<<24:0;
+   if(hide==-1)value|=(v[i+7]>>12&15)<<26;
    for(int j=0;j<3;j++){
     int channel=(v[i+4]>>8*j&255)*(color>>(16-j*8)&255)/255;
     value|=channel<<(8*j);
@@ -35,7 +41,7 @@ public class Heroes {
  public static void main(String[] args)throws Exception{
   Cast cast=new Cast(new engine.core.Jobs(5));
   try(var out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream("native/target/hero.hp1")))){
-   out.writeBytes("HPH1");
+   out.writeBytes("HPH2");
    for(int[] colors:new int[][]{Person.SKINS,Person.HAIRS}){out.writeInt(colors.length);for(int rgb:colors)out.writeInt(rgb);}
    for(boolean female:new boolean[]{true,false}){
     Person p=new Person();p.female=female;
@@ -49,12 +55,19 @@ public class Heroes {
      var garment=await(()->cast.wearable(0,w,!female));
      layer(out,garment,w.color(),w.trim(),w.glow(),0,0);
     }
-    layer(out,m,0xffffff,p.underColor,p.ink,hide,1);
-    layer(out,under,p.underColor,p.underColor,0,hide,0);
+    layer(out,m,0xffffff,p.underColor,p.ink,-1,1);
+    layer(out,under,p.underColor,p.underColor,0,-1,0);
     for(int hair=0;hair<15;hair++){
      p.hair=hair;var h=await(()->cast.part("hair",p));
-     layer(out,h,0xffffff,p.metal,p.skin,hide,2);
+     layer(out,h,0xffffff,p.metal,p.skin,-1,2);
     }
+    for(int slot=0;slot<5;slot++)for(int j=0;j<Materials.GUARDS.length&&!Tree.lastGuard(j);j++){
+      var wear=new Wear(Wear.Slot.values()[slot],j,Rarity.COMMON,Wear.Boon.NONE);
+      var garment=await(()->cast.wearable(0,wear,!female));
+      out.writeInt(40000+64*slot+j);
+      layer(out,garment,wear.color(),wear.trim(),wear.glow(),0,0);
+    }
+    out.writeInt(0);
     System.out.println("Hero "+female+" bones "+m.rig.size());
     out.writeInt(m.rig.size());
     var w=new Weapon("Fists",Weapon.Kind.FISTS,3);

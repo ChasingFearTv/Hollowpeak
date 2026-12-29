@@ -10,6 +10,7 @@ use std::{
 #[derive(Default)]
 pub struct Journal {
     file: Option<File>,
+    pub worn: Option<[crate::bag::Stack; 6]>,
     pub travel: Option<crate::travel::Travel>,
     pub containers: HashMap<IVec3, crate::storage::Container>,
     pub state: Option<[u8; 168]>,
@@ -68,6 +69,16 @@ impl Journal {
             if let Some(snapshot) = &mut log.state {
                 snapshot.copy_from_slice(&r[12..180]);
                 if extended {
+                    if r[10..12] == [3, 0] {
+                        log.worn = Some(std::array::from_fn(|i| {
+                            let b = &r[180 + 4 * i..];
+                            (
+                                u16::from_le_bytes([b[0], b[1]]),
+                                u16::from_le_bytes([b[2], b[3]]),
+                            )
+                        }));
+                        continue;
+                    }
                     if r[10..12] == [2, 0] {
                         log.travel = Some(crate::travel::Travel::decode(&r[180..300])?);
                         continue;
@@ -101,6 +112,16 @@ impl Journal {
     }
     pub fn store(&mut self, p: IVec3, c: &crate::storage::Container) -> io::Result<()> {
         self.extended(p, 1, |b| c.encode(b))
+    }
+    pub fn equipment(&mut self, worn: [crate::bag::Stack; 6]) -> io::Result<()> {
+        self.extended(IVec3::ZERO, 3, |b| {
+            for (slot, (id, n)) in b.as_chunks_mut::<4>().0.iter_mut().zip(worn) {
+                slot[..2].copy_from_slice(&id.to_le_bytes());
+                slot[2..].copy_from_slice(&n.to_le_bytes());
+            }
+        })?;
+        self.worn = Some(worn);
+        Ok(())
     }
     pub fn checkpoint(&mut self, t: &crate::travel::Travel) -> io::Result<()> {
         self.extended(IVec3::ZERO, 2, |b| t.encode(b))
@@ -215,6 +236,7 @@ fn survival_replay() {
         ..Default::default()
     };
     j.checkpoint(&t).unwrap();
+    j.equipment([(40000, 168); 6]).unwrap();
     j.append(IVec3::ZERO, 0).unwrap();
     j.store(pos, &Default::default()).unwrap();
     let f = j.file.as_ref().unwrap();
@@ -223,6 +245,7 @@ fn survival_replay() {
     let j = Journal::load(&p, 1, Some([0; 168])).unwrap();
     assert_eq!(j.containers[&pos], c);
     assert_eq!(j.travel, Some(t));
+    assert_eq!(j.worn, Some([(40000, 168); 6]));
     assert_eq!(j.state, Some([4; 168]));
     assert_eq!(j.edits[&Key::ZERO][&index(IVec3::ONE)], 0x3050);
     drop(j);

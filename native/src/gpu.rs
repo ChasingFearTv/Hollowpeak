@@ -736,7 +736,17 @@ impl Gpu {
                 sky.ground.extend(0.),
             ]),
         );
-        self.fauna.prepare(&self.queue, eye, player, dir, look);
+        self.fauna.prepare(
+            &self.queue,
+            eye,
+            player,
+            dir,
+            look,
+            self.creative
+                .survival
+                .as_ref()
+                .map_or(([0; 6], 0), |s| s.outfit()),
+        );
         self.furniture.prepare(
             &self.device,
             &self.queue,
