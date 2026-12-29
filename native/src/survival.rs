@@ -214,7 +214,35 @@ impl Survival {
         self.cancel();
         self.dirty = true;
     }
-    fn hurt(&mut self, n: f32) {
+    pub fn weapon(&self, slot: usize) -> [f32; 5] {
+        self.rules
+            .tools
+            .get(&self.bag[slot].0)
+            .map_or(self.rules.fists, |t| t.weapon)
+    }
+    pub fn attack(&mut self, cost: f32) -> bool {
+        if self.stamina < cost {
+            return false;
+        }
+        self.stamina -= cost;
+        self.dirty = true;
+        true
+    }
+    pub fn hit(&mut self, slot: usize, id: u16, notice: String) {
+        if id >= TOOL && self.bag[slot].0 == id {
+            self.spend(slot);
+        }
+        self.message = notice;
+        self.notice = 1.2;
+        self.dirty = true;
+    }
+    pub fn weapon_id(&self, slot: usize) -> u16 {
+        self.bag[slot].0
+    }
+    pub fn loot(&mut self, item: u16, n: u16) -> bool {
+        self.rules.add(&mut self.bag, (item, n))
+    }
+    pub fn hurt(&mut self, n: f32) {
         self.hp = (self.hp - n).max(0.);
         self.since_hit = 0.;
         self.regen = 0.;

@@ -36,6 +36,9 @@ struct Batch {
     leaves: u32,
 }
 pub struct Gpu {
+    pub fauna: crate::fauna::Fauna,
+    animals: RenderPipeline,
+    animal_shadows: RenderPipeline,
     furniture: crate::furniture::Furniture,
     models: RenderPipeline,
     model_shadows: RenderPipeline,
@@ -47,7 +50,7 @@ pub struct Gpu {
     shadows: [RenderPipeline; 2],
     shadow_map: TextureView,
     shadow_group: BindGroup,
-    sky: crate::sky::Sky,
+    pub sky: crate::sky::Sky,
     sky_pipeline: RenderPipeline,
     bench: bool,
     water: RenderPipeline,
@@ -246,6 +249,7 @@ impl Gpu {
                 pixels,
             )
             .create_view(&Default::default());
+        let fauna = crate::fauna::Fauna::load(&device);
         let furniture = crate::furniture::Furniture::load(&device, &queue);
         let sheet = |binding| BindGroupLayoutEntry {
             binding,
@@ -282,6 +286,16 @@ impl Gpu {
                 },
                 sheet(5),
                 sheet(6),
+                BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: ShaderStages::VERTEX,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
                 BindGroupLayoutEntry {
                     binding: 4,
                     visibility: ShaderStages::FRAGMENT,
@@ -325,6 +339,10 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 5,
                     resource: BindingResource::TextureView(&furniture.color),
+                },
+                BindGroupEntry {
+                    binding: 7,
+                    resource: fauna.palette.as_entire_binding(),
                 },
                 BindGroupEntry {
                     binding: 6,
@@ -433,6 +451,11 @@ impl Gpu {
                 blend: (slots || entry == "water").then_some(BlendState::ALPHA_BLENDING),
                 write_mask: ColorWrites::ALL,
             })];
+            let animal_buffers = [VertexBufferLayout {
+                array_stride: 28,
+                step_mode: VertexStepMode::Vertex,
+                attributes: &vertex_attr_array![0=>Float32x3,1=>Uint32x4],
+            }];
             let model_buffers = [
                 VertexBufferLayout {
                     array_stride: 24,
@@ -460,7 +483,9 @@ impl Gpu {
                 vertex: VertexState {
                     module: &shader,
                     entry_point: Some(entry),
-                    buffers: if entry.ends_with("model") {
+                    buffers: if entry.ends_with("animal") {
+                        &animal_buffers
+                    } else if entry.ends_with("model") {
                         &model_buffers
                     } else if hud {
                         &[]
@@ -475,7 +500,8 @@ impl Gpu {
                         "hud" => "crosshair",
                         "slot" => "icon",
                         "sky" => "atmosphere",
-                        "caster" | "caster_leaf" | "caster_model" => "shadow",
+                        "caster" | "caster_leaf" | "caster_model" | "caster_animal" => "shadow",
+                        "animal" => "fur",
                         "model" => "model_color",
                         "water" => "liquid",
                         _ => "fs",
@@ -515,6 +541,8 @@ impl Gpu {
         let terrain = pipeline("vs", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]);
         let grass = pipeline("grass", 16, &vertex_attr_array![0=>Uint32x4]);
         let leaves = pipeline("leaves", 20, &vertex_attr_array![0=>Uint32x4,1=>Uint32]);
+        let animals = pipeline("animal", 0, &[]);
+        let animal_shadows = pipeline("caster_animal", 0, &[]);
         let models = pipeline("model", 0, &[]);
         let model_shadows = pipeline("caster_model", 0, &[]);
         let hud = pipeline("hud", 0, &[]);
@@ -534,6 +562,9 @@ impl Gpu {
             furniture,
             models,
             model_shadows,
+            fauna,
+            animals,
+            animal_shadows,
             shadows,
             shadow_map,
             shadow_group,
@@ -666,6 +697,7 @@ impl Gpu {
                 sky.ground.extend(0.),
             ]),
         );
+        self.fauna.prepare(&self.queue, eye);
         self.furniture.prepare(
             &self.device,
             &self.queue,
@@ -690,6 +722,8 @@ impl Gpu {
             });
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_bind_group(1, &self.chunks.values().next().unwrap().origin, &[]);
+            pass.set_pipeline(&self.animal_shadows);
+            self.fauna.draw(&mut pass);
             pass.set_pipeline(&self.model_shadows);
             self.furniture.draw(&mut pass);
             for (mode, pipeline) in self.shadows.iter().enumerate() {
@@ -782,6 +816,8 @@ impl Gpu {
                     }
                 }
             }
+            pass.set_pipeline(&self.animals);
+            self.fauna.draw(&mut pass);
             pass.set_pipeline(&self.models);
             self.furniture.draw(&mut pass);
             pass.set_pipeline(&self.water);

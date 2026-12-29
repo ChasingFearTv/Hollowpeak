@@ -1,5 +1,6 @@
 mod bag;
 mod creative;
+mod fauna;
 mod furniture;
 mod gpu;
 mod journal;
@@ -84,6 +85,7 @@ fn main() {
     let window = Arc::new(events.create_window(attrs).unwrap());
     let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials));
 
+    gpu.fauna.seed(seed);
     let resume = stream.log.travel;
     let origin = world.start;
     if let Some(s) = &mut run {
@@ -231,9 +233,19 @@ fn main() {
         assert_eq!(world.get(p), 80);
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
-        gpu.creative.open = gpu.creative.survival.is_some();
-        gpu.draw(&world, player.eye, direction(yaw, pitch), gpu.creative.open)
-            .unwrap();
+        let cast = std::env::args().any(|a| a == "--cast");
+        if cast {
+            gpu.fauna
+                .verify_cast(player.eye + direction(yaw, 0.) * 2. - Vec3::Y * 0.8);
+        }
+        gpu.creative.open = gpu.creative.survival.is_some() && !cast;
+        gpu.draw(
+            &world,
+            player.eye,
+            direction(yaw, pitch),
+            gpu.creative.open || cast,
+        )
+        .unwrap();
         gpu.wait();
         println!("Seed {seed} smoke passed at {:?}", player.eye);
         return;
@@ -404,6 +416,15 @@ fn main() {
                         }
                         if captured {
                             if button == MouseButton::Left {
+                                if gpu.fauna.strike(
+                                    &world,
+                                    s,
+                                    gpu.creative.selected,
+                                    player.eye,
+                                    direction(yaw, pitch),
+                                ) {
+                                    return;
+                                }
                                 s.mining = true;
                                 return;
                             }
@@ -519,8 +540,23 @@ fn main() {
                         } else {
                             player.sprint = sprint
                         }
+                        let before = player.eye;
                         player.advance(&world, movement, dt);
                         if let Some(s) = &mut gpu.creative.survival {
+                            gpu.fauna.update(
+                                &world,
+                                s,
+                                survival::Frame {
+                                    dt,
+                                    eye: player.eye,
+                                    dir: direction(yaw, pitch),
+                                    slot: gpu.creative.selected,
+                                    impact: player.impact,
+                                },
+                                keys.contains(&ControlLeft),
+                                (player.eye - before).with_y(0.).length() / dt.max(0.0001),
+                                gpu.sky.day < 0.3,
+                            );
                             s.tick(
                                 &mut world,
                                 &mut stream,

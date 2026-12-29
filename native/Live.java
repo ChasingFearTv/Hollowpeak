@@ -6,7 +6,7 @@ import java.nio.*;
 import java.util.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL5 binary stream. */
+/** Transitional generator worker. stdout is exclusively the HPL6 binary stream. */
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
     final Gen gen;
@@ -106,7 +106,7 @@ public final class Live {
         furniture();
         materials();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL5");
+        out.writeBytes("HPL6");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
         for(boolean solid:SOLID)out.writeBoolean(solid);
         out.flush();
@@ -137,7 +137,7 @@ public final class Live {
             MeshData m=mesher.mesh(area);
             resolve(m,area);
             byte[] data=area[4].pack();
-            out.writeInt(data.length);out.write(data);
+            out.writeInt(data.length);out.write(data);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
             write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
             out.writeBoolean(m.deep!=null);
             if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
@@ -149,3 +149,4 @@ public final class Live {
         new Live(Integer.parseInt(args[0])).run(Boolean.parseBoolean(args[1]));
     }
 }
+

@@ -47,7 +47,11 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
     let mut data = vec![0; n];
     r.read_exact(&mut data)?;
     let mut src = &data[..];
-    let chunk = Chunk::decode(&mut src)?;
+    let mut chunk = Chunk::decode(&mut src)?;
+    r.read_exact(&mut chunk.bio)?;
+    let mut farm = [0];
+    r.read_exact(&mut farm)?;
+    chunk.farm = farm[0] != 0;
     if !src.is_empty() {
         return Err(InvalidData.into());
     }
@@ -145,7 +149,7 @@ impl Stream {
         let mut w = BufWriter::new(child.stdin.take().unwrap());
         let mut magic = [0; 4];
         r.read_exact(&mut magic)?;
-        if magic != *b"HPL5" {
+        if magic != *b"HPL6" {
             return Err(InvalidData.into());
         }
         let x = f32::from_bits(number(&mut r)?);

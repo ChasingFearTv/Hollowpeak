@@ -20,9 +20,14 @@ public final class Rules {
             for(int i=0;i<c.n;i++){path.add(i);drops(out,v,path);path.removeLast();}
         }
     }
+    static String strike(engine.combat.Weapon w){
+        var style=w.style();var a=style.light[0];double speed=w.speed*style.speed;
+        return (w.damage*a.damage)+" "+(a.from/speed)+" "+(a.cancel/speed)+" "+(w.kind.to*w.reach+a.reach)+" "+(a.stamina*w.effort*(w.kind.two?1.25:1));
+    }
     public static void main(String[] args)throws Exception{
         try(var out=new PrintWriter(Files.newBufferedWriter(Path.of("native/target/rules.hp1")))){
             out.println("HPR2 "+BERRIES+" "+Blocks.TORCH+" "+Blocks.BENCH);
+            out.println("A "+strike(new engine.combat.Weapon("Fists",engine.combat.Weapon.Kind.FISTS,3)));
             for(int i=1;i<DEF.length;i++)if(DEF[i]!=null){
                 float[] f=FOOD[i];
                 if(fuel(i)>0)out.println("F "+i+" "+fuel(i));
@@ -53,7 +58,7 @@ public final class Rules {
                 for(int wet=0;wet<2;wet++)for(int rock=0;rock<2;rock++)
                     out.print(" "+Materials.wear(t,null,rock!=0,false,wet!=0));
                 out.print(" "+(Materials.mends(t)?1:0));
-                out.print(" "+type.label.replace(' ','_')+" "+HEADS[h].name().replace(' ','_')+" "+HANDLES[d].name().replace(' ','_')+" "+GEMS[g].name().replace(' ','_'));
+                out.print(" "+strike(t.weapon));out.print(" "+type.label.replace(' ','_')+" "+HEADS[h].name().replace(' ','_')+" "+HANDLES[d].name().replace(' ','_')+" "+GEMS[g].name().replace(' ','_'));
                 for(var e:cost.entrySet()){
                     int item=e.getKey();
                     int want=item==Blocks.P_OAK?ANYPLANK:item==Blocks.COBBLE?ANYSTONE:item;
@@ -74,3 +79,4 @@ public final class Rules {
         System.out.println(DEF.length+" definitions, "+RECIPES.size()+" recipes");
     }
 }
+

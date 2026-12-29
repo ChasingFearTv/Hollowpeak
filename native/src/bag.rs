@@ -64,6 +64,7 @@ pub struct Tool {
     speed: f32,
     wear: [u16; 4],
     pub mends: bool,
+    pub weapon: [f32; 5],
 }
 pub struct Block {
     need: u16,
@@ -93,6 +94,7 @@ impl Block {
     }
 }
 pub struct Rules {
+    pub fists: [f32; 5],
     pub fuel: std::collections::HashMap<u16, u16>,
     pub storage: std::collections::HashMap<u8, bool>,
     pub tools: std::collections::HashMap<u16, Tool>,
@@ -122,6 +124,7 @@ impl Rules {
             tools: Default::default(),
             dimensions: [0; 4],
             smelt: Default::default(),
+            fists: [0.; 5],
             kit,
             bench: num(&mut header),
             recipes: vec![],
@@ -131,6 +134,7 @@ impl Rules {
         for line in lines {
             let mut it = line.split_whitespace();
             match it.next().unwrap() {
+                "A" => rules.fists = std::array::from_fn(|_| it.next().unwrap().parse().unwrap()),
                 "I" => {
                     let id = num(&mut it) as usize;
                     rules.items.resize_with(id + 1, Item::default);
@@ -173,6 +177,7 @@ impl Rules {
                     let speed = it.next().unwrap().parse().unwrap();
                     let wear = std::array::from_fn(|_| num(&mut it));
                     let mends = num(&mut it) != 0;
+                    let weapon = std::array::from_fn(|_| it.next().unwrap().parse().unwrap());
                     let parts: [String; 4] =
                         std::array::from_fn(|_| it.next().unwrap().replace('_', " "));
                     let needs = it
@@ -211,6 +216,7 @@ impl Rules {
                                     mask,
                                     speed,
                                     wear,
+                                    weapon,
                                     mends
                                 }
                             )

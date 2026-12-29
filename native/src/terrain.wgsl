@@ -280,3 +280,39 @@ fn object_vertex(i:ObjectIn)->Vertex{
     return vec4f(mix(color,light,foam),mix(opacity,1.,foam));
 }
 
+
+@group(0) @binding(7) var<storage,read> bones:array<vec4f>;
+struct Skin{
+ @location(0) pos:vec3f,
+ @location(1) attrs:vec4u,
+ @builtin(instance_index) id:u32,
+}
+fn skin(i:Skin)->Vertex{
+ let base=i.id*56u;
+ let org=bones[base];let sc=bones[base+1u];
+ let weights=unpack4x8unorm(i.attrs.w);
+ let norm=oct(i.attrs.x);
+ var p=vec3f(0);var n=vec3f(0);
+ for(var j=0u;j<4u;j++){
+  if weights[j]==0.{continue;}
+  let b=base+2u+3u*((i.attrs.z>>(j*8u))&255u);
+  let m=mat3x4f(bones[b],bones[b+1u],bones[b+2u]);
+  p+=weights[j]*(vec4f(i.pos,1)*m);
+  n+=weights[j]*(vec4f(norm,0)*m);
+ }
+ let rot=mat3x3f(vec3f(sc.y,0,-sc.x),vec3f(0,1,0),vec3f(sc.x,0,sc.y));
+ let world=org.xyz+rot*p;
+ let c=unpack4x8unorm(i.attrs.y).rgb;
+ return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,0u);
+}
+@vertex fn animal(i:Skin)->Vertex{return skin(i);}
+@vertex fn caster_animal(i:Skin)->Vertex{
+ var v=skin(i);v.clip=cam.sun_vp*vec4f(v.world,1);return v;
+}
+@fragment fn fur(i:Vertex)->@location(0) vec4f{
+ let n=normalize(i.normal);
+ let sky=mix(cam.ground.xyz,cam.ambient.xyz,n.y*.5+.5);
+ let sun=cam.sun_color.xyz*visibility(i.world,n)*max(dot(n,cam.sun.xyz),0.);
+ let c=i.color*(sky+sun)+i.light.x*vec3f(.65,.08,.05);
+ return vec4f(mix(c,horizon(),smoothstep(28.,96.,distance(i.world,cam.eye.xyz))),1.);
+}

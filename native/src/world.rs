@@ -13,6 +13,8 @@ pub fn index(p: IVec3) -> usize {
 }
 
 pub struct Chunk {
+    pub bio: [u8; 1024],
+    pub farm: bool,
     pub cells: Vec<u16>,
     pub density: Vec<i8>,
 }
@@ -64,7 +66,12 @@ impl Chunk {
         let mut density = vec![0; COUNT];
         runs(r, &mut cells, |r| Ok(u16::from_le_bytes(bytes(r)?)))?;
         runs(r, &mut density, |r| Ok(bytes::<1>(r)?[0] as i8))?;
-        Ok(Self { cells, density })
+        Ok(Self {
+            cells,
+            density,
+            bio: [0; 1024],
+            farm: false,
+        })
     }
 }
 impl World {
