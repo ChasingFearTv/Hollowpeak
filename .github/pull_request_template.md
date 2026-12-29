@@ -17,6 +17,8 @@
 
 - [ ] I checked LFS uploads and coordinated shared assets, or no assets changed.
 
+- [ ] For held gear I followed [the grip rules](../AGENTS.md#held-weapons-and-tools), ran GripCheck and reviewed the affected poses, or no held gear changed.
+
 ## Verification
 
 <!-- List commands and results, any checks still needed, and screenshots for visual changes. -->

@@ -782,10 +782,10 @@ public class Play {
         g.creative=creative;
     }
     static void gripcheck(){
-        for(Items.Type t:Items.Type.values())if(!t.gun()){
+        for(Items.Type t:Items.Type.values()){
             Gear.Look l=g.gear.tool(new Items.Tool(t,2,1,0));
             System.out.println(t+" radius "+l.thick());
-            ok(t+" grip fits",l.thick()<=.016);
+            ok(t+" grip fits",l.thick()>=.007 && l.thick()<=.016);
         }
     }
     static void identity() {
