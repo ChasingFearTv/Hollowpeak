@@ -24,6 +24,7 @@ impl RayRules {
         }
         Ok(Self { cubic: cubic[0] != 0, kind, fallback, seed })
     }
+    pub(crate) fn plant_id(&self,v:u16)->bool {self.kind[v as u8 as usize]==5}
     fn smooth(&self, v: u16) -> bool {
         self.kind[usize::from(v as u8)] == 1 && v & 0x8000 == 0
     }

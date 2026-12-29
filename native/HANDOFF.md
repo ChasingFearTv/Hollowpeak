@@ -1,5 +1,11 @@
 # Hollowpeak native handoff
 
+## CP19 water and CP18 hardware gate
+
+Flow ports Harvest.wake/update for ordinary mining and door removal. One bounded simulation wave (>0.16 s, 160 dequeues, six horizontal steps) commits together. Marker 5 now supports water too. Unloaded edges stop spreading and the pending queue is session-only. check_felling.ps1 executes original Java flow. Java and Rust both filled 86 cells. Truncation and corruption tests cover water and trees in both modes.
+
+CP18 full gate passed 64 ordinary + 21 live, strict Clippy, actor/UI packs and five Vulkan smokes. Same fixed view as CP14. Default 204.7 FPS / 73.2 1% low, p99 6.967 ms. Candidate 215.0 / 171.5, p99 5.589. Traversal 1% lows 93.3 / 89.8, maximum 15.310 / 30.973 ms. Both clients peaked around 611 MiB working set excluding worker and VRAM. Investigate outliers before inferring differences. CP19 release and focused tests run separately.
+
 ## CP18 Harvest.fell and persistence
 
 Creative and survival tree removal follow Java's connected trunk and leaf queues. Direct bag rewards, one tool wear, fruit, saplings, sticks, tree/fall effects. No loose item physics, leaf particles, monster alarms or Growth yet. Full bags cancel without spending. Native HPE1 and HPS1 now support marker 5 for >10 cleared cells with a checked length, single checksum over header, optional survival snapshot and cell list, and one durability barrier. Do not open new worlds in old clients. check_felling.ps1 executed both loops from original Harvest.java against Rust fixtures (3+7 including glowfruit and 6+25). Cross-chunk mining/reopen, truncated tails, header corruption and snapshot consistency passed locally.

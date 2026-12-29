@@ -188,6 +188,7 @@ pub struct Stream {
     settled_center: Option<Key>,
     resident_center: Option<Key>,
     pub log: Journal,
+    pub(crate) flow: crate::flow::Flow,
 }
 impl Stream {
     pub fn start(seed: i32, bench: bool, log: Journal) -> io::Result<(Self, World)> {
@@ -267,6 +268,7 @@ impl Stream {
                 dirty: HashSet::new(),
                 settled_center: None,
                 resident_center: None,
+                flow: Default::default(),
                 log,
             },
             World {
@@ -321,7 +323,10 @@ impl Stream {
         }
         // Durable success is the only point at which geometry and invalidation
         // become visible. No request can observe half the pair.
+        let wake=edits.len()<=2 && edits.iter().all(|&(p,id)|
+            id==0 && w.word(p).is_some_and(|v|!crate::felling::natural(v)));
         for &(p, word) in edits { self.publish_edit(w, p, word); }
+        if wake {for &(p,_) in edits{self.flow.wake(w,p);}}
         Ok(())
     }
     fn publish_edit(&mut self, w: &mut World, p: IVec3, id: u16) {

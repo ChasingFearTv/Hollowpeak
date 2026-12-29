@@ -160,7 +160,7 @@ public final class Live {
                 for(int j=0;j<edits[k].length;j+=2){
                     int i=edits[k][j];
                     c.t()[i]=(short)edits[k][j+1];
-                    c.d()[i]=(byte)(c.t()[i]>0 && c.t()[i]<30?70:-128);
+                    c.d()[i]=(byte)(c.t()[i]>0 && c.t()[i]<30?70:c.t()[i]==WATER?0:-128);
                 }
             }
             MeshData m=mesher.mesh(area);

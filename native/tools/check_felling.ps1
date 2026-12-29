@@ -8,11 +8,37 @@ try{
     $j=$text.IndexOf('for (int[] c : trunk) { w.set(',$i)
     if($j -lt 0){throw 'Review Harvest.fell end'}
     $body=$text.Substring($i,$j-$i).Replace('World w = g.world;', 'var w = new Fixture();')
+    $flow=($text -split "`n" | Where-Object { $_.Contains('flowT += dt;') }).Replace('World w = g.world;', 'WaterFixture w = basin;')
+    if(!$flow.Contains('w.end();')){throw 'Review Harvest.update'}
     $src=@"
 package hp;
 import java.util.*;
 import static hp.Blocks.*;
 public class TreeOracle {
+    static final int[][] SIDE={{1,0},{-1,0},{0,1},{0,-1}};
+    static final ArrayDeque<int[]> flow=new ArrayDeque<>();
+    static double flowT;
+    static class WaterFixture {
+        Set<Long> wet=new HashSet<>();
+        int id(int x,int y,int z){return y<0?STONE:wet.contains(Game.key(x,y,z))?WATER:AIR;}
+        void set(int x,int y,int z,int block,int density){wet.add(Game.key(x,y,z));}
+        void begin(){}
+        void end(){}
+    }
+    static WaterFixture basin=new WaterFixture();
+    static void step(double dt){
+        $flow
+    }
+    static void water(){
+        flow.add(new int[]{0,1,0,0});
+        step(.15);
+        if(!basin.wet.isEmpty())throw new AssertionError();
+        step(.02);
+        if(basin.wet.size()!=1)throw new AssertionError();
+        for(int i=0;i<14;i++)step(.17);
+        if(!flow.isEmpty()||basin.wet.size()!=86||basin.id(6,0,0)!=WATER||basin.id(7,0,0)!=AIR)throw new AssertionError();
+        System.out.println("water fill="+basin.wet.size());
+    }
     static int mode;
     static class Fixture {
         int id(int x,int y,int z){return get(x,y,z)&255;}
@@ -39,7 +65,7 @@ public class TreeOracle {
             fruit!=(mode==0?1:0)||leaves.get(0)[3]!=L_OAK)throw new AssertionError();
         if(Items.APPLE!=379||Items.STICK!=256||SAPLING!=64||GLOWFRUIT!=67)throw new AssertionError();
     }
-    public static void main(String[] args){check(0,0,0);mode=1;check(0,0,0);}
+    public static void main(String[] args){check(0,0,0);mode=1;check(0,0,0);water();}
 }
 "@
     $dir='native/target/tree-oracle'

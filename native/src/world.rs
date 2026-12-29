@@ -147,7 +147,7 @@ impl World {
         }
         let c = self.chunks.get_mut(&key(p)).unwrap();
         c.cells[index(p)] = id;
-        c.density[index(p)] = if (1..30).contains(&id) { 70 } else { -128 };
+        c.density[index(p)] = if (1..30).contains(&id) { 70 } else if id==30 {0} else { -128 };
         true
     }
     pub fn solid(&self, p: IVec3) -> bool {

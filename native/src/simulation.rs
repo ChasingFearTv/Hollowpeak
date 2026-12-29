@@ -25,6 +25,11 @@ impl GameplayClock {
     pub fn step(&mut self, context: StepContext<'_>, input: Controls) -> io::Result<()> {
         let StepContext { world, stream, player, fauna, mut survival } = context;
         let dt = TICK_SECONDS;
+        let water=stream.flow.advance(world,dt);
+        if !water.is_empty(){
+            let snapshot=survival.as_ref().map(|s|(s.encode(),s.worn));
+            stream.edit_cells(world,&water,snapshot)?;
+        }
         let movement = input.horizontal + Vec3::Y * (i32::from(input.up) - i32::from(input.down)) as f32;
         if let Some(s) = survival.as_deref_mut() {
             s.travel(dt, input.sprint, player);

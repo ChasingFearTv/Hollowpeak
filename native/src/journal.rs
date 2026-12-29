@@ -18,10 +18,10 @@ const TX_CONTAINER: u8 = 2;
 // Older clients cannot read these records. Existing records remain readable.
 const TX_BATCH: u8 = 3;
 pub(crate) const MAX_BATCH: usize = 10;
-// Multi-cell removals use a bounded variable-length record. The header
+// Multi-cell removals and water fills use a bounded variable-length record. The header
 // checksum protects the count before recovery decides a torn tail is safe.
-const CLEAR_MARKER: [u8;4] = [0,128,5,0];
-const MAX_CLEAR:usize=5712; // 700 trunks + 5000 leaves plus final neighbours
+const FILL_MARKER: [u8;4] = [0,128,5,0];
+const MAX_FILL:usize=5712; // 700 trunks + 5000 leaves plus final neighbours
 const BATCH_MARKER: [u8; 4] = [0, 128, 4, 0];
 pub(crate) type Edit = (IVec3, u16);
 pub(crate) type Snapshot = ([u8; 168], [crate::bag::Stack; 6]);
@@ -32,10 +32,11 @@ pub(crate) fn valid_batch(edits: &[Edit]) -> bool {
 }
 
 
-fn valid_clear(edits:&[Edit])->bool {
-    if !(MAX_BATCH+1..=MAX_CLEAR).contains(&edits.len()) {return false}
+fn valid_fill(edits:&[Edit])->bool {
+    if !(MAX_BATCH+1..=MAX_FILL).contains(&edits.len()) {return false}
     let mut seen=std::collections::HashSet::with_capacity(edits.len());
-    edits.iter().all(|&(p,id)|id==0 && (1..512).contains(&p.y) && seen.insert(p))
+    let word=edits[0].1;
+    matches!(word,0|30) && edits.iter().all(|&(p,id)|id==word && (1..512).contains(&p.y) && seen.insert(p))
 }
 pub enum Mutation<'a> {
     Player,
@@ -101,9 +102,10 @@ impl Journal {
                     incomplete = got != 0;
                     break;
                 }
-                if record[8..12] == CLEAR_MARKER {
+                if record[8..12] == FILL_MARKER {
                     let count = u32::from_le_bytes(record[..4].try_into().unwrap()) as usize;
-                    if !(11..=MAX_CLEAR).contains(&count) || record[4..8] != [0;4]
+                    let word=u16::from_le_bytes([record[4],record[5]]);
+                    if !(11..=MAX_FILL).contains(&count) || !matches!(word,0|30) || record[6..8] != [0;2]
                         || checksum(&record[..12]) != record[12..16] {
                         return Err(InvalidData.into());
                     }
@@ -121,9 +123,9 @@ impl Journal {
                         let p=IVec3::new(i32::from_le_bytes(b[..4].try_into().unwrap()),
                             u16::from_le_bytes([b[8],b[9]]) as i32,
                             i32::from_le_bytes(b[4..8].try_into().unwrap()));
-                        edits.push((p,0));
+                        edits.push((p,word));
                     }
-                    if !valid_clear(&edits) {return Err(InvalidData.into());}
+                    if !valid_fill(&edits) {return Err(InvalidData.into());}
                     let snapshot=state.map(|_|(buf[16..184].try_into().unwrap(),decode_worn(&buf[184..208])));
                     log.publish_batch(&edits,snapshot);
                     valid_end+=n as u64;
@@ -249,7 +251,7 @@ impl Journal {
         }
     }
     pub(crate) fn batch(&mut self, edits: &[Edit], snapshot: Option<Snapshot>) -> io::Result<()> {
-        if !valid_batch(edits) && !valid_clear(edits) { return Err(io::ErrorKind::InvalidInput.into()); }
+        if !valid_batch(edits) && !valid_fill(edits) { return Err(io::ErrorKind::InvalidInput.into()); }
         match (self.state.is_some(), snapshot.is_some()) {
             (true, false) => return Err(io::ErrorKind::InvalidInput.into()),
             (false, true) if self.file.is_some() => return Err(io::ErrorKind::InvalidInput.into()),
@@ -258,8 +260,8 @@ impl Journal {
         if edits.len()>MAX_BATCH {
             let mut bytes=Vec::with_capacity(212+edits.len()*10);
             bytes.extend((edits.len() as u32).to_le_bytes());
-            bytes.extend([0;4]);
-            bytes.extend(CLEAR_MARKER);
+            bytes.extend(u32::from(edits[0].1).to_le_bytes());
+            bytes.extend(FILL_MARKER);
             bytes.extend(checksum(&bytes));
             if let Some((state,worn))=snapshot {
                 bytes.extend(state);
@@ -730,8 +732,8 @@ fn atomic_batch_recovery_in_both_save_modes() {
 #[test]
 fn tree_recovery_and_corruption() {
     let path = std::env::temp_dir().join(format!("hp-tree-{}.save",std::process::id()));
-    let edits: Vec<_> = (-60..=60).map(|x|(IVec3::new(x,314,-33),0)).collect();
-    for survival in [false,true] {
+    for (survival,block) in [(false,0),(true,0),(false,30),(true,30)] {
+        let edits: Vec<_> = (-60..=60).map(|x|(IVec3::new(x,314,-33),block)).collect();
         let before=survival.then_some([1;168]);
         let after=survival.then_some(([2;168],[(4096,1);6]));
         let mut j=Journal::load(&path,31,before).unwrap();
@@ -754,7 +756,7 @@ fn tree_recovery_and_corruption() {
         }
         std::fs::write(&path,&all).unwrap();
         let j=Journal::load(&path,31,before).unwrap();
-        for &(p,_) in &edits {assert_eq!(j.edits[&key(p)][&index(p)],0);}
+        for &(p,_) in &edits {assert_eq!(j.edits[&key(p)][&index(p)],block);}
         assert_eq!(j.state,after.map(|s|s.0));
         assert_eq!(j.worn,after.map(|s|s.1));
         drop(j);
