@@ -13,6 +13,7 @@ use std::{
 };
 
 pub struct Mesh {
+    pub heights: (f32, f32),
     pub v: Vec<u32>,
     pub i: Vec<u32>,
     pub grass: Vec<u32>,
@@ -76,9 +77,22 @@ fn receive(
     {
         return Err(InvalidData.into());
     }
+    let mut lo = u32::MAX;
+    let mut hi = 0;
+    for pos in v
+        .iter()
+        .step_by(7)
+        .chain(grass.iter().step_by(4))
+        .chain(leaves.iter().step_by(5))
+    {
+        let y = pos >> 16;
+        lo = lo.min(y);
+        hi = hi.max(y);
+    }
     Ok(Packet {
         chunk,
         mesh: Mesh {
+            heights: (lo.min(hi) as f32 / 120., hi as f32 / 120.),
             v,
             i,
             grass,

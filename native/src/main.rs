@@ -46,15 +46,15 @@ fn main() {
     };
     let (mut stream, mut world) =
         stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
-    let materials =
-        std::fs::read(root.join("target/materials.hp3")).expect("Run native/prepare.ps1 first");
-    assert_eq!(&materials[..4], b"HPM3");
+    let materials = std::fs::File::open(root.join("target/materials.hp3"))
+        .expect("Run native/prepare.ps1 first");
+
     let events = EventLoop::new().unwrap();
     let size = if bench { (2560, 1440) } else { (1280, 720) };
     #[allow(deprecated)]
     let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD · Space jump · F fly · Shift down · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials));
-    drop(materials);
+    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, materials));
+
     let mesh = Instant::now();
     let spawn = world.start;
     loop {
@@ -105,6 +105,43 @@ fn main() {
             times[1187],
             times[1198]
         );
+        if std::env::args().any(|s| s == "--traverse") {
+            let timer = Instant::now();
+            let mut frames = Vec::new();
+            let mut last = timer;
+            let p = eye.floor().as_ivec3() - glam::IVec3::Y;
+            stream.edit(&mut world, p, 80).unwrap();
+            // Cross four chunk boundaries, fully evict the edited chunk, then revisit it.
+            for offset in [32., 64., 96., 128., 96., 64., 32., 0.] {
+                let at = eye + Vec3::new(offset, 10., 0.);
+                loop {
+                    let done = stream.pump(&mut world, &mut gpu, at, false).unwrap();
+                    gpu.draw(&world, at, direction(yaw, pitch), false).unwrap();
+                    let now = Instant::now();
+                    frames.push((now - last).as_secs_f64() * 1000.);
+                    last = now;
+                    assert!(world.chunks.len() <= 49);
+                    if done {
+                        break;
+                    }
+                }
+                if offset == 128. {
+                    assert!(!world.chunks.contains_key(&world::key(p)))
+                }
+            }
+            gpu.wait();
+            assert_eq!(world.get(p), 80);
+            frames.sort_by(f64::total_cmp);
+            let n = frames.len();
+            println!(
+                "Traversal + edit replay {:?}, frames {n}, p50 {:.3} p99 {:.3} p99.9 {:.3} max {:.3} ms",
+                timer.elapsed(),
+                frames[n / 2],
+                frames[n * 99 / 100],
+                frames[n * 999 / 1000],
+                frames[n - 1]
+            );
+        }
         return;
     }
     let mut player = player::Player::new(eye);

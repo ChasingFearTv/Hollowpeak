@@ -1,6 +1,23 @@
 use crate::world::World;
 use glam::{Mat4, Vec3};
-use std::sync::Arc;
+use std::{
+    io::{Read, Seek},
+    sync::Arc,
+};
+// Conservative bounds for packed positions, animated cards and wind.
+fn intersects(vp: Mat4, k: Key, heights: (f32, f32)) -> bool {
+    let [x, y, z, w] = vp.transpose().to_cols_array_2d().map(glam::Vec4::from);
+    let center = Vec3::new(
+        (k.x * 32 + 16) as f32,
+        (heights.0 + heights.1) * 0.5,
+        (k.y * 32 + 16) as f32,
+    );
+    let extent = Vec3::new(25., (heights.1 - heights.0) * 0.5 + 5., 25.);
+    [w + x, w - x, w + y, w - y, z, w - z]
+        .iter()
+        .all(|p| p.dot(center.extend(1.)) + p.truncate().abs().dot(extent) >= 0.)
+}
+
 use wgpu::{util::DeviceExt, *};
 use winit::window::Window;
 
@@ -11,6 +28,7 @@ struct Batch {
     i: Buffer,
     g: Buffer,
     l: Buffer,
+    heights: (f32, f32),
     indices: u32,
     grass: u32,
     leaves: u32,
@@ -56,7 +74,7 @@ fn depth(d: &Device, c: &SurfaceConfiguration) -> TextureView {
 }
 
 impl Gpu {
-    pub async fn new(window: Arc<Window>, bench: bool, materials: &[u8]) -> Self {
+    pub async fn new(window: Arc<Window>, bench: bool, mut materials: std::fs::File) -> Self {
         let size = window.inner_size();
         let instance = Instance::new(&InstanceDescriptor {
             backends: Backends::VULKAN,
@@ -107,36 +125,72 @@ impl Gpu {
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let low = u32::from_be_bytes(materials[4..8].try_into().unwrap());
-        let high = u32::from_be_bytes(materials[8..12].try_into().unwrap());
+        let mut header = [0; 12];
+        materials.read_exact(&mut header).unwrap();
+        assert_eq!(&header[..4], b"HPM3");
+        let low = u32::from_be_bytes(header[4..8].try_into().unwrap());
+        let high = u32::from_be_bytes(header[8..12].try_into().unwrap());
         assert!((1..=128).contains(&low) && (1..=128).contains(&high));
-        let split = 4380 + low as usize * 1398100;
-        assert_eq!(materials.len(), split + high as usize * 5592404);
-        let bank = |size, count, mips, data: &[u8]| {
-            device
-                .create_texture_with_data(
-                    &queue,
-                    &TextureDescriptor {
-                        label: Some("HPM3"),
-                        size: Extent3d {
-                            width: size,
-                            height: size,
-                            depth_or_array_layers: count,
+        assert_eq!(
+            materials.metadata().unwrap().len(),
+            4380 + low as u64 * 1398100 + high as u64 * 5592404
+        );
+        materials.seek(std::io::SeekFrom::Start(4380)).unwrap();
+        // Bound staging allocations to a few layers, independent of the size of the art library.
+        let mut scratch = vec![0u8; 1024 * 1024 * 4];
+        let mut bank = |size: u32, count: u32, mips: u32| {
+            let texture = device.create_texture(&TextureDescriptor {
+                label: Some("HPM3"),
+                size: Extent3d {
+                    width: size,
+                    height: size,
+                    depth_or_array_layers: count,
+                },
+                mip_level_count: mips,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8UnormSrgb,
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            for layer in 0..count {
+                for level in 0..mips {
+                    let n = size >> level;
+                    let bytes = &mut scratch[..(n * n * 4) as usize];
+                    materials.read_exact(bytes).unwrap();
+                    queue.write_texture(
+                        TexelCopyTextureInfo {
+                            texture: &texture,
+                            mip_level: level,
+                            origin: Origin3d {
+                                x: 0,
+                                y: 0,
+                                z: layer,
+                            },
+                            aspect: TextureAspect::All,
                         },
-                        mip_level_count: mips,
-                        sample_count: 1,
-                        dimension: TextureDimension::D2,
-                        format: TextureFormat::Rgba8UnormSrgb,
-                        usage: TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                    },
-                    util::TextureDataOrder::LayerMajor,
-                    data,
-                )
-                .create_view(&Default::default())
+                        bytes,
+                        TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(n * 4),
+                            rows_per_image: None,
+                        },
+                        Extent3d {
+                            width: n,
+                            height: n,
+                            depth_or_array_layers: 1,
+                        },
+                    );
+                }
+                if layer % 8 == 7 || layer + 1 == count {
+                    let index = queue.submit([]);
+                    let _ = device.poll(Maintain::WaitForSubmissionIndex(index));
+                }
+            }
+            texture.create_view(&Default::default())
         };
-        let atlas = bank(512, low, 10, &materials[4380..split]);
-        let authored = bank(1024, high, 11, &materials[split..]);
+        let atlas = bank(512, low, 10);
+        let authored = bank(1024, high, 11);
         println!("Material banks {low} x 512, {high} x 1024");
         let sampler = device.create_sampler(&SamplerDescriptor {
             address_mode_u: AddressMode::Repeat,
@@ -429,6 +483,7 @@ impl Gpu {
                 i: make(&m.i, BufferUsages::INDEX),
                 g: make(&m.grass, vertex),
                 l: make(&m.leaves, vertex),
+                heights: m.heights,
                 indices: m.i.len() as u32,
                 grass: m.grass.len() as u32 / 4,
                 leaves: m.leaves.len() as u32 / 5,
@@ -502,6 +557,9 @@ impl Gpu {
             for (mode, pipeline) in self.shadows.iter().enumerate() {
                 pass.set_pipeline(pipeline);
                 for (k, b) in &self.chunks {
+                    if !intersects(sun_vp, *k, b.heights) {
+                        continue;
+                    }
                     if (k.as_vec2() * 32. + 16. - glam::vec2(eye.x, eye.z)).length_squared()
                         > 105. * 105.
                     {
@@ -558,6 +616,9 @@ impl Gpu {
                     _ => &self.grass,
                 });
                 for (k, b) in &self.chunks {
+                    if !intersects(vp, *k, b.heights) {
+                        continue;
+                    }
                     let dx = (k.x * 32 + 16) as f32 - eye.x;
                     let dz = (k.y * 32 + 16) as f32 - eye.z;
                     let distance = dx * dx + dz * dz;
