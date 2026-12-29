@@ -34,13 +34,6 @@ function Invoke-Captured([string]$Name,[string]$Program,[string[]]$Arguments) {
     try {
         $stdout=$proc.StandardOutput.ReadToEndAsync()
         $stderr=$proc.StandardError.ReadToEndAsync()
-        if($Name -like 'bench-*'){
-            $peak=0L
-            while(!$proc.WaitForExit(100)){
-                try{$proc.Refresh();$peak=[Math]::Max($peak,$proc.PeakWorkingSet64)}catch [InvalidOperationException]{break}
-            }
-            Write-Host ("Client peak working set sampled through last poll (MiB, excludes worker and dedicated VRAM): {0:F1}" -f ($peak/1MB))
-        }
         $proc.WaitForExit()
         [IO.File]::WriteAllText($out,$stdout.GetAwaiter().GetResult())
         [IO.File]::WriteAllText($err,$stderr.GetAwaiter().GetResult())

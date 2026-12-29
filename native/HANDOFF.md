@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP23 batched vegetation and cave flora
+
+plants.rs ports Gen.plants for grasses, flowers, bushes, reeds, lilies, cave caps and dripstone. grove.rs applies Gen.Put occupancy and density rules in Rust for the ground feature pass. Up to 64 feature descriptors per call. Java retains site selection, island decoration and crater dressing. Verification compares whole voxel and density arrays before dressing. Unmodified out-first Java vs production candidate and verification matched all six replies for seed 5 cubic and -123 smooth. working_set.rs reports Windows process memory separately for worker and renderer at benchmark exit.
+
 ## CP22 floating island columns
 
 islands.rs ports rough column sampling, brook, split, peak, rock masses and density union inputs on --native-base. terrain_material.rs now includes Isles.rock in both modes. IslandCheck compares 56,634 intersecting procedural columns at 1e-9 and 90,112 synthetic island material cells (exact), plus existing material oracle. Island site selection, lobe generation, decoration and waterfalls still Java. CP20 full Windows gate passed with 64 ordinary and 23 live tests. Default vs candidate 1440p fixed-view 367.8 / 376.2 FPS, lows 225.0 / 241.9, traversal lows 246.0 / 281.3. Large run-to-run variation versus CP18. Do not attribute the change to code alone.

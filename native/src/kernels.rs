@@ -370,6 +370,8 @@ unsafe extern "C" fn mesh_vertices(r:*const u16,rd:*const i8,kind:*const u8,ed:*
 }
 
 mod trees;
+mod grove;
+mod plants;
 mod outcrops;
 mod islands;
 // The Java adapter pins 4096 ordered x,y,z,block tuples. On overflow

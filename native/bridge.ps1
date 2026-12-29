@@ -144,6 +144,37 @@ $gen=$gen.Replace($tree,'static void growTree(Tree t, Put p) {
     }
 }
 private static void originalGrowTree(Tree t, Put p) {')
+$plants='plants(ck, X0, Z0, W, yTop, !chs.isEmpty());'
+if(!$gen.Contains($plants)){throw 'Review Gen.plants stage'}
+$gen=$gen.Replace($plants,'{
+    short[] plantsOut=Live.VERIFY?T.clone():T;
+    kernels.plants(S.seed,X0,Z0,yTop,!chs.isEmpty(),plantsOut,cols);
+    if(Live.VERIFY){
+        '+$plants+'
+        int mismatch=Arrays.mismatch(plantsOut,T);
+        if(mismatch>=0)throw new AssertionError("plants "+X0+","+Z0+" index "+mismatch+" Java "+T[mismatch]+" Rust "+plantsOut[mismatch]);
+    }
+}')
+$trees=@($source | Where-Object { $_.Contains('growTree(t, put);') })
+if($trees.Count -ne 1){throw 'Review Gen.generate feature insertion'}
+$gen=$gen.Replace($trees[0],'{
+    short[] blocks=Live.VERIFY?T.clone():T;
+    byte[] density=Live.VERIFY?D.clone():D;
+    for(int dz=-1;dz<=2;dz++)for(int dx=-1;dx<=2;dx++)
+        for(Tree t:treesFor(ck.cx*2+dx,ck.cz*2+dz)){
+            if(Kernels.Canopy.kind(t)<0){
+                kernels.flushTrees(X0,Z0,blocks,density);
+                if(Live.VERIFY)throw new AssertionError("Unported tree type "+t.t);
+                originalGrowTree(t,put);
+            }else{
+                kernels.pushTree(X0,Z0,blocks,density,t);
+                if(Live.VERIFY)originalGrowTree(t,put);
+            }
+        }
+    kernels.flushTrees(X0,Z0,blocks,density);
+    if(Live.VERIFY&&(!Arrays.equals(blocks,T)||!Arrays.equals(density,D)))
+        throw new AssertionError("Gen.growTree placement "+ck.cx+","+ck.cz);
+}')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Gen.java"), $gen.Replace('public void generate(Chunk ck) {', 'private Kernels nativeScratch; public void generate(Chunk ck) { if(nativeScratch==null)nativeScratch=new Kernels(); Kernels kernels=nativeScratch;'), $utf8)
 $mesh=Get-Content -Raw -Encoding UTF8 src/hp/Mesher.java
 $signature='private void light() {'

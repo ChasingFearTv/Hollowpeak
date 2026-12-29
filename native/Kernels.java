@@ -287,12 +287,47 @@ final class Kernels {
     }
     static final MethodHandle growTree=bind("grow_tree",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
     static final ThreadLocal<Canopy> canopy=ThreadLocal.withInitial(Canopy::new);
+    static final MethodHandle plants=bind("plant_stage",JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+    private final double[] vegetation=new double[1024*10];
+    void plants(int seed,int x,int z,int top,boolean chasm,short[] blocks,Gen.Col[] cols){
+        if(blocks.length!=524288||cols.length!=COLS||top<0||top>=512||Blocks.KIND.length!=256)
+            throw new AssertionError("Gen.plants extent");
+        int i=0;
+        for(int dz=1;dz<=32;dz++)for(int dx=1;dx<=32;dx++){
+            Gen.Col c=cols[dx+dz*34];
+            vegetation[i++]=c.h;vegetation[i++]=c.A;vegetation[i++]=c.T;vegetation[i++]=c.edge;
+            vegetation[i++]=c.land;vegetation[i++]=c.bio;vegetation[i++]=c.wl;
+            vegetation[i++]=c.fx;vegetation[i++]=c.fz;vegetation[i++]=c.surfaceBio;
+        }
+        try{plants.invokeExact(seed,x,z,top,chasm?1:0,MemorySegment.ofArray(blocks),MemorySegment.ofArray(Blocks.KIND),MemorySegment.ofArray(vegetation));}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    static final MethodHandle groveCall=bind("grove",JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,ADDRESS,ADDRESS,JAVA_INT);
+    private final int[] groveRecords=new int[64*5];
+    private int groveCount;
+    void pushTree(int x,int z,short[] blocks,byte[] density,Gen.Tree t){
+        int kind=Canopy.kind(t);
+        if(kind<0)throw new AssertionError("Unknown tree "+t.t);
+        int k=groveCount*5;
+        groveRecords[k]=t.x;groveRecords[k+1]=t.y;groveRecords[k+2]=t.z;
+        groveRecords[k+3]=kind;groveRecords[k+4]=t.seed;
+        if(++groveCount==64)flushTrees(x,z,blocks,density);
+    }
+    void flushTrees(int x,int z,short[] blocks,byte[] density){
+        if(groveCount==0)return;
+        if(blocks.length!=524288||density.length!=524288||Blocks.KIND.length!=256||groveCount<0||groveCount>64)
+            throw new AssertionError("grove extent");
+        try{groveCall.invokeExact(x,z,MemorySegment.ofArray(blocks),MemorySegment.ofArray(density),
+            MemorySegment.ofArray(Blocks.KIND),MemorySegment.ofArray(groveRecords),groveCount);}
+        catch(Throwable failure){throw new IllegalStateException(failure);}
+        groveCount=0;
+    }
     static final class Canopy{
         final int[] output=new int[4096*4],count=new int[1];
         final double[] density=new double[4096];
         boolean dense;
-        int draw(Gen.Tree t){
-            int kind=switch(t.t){
+        static int kind(Gen.Tree t){
+            return switch(t.t){
                 case "oak"->0; case "autumn"->1; case "joak"->2; case "birch"->3;
                 case "pine"->4; case "cherry"->5; case "acacia"->6; case "jungle"->7;
                 case "palm"->8; case "cactus"->9; case "willow"->10; case "giant"->11;
@@ -301,6 +336,9 @@ final class Kernels {
                 case "rock"->18;case "mossrock"->19;case "redrock"->20;case "shroom"->21;
                 default->-1;
             };
+        }
+        int draw(Gen.Tree t){
+            int kind=kind(t);
             if(kind<0)return -1;
             dense=kind>=18;
             try{growTree.invokeExact(kind,t.seed,t.x,t.y+1,t.z,MemorySegment.ofArray(output),MemorySegment.ofArray(count),MemorySegment.ofArray(density));}

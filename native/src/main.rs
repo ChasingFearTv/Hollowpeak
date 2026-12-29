@@ -28,6 +28,7 @@ mod profile;
 mod presentation;
 mod ui_pack;
 mod world;
+mod working_set;
 mod ray;
 mod world_hash;
 use glam::Vec3;
@@ -276,6 +277,7 @@ fn main() {
                 frames[n - 1]
             );
         }
+        stream.report_working_set();
         return;
     }
     let viewport = || {

@@ -279,6 +279,9 @@ impl Stream {
             },
         ))
     }
+    pub(crate) fn report_working_set(&self){
+        crate::working_set::report(&self._child.0);
+    }
     fn request(&mut self, k: Key) -> io::Result<()> {
         if self.pending.is_some() { return Err(io::Error::other("Generator already has a pending request")); }
         let mut msg = Vec::new();
