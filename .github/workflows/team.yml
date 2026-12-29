@@ -103,8 +103,9 @@ jobs:
             fi
             state=$(jq -r .mergeable_state <<< "$info")
             case "$state" in
-              unknown|unstable) sleep 5; continue ;;
-              clean) ;;
+              unknown) sleep 5; continue ;;
+              # GitHub counts this running merge job as unstable. Check each other result below.
+              clean|unstable) ;;
               *) echo "Merge blocked ($state). Resolve on the task branch."; exit 1 ;;
             esac
             reviews=$(gh api --paginate "$path/reviews" --slurp)
