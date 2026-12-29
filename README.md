@@ -7,7 +7,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows-4682B4?style=for-the-badge)
 ![Engine](https://img.shields.io/badge/Engine-Custom-8B4513?style=for-the-badge)
 
-![Hollowpeak](docs/pictures/castle.png)
+![Block terrain beside a lake in Hollowpeak](docs/pictures/block-terrain-lake.png)
 
 **[Download](https://github.com/ChasingFearTv/Hollowpeak/releases) · [Discover](#the-world-of-hollowpeak) · [Contribute](#community--contributions) · [Report an Issue](https://github.com/ChasingFearTv/Hollowpeak/issues)**
 
@@ -29,7 +29,9 @@ Hollowpeak is about the freedom to create your own adventure.
 
 ## The World of Hollowpeak
 
-![The world](docs/pictures/map_land.png)
+
+
+![Smooth terrain beside a lake in Hollowpeak](docs/pictures/smooth-lakeshore.png)
 
 Beyond the horizon lies a world filled with natural beauty, forgotten history, and unexpected encounters.
 
@@ -149,7 +151,7 @@ Not every creature needs to become an enemy. Taming, animal companions, and hors
 
 ## Build Something of Your Own
 
-![Building and architecture](docs/pictures/place_castle1.png)
+
 
 The world is not merely a place to explore. It is also a place to create.
 
@@ -174,7 +176,7 @@ Your imagination determines what the landscape becomes.
 
 ## Beneath the Surface
 
-![Cavern exploration](docs/pictures/cave_hud.png)
+
 
 Not every wonder exists beneath the open sky.
 
@@ -190,7 +192,7 @@ The deeper you venture, the more there is to discover.
 
 ## A World with Atmosphere
 
-![Environmental lighting](docs/pictures/lamps.png)
+
 
 Hollowpeak places an emphasis on atmosphere and the feeling of inhabiting a fantasy world.
 
@@ -231,21 +233,11 @@ For those interested in the technology behind the game, additional information i
 
 ## Gallery
 
-### Kingdoms and Architecture
+Captured in Hollowpeak.
 
-![Architecture](docs/pictures/place_castle1.png)
+### Smooth terrain
 
-### Landscapes and Exploration
-
-![Landscapes](docs/pictures/map_land.png)
-
-### Light and Atmosphere
-
-![Lighting](docs/pictures/lamps.png)
-
-### Underground Adventures
-
-![Underground](docs/pictures/cave_hud.png)
+![Smooth meadow and lakeshore in Hollowpeak](docs/pictures/smooth-meadow.png)
 
 ---
 
