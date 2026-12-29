@@ -12,6 +12,11 @@ struct Camera {
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(0) @binding(1) var tiles: texture_2d_array<f32>;
 @group(0) @binding(2) var linear_sampler: sampler;
+@group(0) @binding(3) var authored:texture_2d_array<f32>;
+fn sample_tile(uv:vec2f,layer:u32,dx:vec2f,dy:vec2f)->vec4f{
+    if layer>=128u{return textureSampleGrad(authored,linear_sampler,uv,layer-128u,dx,dy);}
+    return textureSampleGrad(tiles,linear_sampler,uv,layer,dx,dy);
+}
 // Port of the MeshWriter ABI in mesh.vert, foliage.vert and common.glsl.
 @group(1) @binding(0) var<uniform> origin:vec4f;
 @group(2) @binding(0) var shadow_depth:texture_depth_2d;
@@ -81,8 +86,12 @@ fn leaf_vertex(vi:u32,a:vec4u,normal:u32)->Vertex {
 }
 @fragment fn shadow(i:Vertex){
     if i.flag==7u || i.flag==8u {discard;}
-    let alpha=textureSampleLevel(tiles,linear_sampler,i.uv,i.layer,0.).a;
-    if (i.flag==6u || i.flag==9u) && alpha<0.42{discard;}
+    if i.flag==6u || i.flag==9u {
+        var alpha=0.;
+        if i.layer>=128u{alpha=textureSampleLevel(authored,linear_sampler,i.uv,i.layer-128u,0.).a;}
+        else{alpha=textureSampleLevel(tiles,linear_sampler,i.uv,i.layer,0.).a;}
+        if alpha<0.42{discard;}
+    }
 }
 fn visibility(p:vec3f,n:vec3f)->f32{
     let s=(cam.sun_vp*vec4f(p+n*0.045,1.)).xyz;
@@ -121,15 +130,27 @@ fn visibility(p:vec3f,n:vec3f)->f32{
     let d=distance(i.world,cam.eye.xyz);
     let n=normalize(i.normal);
     var color=i.color;
-    let tile=textureSample(tiles,linear_sampler,i.uv,i.layer);
-    let ground=textureSample(tiles,linear_sampler,i.world.xz*0.36,11);
+    let dx=dpdx(i.uv);
+    let dy=dpdy(i.uv);
+    let gx=dpdx(i.world)*0.36;
+    let gy=dpdy(i.world)*0.36;
+    var tile=vec4f(1.);
+    if i.flag==9u || i.flag==6u || i.flag==1u || i.flag==4u {tile=sample_tile(i.uv,i.layer,dx,dy);}
     if i.flag==9u || i.flag==6u{
         if tile.a<0.42{discard;}
         color*=tile.rgb*select(1.75,1.,all(color>vec3f(0.98)));
     }else if i.flag==1u||i.flag==4u{
         color=tile.rgb*select(color*1.25,vec3f(1.),i.flag==4u||all(color>vec3f(0.98)));
     }else if i.flag==0u{
-        color*=mix(vec3f(1.),ground.rgb*3.,max(0.,n.y));
+        // Grounds stores half-intensity RGB modulation in unorm bytes.
+        let p=i.world*0.36;
+        let weights=pow(abs(n),vec3f(4.));
+        let w=weights/max(0.001,dot(weights,vec3f(1.)));
+        let tx=sample_tile(p.zy,i.layer,gx.zy,gy.zy);
+        let ty=sample_tile(p.xz,i.layer,gx.xz,gy.xz);
+        let tz=sample_tile(p.xy,i.layer,gx.xy,gy.xy);
+        let ground=tx*w.x+ty*w.y+tz*w.z;
+        color*=pow(ground.rgb,vec3f(1./2.2))*2.;
     }else if i.flag==7u||i.flag==8u{
         color=vec3f(0.05,0.29,0.42);
     }

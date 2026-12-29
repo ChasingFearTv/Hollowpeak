@@ -48,7 +48,39 @@ public final class Live {
             out.write(scratch,0,n*4);
         }
     }
+    final byte[] mapping=new byte[144];
+    void materials() throws IOException {
+        try(var input=new DataInputStream(new BufferedInputStream(new FileInputStream("native/target/materials.hp3")))){
+            if(input.readInt()!=0x48504d33)throw new IOException("Expected HPM3");
+            input.skipNBytes(8);
+            input.readFully(mapping);
+            for(int[] face:FACE)for(int j=0;j<4;j++){
+                int value=input.readInt();
+                if(face!=null)face[j]=value;
+            }
+            for(int j=0;j<Mesher.TURNS.length;j++)Mesher.TURNS[j]=input.readBoolean();
+        }
+    }
+    // Resolve logical layers once per upload. Ground vertices carry their nearest solid material.
+    void resolve(MeshData m,Chunk[] area){
+        for(int j=0;j<m.v.length;j+=7){
+            int word=m.v[j+1],layer=word>>>24;
+            if((word>>16&127)==0){
+                int x=((m.v[j]&65535)>>10)-4,z=((word&65535)>>10)-4;
+                int y=(m.v[j]>>>16)/120;
+                Chunk c=area[4+(x>>5)+3*(z>>5)];
+                int i=Chunk.idx(x&31,y,z&31);
+                int id=c.t()[i]&255;
+                if((id==AIR||id==WATER)&&y>0)id=c.t()[i-1]&255;
+                layer=128+Grounds.of(id);
+            }
+            m.v[j+1]=(word&0xffffff)|(mapping[layer]<<24);
+        }
+        for(int j=2;j<m.l.length;j+=5)m.l[j]=(m.l[j]&0xffffff)|(mapping[m.l[j]>>>24]<<24);
+        if(m.deep!=null)resolve(m.deep,area);
+    }
     void run(boolean reference) throws IOException {
+        materials();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
         out.writeBytes("HPL2");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
@@ -79,6 +111,7 @@ public final class Live {
                 }
             }
             MeshData m=mesher.mesh(area);
+            resolve(m,area);
             byte[] data=area[4].pack();
             out.writeInt(data.length);out.write(data);
             write(m.v);write(m.i);write(m.g);write(m.l);

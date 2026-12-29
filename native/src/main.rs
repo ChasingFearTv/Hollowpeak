@@ -47,14 +47,13 @@ fn main() {
     let (mut stream, mut world) =
         stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
     let materials =
-        std::fs::read(root.join("target/materials.hp2")).expect("Run native/prepare.ps1 first");
-    assert_eq!(materials.len(), 4 + 88 * 1398100);
-    assert_eq!(&materials[..4], b"HPM2");
+        std::fs::read(root.join("target/materials.hp3")).expect("Run native/prepare.ps1 first");
+    assert_eq!(&materials[..4], b"HPM3");
     let events = EventLoop::new().unwrap();
     let size = if bench { (2560, 1440) } else { (1280, 720) };
     #[allow(deprecated)]
     let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD · Space jump · F fly · Shift down · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
-    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials[4..]));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, &materials));
     drop(materials);
     let mesh = Instant::now();
     let spawn = world.start;

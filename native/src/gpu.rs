@@ -107,27 +107,37 @@ impl Gpu {
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let atlas = device
-            .create_texture_with_data(
-                &queue,
-                &TextureDescriptor {
-                    label: Some("HPM2"),
-                    size: Extent3d {
-                        width: 512,
-                        height: 512,
-                        depth_or_array_layers: 88,
+        let low = u32::from_be_bytes(materials[4..8].try_into().unwrap());
+        let high = u32::from_be_bytes(materials[8..12].try_into().unwrap());
+        assert!((1..=128).contains(&low) && (1..=128).contains(&high));
+        let split = 4380 + low as usize * 1398100;
+        assert_eq!(materials.len(), split + high as usize * 5592404);
+        let bank = |size, count, mips, data: &[u8]| {
+            device
+                .create_texture_with_data(
+                    &queue,
+                    &TextureDescriptor {
+                        label: Some("HPM3"),
+                        size: Extent3d {
+                            width: size,
+                            height: size,
+                            depth_or_array_layers: count,
+                        },
+                        mip_level_count: mips,
+                        sample_count: 1,
+                        dimension: TextureDimension::D2,
+                        format: TextureFormat::Rgba8UnormSrgb,
+                        usage: TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
                     },
-                    mip_level_count: 10,
-                    sample_count: 1,
-                    dimension: TextureDimension::D2,
-                    format: TextureFormat::Rgba8UnormSrgb,
-                    usage: TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                },
-                util::TextureDataOrder::LayerMajor,
-                materials,
-            )
-            .create_view(&Default::default());
+                    util::TextureDataOrder::LayerMajor,
+                    data,
+                )
+                .create_view(&Default::default())
+        };
+        let atlas = bank(512, low, 10, &materials[4380..split]);
+        let authored = bank(1024, high, 11, &materials[split..]);
+        println!("Material banks {low} x 512, {high} x 1024");
         let sampler = device.create_sampler(&SamplerDescriptor {
             address_mode_u: AddressMode::Repeat,
             address_mode_v: AddressMode::Repeat,
@@ -160,6 +170,16 @@ impl Gpu {
                     count: None,
                 },
                 BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Float { filterable: true },
+                        view_dimension: TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                BindGroupLayoutEntry {
                     binding: 2,
                     visibility: ShaderStages::FRAGMENT,
                     ty: BindingType::Sampler(SamplerBindingType::Filtering),
@@ -178,6 +198,10 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 1,
                     resource: BindingResource::TextureView(&atlas),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::TextureView(&authored),
                 },
                 BindGroupEntry {
                     binding: 2,
