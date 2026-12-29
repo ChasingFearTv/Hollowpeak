@@ -43,17 +43,20 @@ fn hg(mu:f32,g:f32)->f32{return (1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.25;}
 @compute @workgroup_size(8,8)
 fn march(@builtin(global_invocation_id) id:vec3u){
  let p=id.xy;
- if all(p<vec2u(256)){
+ if all(p<textureDimensions(shade)){
  let q=(vec2f(p)+.5)*32.;var amount=0.;
  for(var i=0;i<5;i++){amount+=density(vec3f(q.x,430.+500.*(f32(i)+.5)/7.,q.y),false);}
  textureStore(shade,p,vec4f(exp(-amount*.9)));
  }
- let dims=min(ceil(cam.size.xy*.25),vec2f(960,540));
- if any(p>=vec2u(dims)){return;}
+ let resolved=vec2u(min(ceil(cam.size.xy*.5),vec2f(textureDimensions(sky)*2u)));
+ // The resolve cap is twice the march capacity.
+ let dims=(resolved+vec2u(1))/2u;
+ if any(p>=dims){return;}
  let frame=u32(cam.sun.w);
  let f=frame&3u;
  let sub=vec2u(select(0u,1u,f==1u||f==2u),f&1u);
- let xy=((vec2f(2u*p+sub)+.5)/min(ceil(cam.size.xy*.5),vec2f(1920,1080))*2.-1.)*vec2f(1,-1);
+ let sample_pixel=min(2u*p+sub,resolved-vec2u(1));
+ let xy=((vec2f(sample_pixel)+.5)/vec2f(resolved)*2.-1.)*vec2f(1,-1);
  let a=transpose(cam.vp);
  let rd=normalize(a[3].xyz+a[0].xyz*xy.x/dot(a[0].xyz,a[0].xyz)+a[1].xyz*xy.y/dot(a[1].xyz,a[1].xyz));
  let lo=430.-cam.eye.y;let hi=930.-cam.eye.y;
@@ -94,12 +97,12 @@ fn march(@builtin(global_invocation_id) id:vec3u){
 @group(0) @binding(8) var result:texture_storage_2d<rgba16float,write>;
 @compute @workgroup_size(8,8)
 fn resolve(@builtin(global_invocation_id) id:vec3u){
- let size=min(ceil(cam.size.xy*.5),vec2f(1920,1080));
+ let size=min(ceil(cam.size.xy*.5),vec2f(textureDimensions(result)));
  let p=id.xy;
  if any(p>=vec2u(size)){return;}
  let f=u32(cam.sun.w)&3u;
  let sub=vec2u(select(0u,1u,f==1u||f==2u),f&1u);
- let now=all((p&vec2u(1))==sub);
+ let now=all(p==min(2u*(p/2u)+sub,vec2u(size)-vec2u(1)));
  let uv=(vec2f(p)+.5)/size;
  let lp=vec2i(p/2u);
  let limit=vec2i(ceil(size*.5))-1;
@@ -108,7 +111,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u){
  let v=textureLoad(low,clamp(lp+vec2i(k%3-1,k/3-1),vec2i(0),limit),0);
  a=min(a,v);b=max(b,v);
  }
- var r=select(textureSampleLevel(low,smp,clamp(uv*ceil(size*.5),vec2f(.5),vec2f(limit)+.5)/vec2f(960,540),0.),textureLoad(low,lp,0),now);
+ var r=select(textureSampleLevel(low,smp,clamp(uv*ceil(size*.5),vec2f(.5),vec2f(limit)+.5)/vec2f(textureDimensions(low)),0.),textureLoad(low,lp,0),now);
  let xy=(uv*2.-1.)*vec2f(1,-1);
  let ax=transpose(cam.vp);
  let rd=normalize(ax[3].xyz+ax[0].xyz*xy.x/dot(ax[0].xyz,ax[0].xyz)+ax[1].xyz*xy.y/dot(ax[1].xyz,ax[1].xyz));
@@ -116,7 +119,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u){
  if pc.w>0.{
  let pu=pc.xy/pc.w*vec2f(.5,-.5)+.5;
  if all(pu>vec2f(0))&&all(pu<vec2f(1)){
- let h=textureSampleLevel(history,smp,clamp(pu*size,vec2f(.5),size-.5)/vec2f(1920,1080),0.);
+ let h=textureSampleLevel(history,smp,clamp(pu*size,vec2f(.5),size-.5)/vec2f(textureDimensions(history)),0.);
  let pad=(b-a)*.25+.01;
  r=mix(clamp(h,a-pad,b+pad),r,select(.03,.28,now));
  }

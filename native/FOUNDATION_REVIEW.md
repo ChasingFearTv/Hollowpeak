@@ -1,3 +1,11 @@
+# CP26 update (current)
+
+The native renderer now has deterministic chunk-level draw ordering, avoids empty terrain binds and suppresses identical furniture instance uploads. Streaming reuses compressed input scratch and reports worker round trip, ready wait and CPU upload/publication separately when profiling. These are source candidates, not measured wins. Water ordering is chunk-level only; exact transparency, GPU timestamp profiling, furniture aggregate memory budgets and shared material integration remain open. The two CPU instance vectors retain capacity intentionally; benchmark memory tradeoffs. The CPU streaming scheduler is now decoupled from Gpu through MeshSink; real headless worker tests can exercise the same pump. The Java worker remains single-flight. Prioritize parity and qualification before changing backends or adding speculative architecture.
+
+# CP25 update (current)
+
+The historical CP14 table below is useful for risks, but its acceptance state is obsolete. Codex validated CP14 and later CP23 (64 ordinary, 23 live, strict Clippy and five Vulkan smokes). CP24/25 are uncompiled source candidates. CP25 removes a hardcoded graphics/streaming radius and repeated frustum passes. The 2..5 radius bound deliberately avoids unbounded dense residency; the current dense chunk representation and one Java worker will not scale to enormous distances without further architecture work. Separate CPU chunk availability from render/LOD residency, use explicit memory and upload budgets and measured scheduling, qualify Java independence and complete gameplay/visual parity before introducing distant LOD or more backends. Preserve crash-safe durability. Profile actual GPU timestamps, render quality and identical workloads. Shadow/cloud off currently retains allocated textures. No measured performance improvement claimed. See GRAPHICS_SETTINGS.md.
+
 # Foundation review — CP14
 
 Goal: a complete, native Rust/Vulkan Hollowpeak that is beautiful, smooth, maintainable, moddable and extensible. Java remains the independent canonical gameplay/visual reference during migration. This is not a general-purpose game engine and there is no promise of zero technical debt or future compatibility without qualification.

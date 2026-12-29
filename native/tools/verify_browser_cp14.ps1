@@ -48,7 +48,7 @@ function Invoke-Captured([string]$Name,[string]$Program,[string[]]$Arguments) {
 }
 try {
     if ((git branch --show-current) -ne 'experimental/renderer-optimization') { throw 'Unexpected branch' }
-    $dir=Join-Path $root 'native/target/browser-cp14'
+    $dir=Join-Path $root 'native/target/browser-cp24'
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     $feedback=Join-Path $dir ('feedback-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
     New-Item -ItemType Directory -Path $feedback -Force | Out-Null
@@ -98,7 +98,8 @@ try {
         @('profile','profile.rs','CP12 bounded CPU instrumentation'),
         @('actor-pack','actor_pack.rs','CP13 actor-pack bounds and instanced palette ranges'),
         @('ui-pack','ui_pack.rs','CP14 UI and material pack bounds'),
-        @('capture','capture.rs','CP14 screenshot dimensions and padded row conversion')
+        @('capture','capture.rs','CP14 screenshot dimensions and padded row conversion'),
+        @('cloud-extent','cloud_extent.rs','CP24 bounded cloud dispatch and odd-edge coverage')
     )
     foreach($t in $standalone){
         $name=$t[0]; $binary=Join-Path $dir ($name+'-tests.exe')
@@ -148,6 +149,8 @@ try {
         Write-Host 'PASS: animated creature Vulkan smoke (instanced batches)'
         if((Invoke-Captured 'smoke-hero' './target/release/hollowpeak.exe' @('--smoke','--survival','--seed=1337','--mute','--hero')) -ne 0){throw 'Hero preview Vulkan smoke failed'}
         Write-Host 'PASS: hero preview Vulkan smoke'
+        if((Invoke-Captured 'smoke-clouds' './target/release/hollowpeak.exe' @('--smoke','--survival','--seed=1337','--mute','--clouds')) -ne 0){throw 'Temporal cloud Vulkan smoke failed'}
+        Write-Host 'PASS: 32-frame temporal cloud Vulkan smoke'
         Write-Host 'Manual CP12 checks still required: interactive frame cap, input/pause/resume, camera/creature interpolation, distant respawn and profiling. Smoke paths do not exercise the interactive timing loop.'
         if($Benchmark){
             if((Invoke-Captured 'bench-default' './target/release/hollowpeak.exe' @('--bench','--traverse','--mute')) -ne 0){throw 'Traversal benchmark failed'}
@@ -156,7 +159,7 @@ try {
             Write-Host 'PASS: candidate traversal benchmark (compare full console output; not a full-game baseline)'
         }
     } finally { Pop-Location }
-    Write-Host 'CP14 local validation passed. Manual gameplay and parity still need review.'
+    Write-Host 'CP24 local validation passed. Manual gameplay and parity still need review.'
 } catch {
     Write-Host ('VALIDATION FAILED: '+$_.Exception.Message)
     throw

@@ -1,3 +1,15 @@
+# Current entry point: CP26
+
+Read README.md, TEAM_WORKFLOW.md, HANDOFF.md, PARITY.md, FOUNDATION_REVIEW.md, ASSET_PIPELINE.md and GRAPHICS_SETTINGS.md. Run `native\Validate.cmd` (add `-FullPrepare` on a fresh checkout, `-Benchmark` for performance). Fix actual failures without weakening checks. Qualify CP24–26 before more broad changes. Then prioritize integrated Java independence and original gameplay/graphics parity, upstream 1.0.2 shared materials and door collision, and measured performance. CP26 adds stream-stage profiling to `native\Play.cmd -Profile`; use it to identify worker, queue or upload stalls. Keep native-base experimental for existing saves. Coordinate feature branches; do not push or merge without approval. No non-draft PR until the team explicitly authorizes release. Update current handoff and validation evidence at each milestone.
+
+# Current entry point: CP25
+
+Read HANDOFF.md, PARITY.md, GRAPHICS_SETTINGS.md, FOUNDATION_REVIEW.md and ASSET_PIPELINE.md. CP25 includes CP24 and the latest Codex source; validate via native/tools/verify_browser_cp25.ps1. Fix actual compile, Clippy, shader or runtime failures without weakening checks. Exercise live radius shrink/expand, clouds/shadows, FOV/fullscreen and saved launcher settings. Do not spend more passes solely polishing controls: prioritize complete native world orchestration/remaining mesh emission and original gameplay/graphics. Keep the experimental branch isolated; upstream main 1.0.2 shared materials and door changes are pending. The package's PUBLISH.cmd requires successful validation and explicit user approval; no automatic PR/merge/force push. Continue local validated commits and evidence-driven optimization.
+
+# Current entry point: CP24
+
+Read the top of HANDOFF.md and PARITY.md. CP23 commit and interrupted cloud edits are the baseline; CP14 installer is obsolete. Run the updated native/tools/verify_browser_cp14.ps1 (historical filename, output browser-cp24), fix actual Rust/WGSL/Clippy failures, and verify clouds visually. Do not repeat already passed terrain kernel ports. Next large milestone: finish Java-owned world orchestration (spring routing, island sites, structures, feature placement and remaining non-cube mesh emission) OR restore a complete original user-facing gameplay/graphics flow. Prefer actual parity over isolated kernels. Coordinate upstream main 1.0.2 shared prop materials and door collision at a clean checkpoint; no automatic merge, no non-draft PR. Keep original Java and assets unchanged. No remote push without approval. Commit validated milestones locally.
+
 # Codex continuation: complete the actual game
 
 Work on `experimental/renderer-optimization` only; never push or merge without the owner's permission. Read the current top of HANDOFF.md and PARITY.md, not the historical status paragraphs. The CP14 package was integrated in 9d2f9a1. Later commits are cumulative. Check the current HANDOFF first. Use disposable worlds. Do not downgrade survival or creative journals with multi-cell, mixed-canopy or timer records. HPL8 requires matching rebuilt Java worker and client.

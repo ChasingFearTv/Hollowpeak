@@ -1,4 +1,4 @@
-# PowerShell 7. Compare the complete HPL8 stream including edits and mesh order.
+# Windows PowerShell 5.1 or PowerShell 7. Compare the complete HPL8 stream including edits and mesh order.
 param([int]$Seed=5,[switch]$Cubic,[switch]$NativeBase,[string]$Bridge='native/target/bridge')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
@@ -14,9 +14,11 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify){
     $info.CreateNoWindow=$true
     $info.RedirectStandardInput=$true
     $info.RedirectStandardOutput=$true
-    foreach($arg in @('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$verify","-Dcubic=$($Cubic.IsPresent.ToString().ToLowerInvariant())","-Dhp.nativeLand=$($NativeBase.IsPresent)",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')){
-        $info.ArgumentList.Add($arg)
-    }
+    $arguments=@('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$($verify.ToString().ToLowerInvariant())","-Dcubic=$($Cubic.IsPresent.ToString().ToLowerInvariant())","-Dhp.nativeLand=$($NativeBase.IsPresent.ToString().ToLowerInvariant())",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')
+    # The classpath is relative to WorkingDirectory. Quote the entire argument
+    # for PowerShell 5.1 / .NET Framework, which lacks ArgumentList.
+    $info.Arguments=($arguments | ForEach-Object { '"'+$_+'"' }) -join ' '
+
     $path=Join-Path $dir "$name.hpl"
     $out=[IO.File]::Create($path)
     $proc=$null
@@ -46,7 +48,7 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify){
         if($proc.ExitCode -ne 0 -or !$out.Length){throw "$name failed ($($proc.ExitCode))"}
     }finally{
         $out.Dispose()
-        if($proc){if(!$proc.HasExited){$proc.Kill($true)};$proc.Dispose()}
+        if($proc){if(!$proc.HasExited){$proc.Kill()};$proc.Dispose()}
     }
     # Blocks.look uses an exact lowercase "false" test. Check the actual
     # negotiated mode in HPL8 independently of command-line formatting.

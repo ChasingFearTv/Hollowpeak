@@ -1,6 +1,5 @@
 use crate::{
     collision::CollisionTable,
-    gpu::Gpu,
     journal::Journal,
     ray::RayRules,
     world::{Chunk, Key, World, key},
@@ -26,6 +25,7 @@ pub struct Mesh {
 struct Packet {
     chunk: Chunk,
     mesh: Mesh,
+    received: Option<Instant>,
 }
 fn number(r: &mut impl Read) -> io::Result<u32> {
     let mut b = [0; 4];
@@ -73,13 +73,15 @@ fn merge_deep_before_water(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Vec<u32>, di:
     i[dry..].rotate_left(water);
     Ok(())
 }
-fn receive(r: &mut impl Read) -> io::Result<Packet> {
+fn receive(r: &mut impl Read, data: &mut Vec<u8>) -> io::Result<Packet> {
     let n = number(r)? as usize;
     if n > 4 * 1024 * 1024 {
         return Err(InvalidData.into());
     }
-    let mut data = vec![0; n];
-    r.read_exact(&mut data)?;
+    // Reuse the compressed chunk staging buffer across requests. The decoded
+    // chunk owns its arrays, so no packet borrows the scratch storage.
+    data.resize(n, 0);
+    r.read_exact(data)?;
     let mut src = &data[..];
     let mut chunk = Chunk::decode(&mut src)?;
     r.read_exact(&mut chunk.bio)?;
@@ -126,6 +128,7 @@ fn receive(r: &mut impl Read) -> io::Result<Packet> {
     }
     Ok(Packet {
         chunk,
+        received: None,
         mesh: Mesh {
             water,
             furniture,
@@ -147,7 +150,7 @@ impl Drop for WorkerChild {
         let _ = self.0.wait();
     }
 }
-pub const RADIUS: i32 = 3;
+use crate::graphics::{DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS};
 // A generous watchdog bounds a hung child, not the per-frame processing budget.
 // Normal streaming remains nonblocking. The worker is reaped on failure/drop.
 const WORKER_TIMEOUT: Duration = Duration::from_secs(180);
@@ -177,6 +180,33 @@ fn handshake(r: &mut impl Read, seed: i32) -> io::Result<WorkerHello> {
     let rules = RayRules::read(r, seed)?;
     Ok(WorkerHello { start: Vec3::new(x, 0., z), solid_ids, collision, ray_rules: rules })
 }
+#[derive(Default)]
+struct StreamTelemetry {
+    started: Option<Instant>,
+    worker: crate::profile::Samples,
+    ready_wait: crate::profile::Samples,
+    upload: crate::profile::Samples,
+    accepted: u64,
+    discarded: u64,
+}
+impl StreamTelemetry {
+    fn report(&self) -> String {
+        let mut text = format!("Chunk responses: {} accepted / {} discarded\n", self.accepted, self.discarded);
+        text.push_str(&self.worker.report("Worker round trip (generation + pipe + decode)"));
+        text.push_str(&self.ready_wait.report("Ready packet wait for main thread"));
+        text.push_str(&self.upload.report("Chunk GPU upload / CPU publish"));
+        text
+    }
+}
+/// CPU streaming owns residency and edit ordering, not a graphics device.
+/// The generic sink is statically dispatched and allows real headless tests.
+pub(crate) trait MeshSink {
+    fn retain_chunks(&mut self, center: Key, radius: i32);
+    fn publish_mesh(&mut self, key: Key, mesh: &Mesh);
+}
+pub(crate) fn in_radius(key: Key, center: Key, radius: i32) -> bool {
+    key.x.abs_diff(center.x).max(key.y.abs_diff(center.y)) <= radius as u32
+}
 pub struct Stream {
     tx: Sender<Vec<u8>>,
     rx: Receiver<io::Result<Packet>>,
@@ -187,6 +217,8 @@ pub struct Stream {
     dirty: HashSet<Key>,
     settled_center: Option<Key>,
     resident_center: Option<Key>,
+    radius: i32,
+    telemetry: Option<StreamTelemetry>,
     pub log: Journal,
     pub(crate) flow: crate::flow::Flow,
 }
@@ -233,16 +265,19 @@ impl Stream {
         let (tx, requests) = mpsc::channel::<Vec<u8>>();
         let (results, rx) = mpsc::channel();
         let (ready, ready_rx) = mpsc::sync_channel(1);
+        let profiling = std::env::args().any(|a| a == "--profile" || a == "--bench");
         // Exactly one outstanding chunk. Re-evaluate priority after every reply.
         std::thread::Builder::new().name("hollowpeak-generator".into()).spawn(move || {
             let initial = handshake(&mut r, seed);
             let ok = initial.is_ok();
             if ready.send(initial).is_err() || !ok { return; }
+            let mut scratch = Vec::new();
             for request in requests {
                 let reply = w
                     .write_all(&request)
                     .and_then(|_| w.flush())
-                    .and_then(|_| receive(&mut r));
+                    .and_then(|_| receive(&mut r, &mut scratch))
+                    .map(|mut packet| { if profiling { packet.received = Some(Instant::now()); } packet });
                 let failed = reply.is_err();
                 if results.send(reply).is_err() || failed {
                     break;
@@ -268,6 +303,8 @@ impl Stream {
                 dirty: HashSet::new(),
                 settled_center: None,
                 resident_center: None,
+                radius: DEFAULT_RADIUS,
+                telemetry: profiling.then(StreamTelemetry::default),
                 flow: Default::default(),
                 log,
             },
@@ -281,6 +318,10 @@ impl Stream {
     }
     pub(crate) fn report_working_set(&self){
         crate::working_set::report(&self._child.0);
+        print!("{}", self.profile_report());
+    }
+    pub(crate) fn profile_report(&self) -> String {
+        self.telemetry.as_ref().map_or_else(String::new, StreamTelemetry::report)
     }
     fn request(&mut self, k: Key) -> io::Result<()> {
         if self.pending.is_some() { return Err(io::Error::other("Generator already has a pending request")); }
@@ -299,9 +340,11 @@ impl Stream {
                 }
             }
         }
+        let now = Instant::now();
         self.tx.send(msg).map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "Generator stopped"))?;
         self.pending = Some(k);
-        self.deadline = Some(Instant::now() + WORKER_TIMEOUT);
+        self.deadline = Some(now + WORKER_TIMEOUT);
+        if let Some(t) = &mut self.telemetry { t.started = Some(now); }
         Ok(())
     }
     pub fn edit(&mut self, w: &mut World, p: IVec3, id: u16) -> io::Result<()> {
@@ -348,20 +391,31 @@ impl Stream {
             }
         }
     }
-    pub fn pump(&mut self, w: &mut World, g: &mut Gpu, eye: Vec3, wait: bool) -> io::Result<bool> {
+    /// A policy change invalidates both cached residency and settled state.
+    /// Pending responses are still drained and tested against the new radius.
+    pub fn set_radius(&mut self, radius: i32) {
+        let radius = radius.clamp(MIN_RADIUS, MAX_RADIUS);
+        if self.radius != radius {
+            self.radius = radius;
+            self.settled_center = None;
+            self.resident_center = None;
+        }
+    }
+    pub fn pump(&mut self, w: &mut World, g: &mut impl MeshSink, eye: Vec3, wait: bool) -> io::Result<bool> {
         let center = key(eye.floor().as_ivec3());
         if self.pending.is_none() && self.settled_center == Some(center) {
             return Ok(true);
         }
         self.settled_center = None;
-        let near = |k: Key| (k - center).abs().max_element() <= RADIUS;
+        let radius = self.radius;
+        let near = |k: Key| in_radius(k, center, radius);
         // Evict outside the current neighborhood even while an old request is
         // in flight. A stale or slow worker must not keep an obsolete view alive.
         // Retain scans only run when the player actually crosses a chunk boundary.
         if self.resident_center != Some(center) {
             w.chunks.retain(|&k, _| near(k));
             self.dirty.retain(|&k| near(k));
-            g.retain(near);
+            g.retain_chunks(center, radius);
             self.resident_center = Some(center);
         }
         if let Some(k) = self.pending {
@@ -378,14 +432,27 @@ impl Stream {
             };
             self.pending = None;
             self.deadline = None;
-            if near(k) && !self.stale {
-                g.upload(k, &packet.mesh);
+            let accepted = near(k) && !self.stale;
+            if let Some(t) = &mut self.telemetry {
+                if let (Some(start), Some(received)) = (t.started.take(), packet.received) {
+                    t.worker.add(received.saturating_duration_since(start));
+                    t.ready_wait.add(Instant::now().saturating_duration_since(received));
+                }
+                if !accepted { t.discarded = t.discarded.saturating_add(1); }
+            }
+            if accepted {
+                let upload_start = self.telemetry.as_ref().map(|_| Instant::now());
+                g.publish_mesh(k, &packet.mesh);
                 w.chunks.insert(k, packet.chunk);
                 self.dirty.remove(&k);
+                if let (Some(t), Some(start)) = (&mut self.telemetry, upload_start) {
+                    t.upload.add(start.elapsed());
+                    t.accepted = t.accepted.saturating_add(1);
+                }
             }
             self.stale = false;
         }
-        if let Some(k) = next_request(center, |k| w.chunks.contains_key(&k), |k| self.dirty.contains(&k)) {
+        if let Some(k) = next_request(center, radius, |k| w.chunks.contains_key(&k), |k| self.dirty.contains(&k)) {
             self.request(k)?;
             Ok(false)
         } else {
@@ -397,10 +464,10 @@ impl Stream {
 // A missing chunk under or immediately beside the player must not be delayed
 // behind a distant remesh. Elsewhere retain the existing remesh preference and
 // deterministic z/x traversal. The caller owns all residency and dirty state.
-fn next_request(center: Key, loaded: impl Fn(Key) -> bool, dirty: impl Fn(Key) -> bool) -> Option<Key> {
+fn next_request(center: Key, radius: i32, loaded: impl Fn(Key) -> bool, dirty: impl Fn(Key) -> bool) -> Option<Key> {
     let mut best = None;
-    for z in -RADIUS..=RADIUS {
-        for x in -RADIUS..=RADIUS {
+    for z in -radius..=radius {
+        for x in -radius..=radius {
             let k = center + Key::new(x, z);
             let resident = loaded(k);
             let changed = dirty(k);
@@ -420,11 +487,11 @@ fn near_missing_chunks_precede_distant_remesh() {
     let far = c + Key::new(3, 3);
     let close = c + Key::new(0, -1);
     let distant = c + Key::new(2, 1);
-    assert_eq!(next_request(c, |k| k != c && k != close, |k| k == far), Some(c));
-    assert_eq!(next_request(c, |k| k != close, |k| k == far), Some(close));
-    assert_eq!(next_request(c, |k| k != distant, |k| k == far), Some(far));
-    assert_eq!(next_request(c, |_| true, |_| false), None);
-    assert_eq!(next_request(c, |_| false, |_| false), Some(c));
+    assert_eq!(next_request(c, DEFAULT_RADIUS, |k| k != c && k != close, |k| k == far), Some(c));
+    assert_eq!(next_request(c, DEFAULT_RADIUS, |k| k != close, |k| k == far), Some(close));
+    assert_eq!(next_request(c, DEFAULT_RADIUS, |k| k != distant, |k| k == far), Some(far));
+    assert_eq!(next_request(c, DEFAULT_RADIUS, |_| true, |_| false), None);
+    assert_eq!(next_request(c, DEFAULT_RADIUS, |_| false, |_| false), Some(c));
 }
 
 #[test]
@@ -615,4 +682,62 @@ fn assert_same_slice<T: Eq + std::fmt::Debug>(actual: &[T], expected: &[T], labe
     if let Some(i) = actual.iter().zip(expected).position(|(a, b)| a != b) {
         panic!("{label} seed={seed} chunk={k:?} first mismatch at {i}: Rust={:?}, Java={:?}", actual[i], expected[i]);
     }
+}
+
+#[test]
+fn variable_radius_schedules_exact_resident_square() {
+    let center=Key::new(-7,19);
+    for radius in MIN_RADIUS..=MAX_RADIUS {
+        let mut loaded=HashSet::new();
+        while let Some(k)=next_request(center,radius,|k|loaded.contains(&k),|_|false) {
+            assert!((k-center).abs().max_element()<=radius);
+            assert!(loaded.insert(k));
+        }
+        assert_eq!(loaded.len(),((2*radius+1).pow(2)) as usize);
+        let outside=center+Key::new(radius+1,0);
+        assert_eq!(next_request(center,radius,|_|true,|k|k==outside),None);
+    }
+}
+
+#[test]
+#[ignore = "requires prepared generator bridge; no GPU needed"]
+fn headless_residency_edit_and_inflight_shrink() {
+    #[derive(Default)]
+    struct Sink { keys: HashSet<Key>, uploads: usize }
+    impl MeshSink for Sink {
+        fn retain_chunks(&mut self, center: Key, radius: i32) {
+            self.keys.retain(|&k| in_radius(k,center,radius));
+        }
+        fn publish_mesh(&mut self, key: Key, mesh: &Mesh) {
+            validate_mesh(&mesh.v,&mesh.i).unwrap();
+            self.keys.insert(key);
+            self.uploads += 1;
+        }
+    }
+    let (mut stream,mut world)=Stream::start_mode(5,false,Journal::default(),false).unwrap();
+    let eye=world.start;
+    let center=key(eye.floor().as_ivec3());
+    let mut sink=Sink::default();
+    stream.set_radius(2);
+    for _ in 0..30 {
+        if stream.pump(&mut world,&mut sink,eye,true).unwrap() { break; }
+    }
+    assert_eq!(world.chunks.len(),25);
+    assert_eq!(sink.keys,world.chunks.keys().copied().collect::<HashSet<_>>());
+    stream.set_radius(3);
+    assert!(!stream.pump(&mut world,&mut sink,eye,false).unwrap());
+    assert!(stream.pending.is_some_and(|k| !in_radius(k,center,2)));
+    stream.set_radius(2);
+    assert!(stream.pump(&mut world,&mut sink,eye,true).unwrap());
+    assert_eq!(sink.keys.len(),25);
+    assert_eq!(sink.uploads,25);
+    let p=IVec3::new(center.x*32+16,490,center.y*32+16);
+    assert!(world.can_edit(p));
+    stream.edit(&mut world,p,80).unwrap();
+    for _ in 0..10 {
+        if stream.pump(&mut world,&mut sink,eye,true).unwrap() { break; }
+    }
+    assert_eq!(world.word(p),Some(80));
+    assert!(sink.uploads>25);
+    assert_eq!(sink.keys,world.chunks.keys().copied().collect::<HashSet<_>>());
 }

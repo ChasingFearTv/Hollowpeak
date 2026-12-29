@@ -1,3 +1,15 @@
+# CP26 current status
+
+CP26 is a rendering/streaming efficiency and collaboration pass, not additional gameplay parity. Latest owner-qualified evidence is CP23 (64 ordinary and 23 live tests, strict Clippy, five Vulkan smokes); CP24–26 source pending. Full native world orchestration, non-cube mesh emission, original gameplay/UI/graphics, shared prop materials and Java independence remain open. See HANDOFF.md and TEAM_WORKFLOW.md for the current gate; historical checkpoint notes below are not current acceptance claims.
+
+# CP25 current status (supersedes historical status below)
+
+Native graphics controls are now implemented in source (see GRAPHICS_SETTINGS.md): bounded live distance, camera/fog, shadows, volumetric clouds, grass, FOV, window size, FPS/VSync and fullscreen. This is not yet the original full options/menu system; material quality, true distant LOD, advanced graphics and complete native world orchestration remain open. CP25 adds no changes to generation, game rules, save format or original assets. CP23 remains the latest owner-validated milestone before interrupted clouds; CP24/25 qualification pending.
+
+# CP24 current status (supersedes historical status below)
+
+Codex CP23 adds native smooth/cube face emission, rivers, tree felling, bounded water flow, planted saplings, all 22 feature generators, island sampling/materials, and batched ground/cave vegetation placement. Latest Windows evidence: 64 ordinary + 23 live tests, strict Clippy and five Vulkan smokes passed before the interrupted rendering edits. CP24 is a source-only cloud correctness and validation update. Complete Java independence, full gameplay/UI/audio, original deferred/voxel-RT graphics, shared prop materials and full modding remain open. The table below is a partial coverage inventory, not a completion percentage. Upstream main 1.0.2 changes have not been merged.
+
 # Native parity inventory
 
 CP15–16 partial Mesher and MeshWriter port. ground.rs and cube.rs emit smooth ground and standard cubes, validated against Java HPL8 streams including negative coordinates and border edits. Dense overflow and non-cube geometry still use Java.

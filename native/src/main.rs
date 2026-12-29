@@ -1,11 +1,13 @@
 mod actor_pack;
 mod audio;
 mod bag;
+mod cloud_extent;
 mod clouds;
 mod capture;
 mod collision;
 mod creative;
 mod doors;
+mod draw_order;
 mod fauna;
 mod felling;
 mod flow;
@@ -13,6 +15,7 @@ mod garden;
 mod trees;
 mod furniture;
 mod gpu;
+mod graphics;
 mod journal;
 mod paths;
 mod player;
@@ -56,7 +59,17 @@ fn draw_frame(gpu: &mut gpu::Gpu, world: &world::World, fauna: &fauna::Fauna, ga
     gpu.draw(fauna, frame)
 }
 
+fn residency_report(world: &world::World, gpu: &gpu::Gpu) -> String {
+    let bytes: usize = world.chunks.values().map(|c| c.cells.capacity()*std::mem::size_of::<u16>()+c.density.capacity()).sum();
+    format!("Residency: {} CPU / {} GPU chunks; CPU voxel capacity {:.1} MiB; GPU chunk mesh buffer capacity {:.1} MiB (not total RAM or VRAM)",
+        world.chunks.len(),gpu.chunk_count(),bytes as f64/1048576.,gpu.chunk_mesh_capacity() as f64/1048576.)
+}
+
 fn main() {
+    let mut graphics = graphics::Graphics::parse(std::env::args()).unwrap_or_else(|e| {
+        eprintln!("Graphics settings: {e}"); std::process::exit(2);
+    });
+    if std::env::args().any(|s| s == "--check-graphics") { println!("{}", graphics.description()); return; }
     if let Err(e) = paths::initialize() {
         eprintln!("Cannot locate Hollowpeak: {e}");
         std::process::exit(1);
@@ -87,6 +100,10 @@ fn main() {
     });
     if std::env::args().any(|s| s == "--check-ui-packs") {
         println!("PASS: prepared HPI2 / HPB1 / HPM3 packs"); return;
+    }
+    if let Err(e) = clouds::check_weather_pack(&root.join("target/clouds.hp1")) {
+        eprintln!("Invalid prepared weather pack: {e}");
+        std::process::exit(1);
     }
     let start = Instant::now();
     let bench = std::env::args().any(|s| s == "--bench");
@@ -135,11 +152,13 @@ fn main() {
     let (mut stream, mut world) =
         stream::Stream::start(seed, bench, log).expect("Run native/prepare.ps1 with Java 25");
 
+    stream.set_radius(graphics.radius());
+    println!("Graphics: {}", graphics.description());
     let events = EventLoop::new().unwrap();
-    let size = if bench || smoke {
+    let size = if bench || (smoke && !std::env::args().any(|s| s.starts_with("--resolution="))) {
         (2560, 1440)
     } else {
-        (1280, 720)
+        (graphics.width, graphics.height)
     };
     let attrs = Window::default_attributes()
         .with_title("Hollowpeak")
@@ -147,7 +166,7 @@ fn main() {
         .with_inner_size(PhysicalSize::new(size.0, size.1));
     #[allow(deprecated)]
     let window = Arc::new(events.create_window(attrs).unwrap());
-    let (mut gpu, mut fauna) = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials, banks, pixels));
+    let (mut gpu, mut fauna) = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials, banks, pixels, graphics));
     drop(icon_data);
     let mut presentation = Presentation::new(bench);
 
@@ -245,8 +264,10 @@ fn main() {
             let mut last = timer;
             let p = eye.floor().as_ivec3() - glam::IVec3::Y;
             stream.edit(&mut world, p, 80).unwrap();
-            // Cross four chunk boundaries, fully evict the edited chunk, then revisit it.
-            for offset in [32., 64., 96., 128., 96., 64., 32., 0.] {
+            // Cross enough chunk boundaries for the selected radius, then revisit the edited chunk.
+            let steps = graphics.radius() + 1;
+            for n in (1..=steps).chain((0..steps).rev()) {
+                let offset = n as f32 * 32.;
                 let at = eye + Vec3::new(offset, 10., 0.);
                 loop {
                     let done = stream.pump(&mut world, &mut gpu, at, false).unwrap();
@@ -254,12 +275,12 @@ fn main() {
                     let now = Instant::now();
                     frames.push((now - last).as_secs_f64() * 1000.);
                     last = now;
-                    assert!(world.chunks.len() <= 49);
+                    assert!(world.chunks.len() <= graphics.chunk_limit());
                     if done {
                         break;
                     }
                 }
-                if offset == 128. {
+                if n == steps {
                     assert!(!world.chunks.contains_key(&world::key(p)))
                 }
             }
@@ -277,6 +298,7 @@ fn main() {
                 frames[n - 1]
             );
         }
+        println!("{}", residency_report(&world,&gpu));
         stream.report_working_set();
         return;
     }
@@ -285,7 +307,7 @@ fn main() {
         glam::vec2(s.width as f32, s.height as f32).max(glam::Vec2::ONE)
     };
     let mut size = viewport();
-    window.set_title(&creative.title(size));
+    window.set_title(&format!("{} | {}", creative.title(size), graphics.description()));
     if let Some(t) = resume {
         yaw = t.yaw;
         pitch = t.pitch;
@@ -311,6 +333,24 @@ fn main() {
         assert_eq!(world.get(p), 80);
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
+        if std::env::args().any(|a| a == "--graphics-smoke") {
+            // Establish a small settled neighborhood, then widen and shrink
+            // while an outer request is in flight.
+            graphics.set_radius(2); stream.set_radius(graphics.radius());
+            while !stream.pump(&mut world, &mut gpu, player.eye, true).unwrap() {}
+            graphics.set_radius(3); stream.set_radius(graphics.radius());
+            assert!(!stream.pump(&mut world, &mut gpu, player.eye, false).unwrap());
+            graphics.set_radius(2); graphics.clouds = false; graphics.shadows = false; graphics.grass = 0;
+            stream.set_radius(graphics.radius()); gpu.set_graphics(graphics);
+            while !stream.pump(&mut world, &mut gpu, player.eye, true).unwrap() {}
+            assert_eq!(world.chunks.len(), graphics.chunk_limit());
+            assert_eq!(gpu.chunk_count(), graphics.chunk_limit());
+            draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(player.eye, direction(yaw,pitch), false)).unwrap();
+            graphics.clouds = true; graphics.shadows = true; graphics.grass = 119; graphics.step_fov(10);
+            gpu.set_graphics(graphics);
+            draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation, FrameInput::still(player.eye, direction(yaw,pitch), false)).unwrap();
+            println!("PASS: graphics extent / in-flight shrink / feature toggles");
+        }
         let cast = std::env::args().any(|a| a == "--cast");
         if std::env::args().any(|a| a == "--clouds") {
             pitch = 0.42;
@@ -462,6 +502,25 @@ fn main() {
                                             s.travel.camera = (s.travel.camera + 1) % 3;
                                         }
                                     }
+                                    F5 | F6 | F7 | F8 | F9 | BracketLeft | BracketRight => {
+                                        match key {
+                                            F5 => graphics.set_radius(graphics.radius()-1),
+                                            F6 => graphics.set_radius(graphics.radius()+1),
+                                            F7 => graphics.shadows = !graphics.shadows,
+                                            F8 => graphics.clouds = !graphics.clouds,
+                                            F9 => graphics.grass_next(),
+                                            BracketLeft => graphics.step_fov(-5),
+                                            BracketRight => graphics.step_fov(5),
+                                            _ => unreachable!(),
+                                        }
+                                        stream.set_radius(graphics.radius());
+                                        gpu.set_graphics(graphics);
+                                        println!("Graphics: {}", graphics.description());
+                                    }
+                                    F11 => {
+                                        let fullscreen = window.fullscreen().is_none().then_some(winit::window::Fullscreen::Borderless(None));
+                                        window.set_fullscreen(fullscreen);
+                                    }
                                     F10 => {
                                         if let Some(s) = &mut creative.survival {
                                             s.audio.mute = !s.audio.mute;
@@ -503,7 +562,7 @@ fn main() {
                                     }
                                     _ => (),
                                 }
-                                window.set_title(&creative.title(size));
+                                window.set_title(&format!("{} | {}", creative.title(size), graphics.description()));
                             }
                         } else {
                             keys.remove(&key);
@@ -515,7 +574,7 @@ fn main() {
                         MouseScrollDelta::LineDelta(_, y) => y,
                         MouseScrollDelta::PixelDelta(p) => p.y as f32,
                     });
-                    window.set_title(&creative.title(size));
+                    window.set_title(&format!("{} | {}", creative.title(size), graphics.description()));
                 }
                 WindowEvent::CursorMoved { position, .. } if creative.open => {
                     if creative.survival.is_some() {
@@ -525,7 +584,7 @@ fn main() {
                     let old = creative.hover(size);
                     creative.cursor = glam::vec2(position.x as f32, position.y as f32);
                     if old != creative.hover(size) {
-                        window.set_title(&creative.title(size));
+                        window.set_title(&format!("{} | {}", creative.title(size), graphics.description()));
                     }
                 }
                 WindowEvent::MouseInput {
@@ -646,7 +705,7 @@ fn main() {
                         if let Some(id) = creative.hover(size) {
                             creative.slots[creative.selected] = id;
                             creative.open = false;
-                            window.set_title(&creative.title(size));
+                            window.set_title(&format!("{} | {}", creative.title(size), graphics.description()));
                         } else {
                             return;
                         }
@@ -834,6 +893,8 @@ fn main() {
                 if let Some(p) = &profile {
                     let mut report = p.report();
                     report.push_str(&stream.log.durability_report());
+                    report.push_str(&stream.profile_report());
+                    report.push_str(&format!("{}\n{}\n",graphics.description(),residency_report(&world,&gpu)));
                     report.push_str(&format!("Scheduled simulation ticks: {} / overload discarded {:.3} s\n", clock.ticks, clock.discarded_ns as f64 / 1e9));
                     let path = crate::paths::root().join("target/runtime-profile.txt");
                     if let Err(e) = std::fs::write(&path, &report) { eprintln!("Cannot save CPU profile: {e}"); }

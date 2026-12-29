@@ -35,11 +35,13 @@ fn bytes<const N: usize>(r: &mut &[u8]) -> io::Result<[u8; N]> {
 // hp.Chunk.pack writes unsigned base-128 run lengths and little-endian values.
 fn runs<T: Copy>(
     r: &mut &[u8],
-    dst: &mut [T],
+    len: usize,
     read: fn(&mut &[u8]) -> io::Result<T>,
-) -> io::Result<()> {
-    let mut pos = 0;
-    while pos < dst.len() {
+) -> io::Result<Vec<T>> {
+    // Initialize each element once from its run, rather than zero-filling
+    // the full dense chunk and then overwriting it. No unsafe initialization.
+    let mut dst = Vec::with_capacity(len);
+    while dst.len() < len {
         let mut n = 0;
         for shift in [0, 7, 14] {
             let [b] = bytes(r)?;
@@ -51,13 +53,13 @@ fn runs<T: Copy>(
                 return Err(InvalidData.into());
             }
         }
-        if n == 0 || n > dst.len() - pos {
+        if n == 0 || n > len - dst.len() {
             return Err(InvalidData.into());
         }
-        dst[pos..pos + n].fill(read(r)?);
-        pos += n;
+        let value = read(r)?;
+        dst.resize(dst.len() + n, value);
     }
-    Ok(())
+    Ok(dst)
 }
 
 impl Chunk {
@@ -65,10 +67,8 @@ impl Chunk {
         if bytes::<1>(r)? != [0] {
             return Err(InvalidData.into());
         }
-        let mut cells = vec![0; COUNT];
-        let mut density = vec![0; COUNT];
-        runs(r, &mut cells, |r| Ok(u16::from_le_bytes(bytes(r)?)))?;
-        runs(r, &mut density, |r| Ok(bytes::<1>(r)?[0] as i8))?;
+        let cells = runs(r, COUNT, |r| Ok(u16::from_le_bytes(bytes(r)?)))?;
+        let density = runs(r, COUNT, |r| Ok(bytes::<1>(r)?[0] as i8))?;
         Ok(Self {
             cells,
             density,
@@ -348,9 +348,18 @@ impl World {
 mod tests {
     use super::*;
     #[test]
+    fn runs_preserve_order_and_trailing_bytes() {
+        let mut input: &[u8] = &[2, 7, 0x81, 1, 9, 0xaa];
+        let decoded = runs(&mut input, 131, |r| Ok(bytes::<1>(r)?[0])).unwrap();
+        assert_eq!(&decoded[..2], &[7, 7]);
+        assert!(decoded[2..].iter().all(|&x| x == 9));
+        assert_eq!(input, &[0xaa]);
+        assert!(runs(&mut &[3, 7][..], 2, |r| Ok(bytes::<1>(r)?[0])).is_err());
+    }
+    #[test]
     fn malformed_runs() {
         for data in [&[0, 1][..], &[3, 2], &[128, 128, 128, 1], &[1]] {
-            assert!(runs(&mut &data[..], &mut [0; 2], |r| Ok(bytes::<1>(r)?[0])).is_err());
+            assert!(runs(&mut &data[..], 2, |r| Ok(bytes::<1>(r)?[0])).is_err());
         }
     }
     #[test]

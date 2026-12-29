@@ -1,4 +1,4 @@
-use crate::presentation::FrameView;
+use crate::{graphics::{Graphics, MAX_CHUNKS}, presentation::FrameView};
 use glam::{Mat4, Vec3};
 use std::{
     io::Read,
@@ -39,6 +39,7 @@ struct Batch {
 }
 pub struct Gpu {
     pub clouds: crate::clouds::Clouds,
+    graphics: Graphics,
     fauna: crate::fauna::FaunaRenderer,
     animals: RenderPipeline,
     animal_shadows: RenderPipeline,
@@ -122,6 +123,7 @@ impl Gpu {
         mut materials: std::fs::File,
         banks: crate::ui_pack::MaterialBanks,
         pixels: &[u8],
+        graphics: Graphics,
     ) -> (Self, crate::fauna::Fauna) {
         let size = window.inner_size();
         let instance = Instance::new(&InstanceDescriptor {
@@ -171,7 +173,7 @@ impl Gpu {
         let shader = device.create_shader_module(include_wgsl!("terrain.wgsl"));
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 304,
+            size: 336,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -318,6 +320,7 @@ impl Gpu {
                 sheet(6),
                 sky_tex(8),
                 sky_tex(9),
+                BindGroupLayoutEntry { visibility:ShaderStages::VERTEX, ..sky_tex(10) },
                 BindGroupLayoutEntry {
                     binding: 7,
                     visibility: ShaderStages::VERTEX,
@@ -350,7 +353,7 @@ impl Gpu {
                 },
                 BindGroupLayoutEntry {
                     binding: 2,
-                    visibility: ShaderStages::FRAGMENT,
+                    visibility: ShaderStages::VERTEX_FRAGMENT,
                     ty: BindingType::Sampler(SamplerBindingType::Filtering),
                     count: None,
                 },
@@ -383,6 +386,10 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 9,
                     resource: BindingResource::TextureView(&clouds.light),
+                },
+                BindGroupEntry {
+                    binding: 10,
+                    resource: BindingResource::TextureView(&clouds.paint),
                 },
                 BindGroupEntry {
                     binding: 6,
@@ -429,8 +436,8 @@ impl Gpu {
             .create_texture(&TextureDescriptor {
                 label: Some("Sun depth"),
                 size: Extent3d {
-                    width: 2048,
-                    height: 2048,
+                    width: graphics.shadow_size.min(device.limits().max_texture_dimension_2d),
+                    height: graphics.shadow_size.min(device.limits().max_texture_dimension_2d),
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
@@ -607,6 +614,7 @@ impl Gpu {
             ),
         ];
         (Self {
+            graphics,
             water,
             terrain,
             furniture,
@@ -641,12 +649,21 @@ impl Gpu {
             leaves,
         }, simulation)
     }
+    pub fn set_graphics(&mut self, graphics: Graphics) {
+        if self.graphics != graphics { self.clouds.prev = Mat4::ZERO; }
+        self.graphics = graphics;
+    }
     pub fn resize(&mut self, w: u32, h: u32) {
         self.clouds.prev = Mat4::ZERO;
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
         self.depth = depth(&self.device, &self.config);
+    }
+    pub fn chunk_count(&self) -> usize { self.chunks.len() }
+    /// Allocated terrain vertex/index/vegetation buffers only; not total VRAM.
+    pub fn chunk_mesh_capacity(&self) -> u64 {
+        self.chunks.values().map(|b| b.v.size()+b.i.size()+b.g.size()+b.l.size()).sum()
     }
     pub fn actor_draw_counts(&self) -> (usize, usize) {
         self.fauna.counts()
@@ -733,7 +750,7 @@ impl Gpu {
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&Default::default());
         let (width, height) = (self.config.width as f32, self.config.height as f32);
-        let vp = Mat4::perspective_rh(68f32.to_radians(), width / height, 0.04, 180.)
+        let vp = Mat4::perspective_rh(self.graphics.fov_radians(), width / height, 0.04, self.graphics.far())
             * Mat4::look_to_rh(eye, sight, Vec3::Y);
         let hit = target.unwrap_or(Vec3::NEG_ONE);
         self.sky.set(sky_time);
@@ -741,6 +758,7 @@ impl Gpu {
         let center = (eye / 4.).round() * 4.;
         let sun_vp = Mat4::orthographic_rh(-58., 58., -58., 58., 0.1, 440.)
             * Mat4::look_to_rh(center + sky.sun * 220., -sky.sun, Vec3::Y);
+        let previous_cloud_view = self.clouds.previous_view(eye);
         self.queue.write_buffer(
             &self.camera,
             0,
@@ -760,14 +778,15 @@ impl Gpu {
                 sky.color.extend(0.),
                 sky.ambient.extend(3.2e-5),
                 sky.ground.extend(self.clouds.cover(cloud_time)),
-                self.clouds.prev.x_axis,
-                self.clouds.prev.y_axis,
-                self.clouds.prev.z_axis,
-                self.clouds.prev.w_axis,
+                previous_cloud_view.x_axis,
+                previous_cloud_view.y_axis,
+                previous_cloud_view.z_axis,
+                previous_cloud_view.w_axis,
+                (actor.player-Vec3::Y*1.7).extend(self.graphics.grass.max(1) as f32 + 6.),
+                glam::vec4(self.graphics.fog_scale(), u32::from(self.graphics.shadows) as f32, u32::from(self.graphics.clouds) as f32, 0.),
             ]),
         );
-        self.clouds.prev = vp;
-        self.clouds.frame = self.clouds.frame.wrapping_add(1);
+        if self.graphics.clouds { self.clouds.record_view(eye, vp); }
         self.fauna.prepare(&self.queue, fauna, actor);
         // LOD selection depends on eye position and mesh membership, not time.
         if self.furniture_prepared != Some((authoritative_eye, self.mesh_revision)) {
@@ -795,10 +814,34 @@ impl Gpu {
         }
         let view_planes = frustum(vp);
         let shadow_planes = frustum(sun_vp);
+        // One bounded stack list per view, reused by every terrain draw pass.
+        // No per-pass HashMap traversal, allocation or repeated frustum test.
+        let mut visible = [None; MAX_CHUNKS];
+        let mut casters = [None; MAX_CHUNKS];
+        let (mut visible_count, mut caster_count) = (0, 0);
+        for (k,b) in &self.chunks {
+            let dx = (k.x * 32 + 16) as f32 - eye.x;
+            let dz = (k.y * 32 + 16) as f32 - eye.z;
+            let distance = dx * dx + dz * dz;
+            if intersects(&view_planes, *k, b.heights) {
+                visible[visible_count] = Some((b,distance,k.x,k.y)); visible_count += 1;
+            }
+            if self.graphics.shadows && distance <= 105. * 105. && intersects(&shadow_planes,*k,b.heights) {
+                casters[caster_count] = Some(b); caster_count += 1;
+            }
+        }
+        let visible = &mut visible[..visible_count];
+        // Stable front-to-back opaque order reduces avoidable overdraw and
+        // makes alpha-blended water independent of HashMap iteration order.
+        visible.sort_unstable_by(|a,b| {
+            let (_,da,ax,az) = a.expect("populated visibility list");
+            let (_,db,bx,bz) = b.expect("populated visibility list");
+            crate::draw_order::compare((da,ax,az),(db,bx,bz))
+        });
+        let casters = &casters[..caster_count];
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        self.clouds
-            .render(&mut encoder, self.config.width, self.config.height);
-        {
+        if self.graphics.clouds { self.clouds.render(&mut encoder, self.config.width, self.config.height); }
+        if self.graphics.shadows {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Sun shadows"),
                 color_attachments: &[],
@@ -821,15 +864,8 @@ impl Gpu {
             self.furniture.draw(&mut pass);
             for (mode, pipeline) in self.shadows.iter().enumerate() {
                 pass.set_pipeline(pipeline);
-                for (k, b) in &self.chunks {
-                    if !intersects(&shadow_planes, *k, b.heights) {
-                        continue;
-                    }
-                    if (k.as_vec2() * 32. + 16. - glam::vec2(eye.x, eye.z)).length_squared()
-                        > 105. * 105.
-                    {
-                        continue;
-                    }
+                for b in casters.iter().flatten() {
+                    if (mode == 0 && b.indices == 0) || (mode == 1 && b.leaves == 0) { continue; }
                     pass.set_bind_group(1, &b.origin, &[]);
                     if mode == 0 && b.indices > 0 {
                         pass.set_vertex_buffer(0, b.v.slice(..));
@@ -875,21 +911,18 @@ impl Gpu {
             pass.set_pipeline(&self.sky_pipeline);
             pass.draw(0..3, 0..1);
             for mode in 0..3 {
+                if mode == 2 && self.graphics.grass == 0 { continue; }
                 pass.set_pipeline(match mode {
                     0 => &self.terrain,
                     1 => &self.leaves,
                     _ => &self.grass,
                 });
-                for (k, b) in &self.chunks {
-                    if !intersects(&view_planes, *k, b.heights) {
+                for &(b, distance, _, _) in visible.iter().flatten() {
+                    if mode == 2 && distance > (self.graphics.grass as f32).powi(2) {
                         continue;
                     }
-                    let dx = (k.x * 32 + 16) as f32 - eye.x;
-                    let dz = (k.y * 32 + 16) as f32 - eye.z;
-                    let distance = dx * dx + dz * dz;
-                    if mode == 2 && distance > 72. * 72. {
-                        continue;
-                    }
+                    // Skip empty batches before encoding bind-group changes.
+                    if (mode == 0 && b.indices == 0) || (mode == 1 && b.leaves == 0) || (mode == 2 && b.grass == 0) { continue; }
                     pass.set_bind_group(1, &b.origin, &[]);
                     match mode {
                         0 if b.indices > 0 => {
@@ -914,8 +947,8 @@ impl Gpu {
             pass.set_pipeline(&self.models);
             self.furniture.draw(&mut pass);
             pass.set_pipeline(&self.water);
-            for (k, b) in &self.chunks {
-                if b.end == b.indices || !intersects(&view_planes, *k, b.heights) {
+            for &(b, _, _, _) in visible.iter().rev().flatten() {
+                if b.end == b.indices {
                     continue;
                 }
                 pass.set_bind_group(1, &b.origin, &[]);
@@ -973,5 +1006,16 @@ impl Gpu {
         }
         frame.present();
         Ok(())
+    }
+}
+
+// Keep the streaming scheduler independent of wgpu and presentation. The
+// implementation is statically dispatched; no boxed callbacks or extra copies.
+impl crate::stream::MeshSink for Gpu {
+    fn retain_chunks(&mut self, center: Key, radius: i32) {
+        self.retain(|k| crate::stream::in_radius(k,center,radius));
+    }
+    fn publish_mesh(&mut self, key: Key, mesh: &Mesh) {
+        self.upload(key,mesh);
     }
 }

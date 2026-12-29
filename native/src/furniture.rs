@@ -8,6 +8,7 @@ struct Model {
     indices: Buffer,
     count: u32,
     instances: Vec<[u32; 5]>,
+    staged: Vec<[u32; 5]>,
     buffer: Buffer,
 }
 pub struct Furniture {
@@ -90,6 +91,7 @@ impl Furniture {
                         indices,
                         count: ni,
                         instances: Vec::new(),
+                        staged: Vec::new(),
                         buffer: allocate(device, 16),
                     },
                 );
@@ -168,7 +170,7 @@ impl Furniture {
         chunks: impl Iterator<Item = &'a [u32]>,
     ) {
         for m in self.models.values_mut() {
-            m.instances.clear()
+            m.staged.clear()
         }
         for chunk in chunks {
             for &[id, x, y, z, turn, light] in chunk.as_chunks::<6>().0 {
@@ -177,15 +179,22 @@ impl Furniture {
                 self.models
                     .get_mut(&(id, near))
                     .expect("Rebake furniture")
-                    .instances
+                    .staged
                     .push([x, y, z, turn, light]);
             }
         }
-        for m in self.models.values_mut().filter(|m| !m.instances.is_empty()) {
-            if m.buffer.size() < m.instances.len() as u64 * 20 {
-                m.buffer = allocate(device, m.instances.len().next_power_of_two())
+        for m in self.models.values_mut() {
+            // The exact eye-dependent LOD decision still runs, but unchanged
+            // instance lists do not trigger a GPU transfer. Retain both CPU
+            // allocations for reuse; empty lists must also replace old state.
+            if m.staged == m.instances { continue; }
+            if !m.staged.is_empty() {
+                if m.buffer.size() < m.staged.len() as u64 * 20 {
+                    m.buffer = allocate(device, m.staged.len().next_power_of_two());
+                }
+                queue.write_buffer(&m.buffer, 0, bytemuck::cast_slice(&m.staged));
             }
-            queue.write_buffer(&m.buffer, 0, bytemuck::cast_slice(&m.instances));
+            std::mem::swap(&mut m.instances, &mut m.staged);
         }
     }
     pub fn draw(&self, pass: &mut RenderPass<'_>) {

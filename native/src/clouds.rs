@@ -1,4 +1,22 @@
 use wgpu::*;
+use crate::cloud_extent::{CloudExtent, MARCH_CAP, RESOLVE_CAP, SHADOW_SIZE, WEATHER_BYTES};
+use std::{io::{self, Read}, path::Path};
+
+pub(crate) fn check_weather_pack(path: &Path) -> io::Result<()> {
+    if std::fs::metadata(path)?.len() != WEATHER_BYTES as u64 {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Unexpected weather pack size; rerun preparation"));
+    }
+    Ok(())
+}
+fn read_weather_pack(path: &Path) -> io::Result<Vec<u8>> {
+    check_weather_pack(path)?;
+    let mut data = Vec::with_capacity(WEATHER_BYTES);
+    std::fs::File::open(path)?.take(WEATHER_BYTES as u64 + 1).read_to_end(&mut data)?;
+    if data.len() != WEATHER_BYTES {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Weather pack changed during load"));
+    }
+    Ok(data)
+}
 #[allow(dead_code)]
 #[path = "noise.rs"]
 mod noise;
@@ -9,21 +27,21 @@ fn n2(noise: &noise::Noise, x: f64, y: f64) -> f64 {
 pub struct Clouds {
     pub frame: u32,
     pub prev: glam::Mat4,
+    previous_eye: Option<glam::Vec3>,
     resolve: ComputePipeline,
     second: BindGroup,
     history: Texture,
     result: Texture,
     pub light: TextureView,
     pub sky: TextureView,
+    pub paint: TextureView,
     pipe: ComputePipeline,
     group: BindGroup,
     noise: noise::Noise,
 }
 impl Clouds {
     pub fn new(d: &Device, q: &Queue, camera: &Buffer, sampler: &Sampler) -> Self {
-        let data = std::fs::read(
-            crate::paths::root().join("target/clouds.hp1"),
-        )
+        let data = read_weather_pack(&crate::paths::root().join("target/clouds.hp1"))
         .expect("Run hp.WeatherMaps");
         let mut bytes = data.as_slice();
         let mut texture = |n: u32, depth: u32, levels: u32, format: TextureFormat, bpp: u32| {
@@ -94,11 +112,11 @@ impl Clouds {
                 view_formats: &[],
             })
         };
-        let low = out(960, 540).create_view(&Default::default());
-        let light = out(256, 256).create_view(&Default::default());
-        let history = out(1920, 1080);
+        let low = out(MARCH_CAP[0], MARCH_CAP[1]).create_view(&Default::default());
+        let light = out(SHADOW_SIZE, SHADOW_SIZE).create_view(&Default::default());
+        let history = out(RESOLVE_CAP[0], RESOLVE_CAP[1]);
         let previous = history.create_view(&Default::default());
-        let result = out(1920, 1080);
+        let result = out(RESOLVE_CAP[0], RESOLVE_CAP[1]);
         let sky = result.create_view(&Default::default());
         let module = d.create_shader_module(include_wgsl!("clouds.wgsl"));
         let pipe = d.create_compute_pipeline(&ComputePipelineDescriptor {
@@ -167,10 +185,12 @@ impl Clouds {
         Self {
             frame: 0,
             prev: glam::Mat4::ZERO,
+            previous_eye: None,
             resolve,
             second,
             history,
             result,
+            paint: map,
             sky,
             light,
             pipe,
@@ -179,27 +199,42 @@ impl Clouds {
         }
     }
     pub fn seed(&mut self, seed: i32) {
-        self.noise = noise::Noise::new(seed)
+        self.noise = noise::Noise::new(seed);
+        self.prev = glam::Mat4::ZERO;
+        self.previous_eye = None;
+        self.frame = 0
+    }
+    // Large camera cuts invalidate temporal history instead of smearing the
+    // old sky into a new location. Small continuous motion still reprojects.
+    pub fn previous_view(&self, eye: glam::Vec3) -> glam::Mat4 {
+        if self.previous_eye.is_some_and(|p| p.distance_squared(eye) <= 64. * 64.) {
+            self.prev
+        } else {
+            glam::Mat4::ZERO
+        }
+    }
+    pub fn record_view(&mut self, eye: glam::Vec3, vp: glam::Mat4) {
+        self.previous_eye = Some(eye);
+        self.prev = vp;
+        self.frame = self.frame.wrapping_add(1);
     }
     pub fn cover(&self, days: f64) -> f32 {
         (0.45 + n2(&self.noise, days * 2.3, 17.3) * 0.45).clamp(0.08, 0.88) as f32
     }
     pub fn render(&self, e: &mut CommandEncoder, width: u32, height: u32) {
+        let extent = CloudExtent::new(width, height);
+        let [mx, my] = extent.march_groups();
+        let [rx, ry] = extent.resolve_groups();
         let mut pass = e.begin_compute_pass(&Default::default());
         pass.set_pipeline(&self.pipe);
         pass.set_bind_group(0, &self.group, &[]);
-        pass.dispatch_workgroups(
-            width.div_ceil(32).clamp(32, 120),
-            height.div_ceil(32).clamp(32, 68),
-            1,
-        );
+        pass.dispatch_workgroups(mx, my, 1);
         drop(pass);
-        let width = width.div_ceil(2).min(1920);
-        let height = height.div_ceil(2).min(1080);
+        let [width, height] = extent.resolved;
         let mut pass = e.begin_compute_pass(&Default::default());
         pass.set_pipeline(&self.resolve);
         pass.set_bind_group(0, &self.second, &[]);
-        pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+        pass.dispatch_workgroups(rx, ry, 1);
         drop(pass);
         e.copy_texture_to_texture(
             self.result.as_image_copy(),
