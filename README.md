@@ -270,6 +270,10 @@ Install Git LFS and run `git lfs pull` in your clone before building. The game n
 
 See the [update notes](docs/UPDATE.md) for startup troubleshooting, villager dialogue and the achievements journal.
 
+### Publishing a Windows update
+
+Set `res/version.txt` to the new numeric version before packaging, for example `1.0.2`. Publish a [GitHub release](https://github.com/ChasingFearTv/Hollowpeak/releases) tagged `v1.0.2` with the tested `Hollowpeak-Windows.zip` attached. Use a higher version for each beta build. The launcher checks the 30 most recent public releases, including betas, for an uploaded ZIP with Windows in its name. Keep the top-level `Hollowpeak/` folder, with `Hollowpeak.exe`, `runtime/` and `app/` inside. Use a filename such as `Hollowpeak-Windows-1.0.2.zip` without spaces. GitHub must provide a SHA-256 digest for automatic installation. Ordinary source commits and drafts do not trigger an update.
+
 ## Community & Contributions
 
 **Working on Hollowpeak with others?** Start with the [team workflow](AGENTS.md). Use a separate branch for each task, reserve shared models and audio with Git LFS, and use the [pull request checklist](.github/pull_request_template.md).
