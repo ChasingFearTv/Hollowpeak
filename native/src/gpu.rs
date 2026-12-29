@@ -23,6 +23,7 @@ use winit::window::Window;
 
 use crate::{stream::Mesh, world::Key};
 struct Batch {
+    furniture: Vec<u32>,
     origin: BindGroup,
     v: Buffer,
     i: Buffer,
@@ -34,6 +35,9 @@ struct Batch {
     leaves: u32,
 }
 pub struct Gpu {
+    furniture: crate::furniture::Furniture,
+    models: RenderPipeline,
+    model_shadows: RenderPipeline,
     surface: Surface<'static>,
     device: Device,
     queue: Queue,
@@ -46,6 +50,9 @@ pub struct Gpu {
     sky_pipeline: RenderPipeline,
     bench: bool,
     hud: RenderPipeline,
+    pub creative: crate::creative::Creative,
+    slots: RenderPipeline,
+    icons: Buffer,
     camera: Buffer,
     group: BindGroup,
     depth: TextureView,
@@ -200,6 +207,49 @@ impl Gpu {
             mipmap_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let data = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/icons.hp1"),
+        )
+        .expect("Run hp.Icons");
+        let (creative, pixels) = crate::creative::Creative::load(&data);
+        let icons = device.create_buffer(&BufferDescriptor {
+            label: Some("Creative slots"),
+            size: 540 * 16,
+            usage: BufferUsages::COPY_DST | BufferUsages::VERTEX,
+            mapped_at_creation: false,
+        });
+        let ui = device
+            .create_texture_with_data(
+                &queue,
+                &TextureDescriptor {
+                    label: Some("HPI1"),
+                    size: Extent3d {
+                        width: 16 * 96,
+                        height: 17 * 96,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: TextureDimension::D2,
+                    format: TextureFormat::Rgba8UnormSrgb,
+                    usage: TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                util::TextureDataOrder::LayerMajor,
+                pixels,
+            )
+            .create_view(&Default::default());
+        let furniture = crate::furniture::Furniture::load(&device, &queue);
+        let sheet = |binding| BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Texture {
+                sample_type: TextureSampleType::Float { filterable: true },
+                view_dimension: TextureViewDimension::D2Array,
+                multisampled: false,
+            },
+            count: None,
+        };
         let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -219,6 +269,18 @@ impl Gpu {
                     ty: BindingType::Texture {
                         sample_type: TextureSampleType::Float { filterable: true },
                         view_dimension: TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                sheet(5),
+                sheet(6),
+                BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Float { filterable: true },
+                        view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
@@ -252,6 +314,18 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 1,
                     resource: BindingResource::TextureView(&atlas),
+                },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::TextureView(&furniture.color),
+                },
+                BindGroupEntry {
+                    binding: 6,
+                    resource: BindingResource::TextureView(&furniture.surface),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::TextureView(&ui),
                 },
                 BindGroupEntry {
                     binding: 3,
@@ -346,7 +420,24 @@ impl Gpu {
         let pipeline = |entry: &str, stride: u64, attributes: &[VertexAttribute]| {
             let hud = entry == "hud" || entry == "sky";
             let shadow = entry.starts_with("caster");
-            let targets = [Some(config.format.into())];
+            let slots = entry == "slot";
+            let targets = [Some(ColorTargetState {
+                format: config.format,
+                blend: slots.then_some(BlendState::ALPHA_BLENDING),
+                write_mask: ColorWrites::ALL,
+            })];
+            let model_buffers = [
+                VertexBufferLayout {
+                    array_stride: 24,
+                    step_mode: VertexStepMode::Vertex,
+                    attributes: &vertex_attr_array![0=>Float32x3,1=>Uint32x3],
+                },
+                VertexBufferLayout {
+                    array_stride: 20,
+                    step_mode: VertexStepMode::Instance,
+                    attributes: &vertex_attr_array![2=>Float32x3,3=>Uint32x2],
+                },
+            ];
             let buffers = [VertexBufferLayout {
                 array_stride: stride,
                 step_mode: if entry == "vs" || entry == "caster" {
@@ -362,15 +453,23 @@ impl Gpu {
                 vertex: VertexState {
                     module: &shader,
                     entry_point: Some(entry),
-                    buffers: if hud { &[] } else { &buffers },
+                    buffers: if entry.ends_with("model") {
+                        &model_buffers
+                    } else if hud {
+                        &[]
+                    } else {
+                        &buffers
+                    },
                     compilation_options: Default::default(),
                 },
                 fragment: Some(FragmentState {
                     module: &shader,
                     entry_point: Some(match entry {
                         "hud" => "crosshair",
+                        "slot" => "icon",
                         "sky" => "atmosphere",
-                        "caster" | "caster_leaf" => "shadow",
+                        "caster" | "caster_leaf" | "caster_model" => "shadow",
+                        "model" => "model_color",
                         _ => "fs",
                     }),
                     targets: if shadow { &[] } else { &targets },
@@ -382,8 +481,8 @@ impl Gpu {
                 },
                 depth_stencil: Some(DepthStencilState {
                     format: TextureFormat::Depth32Float,
-                    depth_write_enabled: !hud,
-                    depth_compare: if hud {
+                    depth_write_enabled: !hud && !slots,
+                    depth_compare: if hud || slots {
                         CompareFunction::Always
                     } else {
                         CompareFunction::Less
@@ -407,7 +506,10 @@ impl Gpu {
         let terrain = pipeline("vs", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]);
         let grass = pipeline("grass", 16, &vertex_attr_array![0=>Uint32x4]);
         let leaves = pipeline("leaves", 20, &vertex_attr_array![0=>Uint32x4,1=>Uint32]);
+        let models = pipeline("model", 0, &[]);
+        let model_shadows = pipeline("caster_model", 0, &[]);
         let hud = pipeline("hud", 0, &[]);
+        let slots = pipeline("slot", 16, &vertex_attr_array![0=>Float32x4]);
         let sky_pipeline = pipeline("sky", 0, &[]);
         let shadows = [
             pipeline("caster", 28, &vertex_attr_array![0=>Uint32x4,1=>Uint32x3]),
@@ -419,6 +521,9 @@ impl Gpu {
         ];
         Self {
             terrain,
+            furniture,
+            models,
+            model_shadows,
             shadows,
             shadow_map,
             shadow_group,
@@ -426,6 +531,9 @@ impl Gpu {
             sky_pipeline,
             bench,
             hud,
+            slots,
+            icons,
+            creative,
             group,
             camera,
             device,
@@ -445,6 +553,9 @@ impl Gpu {
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
         self.depth = depth(&self.device, &self.config);
+    }
+    pub fn furniture_count(&self) -> usize {
+        self.chunks.values().map(|b| b.furniture.len() / 6).sum()
     }
     pub fn retain(&mut self, near: impl Fn(Key) -> bool) {
         self.chunks.retain(|&k, _| near(k))
@@ -478,6 +589,7 @@ impl Gpu {
         self.chunks.insert(
             k,
             Batch {
+                furniture: m.furniture.clone(),
                 origin,
                 v: make(&m.v, vertex),
                 i: make(&m.i, BufferUsages::INDEX),
@@ -537,6 +649,12 @@ impl Gpu {
                 sky.ground.extend(0.),
             ]),
         );
+        self.furniture.prepare(
+            &self.device,
+            &self.queue,
+            eye,
+            self.chunks.values().map(|b| b.furniture.as_slice()),
+        );
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
@@ -554,6 +672,9 @@ impl Gpu {
                 timestamp_writes: None,
             });
             pass.set_bind_group(0, &self.group, &[]);
+            pass.set_bind_group(1, &self.chunks.values().next().unwrap().origin, &[]);
+            pass.set_pipeline(&self.model_shadows);
+            self.furniture.draw(&mut pass);
             for (mode, pipeline) in self.shadows.iter().enumerate() {
                 pass.set_pipeline(pipeline);
                 for (k, b) in &self.chunks {
@@ -644,8 +765,23 @@ impl Gpu {
                     }
                 }
             }
-            pass.set_pipeline(&self.hud);
-            pass.draw(0..3, 0..1);
+            pass.set_pipeline(&self.models);
+            self.furniture.draw(&mut pass);
+            if !self.creative.open {
+                pass.set_pipeline(&self.hud);
+                pass.draw(0..3, 0..1);
+            }
+            if !self.bench || self.creative.open {
+                self.creative.layout(glam::vec2(width, height));
+                self.queue.write_buffer(
+                    &self.icons,
+                    0,
+                    bytemuck::cast_slice(&self.creative.instances),
+                );
+                pass.set_pipeline(&self.slots);
+                pass.set_vertex_buffer(0, self.icons.slice(..));
+                pass.draw(0..6, 0..self.creative.instances.len() as u32);
+            }
         }
         // The fixed 1440p benchmark has a 256-byte aligned row stride.
         let readback = if capture && self.config.usage.contains(TextureUsages::COPY_SRC) {

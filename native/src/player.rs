@@ -43,6 +43,15 @@ impl Player {
         }
         false
     }
+    // Java spawn points can lie on a cell boundary. Check the whole body footprint.
+    pub fn spawn(w: &World) -> Self {
+        let mut player = Self::new(w.start);
+        while Self::blocked(w, player.eye) && player.eye.y < 510. {
+            player.eye.y += 1.;
+        }
+        assert!(!Self::blocked(w, player.eye), "No clear space above spawn");
+        player
+    }
     pub fn toggle(&mut self, w: &World) {
         if !self.fly || !Self::blocked(w, self.eye) {
             self.fly = !self.fly;

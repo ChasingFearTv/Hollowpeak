@@ -6,7 +6,7 @@ import java.nio.*;
 import java.util.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL2 binary stream. */
+/** Transitional generator worker. stdout is exclusively the HPL3 binary stream. */
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
     private static Live worker;
@@ -79,10 +79,38 @@ public final class Live {
         for(int j=2;j<m.l.length;j+=5)m.l[j]=(m.l[j]&0xffffff)|(mapping[m.l[j]>>>24]<<24);
         if(m.deep!=null)resolve(m.deep,area);
     }
+    void furniture() throws IOException {
+        try {
+            var any=Furniture.class.getDeclaredField("any");
+            any.setAccessible(true);
+            any.setBoolean(null,true);
+        } catch(ReflectiveOperationException e){throw new IOException(e);}
+        for(int id:Furnish.IDS){Furniture.OWN[id]=true;Blocks.open(id);}
+    }
+    int[] instances(Chunk[] area,short[] light){
+        int[] fixed=Furniture.find(area);
+        if(fixed==null)return new int[0];
+        int[] instances=new int[fixed.length/4*6];
+        for(int i=0,j=0;i<fixed.length;i+=4){
+            int x=fixed[i],y=fixed[i+1],z=fixed[i+2],v=fixed[i+3],id=v&255;
+            int side=Props.is(id)?Props.side(v):v>>>16&3;
+            int at=Chunk.idx(x&31,y,z&31);
+            double top=y==0?0:Props.top(area[4].t()[at-1]&255);
+            float lift=top>0&&id!=Props.TABLE&&(Props.is(id)||id==LANTERN)?(float)top-1:0;
+            instances[j++]=id;
+            instances[j++]=Float.floatToIntBits(x+.5f);
+            instances[j++]=Float.floatToIntBits(y+lift);
+            instances[j++]=Float.floatToIntBits(z+.5f);
+            instances[j++]=Props.turns(side);
+            instances[j++]=light[at]&65535;
+        }
+        return instances;
+    }
     void run(boolean reference) throws IOException {
+        furniture();
         materials();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL2");
+        out.writeBytes("HPL3");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
         for(boolean solid:SOLID)out.writeBoolean(solid);
         out.flush();
@@ -117,6 +145,7 @@ public final class Live {
             write(m.v);write(m.i);write(m.g);write(m.l);
             out.writeBoolean(m.deep!=null);
             if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
+            write(instances(area,m.light));
             out.flush();
         }
     }

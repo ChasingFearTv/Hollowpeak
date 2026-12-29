@@ -13,6 +13,7 @@ use std::{
 };
 
 pub struct Mesh {
+    pub furniture: Vec<u32>,
     pub heights: (f32, f32),
     pub v: Vec<u32>,
     pub i: Vec<u32>,
@@ -77,6 +78,10 @@ fn receive(
     {
         return Err(InvalidData.into());
     }
+    let furniture = words(r)?;
+    if furniture.len() % 6 != 0 {
+        return Err(InvalidData.into());
+    }
     let mut lo = u32::MAX;
     let mut hi = 0;
     for pos in v
@@ -92,6 +97,7 @@ fn receive(
     Ok(Packet {
         chunk,
         mesh: Mesh {
+            furniture,
             heights: (lo.min(hi) as f32 / 120., hi as f32 / 120.),
             v,
             i,
@@ -139,7 +145,7 @@ impl Stream {
         let mut w = BufWriter::new(child.stdin.take().unwrap());
         let mut magic = [0; 4];
         r.read_exact(&mut magic)?;
-        if magic != *b"HPL2" {
+        if magic != *b"HPL3" {
             return Err(InvalidData.into());
         }
         let x = f32::from_bits(number(&mut r)?);

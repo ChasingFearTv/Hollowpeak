@@ -194,3 +194,59 @@ struct SkyPoint{@builtin(position) clip:vec4f,@location(0) ray:vec3f}
     let phase=0.119366*(1.-g*g)*(1.+mu*mu)/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5));
     return vec4f(clear+cam.sun_color.xyz*(disk+phase*0.09),1.);
 }
+@group(0) @binding(4) var ui:texture_2d<f32>;
+struct Quad{@builtin(position) clip:vec4f,@location(0) uv:vec2f}
+@vertex fn slot(@builtin(vertex_index) vi:u32,@location(0) rect:vec4f)->Quad{
+    let uv=vec2f(select(0.,1.,vi==1u||vi==2u||vi==4u),select(0.,1.,vi==2u||vi>=4u));
+    let pos=(rect.xy+rect.z*uv)/cam.size.xy*vec2f(2,-2)+vec2f(-1,1);
+    let tile=vec2f(rect.w%16.,floor(rect.w/16.));
+    return Quad(vec4f(pos,0,1),(tile+(0.5+95.*uv)/96.)/vec2f(16,17));
+}
+@fragment fn icon(q:Quad)->@location(0) vec4f{return textureSample(ui,linear_sampler,q.uv);}
+// Static Gear models use the color and material sheets from engine.anim.Models.
+@group(0) @binding(5) var gear:texture_2d_array<f32>;
+@group(0) @binding(6) var detail:texture_2d_array<f32>;
+struct ObjectIn{
+    @location(0) local:vec3f,@location(1) packed:vec3u,
+    @location(2) at:vec3f,@location(3) instance_data:vec2u,
+}
+fn turn(p:vec3f,q:u32)->vec3f{
+    var v=select(p,vec3f(-p.z,p.y,p.x),(q&1u)!=0u);
+    if q>=2u{v=vec3f(-v.x,v.y,-v.z);}
+    return v;
+}
+fn object_vertex(i:ObjectIn)->Vertex{
+    let p=i.at+turn(i.local,i.instance_data.x);
+    let n=turn(oct(i.packed.x),i.instance_data.x);
+    let uv=vec2f(vec2u(i.packed.y&65535u,i.packed.y>>16u))/16384.;
+    let l=i.instance_data.y;
+    let light=vec4f(vec4u(l>>12u,(l>>8u)&15u,(l>>4u)&15u,15u))/15.;
+    return Vertex(cam.vp*vec4f(p,1),p,vec3f(1),uv,n,light,i.packed.z,11u);
+}
+@vertex fn model(i:ObjectIn)->Vertex{return object_vertex(i);}
+@vertex fn caster_model(i:ObjectIn)->Vertex{
+    var v=object_vertex(i);
+    v.clip=cam.sun_vp*vec4f(v.world,1);
+    return v;
+}
+@fragment fn model_color(i:Vertex)->@location(0) vec4f{
+    let a=textureSample(gear,linear_sampler,i.uv,i.layer);
+    let m=textureSample(detail,linear_sampler,i.uv,i.layer);
+    let x=dpdx(i.world);let y=dpdy(i.world);
+    let ux=dpdx(i.uv);let uy=dpdy(i.uv);
+    let det=sign(ux.x*uy.y-ux.y*uy.x);
+    let tu=(x*uy.y-y*ux.y)*det;
+    let tv=(y*ux.x-x*uy.x)*det;
+    let slope=(m.rg*255.-128.)/120.;
+    var n=normalize(i.normal);
+    if dot(tu,tu)>0. && dot(tv,tv)>0.{
+        n=normalize(n-(normalize(tu)*slope.x+normalize(tv)*slope.y)*0.75);
+    }
+    let view=normalize(cam.eye.xyz-i.world);
+    let spec=pow(max(0.,dot(n,normalize(view+cam.sun.xyz))),32.)*m.a;
+    let sun=cam.sun_color.xyz*visibility(i.world,n)*smoothstep(0.42,1.,i.light.x);
+    let sky=mix(cam.ground.xyz,cam.ambient.xyz,n.y*0.5+0.5)*i.light.x;
+    let lamp=vec3f(1.6,0.8,0.35)*i.light.y*i.light.y+vec3f(0.38,0.83,1.55)*i.light.z*i.light.z;
+    let c=a.rgb*(sky+lamp+0.025+sun*max(0.,dot(n,cam.sun.xyz))+a.a)+sun*spec;
+    return vec4f(mix(c,horizon(),smoothstep(28.,96.,distance(i.world,cam.eye.xyz))),1.);
+}

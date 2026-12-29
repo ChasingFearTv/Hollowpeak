@@ -1,3 +1,5 @@
+mod creative;
+mod furniture;
 mod gpu;
 mod journal;
 mod noise;
@@ -26,6 +28,7 @@ fn direction(yaw: f32, pitch: f32) -> Vec3 {
 fn main() {
     let start = Instant::now();
     let bench = std::env::args().any(|s| s == "--bench");
+    let smoke = std::env::args().any(|s| s == "--smoke");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let seed = if bench {
         5
@@ -37,7 +40,7 @@ fn main() {
             })
             .unwrap_or(1337)
     };
-    let log = if bench {
+    let log = if bench || smoke {
         journal::Journal::default()
     } else {
         std::fs::create_dir_all(root.join("saves")).unwrap();
@@ -50,9 +53,17 @@ fn main() {
         .expect("Run native/prepare.ps1 first");
 
     let events = EventLoop::new().unwrap();
-    let size = if bench { (2560, 1440) } else { (1280, 720) };
+    let size = if bench || smoke {
+        (2560, 1440)
+    } else {
+        (1280, 720)
+    };
+    let attrs = Window::default_attributes()
+        .with_title("Hollowpeak")
+        .with_visible(false)
+        .with_inner_size(PhysicalSize::new(size.0, size.1));
     #[allow(deprecated)]
-    let window=Arc::new(events.create_window(Window::default_attributes().with_title("Hollowpeak | Click to look · WASD · Space jump · F fly · Shift down · L/R dig/build · Esc release").with_visible(!bench).with_inner_size(PhysicalSize::new(size.0,size.1))).unwrap());
+    let window = Arc::new(events.create_window(attrs).unwrap());
     let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, materials));
 
     let mesh = Instant::now();
@@ -73,6 +84,22 @@ fn main() {
     let eye = world.start;
     let (mut yaw, mut pitch) = (40f32.to_radians(), -8f32.to_radians());
     if bench {
+        if std::env::args().any(|s| s == "--furniture") {
+            let p = eye.floor().as_ivec3();
+            for (offset, id) in [(-1, 110), (0, 132), (1, 128)] {
+                let cell = p + glam::ivec3(offset, -1, -3);
+                for y in 1..=3 {
+                    stream
+                        .edit(&mut world, cell + glam::IVec3::Y * y, 0)
+                        .unwrap()
+                }
+                stream.edit(&mut world, cell, id).unwrap();
+            }
+            while !stream.pump(&mut world, &mut gpu, eye, true).unwrap() {}
+            assert!(gpu.furniture_count() >= 3);
+            yaw = 0.;
+            pitch = -0.11;
+        }
         let draw =
             |gpu: &mut gpu::Gpu| gpu.draw(&world, eye, direction(yaw, pitch), false).unwrap();
         draw(&mut gpu);
@@ -93,6 +120,7 @@ fn main() {
             times.push((now - last).as_secs_f64() * 1000.);
             last = now;
         }
+        gpu.creative.open = std::env::args().any(|s| s == "--show-blocks");
         gpu.draw(&world, eye, direction(yaw, pitch), true).unwrap();
         times.sort_by(f64::total_cmp);
         let ms = times.iter().sum::<f64>() / 1200.;
@@ -144,7 +172,26 @@ fn main() {
         }
         return;
     }
-    let mut player = player::Player::new(eye);
+    let viewport = || {
+        let s = window.inner_size();
+        glam::vec2(s.width as f32, s.height as f32).max(glam::Vec2::ONE)
+    };
+    let mut size = viewport();
+    window.set_title(&gpu.creative.title(size));
+    let mut player = player::Player::spawn(&world);
+    if smoke {
+        // Exercise real spawn, creative HUD, and edit remeshing without opening a player journal.
+        let p = player.eye.floor().as_ivec3() + glam::ivec3(2, 0, 0);
+        stream.edit(&mut world, p, 80).unwrap();
+        while !stream.pump(&mut world, &mut gpu, player.eye, true).unwrap() {}
+        assert_eq!(world.get(p), 80);
+        gpu.draw(&world, player.eye, direction(yaw, pitch), false)
+            .unwrap();
+        gpu.wait();
+        println!("Seed {seed} smoke passed at {:?}", player.eye);
+        return;
+    }
+    window.set_visible(true);
     let mut keys = HashSet::new();
     let mut captured = false;
     let mut last = Instant::now();
@@ -171,6 +218,7 @@ fn main() {
                         },
                     ..
                 } => {
+                    gpu.creative.open = false;
                     keys.clear();
                     captured = false;
                     let _ = window.set_cursor_grab(CursorGrabMode::None);
@@ -179,12 +227,53 @@ fn main() {
                 WindowEvent::KeyboardInput { event, .. } => {
                     if let PhysicalKey::Code(key) = event.physical_key {
                         if event.state.is_pressed() {
-                            if keys.insert(key) && key == KeyF {
-                                player.toggle(&world)
+                            if keys.insert(key) && !event.repeat {
+                                if let Some(i) = [
+                                    Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8,
+                                    Digit9,
+                                ]
+                                .iter()
+                                .position(|&v| v == key)
+                                {
+                                    gpu.creative.selected = i
+                                }
+                                match key {
+                                    KeyE => {
+                                        gpu.creative.open = !gpu.creative.open;
+                                        captured = false;
+                                        keys.clear();
+                                        let _ = window.set_cursor_grab(CursorGrabMode::None);
+                                        window.set_cursor_visible(true);
+                                    }
+                                    KeyF if !gpu.creative.open => player.toggle(&world),
+                                    KeyY if !gpu.creative.open => {
+                                        if let Some((hit, _)) =
+                                            world.pick(player.eye, direction(yaw, pitch))
+                                        {
+                                            gpu.creative.pick(world.get(hit))
+                                        }
+                                    }
+                                    _ => (),
+                                }
+                                window.set_title(&gpu.creative.title(size));
                             }
                         } else {
                             keys.remove(&key);
                         }
+                    }
+                }
+                WindowEvent::MouseWheel { delta, .. } => {
+                    gpu.creative.scroll(match delta {
+                        MouseScrollDelta::LineDelta(_, y) => y,
+                        MouseScrollDelta::PixelDelta(p) => p.y as f32,
+                    });
+                    window.set_title(&gpu.creative.title(size));
+                }
+                WindowEvent::CursorMoved { position, .. } if gpu.creative.open => {
+                    let old = gpu.creative.hover(size);
+                    gpu.creative.cursor = glam::vec2(position.x as f32, position.y as f32);
+                    if old != gpu.creative.hover(size) {
+                        window.set_title(&gpu.creative.title(size));
                     }
                 }
                 WindowEvent::MouseInput {
@@ -192,6 +281,15 @@ fn main() {
                     state: ElementState::Pressed,
                     ..
                 } => {
+                    if gpu.creative.open {
+                        if let Some(id) = gpu.creative.hover(size) {
+                            gpu.creative.slots[gpu.creative.selected] = id;
+                            gpu.creative.open = false;
+                            window.set_title(&gpu.creative.title(size));
+                        } else {
+                            return;
+                        }
+                    }
                     if !captured {
                         captured = window
                             .set_cursor_grab(CursorGrabMode::Locked)
@@ -202,7 +300,13 @@ fn main() {
                     {
                         let (cell, id) = match button {
                             MouseButton::Left => (hit, 0),
-                            MouseButton::Right if !player.overlaps(place) => (place, 80),
+                            MouseButton::Right
+                                if gpu.creative.held() != 0
+                                    && world.get(place) == 0
+                                    && !player.overlaps(place) =>
+                            {
+                                (place, gpu.creative.held())
+                            }
                             _ => return,
                         };
                         if let Err(e) = stream.edit(&mut world, cell, id) {
@@ -212,6 +316,7 @@ fn main() {
                     }
                 }
                 WindowEvent::Resized(s) => {
+                    size = glam::vec2(s.width as f32, s.height as f32).max(glam::Vec2::ONE);
                     active = s.width > 0 && s.height > 0;
                     if active {
                         gpu.resize(s.width, s.height)
@@ -230,7 +335,9 @@ fn main() {
                         el.exit();
                         return;
                     }
-                    player.advance(&world, movement, dt);
+                    if !gpu.creative.open {
+                        player.advance(&world, movement, dt);
+                    }
                     match gpu.draw(&world, player.eye, direction(yaw, pitch), false) {
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
                             let s = window.inner_size();
