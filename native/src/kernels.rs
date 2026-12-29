@@ -339,6 +339,7 @@ unsafe extern "C" fn classify_stage(seed:i32,x:i32,z:i32,yg:i32,ytop:i32,p:*cons
 mod terrain_base;
 mod world_hash;
 mod mesh_stage;
+mod ground;
 thread_local! {
     static BASE_LAND:std::cell::RefCell<Option<(i32,terrain_base::BaseLand)>>=const{std::cell::RefCell::new(None)};
 }

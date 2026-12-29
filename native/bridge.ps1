@@ -115,44 +115,53 @@ $edReplacement='if(Live.VERIFY){'+$edOriginal+'
     if(!Arrays.equals(ED,checked))throw new AssertionError("density window mismatch");
 }else{Kernels.densityWindow(R,RD,yMax,ED);}'
 $adaptedMesh=$adaptedMesh.Replace($edOriginal,$edReplacement)
-# Extract the canonical vertex shading body for both original and native loops.
-$shadeStart=[array]::FindIndex([string[]]$meshLines,[Predicate[string]]{param($line) $line.Contains('double r = 0, gg = 0, b = 0, w0 = 0')})
-$shadeEnd=[array]::FindIndex([string[]]$meshLines,[Predicate[string]]{param($line) $line.Contains('VI[y + H * (cx + C * cz)] = V(')})
-if($shadeStart -lt 0 -or $shadeEnd-$shadeStart -ne 8){throw 'Review surface vertex shading extent'}
-$shade=$meshLines[$shadeStart..$shadeEnd] -join "`n"
-# Read -Raw may retain CRLF. Normalize before multiline replacements.
+# Keep the original ground loop intact for independent checks and overflow.
 $adaptedMesh=$adaptedMesh.Replace("`r`n","`n")
-if(!$adaptedMesh.Contains($shade)){throw 'Original surface shading not found'}
-$shadeCall='shadeGround(cx,cz,y,rb,ro,px,py,pz,nx,ny,nz);'
-$adaptedMesh=$adaptedMesh.Replace($shade,$shadeCall)
-$groundStart='private void ground(int yMax) {'
-if(!$adaptedMesh.Contains($groundStart)){throw 'Review surface vertex adapter'}
-$helper='private Kernels.GroundScratch groundScratch;
-private void shadeGround(int cx,int cz,int y,int rb,int[] ro,double px,double py,double pz,double nx,double ny,double nz){
-    double gx=P-1+cx+px, gy=y+py, gz=P-1+cz+pz;
-'+$shade+'
+$start='private void ground(int yMax) {'
+$first='for (int cz = 0; cz < C; cz++) for (int cx = 0; cx < C; cx++) {'
+$last='private final Buf gq = new Buf(1 << 13);'
+if(!$adaptedMesh.Contains($start) -or !$adaptedMesh.Contains($first) -or !$adaptedMesh.Contains($last)){throw 'Review ground mesh anchors'}
+$adaptedMesh=$adaptedMesh.Replace($start,'private Kernels.GroundScratch groundScratch;
+'+$start)
+$before='if(groundScratch==null)groundScratch=new Kernels.GroundScratch();
+int nGround=groundScratch.prepare(R,RD,ED,yMax);
+if(nGround>=0 && !Live.VERIFY){
+    nativeGround(nGround);
+    return;
 }
-private void ground(int yMax) {'
-$adaptedMesh=$adaptedMesh.Replace($groundStart,$helper)
-$vertexStart='for (int cz = 0; cz < C; cz++) for (int cx = 0; cx < C; cx++) {'
-$vertexEnd='gq.n = 0;'+"`n"+'        for (int z = 0; z < CS; z++)'
-if(!$adaptedMesh.Contains($vertexStart) -or !$adaptedMesh.Contains($vertexEnd)){throw 'Review surface vertex loop anchors'}
-$nativeStart='if(groundScratch==null)groundScratch=new Kernels.GroundScratch();
-int vertexCount=groundScratch.prepare(R,RD,ED,yMax);
-if(!Live.VERIFY&&vertexCount>=0){
-    for(int n=0;n<vertexCount;n++){
-        int cell=groundScratch.ids[n], y=cell%H, cx=cell/H%C, cz=cell/H/C;
-        int rb=H*(P-1+cx+RS*(P-1+cz)), q=n*6; double[] v=groundScratch.vertices;
-        shadeGround(cx,cz,y,rb,ro,v[q],v[q+1],v[q+2],v[q+3],v[q+4],v[q+5]);
+'
+$adaptedMesh=$adaptedMesh.Replace($first,$before+$first)
+$call='VI[y + H * (cx + C * cz)] = V('
+if(!$adaptedMesh.Contains($call)){throw 'Review surface verification anchor'}
+$adaptedMesh=$adaptedMesh.Replace($call,'if(Live.VERIFY)groundScratch.verify(y+H*(cx+C*cz),px,py,pz,nx,ny,nz); '+$call)
+$end=$adaptedMesh.IndexOf($last)
+$end=$adaptedMesh.LastIndexOf('}', $end)
+$after='
+    if(Live.VERIFY && nGround>=0){
+        groundScratch.finishVerify();
+        int[] packed=v.out(), tris=si.out(), patches=gq.out();
+        float[] coords=Arrays.copyOf(vf,6*nGround);
+        Arrays.fill(VI,-1);
+        v.n=si.n=gq.n=0;
+        nativeGround(nGround);
+        int diff=Arrays.mismatch(packed,0,packed.length,v.a,0,v.n);
+        if(diff>=0)throw new AssertionError("ground packed word "+diff);
+        if(!Arrays.equals(coords,0,coords.length,vf,0,nGround*6))throw new AssertionError("ground coordinates");
+        if(!Arrays.equals(tris,0,tris.length,si.a,0,si.n))throw new AssertionError("ground indices");
+        if(!Arrays.equals(patches,0,patches.length,gq.a,0,gq.n))throw new AssertionError("grass patches");
     }
-}else{
-'+$vertexStart
-$adaptedMesh=$adaptedMesh.Replace($vertexStart,$nativeStart)
-# Only the original loop has the exact standalone shade call.
-$adaptedMesh=$adaptedMesh.Replace($shadeCall,'if(Live.VERIFY)groundScratch.verify(y+H*(cx+C*cz),px,py,pz,nx,ny,nz); '+$shadeCall)
-$adaptedMesh=$adaptedMesh.Replace($vertexEnd,'if(Live.VERIFY)groundScratch.finishVerify();
-}'+"`n"+$vertexEnd)
+}
+private void nativeGround(int n){
+    if(v.n!=0||si.n!=0||stand!=0||scale!=1024)throw new AssertionError("ground emission order");
+    gq.n=0; v.need(n*7); si.need(n*18); gq.need(n*4);
+    if(vf.length<n*6)vf=new float[n*6];
+    groundScratch.ground(R,sky,warm,cool,tints,ED,VI,v.a,vf,si.a,gq.a);
+    v.n=n*7; si.n=groundScratch.sizes[0]; gq.n=groundScratch.sizes[1];
+'
+$adaptedMesh=$adaptedMesh.Insert($end,$after)
+
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Mesher.java"), $adaptedMesh, $utf8)
 javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
+
 

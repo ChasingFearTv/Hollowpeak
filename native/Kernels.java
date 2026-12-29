@@ -224,6 +224,35 @@ final class Kernels {
         static final int CAPACITY=65536;
         final int[] ids=new int[CAPACITY], count=new int[1];
         final double[] vertices=new double[CAPACITY*6];
+        static final MethodHandle emit=bind("mesh_ground",JAVA_INT,
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+        final byte[] colors=new byte[9*3072];
+        final float[] materials=new float[256*8];
+        final int[] sizes=new int[2];
+        GroundScratch(){
+            for(int i=0;i<256;i++){
+                if(Blocks.KV[i]!=Blocks.K_SMOOTH)continue;
+                for(int j=0;j<3;j++)materials[i*8+j]=Blocks.MAT[i][j];
+                System.arraycopy(Blocks.SURF[i],0,materials,i*8+3,4);
+                materials[i*8+7]=Blocks.GLOW[i];
+            }
+        }
+        void ground(short[] r,byte[] sky,byte[] warm,byte[] cool,byte[][] tints,float[] ed,int[] vi,
+                    int[] v,float[] vf,int[] indices,int[] grass){
+            int n=count[0];
+            if(n<0||n>CAPACITY||r.length!=2097152||sky.length!=r.length||warm.length!=r.length||
+               cool.length!=r.length||ed.length!=34*34*512||vi.length!=33*33*512||
+               v.length<n*7||vf.length<n*6||indices.length<n*18||grass.length<n*4)throw new AssertionError("ground buffers");
+            for(int i=0;i<9;i++)System.arraycopy(tints[i],0,colors,i*3072,3072);
+            try{emit.invokeExact(n,MemorySegment.ofArray(r),MemorySegment.ofArray(meshKind),MemorySegment.ofArray(meshFull),
+                MemorySegment.ofArray(opaque),MemorySegment.ofArray(sky),MemorySegment.ofArray(warm),MemorySegment.ofArray(cool),
+                MemorySegment.ofArray(colors),MemorySegment.ofArray(materials),MemorySegment.ofArray(ed),
+                MemorySegment.ofArray(ids),MemorySegment.ofArray(vertices),MemorySegment.ofArray(vi),
+                MemorySegment.ofArray(v),MemorySegment.ofArray(vf),MemorySegment.ofArray(indices),
+                MemorySegment.ofArray(grass),MemorySegment.ofArray(sizes));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+        }
         int verified;
         int prepare(short[] r,byte[] rd,float[] ed,int ymax){
             if(r.length!=2097152||rd.length!=r.length||ed.length!=34*34*512||ymax<0||ymax>510)throw new AssertionError("mesh vertex extent");

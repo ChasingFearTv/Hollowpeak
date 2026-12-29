@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP15 smooth ground
+
+Rust ground.rs now finishes surface-net shading, AO, packed vertices, triangle winding and grass patch selection. Original loop remains for verification and the >65,536-vertex fallback. Run native/tools/compare_worker.ps1 under pwsh after rebuilding the bridge. It compares six complete HPL8 replies (including neighbour edits and negative coordinates) from out-first Java, verified adapter and production. Smooth seed 5 matched at 29,650,689 bytes, seed -123 -NativeBase at 25,124,847 bytes. live_smooth passed. CP14's second 1440p run with --native-base measured 215.8 FPS and p99 5.717 ms, traversal p99 6.547 ms. Single runs only. Base remains opt-in.
+
 ## Local CP14 qualification
 
 Applied cumulative source on experimental/renderer-optimization. Fixed missing Creative hotbar position, five Clippy errors and a Windows PowerShell 5.1 process-tree wait hang. The gate waits on each command and captures both streams. JDK 25.0.4, Rust 1.100, RTX 3070 Ti 617.42. Standalone tests, adapter, refreshed effects, locked release, 61 ordinary + 20 live tests, strict Clippy, real pack checks, launcher and five seed 1337 Vulkan smokes passed. Existing prepared art used. Manual interactive checks below remain open. Keep HPL8 and the current journals together. No downgrade of tag-4 or multi-cell saves.
