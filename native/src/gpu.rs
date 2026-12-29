@@ -139,7 +139,7 @@ impl Gpu {
         let shader = device.create_shader_module(include_wgsl!("terrain.wgsl"));
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 240,
+            size: 304,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -613,6 +613,7 @@ impl Gpu {
         }
     }
     pub fn resize(&mut self, w: u32, h: u32) {
+        self.clouds.prev = Mat4::ZERO;
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
@@ -753,7 +754,7 @@ impl Gpu {
                 sun_vp.y_axis,
                 sun_vp.z_axis,
                 sun_vp.w_axis,
-                sky.sun.extend(0.),
+                sky.sun.extend((self.clouds.frame & 255) as f32),
                 sky.color.extend(0.),
                 sky.ambient.extend(3.2e-5),
                 sky.ground
@@ -765,8 +766,14 @@ impl Gpu {
                         },
                         |s| s.travel.day as f64 + s.travel.time,
                     ))),
+                self.clouds.prev.x_axis,
+                self.clouds.prev.y_axis,
+                self.clouds.prev.z_axis,
+                self.clouds.prev.w_axis,
             ]),
         );
+        self.clouds.prev = vp;
+        self.clouds.frame = self.clouds.frame.wrapping_add(1);
         self.fauna.prepare(
             &self.queue,
             eye,

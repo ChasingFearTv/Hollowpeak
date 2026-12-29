@@ -244,7 +244,13 @@ fn main() {
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
         let cast = std::env::args().any(|a| a == "--cast");
-        if std::env::args().any(|a|a=="--clouds"){pitch=0.42;}
+        if std::env::args().any(|a| a == "--clouds") {
+            pitch = 0.42;
+            for _ in 0..32 {
+                gpu.draw(&world, player.eye, direction(yaw, pitch), false)
+                    .unwrap();
+            }
+        }
         if cast {
             gpu.fauna
                 .verify_cast(&world, player.eye, direction(yaw, 0.));

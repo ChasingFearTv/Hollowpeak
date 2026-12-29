@@ -193,8 +193,8 @@ struct SkyPoint{@builtin(position) clip:vec4f,@location(0) ray:vec3f}
     return SkyPoint(vec4f(xy,1,1),d);
 }
 @fragment fn atmosphere(i:SkyPoint)->@location(0) vec4f{
-    let dims=min(ceil(cam.size.xy*.25),vec2f(960,540));
-    let uv=clamp(i.clip.xy/cam.size.xy*dims,vec2f(.5),dims-.5)/vec2f(960,540);
+    let dims=min(ceil(cam.size.xy*.5),vec2f(1920,1080));
+    let uv=clamp(i.clip.xy/cam.size.xy*dims,vec2f(.5),dims-.5)/vec2f(1920,1080);
     let cloud=textureSampleLevel(cloud_sky,linear_sampler,uv,0.);
     return vec4f(cloud.rgb+cloud.a*sky_color(normalize(i.ray)),1.);
 }

@@ -29,6 +29,12 @@ fn n2(noise: &noise::Noise, x: f64, y: f64) -> f64 {
     n * 99.2
 }
 pub struct Clouds {
+    pub frame: u32,
+    pub prev: glam::Mat4,
+    resolve: ComputePipeline,
+    second: BindGroup,
+    history: Texture,
+    result: Texture,
     pub light: TextureView,
     pub sky: TextureView,
     pipe: ComputePipeline,
@@ -103,13 +109,19 @@ impl Clouds {
                 sample_count: 1,
                 dimension: TextureDimension::D2,
                 format: TextureFormat::Rgba16Float,
-                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+                usage: TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::STORAGE_BINDING
+                    | TextureUsages::COPY_SRC
+                    | TextureUsages::COPY_DST,
                 view_formats: &[],
             })
-            .create_view(&Default::default())
         };
-        let sky = out(960, 540);
-        let light = out(256, 256);
+        let low = out(960, 540).create_view(&Default::default());
+        let light = out(256, 256).create_view(&Default::default());
+        let history = out(1920, 1080);
+        let previous = history.create_view(&Default::default());
+        let result = out(1920, 1080);
+        let sky = result.create_view(&Default::default());
         let module = d.create_shader_module(include_wgsl!("clouds.wgsl"));
         let pipe = d.create_compute_pipeline(&ComputePipelineDescriptor {
             label: Some("Hollowpeak clouds"),
@@ -124,7 +136,7 @@ impl Clouds {
             BindingResource::Sampler(sampler),
             BindingResource::TextureView(&map),
             BindingResource::TextureView(&volume),
-            BindingResource::TextureView(&sky),
+            BindingResource::TextureView(&low),
             BindingResource::TextureView(&light),
         ];
         let entries: Vec<_> = entries
@@ -140,7 +152,47 @@ impl Clouds {
             layout: &pipe.get_bind_group_layout(0),
             entries: &entries,
         });
+        let resolve = d.create_compute_pipeline(&ComputePipelineDescriptor {
+            label: Some("Cloud history"),
+            layout: None,
+            module: &module,
+            entry_point: Some("resolve"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let second = d.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &resolve.get_bind_group_layout(0),
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Sampler(sampler),
+                },
+                BindGroupEntry {
+                    binding: 6,
+                    resource: BindingResource::TextureView(&low),
+                },
+                BindGroupEntry {
+                    binding: 7,
+                    resource: BindingResource::TextureView(&previous),
+                },
+                BindGroupEntry {
+                    binding: 8,
+                    resource: BindingResource::TextureView(&sky),
+                },
+            ],
+        });
         Self {
+            frame: 0,
+            prev: glam::Mat4::ZERO,
+            resolve,
+            second,
+            history,
+            result,
             sky,
             light,
             pipe,
@@ -162,7 +214,24 @@ impl Clouds {
             width.div_ceil(32).clamp(32, 120),
             height.div_ceil(32).clamp(32, 68),
             1,
-        )
+        );
+        drop(pass);
+        let width = width.div_ceil(2).min(1920);
+        let height = height.div_ceil(2).min(1080);
+        let mut pass = e.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&self.resolve);
+        pass.set_bind_group(0, &self.second, &[]);
+        pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+        drop(pass);
+        e.copy_texture_to_texture(
+            self.result.as_image_copy(),
+            self.history.as_image_copy(),
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
 #[test]

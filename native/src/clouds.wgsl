@@ -1,7 +1,7 @@
 // Port of cloudlib.glsl, cloudsh.frag and clouds.comp. One invocation per low-resolution sky ray.
 struct Camera{
  vp:mat4x4f, eye:vec4f, hit:vec4f, size:vec4f, sun_vp:mat4x4f,
- sun:vec4f,sun_color:vec4f,ambient:vec4f,ground:vec4f,
+ sun:vec4f,sun_color:vec4f,ambient:vec4f,ground:vec4f,prev:mat4x4f,
 }
 @group(0) @binding(0) var<uniform> cam:Camera;
 @group(0) @binding(1) var smp:sampler;
@@ -50,7 +50,10 @@ fn march(@builtin(global_invocation_id) id:vec3u){
  }
  let dims=min(ceil(cam.size.xy*.25),vec2f(960,540));
  if any(p>=vec2u(dims)){return;}
- let xy=((vec2f(p)+.5)/dims*2.-1.)*vec2f(1,-1);
+ let frame=u32(cam.sun.w);
+ let f=frame&3u;
+ let sub=vec2u(select(0u,1u,f==1u||f==2u),f&1u);
+ let xy=((vec2f(2u*p+sub)+.5)/min(ceil(cam.size.xy*.5),vec2f(1920,1080))*2.-1.)*vec2f(1,-1);
  let a=transpose(cam.vp);
  let rd=normalize(a[3].xyz+a[0].xyz*xy.x/dot(a[0].xyz,a[0].xyz)+a[1].xyz*xy.y/dot(a[1].xyz,a[1].xyz));
  let lo=430.-cam.eye.y;let hi=930.-cam.eye.y;
@@ -58,7 +61,7 @@ fn march(@builtin(global_invocation_id) id:vec3u){
  if lo<=0.{start=0.;end=select(lo/min(rd.y,-.001),hi/max(rd.y,.001),rd.y>0.);}
  if (lo>0.&&rd.y<-.02)||start>=26000.||end<=start{textureStore(sky,p,vec4f(0,0,0,1));return;}
  let dt=min(end-start,5200.)/48.;
- let j=fract(52.9829189*fract(dot(vec2f(p),vec2f(.06711056,.00583715))));
+ let j=fract(52.9829189*fract(dot(vec2f(p)+5.588238*f32(frame&63u),vec2f(.06711056,.00583715)))+f32((frame>>2u)&31u)*.618034);
  var trans=1.;var color=vec3f(0);var tm=0.;var tw=0.;
  let mu=dot(rd,cam.sun.xyz);let p0=hg(mu,.8)*.55+hg(mu,-.25)*.45;
  let p1=hg(mu,.40)*.6+hg(mu,-.12)*.4;
@@ -84,4 +87,39 @@ fn march(@builtin(global_invocation_id) id:vec3u){
  color=color*x+horizon*(1.-trans)*(1.-x);
  let edge=1.-smoothstep(17000.,26000.,start);
  textureStore(sky,p,vec4f(color*edge,mix(1.,trans,edge)));
+}
+
+@group(0) @binding(6) var low:texture_2d<f32>;
+@group(0) @binding(7) var history:texture_2d<f32>;
+@group(0) @binding(8) var result:texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8)
+fn resolve(@builtin(global_invocation_id) id:vec3u){
+ let size=min(ceil(cam.size.xy*.5),vec2f(1920,1080));
+ let p=id.xy;
+ if any(p>=vec2u(size)){return;}
+ let f=u32(cam.sun.w)&3u;
+ let sub=vec2u(select(0u,1u,f==1u||f==2u),f&1u);
+ let now=all((p&vec2u(1))==sub);
+ let uv=(vec2f(p)+.5)/size;
+ let lp=vec2i(p/2u);
+ let limit=vec2i(ceil(size*.5))-1;
+ var a=vec4f(1e9);var b=vec4f(-1e9);
+ for(var k=0;k<9;k++){
+ let v=textureLoad(low,clamp(lp+vec2i(k%3-1,k/3-1),vec2i(0),limit),0);
+ a=min(a,v);b=max(b,v);
+ }
+ var r=select(textureSampleLevel(low,smp,clamp(uv*ceil(size*.5),vec2f(.5),vec2f(limit)+.5)/vec2f(960,540),0.),textureLoad(low,lp,0),now);
+ let xy=(uv*2.-1.)*vec2f(1,-1);
+ let ax=transpose(cam.vp);
+ let rd=normalize(ax[3].xyz+ax[0].xyz*xy.x/dot(ax[0].xyz,ax[0].xyz)+ax[1].xyz*xy.y/dot(ax[1].xyz,ax[1].xyz));
+ let pc=cam.prev*vec4f(cam.eye.xyz+rd*5000.,1.);
+ if pc.w>0.{
+ let pu=pc.xy/pc.w*vec2f(.5,-.5)+.5;
+ if all(pu>vec2f(0))&&all(pu<vec2f(1)){
+ let h=textureSampleLevel(history,smp,clamp(pu*size,vec2f(.5),size-.5)/vec2f(1920,1080),0.);
+ let pad=(b-a)*.25+.01;
+ r=mix(clamp(h,a-pad,b+pad),r,select(.03,.28,now));
+ }
+ }
+ textureStore(result,p,r);
 }
