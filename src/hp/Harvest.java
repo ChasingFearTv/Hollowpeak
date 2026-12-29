@@ -61,8 +61,56 @@ public final class Harvest {
         if (trunk.size() > 2) { for (Mob m : g.mobs) if (m instanceof Fiend old && Math.hypot(m.m.x - x, m.m.z - z) < 30) old.felled(); g.sound.at("tree", x, y + 2, z, 1, .9 + g.rnd.nextDouble() * .2); g.later(.7, () -> g.sound.at("fall", x + dx * 3, y, z + dz * 3, 1, .9 + g.rnd.nextDouble() * .2)); g.goal("tree"); g.player.growth.gain(Growth.TREE); }
     }
 
-    /** Opens or closes both halves of a door. */
-    void door(int x, int y, int z) { World w = g.world; int v = w.get(x, y, z), o = (v >> 8 & 8) != 0 ? -1 : 1; g.openings.change(g,x,o<0?y-1:y,z,(v&1024)==0); w.begin(); w.set(x, y, z, v ^ 4 << 8, 0); if (w.id(x, y + o, z) == DOOR) w.set(x, y + o, z, w.get(x, y + o, z) ^ 4 << 8, 0); w.end(); g.sound.at((v >> 8 & 4) != 0 ? "door" : "door_open", x + .5, y, z + .5, .8, .96 + g.rnd.nextDouble() * .08); }
+    /** The collision panel changes sides immediately, before the visual swing finishes. */
+    boolean door(int x, int y, int z) {
+        World w = g.world;
+        int v = w.get(x,y,z);
+        if ((v & 255) != DOOR) return false;
+        int otherY = y + ((v & 2048) == 0 ? 1 : -1);
+        int other = w.get(x,otherY,z);
+        boolean paired = (other & 255) == DOOR && ((v ^ other) & 2048) != 0;
+        int bottom = paired ? Math.min(y,otherY) : y;
+        int next = v ^ 1024;
+        if (!clearPanel(x,bottom,z,paired ? 2 : 1,boxes(next)[0])) return false;
+
+        boolean opening = (next & 1024) != 0;
+        g.openings.change(g,x,bottom,z,opening);
+        w.begin();
+        w.set(x,y,z,next,0);
+        if (paired) w.set(x,otherY,z,other ^ 1024,0);
+        w.end();
+        g.sound.at(opening ? "door_open" : "door", x+.5,y,z+.5,.8,.96+g.rnd.nextDouble()*.08);
+        return true;
+    }
+
+    // Slide along the old panel, just far enough to clear the nearest face of the
+    // new one. Never lift the actor into the lintel or push a crowd through a wall.
+    private boolean clearPanel(int x, int y, int z, int height, float[] box) {
+        double x0=x+box[0], x1=x+box[3], z0=z+box[2], z1=z+box[5];
+        Actor occupant = null;
+        for (int i=-1; i<g.mobs.size(); i++) {
+            Actor a = i<0 ? g.player.a : g.mobs.get(i);
+            var m = a.m;
+            if (a.dead || m.y+m.h<=y || m.y>=y+height || m.x+m.w<=x0 || m.x-m.w>=x1 ||
+                m.z+m.w<=z0 || m.z-m.w>=z1) continue;
+            if (occupant!=null || a.sitting() || a instanceof Mob mob && mob.slumber>0) return false;
+            occupant = a;
+        }
+        if (occupant==null) return true;
+        var m = occupant.m;
+        double px=m.x, pz=m.z, gap=m.w+.001;
+        if (x1-x0 < z1-z0) px = px < (x0+x1)*.5 ? x0-gap : x1+gap;
+        else pz = pz < (z0+z1)*.5 ? z0-gap : z1+gap;
+        if (!m.free(px,m.y,pz)) return false;
+        for (int i=-1; i<g.mobs.size(); i++) {
+            Actor a = i<0 ? g.player.a : g.mobs.get(i);
+            if (a==occupant || a.dead || a.y()+a.m.h<=m.y || a.y()>=m.y+m.h) continue;
+            if (Math.hypot(px-a.x(),pz-a.z()) < m.w+a.m.w) return false;
+        }
+        m.x=px;
+        m.z=pz;
+        return true;
+    }
     /** Places one voxel; the ground right below is levelled so nothing floats or sinks in. Returns false when the spot is taken. */
     public boolean place(int x, int y, int z, int v, boolean check) {
         World w = g.world; int old = w.get(x, y, z), k = KIND[old & 255]; if (y < 1 || y >= H - 1 || !(k == K_AIR || k == K_FLUID || k == K_PLANT || k == K_LEAF) || check && blocked(x, y, z, v)) return false; int id = v & 255, below = w.get(x, y - 1, z); w.begin();
