@@ -1,5 +1,5 @@
 use crate::{
-    bag::{Bag, Rules},
+    bag::{Bag, Rules, TOOL, tool_id},
     stream::Stream,
     world::{World, index, key},
 };
@@ -7,6 +7,9 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    forge: bool,
+    parts: [u16; 4],
+    mend: f32,
     rules: Rules,
     bag: Bag,
     rng: u64,
@@ -34,6 +37,9 @@ impl Survival {
         let rules = Rules::load();
         Self {
             bag: rules.kit,
+            forge: false,
+            parts: [0; 4],
+            mend: 0.,
             rules,
             rng: (seed as u64 ^ 0x5deece66d) & ((1 << 48) - 1),
             hp: 20.,
@@ -146,6 +152,7 @@ impl Survival {
         self.target = None;
         self.progress = 0.;
         self.eat = 0.;
+        self.forge = false;
         self.source = None;
     }
     pub fn dead(&self) -> bool {
@@ -173,6 +180,21 @@ impl Survival {
             slot,
             impact,
         } = frame;
+        self.mend += dt;
+        if self.mend > 5. {
+            self.mend = 0.;
+            for (id, n) in &mut self.bag {
+                if let Some(_t) = self
+                    .rules
+                    .tools
+                    .get(id)
+                    .filter(|t| t.mends && *n < t.recipe.output.1)
+                {
+                    *n += 1;
+                    self.dirty = true;
+                }
+            }
+        }
         if impact > 14. {
             self.hurt((impact - 14.) * 1.1)
         }
@@ -238,13 +260,22 @@ impl Survival {
         }
         if let Some(p) = hit {
             let block = &self.rules.blocks[w.get(p) as usize];
-            self.progress += dt / block.seconds.max(0.01);
-            if block.tier > 0 {
+            let (seconds, yields) = block.mining(self.rules.tools.get(&self.bag[slot].0));
+            self.progress += dt / seconds.max(0.05);
+            if yields {
+                self.message.clear()
+            } else {
                 self.message = format!("Requires tier {} pick for drops", block.tier)
             }
             if self.progress >= 1. {
                 let v = w.chunks[&key(p)].cells[index(p)];
-                if let Some(next) = self.rules.harvest(&self.bag, v, &mut self.rng) {
+                if let Some(next) = self.rules.harvest(
+                    &self.bag,
+                    v,
+                    slot,
+                    w.get(eye.floor().as_ivec3() - IVec3::Y) == 30,
+                    &mut self.rng,
+                ) {
                     self.bag = next;
                     s.log.state = Some(self.encode());
                     s.edit(w, p, 0)?;
@@ -267,6 +298,34 @@ impl Survival {
     }
     pub fn click(&mut self, size: Vec2, cursor: Vec2, right: bool) {
         let p = (cursor - size * 0.5) / scale(size) + Vec2::new(600., 355.);
+        if self.bench && p.x >= 600. && p.x < 1180. {
+            if p.y >= 15. && p.y < 65. {
+                self.forge = !self.forge;
+                self.message.clear();
+                return;
+            }
+            if self.forge {
+                if (100. ..340.).contains(&p.y) {
+                    let i = ((p.y - 100.) / 60.) as usize;
+                    let n = self.rules.dimensions[i];
+                    self.parts[i] = (self.parts[i] + if right { n - 1 } else { 1 }) % n;
+                } else if (550. ..615.).contains(&p.y) {
+                    let t = &self.rules.tools[&tool_id(self.parts)];
+                    if let Some(next) = self.rules.craft(&self.bag, &t.recipe, true) {
+                        self.bag = next;
+                        self.source = None;
+                        self.dirty = true;
+                        self.message = format!(
+                            "Forged {}",
+                            self.rules.items[t.recipe.output.0 as usize].name
+                        )
+                    } else {
+                        self.message = "Check ingredients and space".into()
+                    }
+                }
+                return;
+            }
+        }
         if p.x >= 32. && p.x < 572. && p.y >= 110. && p.y < 350. {
             let i = ((p.y - 110.) / 60.) as usize * 9 + ((p.x - 32.) / 60.) as usize;
             if let Some(src) = self.source.take() {
@@ -274,7 +333,9 @@ impl Survival {
                     return;
                 }
                 let (id, n) = self.bag[src];
-                if self.bag[i].0 == 0 || self.bag[i].0 == id {
+                if id >= TOOL {
+                    self.bag.swap(src, i)
+                } else if self.bag[i].0 == 0 || self.bag[i].0 == id {
                     let k = (if right { 1 } else { n })
                         .min(self.rules.items[id as usize].max - self.bag[i].1);
                     self.bag[i] = (id, self.bag[i].1 + k);
@@ -338,7 +399,19 @@ fn text(out: &mut Draw, p: Vec2, h: f32, s: &str) {
 }
 fn tile(out: &mut Draw, p: Vec2, h: f32, (id, n): (u16, u16), on: bool) {
     out.push([p.x, p.y, h, if on { 257. } else { 256. }]);
-    if id > 0 {
+    if id >= TOOL {
+        let kind = ((id - TOOL) / 2048) as usize;
+        text(
+            out,
+            p + Vec2::splat(h * 0.06),
+            h * 0.4,
+            [
+                "PICK", "AXE", "DIG", "HAM", "SWD", "RAP", "2HS", "DAG", "2HA", "MACE", "SPAR",
+                "STAF", "SCY", "PST", "RIF", "SHOT", "HAL", "FLAL",
+            ][kind],
+        );
+        text(out, p + Vec2::new(0.04, 0.54) * h, h * 0.36, &n.to_string());
+    } else if id > 0 {
         out.push([p.x, p.y, h, if id >= 256 { id + 2 } else { id } as f32]);
         if n > 1 {
             text(out, p + Vec2::new(0.46, 0.54) * h, h * 0.44, &n.to_string())
@@ -390,68 +463,124 @@ impl Survival {
             );
             text(out, pos(32., 525.), 25. * k, "Logs > planks > workbench");
             text(out, pos(32., 605.), 28. * k, &self.message);
-            text(
-                out,
-                pos(600., 20.),
-                37. * k,
-                if self.bench { "Workbench" } else { "Crafting" },
-            );
-            text(
-                out,
-                pos(600., 60.),
-                23. * k,
-                &format!(
-                    "Wheel {}/{}    + Ready    * Needs bench",
-                    self.page + 1,
-                    self.rules.recipes.len().div_ceil(12)
-                ),
-            );
-            for (i, r) in self
-                .rules
-                .recipes
-                .iter()
-                .skip(self.page * 12)
-                .take(12)
-                .enumerate()
-            {
-                let y = 90. + 45. * i as f32;
-                let ready = self.rules.craft(&self.bag, r, self.bench).is_some();
-                tile(out, pos(600., y), 44. * k, r.output, ready);
-                let mark = if ready {
-                    "+"
-                } else if r.bench && !self.bench {
-                    "*"
-                } else {
-                    "-"
-                };
-                let line = format!(
-                    "{mark} {} x{}",
-                    self.rules.items[r.output.0 as usize].name, r.output.1
-                );
-                text(out, pos(648., y), 24. * k, &line);
-                let need = r
-                    .needs
-                    .iter()
-                    .map(|(n, ids)| {
-                        format!(
-                            "{n} {}",
-                            match ids.first() {
-                                Some(80) if ids.len() > 1 => "Any plank",
-                                Some(85) if ids.len() > 1 => "Any log",
-                                Some(3) if ids.len() > 1 => "Any stone",
-                                Some(id) => &self.rules.items[*id as usize].name,
-                                None => "?",
-                            }
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" + ");
+            if self.forge && self.bench {
+                let t = &self.rules.tools[&tool_id(self.parts)];
+                text(out, pos(600., 20.), 37. * k, "Forge    [Crafting]");
+                text(out, pos(600., 65.), 22. * k, "Left next / right previous");
+                for (i, label) in ["Shape", "Head", "Handle", "Gem"].iter().enumerate() {
+                    text(
+                        out,
+                        pos(600., 108. + 60. * i as f32),
+                        32. * k,
+                        &format!("{label}   < {} >", t.parts[i]),
+                    );
+                }
                 text(
                     out,
-                    pos(648., y + 22.),
-                    (1060. / need.len().max(1) as f32).min(21.) * k,
-                    &need,
+                    pos(600., 342.),
+                    27. * k,
+                    &format!("Tier {}    {} uses", t.tier, t.recipe.output.1),
                 );
+                for (i, (n, ids)) in t.recipe.needs.iter().enumerate() {
+                    let have: u32 = self
+                        .bag
+                        .iter()
+                        .filter(|s| ids.contains(&s.0))
+                        .map(|s| s.1 as u32)
+                        .sum();
+                    let name = if ids.len() == 1 {
+                        &self.rules.items[ids[0] as usize].name
+                    } else if ids.contains(&80) {
+                        "Any plank"
+                    } else {
+                        "Any stone"
+                    };
+                    text(
+                        out,
+                        pos(600., 385. + 31. * i as f32),
+                        25. * k,
+                        &format!("{have}/{n} {name}"),
+                    );
+                }
+                let ready = self.rules.craft(&self.bag, &t.recipe, true).is_some();
+                text(
+                    out,
+                    pos(600., 559.),
+                    34. * k,
+                    if ready {
+                        "[ Forge ]"
+                    } else {
+                        "Need parts or space"
+                    },
+                );
+            } else {
+                text(
+                    out,
+                    pos(600., 20.),
+                    37. * k,
+                    if self.bench {
+                        "Workbench   [Forge]"
+                    } else {
+                        "Crafting"
+                    },
+                );
+                text(
+                    out,
+                    pos(600., 60.),
+                    23. * k,
+                    &format!(
+                        "Wheel {}/{}    + Ready    * Needs bench",
+                        self.page + 1,
+                        self.rules.recipes.len().div_ceil(12)
+                    ),
+                );
+                for (i, r) in self
+                    .rules
+                    .recipes
+                    .iter()
+                    .skip(self.page * 12)
+                    .take(12)
+                    .enumerate()
+                {
+                    let y = 90. + 45. * i as f32;
+                    let ready = self.rules.craft(&self.bag, r, self.bench).is_some();
+                    tile(out, pos(600., y), 44. * k, r.output, ready);
+                    let mark = if ready {
+                        "+"
+                    } else if r.bench && !self.bench {
+                        "*"
+                    } else {
+                        "-"
+                    };
+                    let line = format!(
+                        "{mark} {} x{}",
+                        self.rules.items[r.output.0 as usize].name, r.output.1
+                    );
+                    text(out, pos(648., y), 24. * k, &line);
+                    let need = r
+                        .needs
+                        .iter()
+                        .map(|(n, ids)| {
+                            format!(
+                                "{n} {}",
+                                match ids.first() {
+                                    Some(80) if ids.len() > 1 => "Any plank",
+                                    Some(85) if ids.len() > 1 => "Any log",
+                                    Some(3) if ids.len() > 1 => "Any stone",
+                                    Some(id) => &self.rules.items[*id as usize].name,
+                                    None => "?",
+                                }
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" + ");
+                    text(
+                        out,
+                        pos(648., y + 22.),
+                        (1060. / need.len().max(1) as f32).min(21.) * k,
+                        &need,
+                    );
+                }
             }
         } else {
             text(

@@ -1,4 +1,4 @@
-//! Item rules baked from hp.Items. Ordinary stacks only, without equipment metadata.
+//! Item rules baked from hp.Items. Forged stacks use reserved IDs and store remaining uses in the count word.
 use std::str::SplitWhitespace;
 pub type Stack = (u16, u16);
 pub type Bag = [Stack; 36];
@@ -52,12 +52,50 @@ impl Drops {
         }
     }
 }
+pub const TOOL: u16 = 1024;
+pub fn tool_id([kind, h, d, g]: [u16; 4]) -> u16 {
+    TOOL + kind * 2048 + h * 96 + d * 8 + g
+}
+pub struct Tool {
+    pub parts: [String; 4],
+    pub recipe: Recipe,
+    pub tier: u16,
+    mask: u16,
+    speed: f32,
+    wear: [u16; 4],
+    pub mends: bool,
+}
 pub struct Block {
+    need: u16,
+    wears: bool,
     pub seconds: f32,
     pub tier: u16,
     drops: [Drops; 2],
 }
+impl Block {
+    pub fn mining(&self, t: Option<&Tool>) -> (f32, bool) {
+        let Some(t) = t else {
+            return (self.seconds, self.tier == 0);
+        };
+        let fits = t.mask & (1 << self.need) != 0;
+        let speed = if self.need == 0 {
+            1.
+        } else if fits {
+            t.speed
+        } else {
+            1.15
+        };
+        let penalty = |tier: u16| 1. + 0.6 * self.tier.saturating_sub(tier.max(1)) as f32;
+        (
+            self.seconds * penalty(if fits { t.tier } else { 0 }) / penalty(1) / speed,
+            self.tier == 0 || t.mask & 2 != 0 && t.tier >= self.tier,
+        )
+    }
+}
 pub struct Rules {
+    pub tools: std::collections::HashMap<u16, Tool>,
+    pub dimensions: [u16; 4],
+    pub smelt: std::collections::HashMap<u16, u16>,
     pub items: Vec<Item>,
     pub recipes: Vec<Recipe>,
     pub blocks: Vec<Block>,
@@ -72,11 +110,14 @@ impl Rules {
         .expect("Run hp.Rules");
         let mut lines = data.lines();
         let mut header = lines.next().unwrap().split_whitespace();
-        assert_eq!(header.next(), Some("HPR1"));
+        assert_eq!(header.next(), Some("HPR2"));
         let mut kit = [(0, 0); 36];
         kit[0] = (num(&mut header), 5);
         kit[1] = (num(&mut header), 6);
         let mut rules = Self {
+            tools: Default::default(),
+            dimensions: [0; 4],
+            smelt: Default::default(),
             kit,
             bench: num(&mut header),
             recipes: vec![],
@@ -101,8 +142,70 @@ impl Rules {
                     rules.blocks.push(Block {
                         seconds: it.next().unwrap().parse().unwrap(),
                         tier: num(&mut it),
+                        need: num(&mut it),
+                        wears: num(&mut it) != 0,
                         drops: [Drops::parse(&mut it), Drops::parse(&mut it)],
                     });
+                }
+                "S" => {
+                    rules.smelt.insert(num(&mut it), num(&mut it));
+                }
+                "T" => {
+                    let ix = std::array::from_fn(|i| {
+                        let n = num(&mut it);
+                        rules.dimensions[i] = rules.dimensions[i].max(n + 1);
+                        n
+                    });
+                    let id = tool_id(ix);
+                    let uses = num(&mut it);
+                    let tier = num(&mut it);
+                    let mask = num(&mut it);
+                    let speed = it.next().unwrap().parse().unwrap();
+                    let wear = std::array::from_fn(|_| num(&mut it));
+                    let mends = num(&mut it) != 0;
+                    let parts: [String; 4] =
+                        std::array::from_fn(|_| it.next().unwrap().replace('_', " "));
+                    let needs = it
+                        .map(|s| {
+                            let (n, list) = s.split_once(':').unwrap();
+                            (
+                                n.parse().unwrap(),
+                                list.split_terminator(',')
+                                    .map(|v| v.parse().unwrap())
+                                    .collect(),
+                            )
+                        })
+                        .collect();
+                    let recipe = Recipe {
+                        output: (id, uses),
+                        bench: true,
+                        needs,
+                    };
+                    if rules.items.len() <= id as usize {
+                        rules.items.resize_with(id as usize + 1, Item::default);
+                    }
+                    rules.items[id as usize] = Item {
+                        name: format!("{} {}", parts[1], parts[0]),
+                        max: uses,
+                        ..Default::default()
+                    };
+                    assert!(
+                        rules
+                            .tools
+                            .insert(
+                                id,
+                                Tool {
+                                    parts,
+                                    recipe,
+                                    tier,
+                                    mask,
+                                    speed,
+                                    wear,
+                                    mends
+                                }
+                            )
+                            .is_none()
+                    );
                 }
                 "R" => rules.recipes.push(Recipe {
                     output: (num(&mut it), num(&mut it)),
@@ -127,6 +230,13 @@ impl Rules {
     pub fn add(&self, bag: &mut Bag, (id, mut n): Stack) -> bool {
         if n == 0 {
             return true;
+        }
+        if id >= TOOL {
+            if let Some(s) = bag.iter_mut().find(|s| s.0 == 0) {
+                *s = (id, n);
+                return true;
+            }
+            return false;
         }
         let cap = self.items[id as usize].max;
         for want in [id, 0] {
@@ -169,15 +279,28 @@ impl Rules {
         }
         self.add(&mut next, recipe.output).then_some(next)
     }
-    pub fn harvest(&self, bag: &Bag, v: u16, rng: &mut u64) -> Option<Bag> {
+    pub fn harvest(&self, bag: &Bag, v: u16, slot: usize, wet: bool, rng: &mut u64) -> Option<Bag> {
         let mut next = *bag;
         let block = &self.blocks[v as u8 as usize];
-        if block.tier == 0 {
+        let id = bag[slot].0;
+        let tool = self.tools.get(&id);
+        if block.mining(tool).1 {
             for &stack in block.drops[(v >> 15) as usize].roll(rng) {
+                let stack = if id >= TOOL && (id - TOOL) % 8 == 2 {
+                    (*self.smelt.get(&stack.0).unwrap_or(&stack.0), stack.1)
+                } else {
+                    stack
+                };
                 if !self.add(&mut next, stack) {
                     return None;
                 }
             }
+        }
+        if let Some(t) = tool.filter(|_| block.wears) {
+            let n = next[slot]
+                .1
+                .saturating_sub(t.wear[wet as usize * 2 + (block.need == 1) as usize]);
+            next[slot] = if n == 0 { (0, 0) } else { (id, n) };
         }
         Some(next)
     }
@@ -187,7 +310,7 @@ impl Rules {
 fn crafting() {
     let r = Rules::load();
     let mut seed = 5;
-    let bag = r.harvest(&r.kit, 32, &mut seed).unwrap();
+    let bag = r.harvest(&r.kit, 32, 0, false, &mut seed).unwrap();
     assert_eq!(bag[2], (85, 1));
     let planks = r.craft(&bag, &r.recipes[0], false).unwrap();
     assert_eq!(planks[2], (80, 4));
@@ -203,4 +326,30 @@ fn crafting() {
     for q in &r.recipes {
         assert!(!r.items[q.output.0 as usize].name.is_empty());
     }
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn pick_progression() {
+    let r = Rules::load();
+    let mut bag = [(0, 0); 36];
+    bag[0] = (81, 3);
+    bag[1] = (256, 2);
+    let pick = &r.tools[&TOOL];
+    assert!(r.craft(&bag, &pick.recipe, false).is_none());
+    let mut bag = r.craft(&bag, &pick.recipe, true).unwrap();
+    assert_eq!(bag[0], (TOOL, 90));
+    let mut seed = 0;
+    assert_eq!(r.harvest(&bag, 3, 1, false, &mut seed).unwrap(), bag);
+    for _ in 0..3 {
+        bag = r.harvest(&bag, 3, 0, false, &mut seed).unwrap();
+    }
+    assert_eq!(bag[0], (TOOL, 84));
+    assert_eq!(bag[2], (118, 3));
+    let stone = &r.tools[&tool_id([0, 1, 0, 0])];
+    let mut bag = r.craft(&bag, &stone.recipe, true).unwrap();
+    assert_eq!(bag[1], stone.recipe.output);
+    assert_eq!(stone.tier, 2);
+    bag[0].1 = 1;
+    assert_eq!(r.harvest(&bag, 3, 0, false, &mut seed).unwrap()[0], (0, 0));
 }
