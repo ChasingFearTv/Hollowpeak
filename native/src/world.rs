@@ -120,13 +120,13 @@ impl World {
     pub fn can_edit(&self, p: IVec3) -> bool {
         (1..512).contains(&p.y) && self.chunks.contains_key(&key(p)) && self.get(p) != 21
     }
-    pub fn edit(&mut self, p: IVec3, id: u8) -> bool {
+    pub fn edit(&mut self, p: IVec3, id: u16) -> bool {
         if !self.can_edit(p) {
             return false;
         }
         let c = self.chunks.get_mut(&key(p)).unwrap();
-        c.cells[index(p)] = block(id);
-        c.density[index(p)] = -128;
+        c.cells[index(p)] = id;
+        c.density[index(p)] = if (1..30).contains(&id) { 70 } else { -128 };
         true
     }
     pub fn solid(&self, p: IVec3) -> bool {
@@ -165,9 +165,6 @@ impl World {
             }
         }
     }
-}
-pub fn block(id: u8) -> u16 {
-    if id == 0 { 0 } else { 0x8000 | u16::from(id) }
 }
 #[cfg(test)]
 mod tests {

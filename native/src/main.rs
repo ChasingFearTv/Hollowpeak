@@ -245,6 +245,9 @@ fn main() {
                                         window.set_cursor_visible(true);
                                     }
                                     KeyF if !gpu.creative.open => player.toggle(&world),
+                                    KeyR if !gpu.creative.open => {
+                                        gpu.creative.forms.cycle(keys.contains(&ShiftLeft))
+                                    }
                                     KeyY if !gpu.creative.open => {
                                         if let Some((hit, _)) =
                                             world.pick(player.eye, direction(yaw, pitch))
@@ -304,7 +307,16 @@ fn main() {
                                     && world.get(place) == 0
                                     && !player.overlaps(place) =>
                             {
-                                (place, gpu.creative.held())
+                                (
+                                    place,
+                                    gpu.creative.forms.voxel(
+                                        gpu.creative.held(),
+                                        player.eye,
+                                        direction(yaw, pitch),
+                                        hit,
+                                        place,
+                                    ),
+                                )
                             }
                             _ => return,
                         };

@@ -197,7 +197,7 @@ impl Stream {
         self.tx.send(msg).expect("Generator stopped");
         self.pending = Some(k);
     }
-    pub fn edit(&mut self, w: &mut World, p: IVec3, id: u8) -> io::Result<()> {
+    pub fn edit(&mut self, w: &mut World, p: IVec3, id: u16) -> io::Result<()> {
         if !w.can_edit(p) {
             return Ok(());
         }
@@ -281,10 +281,7 @@ fn live_reference() {
     s.edit(&mut world, p, 80).unwrap();
     s.request(k);
     let changed = s.rx.recv().unwrap().unwrap();
-    assert_eq!(
-        changed.chunk.cells[crate::world::index(p)],
-        crate::world::block(80)
-    );
+    assert_eq!(changed.chunk.cells[crate::world::index(p)], 80);
     let (mut other, _) = Stream::start(-123, false, Journal::default()).unwrap();
     other.request(Key::new(-4, -5));
     assert!(!other.rx.recv().unwrap().unwrap().mesh.v.is_empty());

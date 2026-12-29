@@ -1,6 +1,69 @@
 //! Creative subset of hp.Game.kit, Player.pick, Key and Hud.slot.
-use glam::Vec2;
+use glam::{IVec3, Vec2, Vec3};
+pub struct Forms {
+    pub choice: usize,
+    names: Vec<String>,
+    data: Vec<u8>,
+}
+impl Forms {
+    pub fn load() -> Self {
+        let raw = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/forms.hp1"),
+        )
+        .expect("Run hp.Forms");
+        assert_eq!(&raw[..4], b"HPB1");
+        let end = 8 + u32::from_be_bytes(raw[4..8].try_into().unwrap()) as usize;
+        let names: Vec<_> = std::str::from_utf8(&raw[8..end])
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(raw.len() - end, 256 * 9 + names.len() * 768);
+        Self {
+            choice: 0,
+            names,
+            data: raw[end..].to_vec(),
+        }
+    }
+    pub fn cycle(&mut self, back: bool) {
+        let n = self.names.len();
+        self.choice = (self.choice + if back { n - 1 } else { 1 }) % n;
+    }
+    pub fn voxel(&self, id: u8, eye: Vec3, d: Vec3, hit: IVec3, place: IVec3) -> u16 {
+        let sector =
+            ((d.x.atan2(-d.z) / std::f32::consts::FRAC_PI_4).floor() as i32).rem_euclid(8) as usize;
+        let dir = [3, 0, 0, 2, 2, 1, 1, 3][sector];
+        let base = id as usize * 9;
+        let j = base + 1 + 2 * dir;
+        let v = u16::from_be_bytes([self.data[j], self.data[j + 1]]);
+        if self.data[base] == 0 {
+            return v;
+        }
+        if self.choice == 7 && id < 30 {
+            return id as u16;
+        }
+        let normal = place - hit;
+        let axis = if normal.x != 0 {
+            0
+        } else if normal.y != 0 {
+            1
+        } else {
+            2
+        };
+        let face = axis * 2 + usize::from(normal[axis] < 0);
+        let plane = hit[axis] as f32 + if normal[axis] > 0 { 1. } else { 0. };
+        let p = eye + d * ((plane - eye[axis]) / d[axis]) - place.as_vec3() - 0.5;
+        let top = normal.y < 0 || (normal.y == 0 && p.y > 0.);
+        let bits = usize::from(p.x > 0.)
+            + 2 * usize::from(p.z > 0.)
+            + 4 * usize::from(p.x.abs() >= p.z.abs())
+            + 8 * usize::from(top);
+        let shape = self.data[256 * 9 + ((self.choice * 8 + sector) * 6 + face) * 16 + bits];
+        v | ((shape as u16) << 8)
+    }
+}
 pub struct Creative {
+    pub forms: Forms,
     pub selected: usize,
     pub open: bool,
     pub cursor: Vec2,
@@ -25,6 +88,7 @@ impl Creative {
         // The first three slots are reserved for the sword, rifle and pick.
         (
             Self {
+                forms: Forms::load(),
                 selected: 3,
                 open: false,
                 cursor: Vec2::ZERO,
@@ -69,9 +133,14 @@ impl Creative {
             self.names[id as usize].as_str()
         };
         format!(
-            "Hollowpeak   |   {} · {}   |   E  Blocks     Y  Pick     1–9  Slot     F  Fly     Esc  Release",
+            "Hollowpeak   |   {} · {}   |   R  {}   |   E  Blocks     Y  Pick     1–9  Slot     F  Fly     Esc  Release",
             self.selected + 1,
-            name
+            name,
+            if self.forms.data[id as usize * 9] != 0 {
+                &self.forms.names[self.forms.choice]
+            } else {
+                "Block"
+            }
         )
     }
     fn grid(&self, size: Vec2) -> (Vec2, f32) {
@@ -136,4 +205,14 @@ fn pick_and_scroll() {
     let (p, s) = c.grid(size);
     c.cursor = p + s / 2.;
     assert_eq!(c.hover(size), Some(c.entries[0]));
+}
+#[test]
+#[ignore = "requires hp.Forms"]
+fn shape_orientation() {
+    let mut f = Forms::load();
+    f.choice = 2;
+    let clicked = |d: Vec3| f.voxel(80, Vec3::splat(0.5), d, d.as_ivec3(), IVec3::ZERO);
+    assert_ne!(clicked(Vec3::X), clicked(Vec3::Z));
+    assert_ne!(clicked(Vec3::X) >> 8, 0);
+    assert_eq!(clicked(Vec3::X) as u8, 80);
 }
