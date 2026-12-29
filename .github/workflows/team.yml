@@ -78,6 +78,7 @@ jobs:
       # No checkout or execution of contributor code with this token.
       - name: Merge only the tested revision and queue the Windows build
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.check.outputs.base }}
           HEAD_SHA: ${{ needs.check.outputs.head }}
