@@ -97,11 +97,15 @@ fn leaf_vertex(vi:u32,a:vec4u,normal:u32)->Vertex {
         if alpha<0.42{discard;}
     }
 }
+@group(0) @binding(8) var cloud_sky:texture_2d<f32>;
+@group(0) @binding(9) var cloud_light:texture_2d<f32>;
 fn visibility(p:vec3f,n:vec3f)->f32{
     let s=(cam.sun_vp*vec4f(p+n*0.045,1.)).xyz;
     let uv=s.xy*vec2f(0.5,-0.5)+0.5;
     let cover=textureSampleCompareLevel(shadow_depth,shadow_sampler,uv,s.z-0.00009);
-    return mix(cover,1.,smoothstep(0.84,1.,max(abs(s.x),abs(s.y))));
+    let at=p.xz+cam.sun.xz/max(cam.sun.y,.18)*(430.-p.y);
+    let shade=textureSampleLevel(cloud_light,linear_sampler,at/8192.+cam.size.z*vec2f(2,1)/3600.,0.).r;
+    return mix(cover,1.,smoothstep(0.84,1.,max(abs(s.x),abs(s.y))))*select(1.,shade,cam.sun.y>=.05);
 }
 @vertex fn grass(@builtin(vertex_index) vi:u32,@location(0) a:vec4u)->Vertex{
     var p=position(a);
@@ -189,7 +193,10 @@ struct SkyPoint{@builtin(position) clip:vec4f,@location(0) ray:vec3f}
     return SkyPoint(vec4f(xy,1,1),d);
 }
 @fragment fn atmosphere(i:SkyPoint)->@location(0) vec4f{
-    return vec4f(sky_color(normalize(i.ray)),1.);
+    let dims=min(ceil(cam.size.xy*.25),vec2f(960,540));
+    let uv=clamp(i.clip.xy/cam.size.xy*dims,vec2f(.5),dims-.5)/vec2f(960,540);
+    let cloud=textureSampleLevel(cloud_sky,linear_sampler,uv,0.);
+    return vec4f(cloud.rgb+cloud.a*sky_color(normalize(i.ray)),1.);
 }
 fn sky_color(ray:vec3f)->vec3f{
     let mu=dot(cam.sun.xyz,ray);

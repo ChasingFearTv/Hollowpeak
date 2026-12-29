@@ -333,7 +333,7 @@ impl Fauna {
             &self.kinds[0],
             eye + dir * 1.15 - Vec3::Y * 0.6,
         ));
-        self.spawn = 1.;
+        self.actors[0].wait=1.;self.spawn = 1.;
         assert!(self.strike(w, &mut survival, 0, eye, dir));
         for _ in 0..8 {
             self.update(

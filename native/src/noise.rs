@@ -1,5 +1,5 @@
 //! hp.Noise and the four 4-metre fields sampled in hp.Gen.generate.
-pub struct Noise([usize; 512]);
+pub struct Noise(pub(super) [usize; 512]);
 impl Noise {
     pub fn new(seed: i32) -> Self {
         let mut s = seed as u32;

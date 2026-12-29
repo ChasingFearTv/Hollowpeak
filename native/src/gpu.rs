@@ -36,6 +36,7 @@ struct Batch {
     leaves: u32,
 }
 pub struct Gpu {
+    pub clouds: crate::clouds::Clouds,
     pub fauna: crate::fauna::Fauna,
     animals: RenderPipeline,
     animal_shadows: RenderPipeline,
@@ -261,6 +262,17 @@ impl Gpu {
             },
             count: None,
         };
+        let clouds = crate::clouds::Clouds::new(&device, &queue, &camera, &sampler);
+        let sky_tex = |binding| BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Texture {
+                sample_type: TextureSampleType::Float { filterable: true },
+                view_dimension: TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -286,6 +298,8 @@ impl Gpu {
                 },
                 sheet(5),
                 sheet(6),
+                sky_tex(8),
+                sky_tex(9),
                 BindGroupLayoutEntry {
                     binding: 7,
                     visibility: ShaderStages::VERTEX,
@@ -343,6 +357,14 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 7,
                     resource: fauna.palette.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 8,
+                    resource: BindingResource::TextureView(&clouds.sky),
+                },
+                BindGroupEntry {
+                    binding: 9,
+                    resource: BindingResource::TextureView(&clouds.light),
                 },
                 BindGroupEntry {
                     binding: 6,
@@ -568,6 +590,7 @@ impl Gpu {
             shadows,
             shadow_map,
             shadow_group,
+            clouds,
             sky: Default::default(),
             sky_pipeline,
             bench,
@@ -732,8 +755,16 @@ impl Gpu {
                 sun_vp.w_axis,
                 sky.sun.extend(0.),
                 sky.color.extend(0.),
-                sky.ambient.extend(0.),
-                sky.ground.extend(0.),
+                sky.ambient.extend(3.2e-5),
+                sky.ground
+                    .extend(self.clouds.cover(self.creative.survival.as_ref().map_or(
+                        if self.bench {
+                            0.42
+                        } else {
+                            0.32 + seconds / 1200.
+                        },
+                        |s| s.travel.day as f64 + s.travel.time,
+                    ))),
             ]),
         );
         self.fauna.prepare(
@@ -754,6 +785,8 @@ impl Gpu {
             self.chunks.values().map(|b| b.furniture.as_slice()),
         );
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.clouds
+            .render(&mut encoder, self.config.width, self.config.height);
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Sun shadows"),

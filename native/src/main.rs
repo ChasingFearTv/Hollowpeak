@@ -1,5 +1,6 @@
 mod audio;
 mod bag;
+mod clouds;
 mod creative;
 mod fauna;
 mod furniture;
@@ -90,6 +91,7 @@ fn main() {
     let mut gpu = pollster::block_on(gpu::Gpu::new(window.clone(), bench, smoke, materials));
 
     gpu.fauna.seed(seed);
+    gpu.clouds.seed(seed);
     let resume = stream.log.travel;
     let origin = world.start;
     if let Some(s) = &mut run {
@@ -242,6 +244,7 @@ fn main() {
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
         let cast = std::env::args().any(|a| a == "--cast");
+        if std::env::args().any(|a|a=="--clouds"){pitch=0.42;}
         if cast {
             gpu.fauna
                 .verify_cast(&world, player.eye, direction(yaw, 0.));
