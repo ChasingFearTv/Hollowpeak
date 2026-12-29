@@ -20,11 +20,25 @@ pub struct Controls {
 #[derive(Default)]
 pub struct GameplayClock {
     autosave: f32,
+    growth_ticks:u16,
 }
 impl GameplayClock {
     pub fn step(&mut self, context: StepContext<'_>, input: Controls) -> io::Result<()> {
         let StepContext { world, stream, player, fauna, mut survival } = context;
         let dt = TICK_SECONDS;
+        self.growth_ticks+=1;
+        if self.growth_ticks.is_multiple_of(60){
+            let growth=stream.log.garden.tick(world);
+            if !growth.is_empty(){
+                let snapshot=survival.as_ref().map(|s|(s.encode(),s.worn));
+                stream.edit_cells(world,&growth,snapshot)?;
+                if let Some(s)=survival.as_ref(){s.audio.sound("dig_leaf");}
+            }
+            if self.growth_ticks>=1800{
+                self.growth_ticks=0;
+                stream.log.save_garden()?;
+            }
+        }
         let water=stream.flow.advance(world,dt);
         if !water.is_empty(){
             let snapshot=survival.as_ref().map(|s|(s.encode(),s.worn));

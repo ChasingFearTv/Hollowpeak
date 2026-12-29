@@ -81,6 +81,27 @@ $landAdapter='Col land(double x,double z,Col o){
 }
 private Col originalLand(double x, double z, Col o) {'
 $gen=$gen.Replace($landSignature,$landAdapter)
+$tree='static void growTree(Tree t, Put p) {'
+if(!$gen.Contains($tree)){throw 'Review Gen.growTree hook'}
+$gen=$gen.Replace($tree,'static void growTree(Tree t, Put p) {
+    Kernels.Canopy tree=Kernels.canopy.get();
+    int n=tree.draw(t);
+    if(n<0){originalGrowTree(t,p);return;}
+    int[] a=tree.output;
+    if(Live.VERIFY){
+        int[] cursor={0};
+        originalGrowTree(t,(x,y,z,id)->{
+            int i=cursor[0]; cursor[0]+=4;
+            if(i>=4*n || a[i]+t.x!=x || a[i+1]+t.y+1!=y || a[i+2]+t.z!=z || a[i+3]!=id)
+                throw new AssertionError("Gen.growTree "+t.t+" seed "+t.seed+" word "+i);
+            p.put(x,y,z,id);
+        });
+        if(cursor[0]!=4*n)throw new AssertionError("tree length "+t.t);
+    }else{
+        for(int i=0;i<n*4;i+=4)p.put(t.x+a[i],t.y+1+a[i+1],t.z+a[i+2],a[i+3]);
+    }
+}
+private static void originalGrowTree(Tree t, Put p) {')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Gen.java"), $gen.Replace('public void generate(Chunk ck) {', 'private Kernels nativeScratch; public void generate(Chunk ck) { if(nativeScratch==null)nativeScratch=new Kernels(); Kernels kernels=nativeScratch;'), $utf8)
 $mesh=Get-Content -Raw -Encoding UTF8 src/hp/Mesher.java
 $signature='private void light() {'

@@ -117,7 +117,9 @@ try {
     if((Invoke-Captured 'prepare-bridge' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$bridgeScript)) -ne 0){throw 'Preparation or bridge build failed'}
     Write-Host 'PASS: Rust FFM and Java HPL8 adapter build'
     $cp='native/target/bridge;out;out-test;lib/*'
-    if((Invoke-Captured 'river-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverCheck.java')) -ne 0){throw 'River oracle compilation failed'}
+    if((Invoke-Captured 'river-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverCheck.java','native/tools/TreeCheck.java')) -ne 0){throw 'River oracle compilation failed'}
+    if((Invoke-Captured 'tree-check' 'java' @('--enable-native-access=ALL-UNNAMED','-Dhp.verify=true','-cp',$cp,'hp.TreeCheck')) -ne 0){throw 'Tree generation mismatch'}
+    if((Invoke-Captured 'harvest-check' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $root 'native/tools/check_felling.ps1'))) -ne 0){throw 'Harvest reference failed'}
     if((Invoke-Captured 'river-check' 'java' @('--enable-native-access=ALL-UNNAMED','-Dhp.verify=true','-Xmx2g','-cp',$cp,'hp.RiverCheck')) -ne 0){throw 'River shaping mismatch'}
     if(!$FullPrepare){
         if((Invoke-Captured 'door-audio-compile' 'javac' @('-encoding','UTF-8','-d','out-test','-cp','out;lib/*','native/Effects.java')) -ne 0){throw 'Audio exporter compilation failed'}

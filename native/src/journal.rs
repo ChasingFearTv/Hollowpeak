@@ -20,6 +20,8 @@ const TX_BATCH: u8 = 3;
 pub(crate) const MAX_BATCH: usize = 10;
 // Multi-cell removals and water fills use a bounded variable-length record. The header
 // checksum protects the count before recovery decides a torn tail is safe.
+const TIMER_MARKER:[u8;4]=[0,128,6,0];
+const MIXED:u16=u16::MAX;
 const FILL_MARKER: [u8;4] = [0,128,5,0];
 const MAX_FILL:usize=5712; // 700 trunks + 5000 leaves plus final neighbours
 const BATCH_MARKER: [u8; 4] = [0, 128, 4, 0];
@@ -36,7 +38,7 @@ fn valid_fill(edits:&[Edit])->bool {
     if !(MAX_BATCH+1..=MAX_FILL).contains(&edits.len()) {return false}
     let mut seen=std::collections::HashSet::with_capacity(edits.len());
     let word=edits[0].1;
-    matches!(word,0|30) && edits.iter().all(|&(p,id)|id==word && (1..512).contains(&p.y) && seen.insert(p))
+    edits.iter().all(|&(p,id)|((matches!(word,0|30)&&id==word)||matches!(id,32..=36|40..=44)) && (1..512).contains(&p.y) && seen.insert(p))
 }
 pub enum Mutation<'a> {
     Player,
@@ -56,6 +58,7 @@ pub struct Journal {
     pub containers: HashMap<IVec3, crate::storage::Container>,
     pub state: Option<[u8; 168]>,
     pub edits: HashMap<Key, HashMap<usize, u16>>,
+    pub(crate) garden:crate::garden::Garden,
 }
 
 impl Journal {
@@ -81,6 +84,7 @@ impl Journal {
         }
         f.rewind()?;
         let mut log = Self {
+            garden:crate::garden::Garden::new(seed),
             state,
             ..Default::default()
         };
@@ -105,12 +109,13 @@ impl Journal {
                 if record[8..12] == FILL_MARKER {
                     let count = u32::from_le_bytes(record[..4].try_into().unwrap()) as usize;
                     let word=u16::from_le_bytes([record[4],record[5]]);
-                    if !(11..=MAX_FILL).contains(&count) || !matches!(word,0|30) || record[6..8] != [0;2]
+                    if !(11..=MAX_FILL).contains(&count) || !matches!(word,0|30|MIXED) || record[6..8] != [0;2]
                         || checksum(&record[..12]) != record[12..16] {
                         return Err(InvalidData.into());
                     }
                     let start = if state.is_some() {208} else {16};
-                    let n = start + count * 10 + 4;
+                    let stride=if word==MIXED{12}else{10};
+                    let n = start + count * stride + 4;
                     let mut buf=vec![0;n];
                     buf[..base].copy_from_slice(&record[..base]);
                     if read_prefix(&mut reader,&mut buf[base..])? != n-base {
@@ -119,11 +124,11 @@ impl Journal {
                     }
                     if checksum(&buf[..n-4]) != buf[n-4..] {return Err(InvalidData.into());}
                     let mut edits=Vec::with_capacity(count);
-                    for b in buf[start..n-4].as_chunks::<10>().0 {
+                    for b in buf[start..n-4].chunks_exact(stride) {
                         let p=IVec3::new(i32::from_le_bytes(b[..4].try_into().unwrap()),
                             u16::from_le_bytes([b[8],b[9]]) as i32,
                             i32::from_le_bytes(b[4..8].try_into().unwrap()));
-                        edits.push((p,word));
+                        edits.push((p,if word==MIXED{u16::from_le_bytes([b[10],b[11]])}else{word}));
                     }
                     if !valid_fill(&edits) {return Err(InvalidData.into());}
                     let snapshot=state.map(|_|(buf[16..184].try_into().unwrap(),decode_worn(&buf[184..208])));
@@ -132,7 +137,7 @@ impl Journal {
                     continue;
                 }
                 let extended = state.is_some() && record[9] & 128 != 0;
-                let batch_marker = record[8..12] == BATCH_MARKER;
+                let batch_marker = record[8..12] == BATCH_MARKER || record[8..12]==TIMER_MARKER;
                 let n = if batch_marker || extended && record[10..12] == [4, 0] {
                     TX_SIZE
                 } else if extended { 304 } else { base };
@@ -164,6 +169,18 @@ impl Journal {
             u16::from_le_bytes([r[8], r[9]]) as i32,
             i32::from_le_bytes(r[4..8].try_into().unwrap()),
         );
+        if n==TX_SIZE && r[8..12]==TIMER_MARKER {
+            let count=r[0] as usize;
+            if !(1..=26).contains(&count)||r[1..8]!=[0;7]{return Err(InvalidData.into());}
+            for bytes in r[12..12+count*12].as_chunks::<12>().0{
+                let pos=IVec3::new(i32::from_le_bytes(bytes[..4].try_into().unwrap()),
+                    u16::from_le_bytes([bytes[8],bytes[9]]) as i32,
+                    i32::from_le_bytes(bytes[4..8].try_into().unwrap()));
+                let t=u16::from_le_bytes([bytes[10],bytes[11]]);
+                if !self.garden.restore(pos,t){return Err(InvalidData.into());}
+            }
+            return Ok(());
+        }
         if n == TX_SIZE && r[326] == TX_BATCH {
             return self.replay_batch(r);
         }
@@ -258,9 +275,10 @@ impl Journal {
             _ => (),
         }
         if edits.len()>MAX_BATCH {
-            let mut bytes=Vec::with_capacity(212+edits.len()*10);
+            let word=if edits.iter().all(|e|e.1==edits[0].1)&&matches!(edits[0].1,0|30){edits[0].1}else{MIXED};
+            let mut bytes=Vec::with_capacity(212+edits.len()*12);
             bytes.extend((edits.len() as u32).to_le_bytes());
-            bytes.extend(u32::from(edits[0].1).to_le_bytes());
+            bytes.extend(u32::from(word).to_le_bytes());
             bytes.extend(FILL_MARKER);
             bytes.extend(checksum(&bytes));
             if let Some((state,worn))=snapshot {
@@ -268,10 +286,11 @@ impl Journal {
                 bytes.extend([0;24]);
                 encode_worn(&mut bytes[184..208],worn);
             }
-            for &(p,_) in edits{
+            for &(p,id) in edits{
                 bytes.extend(p.x.to_le_bytes());
                 bytes.extend(p.z.to_le_bytes());
                 bytes.extend((p.y as u16).to_le_bytes());
+                if word==MIXED{bytes.extend(id.to_le_bytes());}
             }
             bytes.extend(checksum(&bytes));
             self.durable_record(&bytes)?;
@@ -296,6 +315,28 @@ impl Journal {
         r[328..].copy_from_slice(&sum);
         self.durable_record(&r)?;
         self.publish_batch(edits, snapshot);
+        Ok(())
+    }
+    pub(crate) fn save_garden(&mut self)->io::Result<()>{
+        let timers=self.garden.pending();
+        if timers.is_empty(){return Ok(())}
+        let mut batch=Vec::with_capacity(timers.len().div_ceil(26)*TX_SIZE);
+        for chunk in timers.chunks(26){
+            let mut r=[0;TX_SIZE];
+            r[0]=chunk.len() as u8;
+            r[8..12].copy_from_slice(&TIMER_MARKER);
+            for (&(p,t),b) in chunk.iter().zip(r[12..324].as_chunks_mut::<12>().0){
+                b[..4].copy_from_slice(&p.x.to_le_bytes());
+                b[4..8].copy_from_slice(&p.z.to_le_bytes());
+                b[8..10].copy_from_slice(&(p.y as u16).to_le_bytes());
+                b[10..].copy_from_slice(&t.to_le_bytes());
+            }
+            let sum=checksum(&r[..328]);
+            r[328..].copy_from_slice(&sum);
+            batch.extend(r);
+        }
+        self.durable_record(&batch)?;
+        self.garden.saved();
         Ok(())
     }
     fn durable_record(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -398,6 +439,7 @@ impl Journal {
         self.durable_record(&r)
     }
     fn insert(&mut self, p: IVec3, id: u16) {
+        self.garden.changed(p,id);
         self.edits.entry(key(p)).or_default().insert(index(p), id);
     }
     pub fn append(&mut self, p: IVec3, id: u16) -> io::Result<()> {

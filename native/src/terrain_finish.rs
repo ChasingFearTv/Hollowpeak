@@ -28,18 +28,7 @@ const STARMETAL: u16 = 125;
 const PESO_ORE: u16 = 126;
 const PESO_DEEP: u16 = 127;
 
-struct Rng(u32);
-impl Rng {
-    fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_add(0x6D2B79F5);
-        let t = (self.0 ^ (self.0 >> 15)).wrapping_mul(1 | self.0);
-        let t = t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t)) ^ t;
-        f64::from(t ^ (t >> 14)) / 4294967296.
-    }
-    fn index(&mut self, n: usize) -> usize {
-        (self.next() * n as f64) as usize
-    }
-}
+#[path="gen_rng.rs"] mod gen_rng; use gen_rng::Rng;
 fn ore(t: &mut [u16], rng: &mut Rng, x: i32, y: i32, z: i32, id: u16, r: f64) {
     let a = r.ceil() as i32;
     for dz in -a..=a {

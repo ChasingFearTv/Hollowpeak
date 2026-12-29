@@ -1,5 +1,9 @@
 # Hollowpeak native handoff
 
+## CP20 shared tree generator
+
+trees.rs ports 18 Gen.growTree branches used by terrain and player saplings. TreeCheck.java verified 675,885 ordered writes from 4,608 trees and shrubs. Native-base HPL8 production, verification and out-first reference matched cubic seed 5 and smooth -123. Saplings advance only in loaded chunks. Stable per-position randomness replaces Game's global sequence, resolution one second, one mature tree per second. Markers 5 (mixed canopy) and 6 (timers, every 30 s and clean exit) require current clients. Loaded and missing neighbour, obstruction, growth, creative and survival reopen tested. No growth particle burst.
+
 ## CP19 water and CP18 hardware gate
 
 Flow ports Harvest.wake/update for ordinary mining and door removal. One bounded simulation wave (>0.16 s, 160 dequeues, six horizontal steps) commits together. Marker 5 now supports water too. Unloaded edges stop spreading and the pending queue is session-only. check_felling.ps1 executes original Java flow. Java and Rust both filled 86 cells. Truncation and corruption tests cover water and trees in both modes.

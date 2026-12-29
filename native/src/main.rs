@@ -9,6 +9,8 @@ mod doors;
 mod fauna;
 mod felling;
 mod flow;
+mod garden;
+mod trees;
 mod furniture;
 mod gpu;
 mod journal;
@@ -826,6 +828,7 @@ fn main() {
                 _ => (),
             },
             Event::LoopExiting => {
+                if let Err(e)=stream.log.save_garden(){eprintln!("Sapling timers: {e}");}
                 if let Some(p) = &profile {
                     let mut report = p.report();
                     report.push_str(&stream.log.durability_report());

@@ -368,3 +368,19 @@ unsafe extern "C" fn mesh_vertices(r:*const u16,rd:*const i8,kind:*const u8,ed:*
     unsafe{use std::slice::{from_raw_parts as read,from_raw_parts_mut as write};let n=mesh_stage::REGION;let cap=mesh_stage::CAPACITY;
         *count=mesh_stage::surface_vertices(read(r,n),read(rd,n),read(kind,65536),read(ed,mesh_stage::WINDOW),ymax as usize,write(ids,cap),write(out,cap*6)).map_or(-1,|n|n as i32);}
 }
+
+mod trees;
+// The Java adapter pins 4096 ordered x,y,z,block tuples. On overflow
+// discard the whole result and let Gen use its original implementation.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn grow_tree(kind:i32,seed:i32,output:*mut i32,length:*mut i32){
+    let buf=unsafe { std::slice::from_raw_parts_mut(output.cast::<[i32;4]>(),4096) };
+    let mut len=0;
+    if (0..18).contains(&kind){
+        trees::grow(kind,seed,&mut |[x,y,z],id|{
+            if let Some(row)=buf.get_mut(len){*row=[x,y,z,id]}
+            len+=1;
+        });
+    }
+    unsafe { *length=if len>buf.len()||len==0{-1}else{len as i32}; }
+}

@@ -276,6 +276,25 @@ final class Kernels {
                 throw new AssertionError("Rivers.shape ("+x+","+z+") field "+i+" Java "+expected[i]+" Rust "+values[i]);
         }
     }
+    static final MethodHandle growTree=bind("grow_tree",JAVA_INT,JAVA_INT,ADDRESS,ADDRESS);
+    static final ThreadLocal<Canopy> canopy=ThreadLocal.withInitial(Canopy::new);
+    static final class Canopy{
+        final int[] output=new int[4096*4],count=new int[1];
+        int draw(Gen.Tree t){
+            int kind=switch(t.t){
+                case "oak"->0; case "autumn"->1; case "joak"->2; case "birch"->3;
+                case "pine"->4; case "cherry"->5; case "acacia"->6; case "jungle"->7;
+                case "palm"->8; case "cactus"->9; case "willow"->10; case "giant"->11;
+                case "bush_oak"->12; case "bush_autumn"->13; case "bush_cherry"->14;
+                case "bush_acacia"->15; case "bush_jungle"->16; case "bush_willow"->17;
+                default->-1;
+            };
+            if(kind<0)return -1;
+            try{growTree.invokeExact(kind,t.seed,MemorySegment.ofArray(output),MemorySegment.ofArray(count));}
+            catch(Throwable failure){throw new IllegalStateException(failure);}
+            return count[0];
+        }
+    }
     static final class GroundScratch {
         static final int CAPACITY=65536;
         final int[] ids=new int[CAPACITY], count=new int[1];
