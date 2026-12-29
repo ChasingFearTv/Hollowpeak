@@ -29,8 +29,6 @@ Hollowpeak is about the freedom to create your own adventure.
 
 ## The World of Hollowpeak
 
-
-
 ![Smooth terrain beside a lake in Hollowpeak](docs/pictures/smooth-lakeshore.png)
 
 Beyond the horizon lies a world filled with natural beauty, forgotten history, and unexpected encounters.
@@ -48,6 +46,8 @@ Every newly generated world offers its own landscapes, settlements, wilderness, 
 
 ### Places of Wonder
 
+![Snow at the gates of Willowcrown Castle](docs/pictures/willowcrown.jpg)
+
 Among the many locations waiting to be discovered are:
 
 | Location | Location |
@@ -64,6 +64,8 @@ Travel through peaceful landscapes, discover remnants of ancient civilizations, 
 ---
 
 ## Master the Art of Combat
+
+![Crossed twin daggers in a first-person guard stance](docs/pictures/twin-daggers.jpg)
 
 Combat in Hollowpeak is built around movement, weapon mastery, timing, and individual fighting styles.
 
@@ -151,7 +153,7 @@ Not every creature needs to become an enemy. Taming, animal companions, and hors
 
 ## Build Something of Your Own
 
-
+![Farmhouse and windmill beside the wheat fields at Moon Mill](docs/pictures/moon-mill.jpg)
 
 The world is not merely a place to explore. It is also a place to create.
 
@@ -176,7 +178,7 @@ Your imagination determines what the landscape becomes.
 
 ## Beneath the Surface
 
-
+![Torchlight on a crystal terrace with the current hearts, achievement and hotbar display](docs/pictures/cave-exploration.jpg)
 
 Not every wonder exists beneath the open sky.
 
@@ -192,7 +194,7 @@ The deeper you venture, the more there is to discover.
 
 ## A World with Atmosphere
 
-
+![Lanterns lighting a village square at dusk](docs/pictures/lantern-square.jpg)
 
 Hollowpeak places an emphasis on atmosphere and the feeling of inhabiting a fantasy world.
 
@@ -234,6 +236,14 @@ For those interested in the technology behind the game, additional information i
 ## Gallery
 
 Captured in Hollowpeak.
+
+### Market at sunset
+
+![Sunset over a village market](docs/pictures/market-sunset.jpg)
+
+### Workshop materials
+
+![Wooden chair, banded barrel and forged anvil with the 4K material setting](docs/pictures/workshop.jpg)
 
 ### Smooth terrain
 
