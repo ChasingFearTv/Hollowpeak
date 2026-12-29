@@ -93,6 +93,8 @@ impl Block {
     }
 }
 pub struct Rules {
+    pub fuel: std::collections::HashMap<u16, u16>,
+    pub storage: std::collections::HashMap<u8, bool>,
     pub tools: std::collections::HashMap<u16, Tool>,
     pub dimensions: [u16; 4],
     pub smelt: std::collections::HashMap<u16, u16>,
@@ -115,6 +117,8 @@ impl Rules {
         kit[0] = (num(&mut header), 5);
         kit[1] = (num(&mut header), 6);
         let mut rules = Self {
+            fuel: Default::default(),
+            storage: Default::default(),
             tools: Default::default(),
             dimensions: [0; 4],
             smelt: Default::default(),
@@ -146,6 +150,12 @@ impl Rules {
                         wears: num(&mut it) != 0,
                         drops: [Drops::parse(&mut it), Drops::parse(&mut it)],
                     });
+                }
+                "F" => {
+                    rules.fuel.insert(num(&mut it), num(&mut it));
+                }
+                "C" => {
+                    rules.storage.insert(num(&mut it) as u8, num(&mut it) != 0);
                 }
                 "S" => {
                     rules.smelt.insert(num(&mut it), num(&mut it));

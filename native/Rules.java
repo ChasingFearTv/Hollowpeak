@@ -25,14 +25,16 @@ public final class Rules {
             out.println("HPR2 "+BERRIES+" "+Blocks.TORCH+" "+Blocks.BENCH);
             for(int i=1;i<DEF.length;i++)if(DEF[i]!=null){
                 float[] f=FOOD[i];
+                if(fuel(i)>0)out.println("F "+i+" "+fuel(i));
                 out.println("I "+i+" "+DEF[i].max()+" "+(f==null?"0 0":f[0]+" "+f[1])+" "+DEF[i].name());
             }
             for(int i=0;i<256;i++){
+                if(Openings.storage(i)||i==Blocks.FURNACE)out.println("C "+i+" "+(i==Blocks.FURNACE?1:0));
                 double seconds=hardness(i)*2.2*(1+.6*Math.max(0,tier(i)-1))/(toolFor(i)==0?1.6:1);
                 out.print("D "+i+" "+seconds+" "+tier(i)+" "+toolFor(i)+" "+(hardness(i)>.1?1:0));
                 drops(out,i,new ArrayList<>());drops(out,i|Blocks.PLACED,new ArrayList<>());out.println();
             }
-            for(var pair:SMELT)out.println("S "+pair[0]+" "+pair[1]);
+            for(int id=1;id<DEF.length;id++)if(smelt(id)!=0)out.println("S "+id+" "+smelt(id));
             for(Type type:Type.values())for(int h=0;h<HEADS.length&&!Tree.last(h);h++)
             for(int d=0;d<HANDLES.length;d++)for(int g=0;g<GEMS.length;g++){
                 Tool t=new Tool(type,h,d,g);

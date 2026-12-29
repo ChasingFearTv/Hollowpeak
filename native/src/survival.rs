@@ -7,6 +7,10 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    pub containers: std::collections::HashMap<IVec3, crate::storage::Container>,
+    opened: Option<IVec3>,
+    ovens: std::collections::HashSet<IVec3>,
+    elapsed: f32,
     forge: bool,
     parts: [u16; 4],
     mend: f32,
@@ -37,6 +41,10 @@ impl Survival {
         let rules = Rules::load();
         Self {
             bag: rules.kit,
+            containers: Default::default(),
+            opened: None,
+            ovens: Default::default(),
+            elapsed: 0.,
             forge: false,
             parts: [0; 4],
             mend: 0.,
@@ -117,7 +125,11 @@ impl Survival {
     pub fn save(&mut self, stream: &mut Stream) -> io::Result<()> {
         if self.dirty {
             stream.log.state = Some(self.encode());
-            stream.log.append(IVec3::ZERO, 0)?;
+            if let Some(p) = self.opened {
+                stream.log.store(p, &self.containers[&p])?;
+            } else {
+                stream.log.append(IVec3::ZERO, 0)?;
+            }
             self.dirty = false
         }
         Ok(())
@@ -152,6 +164,8 @@ impl Survival {
         self.target = None;
         self.progress = 0.;
         self.eat = 0.;
+        self.opened = None;
+        self.bench = false;
         self.forge = false;
         self.source = None;
     }
@@ -259,6 +273,15 @@ impl Survival {
             self.message.clear()
         }
         if let Some(p) = hit {
+            if self
+                .containers
+                .get(&p)
+                .is_some_and(|c| c.occupied() || c.burn > 0.)
+            {
+                self.message = "Empty storage and let fuel burn out first".into();
+                self.progress = 0.001;
+                return self.save(s);
+            }
             let block = &self.rules.blocks[w.get(p) as usize];
             let (seconds, yields) = block.mining(self.rules.tools.get(&self.bag[slot].0));
             self.progress += dt / seconds.max(0.05);
@@ -298,6 +321,34 @@ impl Survival {
     }
     pub fn click(&mut self, size: Vec2, cursor: Vec2, right: bool) {
         let p = (cursor - size * 0.5) / scale(size) + Vec2::new(600., 355.);
+        if let Some(pos) = self.opened
+            && p.x >= 600.
+        {
+            let c = self.containers.get_mut(&pos).unwrap();
+            let q = p - Vec2::new(600., 110.);
+            if q.min_element() >= 0. && q.x < 540. && q.y < 180. {
+                let i = (q.x / 60.) as usize + 9 * (q.y / 60.) as usize;
+                if c.furnace && i >= 3 {
+                    return;
+                }
+                if let Some(src) = self.source.take() {
+                    self.dirty |= c.transfer(i, &mut self.bag[src], right, &self.rules);
+                } else if c.slots[i].0 != 0 {
+                    let mut next = self.bag;
+                    let (id, n) = c.slots[i];
+                    let take = if right && id < TOOL { 1 } else { n };
+                    if self.rules.add(&mut next, (id, take)) {
+                        self.bag = next;
+                        c.slots[i] = if n == take { (0, 0) } else { (id, n - take) };
+                        self.dirty = true
+                    }
+                }
+                if c.furnace {
+                    self.ovens.insert(pos);
+                }
+            }
+            return;
+        }
         if self.bench && p.x >= 600. && p.x < 1180. {
             if p.y >= 15. && p.y < 65. {
                 self.forge = !self.forge;
@@ -419,8 +470,56 @@ fn tile(out: &mut Draw, p: Vec2, h: f32, (id, n): (u16, u16), on: bool) {
     }
 }
 impl Survival {
-    pub fn is_bench(&self, id: u8) -> bool {
-        self.rules.bench == id as u16
+    pub fn interact(&mut self, p: IVec3, id: u8) -> bool {
+        if self.rules.bench == id as u16 {
+            self.cancel();
+            self.bench = true;
+            return true;
+        }
+        if let Some(&furnace) = self.rules.storage.get(&id) {
+            self.cancel();
+            self.opened = Some(p);
+            let c = self.containers.entry(p).or_default();
+            if !c.occupied() {
+                c.furnace = furnace
+            }
+            return true;
+        }
+        false
+    }
+    pub fn resume_ovens(&mut self) {
+        self.ovens.extend(
+            self.containers
+                .iter()
+                .filter_map(|(&p, c)| c.furnace.then_some(p)),
+        );
+    }
+    pub fn smelt(
+        &mut self,
+        dt: f32,
+        log: &mut crate::journal::Journal,
+        flush: bool,
+    ) -> io::Result<()> {
+        if self.ovens.is_empty() {
+            return Ok(());
+        }
+        self.elapsed += dt;
+        if self.elapsed < 0.1 && !flush {
+            return Ok(());
+        }
+        let step = std::mem::take(&mut self.elapsed);
+        for p in &self.ovens {
+            let c = self.containers.get_mut(p).unwrap();
+            let active = c.burn > 0. || c.work > 0.;
+            if c.tick(&self.rules, step) || active && (flush || c.burn == 0. && c.work == 0.) {
+                log.store(*p, c)?;
+            }
+        }
+        self.ovens.retain(|p| {
+            let c = &self.containers[p];
+            c.burn > 0. || c.work > 0.
+        });
+        Ok(())
     }
     pub fn layout(&self, size: Vec2, cursor: Vec2, selected: usize, open: bool, out: &mut Draw) {
         let k = scale(size);
@@ -463,7 +562,50 @@ impl Survival {
             );
             text(out, pos(32., 525.), 25. * k, "Logs > planks > workbench");
             text(out, pos(32., 605.), 28. * k, &self.message);
-            if self.forge && self.bench {
+            if let Some(p) = self.opened {
+                let c = &self.containers[&p];
+                text(
+                    out,
+                    pos(600., 20.),
+                    37. * k,
+                    if c.furnace { "Furnace" } else { "Storage" },
+                );
+                for (i, &s) in c
+                    .slots
+                    .iter()
+                    .take(if c.furnace { 3 } else { 27 })
+                    .enumerate()
+                {
+                    tile(
+                        out,
+                        pos(600. + 60. * (i % 9) as f32, 110. + 60. * (i / 9) as f32),
+                        58. * k,
+                        s,
+                        false,
+                    );
+                }
+                if c.furnace {
+                    text(out, pos(600., 78.), 21. * k, "In    Fuel  Out");
+                    text(
+                        out,
+                        pos(600., 190.),
+                        27. * k,
+                        &format!("Fuel {:.1}s   Work {:.0}%", c.burn, c.work * 100.),
+                    );
+                }
+                text(
+                    out,
+                    pos(600., 325.),
+                    25. * k,
+                    "Select in bag then click to store",
+                );
+                text(
+                    out,
+                    pos(600., 360.),
+                    25. * k,
+                    "Click to take / right for one",
+                );
+            } else if self.forge && self.bench {
                 let t = &self.rules.tools[&tool_id(self.parts)];
                 text(out, pos(600., 20.), 37. * k, "Forge    [Crafting]");
                 text(out, pos(600., 65.), 22. * k, "Left next / right previous");

@@ -10,6 +10,7 @@ use std::{
 #[derive(Default)]
 pub struct Journal {
     file: Option<File>,
+    pub containers: HashMap<IVec3, crate::storage::Container>,
     pub state: Option<[u8; 168]>,
     pub edits: HashMap<Key, HashMap<usize, u16>>,
 }
@@ -46,9 +47,15 @@ impl Journal {
             ..Default::default()
         };
         let n = if state.is_some() { 184 } else { 16 };
-        let records = data[8..].chunks_exact(n);
-        let tail = records.remainder();
-        for r in records {
+        let mut tail = &data[8..];
+        while tail.len() >= n {
+            let extended = state.is_some() && tail[9] & 128 != 0;
+            let n = if extended { 304 } else { n };
+            if tail.len() < n {
+                break;
+            }
+            let (r, rest) = tail.split_at(n);
+            tail = rest;
             if checksum(&r[..n - 4]) != r[n - 4..] {
                 return Err(InvalidData.into());
             }
@@ -58,7 +65,16 @@ impl Journal {
                 i32::from_le_bytes(r[4..8].try_into().unwrap()),
             );
             if let Some(snapshot) = &mut log.state {
-                snapshot.copy_from_slice(&r[12..n - 4]);
+                snapshot.copy_from_slice(&r[12..180]);
+                if extended {
+                    let pos = IVec3::new(p.x, p.y & 32767, p.z);
+                    if !(1..512).contains(&pos.y) || r[10..12] != [1, 0] {
+                        return Err(InvalidData.into());
+                    }
+                    log.containers
+                        .insert(pos, crate::storage::Container::decode(&r[180..300]));
+                    continue;
+                }
                 if p.y == 0 {
                     continue;
                 }
@@ -77,6 +93,22 @@ impl Journal {
         f.seek(io::SeekFrom::End(0))?;
         log.file = Some(f);
         Ok(log)
+    }
+    pub fn store(&mut self, p: IVec3, c: &crate::storage::Container) -> io::Result<()> {
+        let mut r = [0; 304];
+        r[..4].copy_from_slice(&p.x.to_le_bytes());
+        r[4..8].copy_from_slice(&p.z.to_le_bytes());
+        r[8..10].copy_from_slice(&(p.y as u16 | 0x8000).to_le_bytes());
+        r[10] = 1;
+        r[12..180].copy_from_slice(&self.state.unwrap());
+        c.encode(&mut r[180..300]);
+        let sum = checksum(&r[..300]);
+        r[300..].copy_from_slice(&sum);
+        if let Some(f) = &mut self.file {
+            f.write_all(&r)?;
+            f.sync_data()?;
+        }
+        Ok(())
     }
     fn insert(&mut self, p: IVec3, id: u16) {
         self.edits.entry(key(p)).or_default().insert(index(p), id);
@@ -162,8 +194,17 @@ fn survival_replay() {
     let mut j = Journal::load(&p, 1, Some([0; 168])).unwrap();
     j.state = Some([4; 168]);
     j.append(IVec3::ONE, 0x3050).unwrap();
+    let pos = IVec3::new(-17, 511, 3);
+    let mut c = crate::storage::Container::default();
+    c.slots[22] = (1024, 81);
+    j.store(pos, &c).unwrap();
+    j.append(IVec3::ZERO, 0).unwrap();
+    j.store(pos, &Default::default()).unwrap();
+    let f = j.file.as_ref().unwrap();
+    f.set_len(f.metadata().unwrap().len() - 1).unwrap();
     drop(j);
     let j = Journal::load(&p, 1, Some([0; 168])).unwrap();
+    assert_eq!(j.containers[&pos], c);
     assert_eq!(j.state, Some([4; 168]));
     assert_eq!(j.edits[&Key::ZERO][&index(IVec3::ONE)], 0x3050);
     drop(j);

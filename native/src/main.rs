@@ -5,6 +5,7 @@ mod gpu;
 mod journal;
 mod player;
 mod sky;
+mod storage;
 mod stream;
 mod survival;
 mod world;
@@ -48,13 +49,15 @@ fn main() {
     } else {
         std::fs::create_dir_all(root.join("saves")).unwrap();
         if let Some(game) = &mut run {
-            let log = journal::Journal::load(
+            let mut log = journal::Journal::load(
                 &root.join(format!("saves/survival-{seed}.hps")),
                 seed,
                 Some(game.encode()),
             )
             .expect("Cannot open survival save");
             game.restore(log.state.unwrap());
+            game.containers = std::mem::take(&mut log.containers);
+            game.resume_ovens();
             log
         } else {
             journal::Journal::open(&root.join(format!("saves/wild-{seed}.hpe")), seed)
@@ -236,7 +239,12 @@ fn main() {
                 pitch = (pitch - y as f32 * 0.002).clamp(-1.56, 1.56);
             }
             Event::WindowEvent { event, .. } => match event {
-                WindowEvent::CloseRequested => el.exit(),
+                WindowEvent::CloseRequested => {
+                    if let Some(s) = &mut gpu.creative.survival {
+                        s.smelt(0., &mut stream.log, true).expect("Flush furnaces");
+                    }
+                    el.exit()
+                }
                 WindowEvent::Focused(false)
                 | WindowEvent::KeyboardInput {
                     event:
@@ -374,10 +382,8 @@ fn main() {
                             if button == MouseButton::Right {
                                 if world
                                     .pick(player.eye, direction(yaw, pitch))
-                                    .is_some_and(|(hit, _)| s.is_bench(world.get(hit)))
+                                    .is_some_and(|(hit, _)| s.interact(hit, world.get(hit)))
                                 {
-                                    s.cancel();
-                                    s.bench = true;
                                     gpu.creative.open = true;
                                     captured = false;
                                     keys.clear();
@@ -456,6 +462,9 @@ fn main() {
                         eprintln!("Streaming failed: {e}");
                         el.exit();
                         return;
+                    }
+                    if let Some(s) = &mut gpu.creative.survival {
+                        s.smelt(dt, &mut stream.log, false).expect("Save furnaces");
                     }
                     if !gpu.creative.open
                         && !gpu.creative.survival.as_ref().is_some_and(|s| s.dead())
