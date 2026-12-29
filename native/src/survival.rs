@@ -7,6 +7,9 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    pub audio: crate::audio::Audio,
+    tread: f32,
+    wet: bool,
     pub travel: crate::travel::Travel,
     pub notice: f32,
     pub containers: std::collections::HashMap<IVec3, crate::storage::Container>,
@@ -44,6 +47,9 @@ impl Survival {
         Self {
             travel: Default::default(),
             notice: 0.,
+            audio: Default::default(),
+            tread: 0.,
+            wet: false,
             bag: rules.kit,
             containers: Default::default(),
             opened: None,
@@ -159,6 +165,7 @@ impl Survival {
         self.spend(i);
         s.log.state = Some(self.encode());
         s.edit(w, p, v)?;
+        self.audio.sound("place");
         self.dirty = false;
         Ok(())
     }
@@ -189,6 +196,7 @@ impl Survival {
         } else {
             "Spawn set. Sleep when it is dark".into()
         };
+        self.audio.sound("wake");
         self.notice = 4.;
     }
     pub fn checkpoint(
@@ -224,6 +232,7 @@ impl Survival {
         if self.stamina < cost {
             return false;
         }
+        self.audio.sound("swing");
         self.stamina -= cost;
         self.dirty = true;
         true
@@ -232,6 +241,7 @@ impl Survival {
         if id >= TOOL && self.bag[slot].0 == id {
             self.spend(slot);
         }
+        self.audio.sound("hit");
         self.message = notice;
         self.notice = 1.2;
         self.dirty = true;
@@ -244,6 +254,7 @@ impl Survival {
     }
     pub fn hurt(&mut self, n: f32) {
         self.hp = (self.hp - n).max(0.);
+        self.audio.sound("hit");
         self.since_hit = 0.;
         self.regen = 0.;
         self.dirty = true
@@ -294,6 +305,30 @@ impl Survival {
         }
         if let Some(prev) = self.last {
             let d = eye.distance(prev);
+            let feet = (eye - Vec3::Y * 1.55).floor().as_ivec3();
+            let wet = w.get(feet) == 30;
+            if wet != self.wet {
+                self.wet = wet;
+                self.audio.sound("splash")
+            }
+            let under = (eye - Vec3::Y * 1.72).floor().as_ivec3();
+            if w.solid(under) && dt > 0. {
+                let dist = (eye - prev).with_y(0.).length();
+                let speed = dist / dt;
+                let u = ((speed - 0.8) / 5.2).clamp(0., 1.);
+                self.tread += dist * 2. / (1.05 + 2. * u * u * (3. - 2. * u));
+                if self.tread >= 1. {
+                    self.tread = self.tread.fract();
+                    self.audio.emit(
+                        if wet {
+                            crate::audio::Cue::Named("step_water")
+                        } else {
+                            crate::audio::Cue::Step(w.get(under))
+                        },
+                        if speed > 3. { 0.24 } else { 0.13 },
+                    );
+                }
+            }
             if d < 40. * dt + 0.5 {
                 self.walk += d
             }
@@ -319,6 +354,7 @@ impl Survival {
             if self.eat > 1. {
                 self.hp = (self.hp + food.heal).min(20.);
                 self.stamina = (self.stamina + food.stamina).min(100.);
+                self.audio.sound("eat");
                 self.spend(slot);
                 self.ep += if self.travel.rested > 0. { 0.132 } else { 0.11 };
                 self.eat = 0.;
@@ -369,6 +405,7 @@ impl Survival {
                 ) {
                     self.bag = next;
                     s.log.state = Some(self.encode());
+                    self.audio.emit(crate::audio::Cue::Dig(w.get(p)), 0.75);
                     s.edit(w, p, 0)?;
                     self.dirty = false;
                 } else {
@@ -434,6 +471,7 @@ impl Survival {
                         self.bag = next;
                         self.source = None;
                         self.dirty = true;
+                        self.audio.sound("hammer");
                         self.message = format!(
                             "Forged {}",
                             self.rules.items[t.recipe.output.0 as usize].name
@@ -546,6 +584,7 @@ impl Survival {
         }
         if let Some(&furnace) = self.rules.storage.get(&id) {
             self.cancel();
+            self.audio.sound("chest");
             self.opened = Some(p);
             let c = self.containers.entry(p).or_default();
             if !c.occupied() {

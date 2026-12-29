@@ -3,7 +3,7 @@ use crate::world::{World, key};
 use glam::{IVec3, Vec3};
 use wgpu::{util::DeviceExt, *};
 const MAX: usize = 32;
-const ROWS: usize = 56;
+const ROWS: usize = 386;
 struct Mesh {
     v: Buffer,
     i: Buffer,
@@ -21,7 +21,8 @@ struct Kind {
     herd: [u32; 2],
     mesh: [Mesh; 2],
     bones: usize,
-    clips: [(f32, Vec<f32>); 3],
+    blow: [f32; 3],
+    clips: [(f32, Vec<f32>); 10],
 }
 struct Animal {
     kind: usize,
@@ -33,6 +34,8 @@ struct Animal {
     flee: f32,
     hostile: bool,
     cool: f32,
+    action: usize,
+    age: f32,
     wind: f32,
     yaw: f32,
     phase: f32,
@@ -83,7 +86,7 @@ impl Fauna {
         )
         .expect("Run hp.Animals");
         let mut r = bytes.as_slice();
-        assert_eq!(word(&mut r), u32::from_be_bytes(*b"HPA1"));
+        assert_eq!(word(&mut r), u32::from_be_bytes(*b"HPA2"));
         let kinds = (0..word(&mut r))
             .map(|_| {
                 let _ordinal = word(&mut r);
@@ -98,6 +101,7 @@ impl Fauna {
                 let mesh = std::array::from_fn(|_| mesh(d, &mut r));
                 let bones = word(&mut r) as usize;
                 assert!(bones * 3 + 2 <= ROWS);
+                let blow = std::array::from_fn(|_| scalar(&mut r));
                 let clips = std::array::from_fn(|_| {
                     (
                         scalar(&mut r),
@@ -116,6 +120,7 @@ impl Fauna {
                     herd,
                     mesh,
                     bones,
+                    blow,
                     clips,
                 }
             })
@@ -155,10 +160,11 @@ impl Fauna {
             self.draws.push((a.kind, usize::from(d > 225.)));
             self.rows[o] = a.p.extend(a.hurt * 4.).to_array();
             self.rows[o + 1] = [a.yaw.sin(), a.yaw.cos(), 0., 0.];
-            let phase = a.phase * 32.;
+            let attack = a.age < 1.;
+            let phase = if attack { a.age * 31. } else { a.phase * 32. };
             let t = phase.fract();
             let i = phase as usize % 32;
-            let v = &k.clips[a.gait].1;
+            let v = &k.clips[if attack { 4 + a.action } else { a.gait }].1;
             let n = k.bones * 12;
             for j in 0..n {
                 let x = v[i * n + j];
@@ -233,15 +239,63 @@ impl Animal {
             phase: 0.,
             gait: 0,
             hurt: 0.,
+            action: 0,
+            age: 2.,
             wind: 0.,
         }
     }
 }
 impl Fauna {
-    pub fn verify_cast(&mut self, p: Vec3) {
-        assert_eq!(self.kinds.len(), 13);
+    pub fn danger(&self, eye: Vec3) -> bool {
+        self.actors
+            .iter()
+            .any(|a| hunter(&self.kinds[a.kind].name) && a.p.distance_squared(eye) < 144.)
+    }
+    pub fn verify_cast(&mut self, w: &World, eye: Vec3, dir: Vec3) {
+        let p = eye + dir * 2. - Vec3::Y * 0.8;
+        for _ in 0..1000 {
+            self.populate(w, eye, false)
+        }
+        println!("Daytime wild population {}", self.actors.len());
+        self.actors.clear();
+        for _ in 0..1000 {
+            self.populate(w, eye, true)
+        }
+        println!("Nighttime wild population {}", self.actors.len());
+        self.actors.clear();
+        let mut survival = Survival::new(1337);
+        self.actors.push(Animal::new(
+            0,
+            &self.kinds[0],
+            eye + dir * 1.15 - Vec3::Y * 0.6,
+        ));
+        self.spawn = 1.;
+        assert!(self.strike(w, &mut survival, 0, eye, dir));
+        for _ in 0..8 {
+            self.update(
+                w,
+                &mut survival,
+                crate::survival::Frame {
+                    eye,
+                    dir,
+                    dt: 0.01,
+                    impact: 0.,
+                    slot: 0,
+                },
+                false,
+                0.,
+                false,
+            )
+        }
+        assert!(
+            (self.actors[0].hp - 8.35).abs() < 0.001,
+            "Java Fists first light vs 10 HP sheep"
+        );
+        assert!(self.actors[0].flee > 0.);
+        self.actors.clear();
+        assert_eq!(self.kinds.len(), 17);
         for k in &self.kinds {
-            assert_eq!(k.bones, 18);
+            assert!(k.bones > 0);
             for (cycle, clip) in &k.clips {
                 assert!(*cycle > 0. && clip.iter().all(|v| v.is_finite()));
             }
@@ -249,8 +303,19 @@ impl Fauna {
         let mut a = Animal::new(0, &self.kinds[0], p);
         a.gait = 1;
         a.phase = 0.35;
-        a.yaw = 2.2;
+        a.yaw = -0.55;
         self.actors.push(a);
+        for (name, side) in [("GRUK", -1.3), ("BONELING", 1.3)] {
+            let i = self.kinds.iter().position(|k| k.name == name).unwrap();
+            let mut b = Animal::new(
+                i,
+                &self.kinds[i],
+                p + dir.cross(Vec3::Y) * side + dir * 0.7 - Vec3::Y * 0.5,
+            );
+            b.yaw = -0.7;
+            b.age = 0.26;
+            self.actors.push(b);
+        }
     }
     pub fn seed(&mut self, seed: i32) {
         self.rng = (seed as u64) ^ 0x5deece66d;
@@ -285,18 +350,42 @@ impl Fauna {
             && random(rng) < 0.25 / if night { 5. } else { 7. }
         {
             2
+        } else if foes < 5
+            && radius >= 36.
+            && !c.farm
+            && random(rng) < 0.25
+            && ((night && random(rng) < 1. / 3.)
+                || (!night && radius > 45. && random(rng) < 1. / 26.))
+        {
+            3
         } else {
             return;
         };
-        let pool = &self.table[bio as usize * 3 + mode];
-        let kind = pool[(random(rng) * pool.len() as f32) as usize];
+        let kind = if mode == 3 {
+            let roll = random(rng);
+            let name = if !night || roll >= 0.68 {
+                "GRUK"
+            } else if roll < 0.40 {
+                "BONELING"
+            } else {
+                "GLOB"
+            };
+            self.kinds.iter().position(|k| k.name == name).unwrap()
+        } else {
+            let pool = &self.table[bio as usize * 3 + mode];
+            pool[(random(rng) * pool.len() as f32) as usize]
+        };
         let Some(k) = self.kinds.get(kind) else {
             return;
         };
         if k.name == "GATOR" {
             return;
         }
-        let n = k.herd[0] + (random(rng) * k.herd[1] as f32) as u32;
+        let n = if mode == 3 {
+            if night { 1 } else { 2 }
+        } else {
+            k.herd[0] + (random(rng) * k.herd[1] as f32) as u32
+        };
         for i in 0..n {
             let offset = bearing(rng) * (-2. * random(rng).max(1e-7).ln()).sqrt() * i as f32;
             let Some(pos) = ground(w, p + offset + Vec3::Y * 3., 9) else {
@@ -409,6 +498,7 @@ impl Fauna {
         for a in &mut self.actors {
             let k = &self.kinds[a.kind];
             let rng = &mut self.rng;
+            a.age += dt;
             a.wait -= dt;
             a.flee -= dt;
             a.cool -= dt;
@@ -420,6 +510,7 @@ impl Fauna {
                 "WOLF" => (20., 38.),
                 "BEAR" => (6., 22.),
                 "CAT" => (24., 38.),
+                "GRUK" | "BONELING" | "GLOB" => (22., 38.),
                 _ => (0., 38.),
             };
             if dist < reach {
@@ -460,11 +551,35 @@ impl Fauna {
                             )
                         })
                     {
-                        s.hurt(k.damage)
+                        s.hurt(
+                            k.damage
+                                * k.blow[2]
+                                * match a.action {
+                                    3 => 0.85,
+                                    5 => 0.5,
+                                    _ => 1.,
+                                },
+                        )
                     }
                 } else if a.cool <= 0. && gap < range + 0.5 {
-                    a.wind = if k.name == "BOAR" { 0.36 } else { 0.29 };
+                    a.age = 0.;
+                    let roll = (random(rng) * 10.) as u8;
+                    a.action = match (k.name.as_str(), roll) {
+                        ("BOAR", 0..8) => 1,
+                        ("BEAR", 0..6) | ("CAT", 0..6) | ("WOLF", 3..5) => 3,
+                        ("BEAR", 6..8) => 2,
+                        ("CAT", 6..8) | ("WOLF", 0..3) => 5,
+                        _ => 0,
+                    };
+                    a.wind = if k.blow[0] > 0. {
+                        k.blow[0]
+                    } else {
+                        [0.29, 0.36, 0.42, 0.30, 0.38, 0.29][a.action]
+                    };
                     a.cool = if k.name == "BEAR" { 1.1 } else { 1.5 } + random(rng) * 1.4;
+                    if k.blow[1] > 0. {
+                        a.cool = a.cool.max(k.blow[1]);
+                    }
                 } else {
                     let want = if a.cool < 0.3 {
                         0.
@@ -513,10 +628,47 @@ impl Fauna {
                 }
             }
             a.gait = usize::from(v != Vec3::ZERO) + usize::from(v.length() > k.walk * 1.8);
+            if a.gait == 0 && a.wait > 1. && !a.hostile {
+                a.gait = 3
+            }
             a.phase = (a.phase + dt / k.clips[a.gait].0).fract();
+        }
+        for i in 0..self.actors.len() {
+            let (before, after) = self.actors.split_at_mut(i);
+            let b = &mut after[0];
+            if b.p.distance_squared(player) > 42. * 42. {
+                continue;
+            }
+            let kb = &self.kinds[b.kind];
+            for a in before {
+                let ka = &self.kinds[a.kind];
+                if a.p.y + ka.h <= b.p.y + 0.06 || b.p.y + kb.h <= a.p.y + 0.06 {
+                    continue;
+                }
+                let delta = (b.p - a.p).with_y(0.);
+                let d = delta.length();
+                let r = ka.w + kb.w;
+                if d >= r {
+                    continue;
+                }
+                let push = if d < 1e-6 { Vec3::X } else { delta / d } * (r - d).min(0.23);
+                let moved = free(w, a.p - push * 0.5, ka);
+                if moved {
+                    a.p -= push * 0.5
+                }
+                let rest = if moved { push * 0.5 } else { push };
+                if free(w, b.p + rest, kb) {
+                    b.p += rest
+                } else if moved && free(w, a.p - rest, ka) {
+                    a.p -= rest
+                }
+            }
         }
     }
 }
 fn hunter(name: &str) -> bool {
-    matches!(name, "BEAR" | "WOLF" | "CAT" | "GATOR")
+    matches!(
+        name,
+        "BEAR" | "WOLF" | "CAT" | "GATOR" | "GRUK" | "BONELING" | "GLOB"
+    )
 }

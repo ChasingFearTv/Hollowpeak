@@ -288,7 +288,7 @@ struct Skin{
  @builtin(instance_index) id:u32,
 }
 fn skin(i:Skin)->Vertex{
- let base=i.id*56u;
+ let base=i.id*386u;
  let org=bones[base];let sc=bones[base+1u];
  let weights=unpack4x8unorm(i.attrs.w);
  let norm=oct(i.attrs.x);

@@ -1,3 +1,4 @@
+mod audio;
 mod bag;
 mod creative;
 mod fauna;
@@ -89,6 +90,9 @@ fn main() {
     let resume = stream.log.travel;
     let origin = world.start;
     if let Some(s) = &mut run {
+        if !smoke && !std::env::args().any(|a| a == "--mute") {
+            s.audio = audio::Audio::start();
+        }
         if let Some(t) = resume {
             s.travel = t;
         }
@@ -236,7 +240,7 @@ fn main() {
         let cast = std::env::args().any(|a| a == "--cast");
         if cast {
             gpu.fauna
-                .verify_cast(player.eye + direction(yaw, 0.) * 2. - Vec3::Y * 0.8);
+                .verify_cast(&world, player.eye, direction(yaw, 0.));
         }
         gpu.creative.open = gpu.creative.survival.is_some() && !cast;
         gpu.draw(
@@ -334,6 +338,19 @@ fn main() {
                                         player = player::Player::spawn(&world);
                                         gpu.creative.survival.as_mut().unwrap().revive();
                                     }
+                                    F10 => {
+                                        if let Some(s) = &mut gpu.creative.survival {
+                                            s.audio.mute = !s.audio.mute;
+                                            s.message = if s.audio.mute {
+                                                "Sound off"
+                                            } else {
+                                                "Sound on"
+                                            }
+                                            .into();
+                                            s.notice = 2.;
+                                            s.audio.sound("click");
+                                        }
+                                    }
                                     KeyE => {
                                         if let Some(s) = &mut gpu.creative.survival {
                                             s.cancel();
@@ -410,6 +427,7 @@ fn main() {
                             return;
                         }
                         if gpu.creative.open {
+                            s.audio.sound("click");
                             s.click(size, gpu.creative.cursor, button == MouseButton::Right);
                             s.save(&mut stream).expect("Save inventory");
                             return;
@@ -432,6 +450,11 @@ fn main() {
                                 if let Some((p, _)) = world.pick(player.eye, direction(yaw, pitch))
                                     && world.get(p) == 111
                                 {
+                                    if gpu.fauna.danger(player.eye) {
+                                        s.message = "Not while enemies are near".into();
+                                        s.notice = 3.;
+                                        return;
+                                    }
                                     s.sleep(p);
                                     s.checkpoint(
                                         &mut stream.log,
