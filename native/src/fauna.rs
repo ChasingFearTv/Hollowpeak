@@ -43,6 +43,7 @@ struct Animal {
     hurt: f32,
 }
 pub struct Fauna {
+    hero: Hero,
     kinds: Vec<Kind>,
     table: Vec<Vec<usize>>,
     actors: Vec<Animal>,
@@ -131,11 +132,12 @@ impl Fauna {
         assert!(r.is_empty());
         let palette = d.create_buffer(&BufferDescriptor {
             label: Some("Quad palettes"),
-            size: (MAX * ROWS * 16) as u64,
+            size: ((MAX + 1) * ROWS * 16) as u64,
             usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         Self {
+            hero: Hero::load(d),
             pending: None,
             kinds,
             table,
@@ -144,11 +146,21 @@ impl Fauna {
             spawn: 0.,
             swing: 0.,
             palette,
-            rows: vec![[0.; 4]; MAX * ROWS],
+            rows: vec![[0.; 4]; (MAX + 1) * ROWS],
             draws: vec![],
         }
     }
-    pub fn prepare(&mut self, q: &Queue, eye: Vec3) {
+    pub fn prepare(&mut self, q: &Queue, eye: Vec3, player: Vec3, dir: Vec3, look: [u8; 4]) {
+        self.hero.show = eye.distance_squared(player) > 0.64;
+        if self.hero.show {
+            let o = MAX * ROWS;
+            self.hero.prepare(&mut self.rows[o..], look, player, dir);
+            q.write_buffer(
+                &self.palette,
+                (o * 16) as u64,
+                bytemuck::cast_slice(&self.rows[o..]),
+            );
+        }
         self.draws.clear();
         for a in &self.actors {
             let d = eye.distance_squared(a.p);
@@ -180,6 +192,18 @@ impl Fauna {
         }
     }
     pub fn draw(&self, pass: &mut RenderPass<'_>) {
+        if self.hero.show {
+            let parts = &self.hero.outfits[self.hero.body].parts;
+            for i in (0..6).chain(std::iter::once(6 + self.hero.hair)) {
+                let m = &parts[i];
+                if m.count == 0 {
+                    continue;
+                }
+                pass.set_vertex_buffer(0, m.v.slice(..));
+                pass.set_index_buffer(m.i.slice(..), IndexFormat::Uint32);
+                pass.draw_indexed(0..m.count, 0, MAX as u32..MAX as u32 + 1);
+            }
+        }
         for (i, &(kind, lod)) in self.draws.iter().enumerate() {
             let m = &self.kinds[kind].mesh[lod];
             pass.set_vertex_buffer(0, m.v.slice(..));
@@ -431,6 +455,7 @@ impl Fauna {
             return false;
         }
         if self.swing <= 0. && s.attack(cost) {
+            self.hero.attack = 0.;
             self.swing = cancel;
             self.pending = Some((from, damage, reach, slot, s.weapon_id(slot)));
         }
@@ -671,4 +696,97 @@ fn hunter(name: &str) -> bool {
         name,
         "BEAR" | "WOLF" | "CAT" | "GATOR" | "GRUK" | "BONELING" | "GLOB"
     )
+}
+
+struct Outfit {
+    parts: Vec<Mesh>,
+    clips: [(f32, Vec<f32>); 5],
+    bones: usize,
+}
+struct Hero {
+    outfits: [Outfit; 2],
+    colors: [Vec<u32>; 2],
+    phase: f32,
+    gait: usize,
+    attack: f32,
+    show: bool,
+    body: usize,
+    hair: usize,
+}
+impl Hero {
+    fn load(d: &Device) -> Self {
+        let bytes =
+            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/hero.hp1"))
+                .expect("Run hp.Heroes");
+        let mut r = bytes.as_slice();
+        assert_eq!(word(&mut r), u32::from_be_bytes(*b"HPH1"));
+        let colors = std::array::from_fn(|_| (0..word(&mut r)).map(|_| word(&mut r)).collect());
+        let outfits = std::array::from_fn(|_| {
+            let parts = (0..21).map(|_| mesh(d, &mut r)).collect();
+            let bones = word(&mut r) as usize;
+            assert!(bones * 3 + 2 <= ROWS);
+            let clips = std::array::from_fn(|_| {
+                (
+                    scalar(&mut r),
+                    (0..bones * 12 * 32).map(|_| scalar(&mut r)).collect(),
+                )
+            });
+            Outfit {
+                parts,
+                clips,
+                bones,
+            }
+        });
+        assert!(r.is_empty());
+        Self {
+            outfits,
+            colors,
+            phase: 0.,
+            gait: 0,
+            attack: 1.,
+            show: false,
+            body: 0,
+            hair: 0,
+        }
+    }
+    fn prepare(&mut self, rows: &mut [[f32; 4]], look: [u8; 4], eye: Vec3, dir: Vec3) {
+        self.body = look[0] as usize % 2;
+        self.hair = look[1] as usize % 15;
+        let body = &self.outfits[self.body];
+        let yaw = dir.x.atan2(dir.z);
+        rows[0] = (eye - Vec3::Y * 1.7).extend(0.).to_array();
+        rows[1] = [yaw.sin(), yaw.cos(), 0., 0.];
+        for i in 0..2 {
+            let c = &self.colors[i];
+            rows[1][2 + i] = c[look[2 + i] as usize % c.len()] as f32;
+        }
+        let attack = self.attack < body.clips[4].0;
+        let f = if attack {
+            31. * self.attack / body.clips[4].0
+        } else {
+            32. * self.phase
+        };
+        let clip = &body.clips[if attack { 4 } else { self.gait }].1;
+        let n = body.bones * 12;
+        for j in 0..n {
+            let a = f as usize % 32;
+            let x = clip[n * a + j];
+            rows[2 + j / 4][j % 4] = x + (clip[n * ((a + 1) % 32) + j] - x) * f.fract();
+        }
+    }
+}
+impl Fauna {
+    pub fn hero(&mut self, w: &World, eye: Vec3, speed: f32, dt: f32) {
+        let h = &mut self.hero;
+        h.gait = if !w.solid((eye - Vec3::Y * 1.73).floor().as_ivec3()) {
+            3
+        } else if speed > 5. {
+            2
+        } else {
+            usize::from(speed > 0.1)
+        };
+        let (cycle, _) = &h.outfits[h.body].clips[h.gait];
+        h.phase = (h.phase + dt / cycle).fract();
+        h.attack += dt;
+    }
 }

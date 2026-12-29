@@ -302,7 +302,12 @@ fn skin(i:Skin)->Vertex{
  }
  let rot=mat3x3f(vec3f(sc.y,0,-sc.x),vec3f(0,1,0),vec3f(sc.x,0,sc.y));
  let world=org.xyz+rot*p;
- let c=unpack4x8unorm(i.attrs.y).rgb;
+ var c=unpack4x8unorm(i.attrs.y).rgb;
+ let dye=i.attrs.y>>24u;
+ if i.id==32u && dye>0u{
+ let rgb=u32(select(sc.z,sc.w,dye==2u));
+ c*=vec3f(vec3u(rgb>>16u,(rgb>>8u)&255u,rgb&255u))/255.;
+ }
  return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,0u);
 }
 @vertex fn animal(i:Skin)->Vertex{return skin(i);}

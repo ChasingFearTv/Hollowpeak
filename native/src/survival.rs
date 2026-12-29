@@ -7,6 +7,7 @@ use glam::{IVec3, Vec2, Vec3};
 use std::io;
 
 pub struct Survival {
+    pub screen: u8,
     pub audio: crate::audio::Audio,
     tread: f32,
     wet: bool,
@@ -47,6 +48,7 @@ impl Survival {
         Self {
             travel: Default::default(),
             notice: 0.,
+            screen: 0,
             audio: Default::default(),
             tread: 0.,
             wet: false,
@@ -175,6 +177,7 @@ impl Survival {
         self.target = None;
         self.progress = 0.;
         self.eat = 0.;
+        self.screen = 0;
         self.opened = None;
         self.bench = false;
         self.forge = false;
@@ -207,6 +210,7 @@ impl Survival {
         pitch: f32,
         slot: usize,
     ) -> io::Result<()> {
+        self.travel.muted = self.audio.mute;
         self.travel.eye = eye;
         self.travel.yaw = yaw;
         self.travel.pitch = pitch;
@@ -633,6 +637,75 @@ impl Survival {
         let base = size * 0.5 - Vec2::new(600., 355.) * k;
         let pos = |x, y| base + Vec2::new(x, y) * k;
         let held = &self.rules.items[self.bag[selected].0 as usize].name;
+        if open && self.screen != 0 {
+            let left = if self.screen == 3 { 30. } else { 390. };
+            let start = pos(left, 95.);
+            let width = 430. * k;
+            for dy in [0., 245.] {
+                out.push([start.x, start.y + dy * k, width, 512.]);
+            }
+            let heading = match self.screen {
+                1 => "Paused",
+                2 => "Options",
+                3 => "Hero",
+                _ => "Guide",
+            };
+            text(out, pos(left + 30., 120.), 44. * k, heading);
+            let t = &self.travel;
+            let lines = match self.screen {
+                1 => vec![
+                    "Resume".into(),
+                    "Options".into(),
+                    "Hero".into(),
+                    "Guide".into(),
+                    "Save and quit".into(),
+                ],
+                2 => vec![
+                    format!("Sensitivity   < {:.1} >", t.sensitivity as f32 / 10.),
+                    format!("Invert Y   {}", t.invert),
+                    format!("Sound   {}", !self.audio.mute),
+                    format!("Camera   {}", ["First", "Far", "Close"][t.camera as usize]),
+                    "Back".into(),
+                ],
+                3 => vec![
+                    format!(
+                        "Body   < {} >",
+                        if t.look[0] == 0 { "Woman" } else { "Man" }
+                    ),
+                    format!("Hair   < {} >", t.look[1] + 1),
+                    format!("Skin   < {} >", t.look[2] + 1),
+                    format!("Hair color   < {} >", t.look[3] + 1),
+                    "Back".into(),
+                ],
+                _ => vec![
+                    "E   Inventory / craft".into(),
+                    "V   Change camera".into(),
+                    "Shift   Sprint".into(),
+                    "Ctrl   Crouch / dive".into(),
+                    "Back".into(),
+                ],
+            };
+            for (i, line) in lines.iter().enumerate() {
+                let y = 190. + 69. * i as f32;
+                let mouse = (cursor - pos(left, y)) / k;
+                let on = (0. ..430.).contains(&mouse.x) && (0. ..60.).contains(&mouse.y);
+                text(
+                    out,
+                    pos(left + 28., y + 10.),
+                    31. * k,
+                    &format!("{} {line}", if on { ">" } else { " " }),
+                );
+            }
+            if matches!(self.screen, 2 | 3) {
+                text(
+                    out,
+                    pos(left + 27., 546.),
+                    21. * k,
+                    "Left next / right previous",
+                );
+            }
+            return;
+        }
         if open {
             out.push([base.x, base.y, 1200. * k, 512.]);
             text(out, pos(30., 20.), 42. * k, "Inventory");
@@ -963,4 +1036,32 @@ fn workbench_to_chest() {
     let mut loaded = Survival::new(7);
     loaded.restore(s.encode());
     assert_eq!(loaded.bag, s.bag);
+}
+
+impl Survival {
+    // Returns true only for Save and quit.
+    pub fn menu(&mut self, size: Vec2, cursor: Vec2, right: bool) -> bool {
+        let p = (cursor - size * 0.5) / scale(size) + Vec2::new(600., 355.);
+        let left = if self.screen == 3 { 30. } else { 390. };
+        if !(left..left + 430.).contains(&p.x)
+            || !(190. ..535.).contains(&p.y)
+            || (p.y - 190.) % 69. >= 60.
+        {
+            return false;
+        }
+        let row = ((p.y - 190.) / 69.) as usize;
+        let next = |n: u8, max: u8| (n + if right { max - 1 } else { 1 }) % max;
+        match (self.screen, row) {
+            (1, 4) => return true,
+            (1, i) => self.screen = [0, 2, 3, 4][i],
+            (_, 4) => self.screen = 1,
+            (2, 0) => self.travel.sensitivity = next(self.travel.sensitivity - 1, 30) + 1,
+            (2, 1) => self.travel.invert = !self.travel.invert,
+            (2, 2) => self.audio.mute = !self.audio.mute,
+            (2, 3) => self.travel.camera = next(self.travel.camera, 3),
+            (3, i) => self.travel.look[i] = next(self.travel.look[i], [2, 15, 9, 13][i]),
+            _ => {}
+        }
+        false
+    }
 }

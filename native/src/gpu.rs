@@ -660,9 +660,48 @@ impl Gpu {
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&Default::default());
         let (width, height) = (self.config.width as f32, self.config.height as f32);
+        let player = eye;
+        let mut look = [0; 4];
+        let mut eye = eye;
+        let mut sight = dir;
+        if let Some(s) = &self.creative.survival {
+            look = s.travel.look;
+            let preview = s.screen == 3;
+            let distance = if preview {
+                2.6
+            } else {
+                [0., 5.5, 2.3][s.travel.camera as usize]
+            };
+            if distance > 0. {
+                let axis = if preview {
+                    dir.with_y(0.).normalize_or_zero()
+                } else {
+                    -dir
+                };
+                let side = dir.cross(Vec3::Y).normalize_or_zero();
+                let delta = axis * distance
+                    + side * if preview { 0.94 } else { 0.4 }
+                    + Vec3::Y * if preview { -0.64 } else { 0.2 };
+                for i in 1..=64 {
+                    let p = player + delta * (i as f32 / 64.);
+                    if [p, p + side * 0.13, p - side * 0.13, p - Vec3::Y * 0.12]
+                        .iter()
+                        .any(|v| w.solid(v.floor().as_ivec3()))
+                    {
+                        break;
+                    }
+                    eye = p;
+                }
+                sight = if preview {
+                    -axis
+                } else {
+                    (player + dir * 3. - eye).normalize()
+                };
+            }
+        }
         let vp = Mat4::perspective_rh(68f32.to_radians(), width / height, 0.04, 180.)
-            * Mat4::look_to_rh(eye, dir, Vec3::Y);
-        let hit = w.pick(eye, dir).map_or(Vec3::NEG_ONE, |p| p.0.as_vec3());
+            * Mat4::look_to_rh(eye, sight, Vec3::Y);
+        let hit = w.pick(player, dir).map_or(Vec3::NEG_ONE, |p| p.0.as_vec3());
         let seconds = self.clock.elapsed().as_secs_f64();
         self.sky.set(if self.bench {
             0.42
@@ -697,7 +736,7 @@ impl Gpu {
                 sky.ground.extend(0.),
             ]),
         );
-        self.fauna.prepare(&self.queue, eye);
+        self.fauna.prepare(&self.queue, eye, player, dir, look);
         self.furniture.prepare(
             &self.device,
             &self.queue,

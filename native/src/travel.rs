@@ -2,6 +2,11 @@ use glam::{IVec3, Vec3};
 use std::io;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Travel {
+    pub look: [u8; 4],
+    pub camera: u8,
+    pub sensitivity: u8,
+    pub invert: bool,
+    pub muted: bool,
     pub eye: Vec3,
     pub yaw: f32,
     pub pitch: f32,
@@ -17,6 +22,11 @@ impl Default for Travel {
             eye: Vec3::ZERO,
             yaw: 0.,
             pitch: 0.,
+            look: [0, 0, 1, 0],
+            camera: 0,
+            sensitivity: 10,
+            invert: false,
+            muted: false,
             slot: 0,
             bed: None,
             time: 0.32,
@@ -67,6 +77,11 @@ impl Travel {
         b[36..44].copy_from_slice(&self.time.to_le_bytes());
         b[44..48].copy_from_slice(&self.day.to_le_bytes());
         b[48] = self.slot as u8;
+        b[49..53].copy_from_slice(&self.look);
+        b[53] = self.camera;
+        b[54] = self.sensitivity;
+        b[55] = self.invert as u8;
+        b[56] = self.muted as u8;
     }
     pub fn decode(b: &[u8]) -> io::Result<Self> {
         let f = |i: usize| f32::from_le_bytes(b.as_chunks::<4>().0[i]);
@@ -81,6 +96,15 @@ impl Travel {
             time: f64::from_le_bytes(b[36..44].try_into().unwrap()),
             day: u32::from_le_bytes(b[44..48].try_into().unwrap()),
             slot: b[48] as usize,
+            look: if b[54] == 0 {
+                [0, 0, 1, 0]
+            } else {
+                b[49..53].try_into().unwrap()
+            },
+            camera: b[53] % 3,
+            sensitivity: if b[54] == 0 { 10 } else { b[54].clamp(1, 30) },
+            invert: b[55] != 0,
+            muted: b[56] != 0,
         };
         if !eye.is_finite()
             || !bed.is_finite()

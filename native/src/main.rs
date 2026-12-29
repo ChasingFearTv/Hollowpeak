@@ -95,6 +95,7 @@ fn main() {
         }
         if let Some(t) = resume {
             s.travel = t;
+            s.audio.mute = t.muted;
         }
         gpu.creative.selected = s.travel.slot;
         gpu.creative.survival = run;
@@ -242,6 +243,9 @@ fn main() {
             gpu.fauna
                 .verify_cast(&world, player.eye, direction(yaw, 0.));
         }
+        if std::env::args().any(|a| a == "--hero") {
+            gpu.creative.survival.as_mut().unwrap().screen = 3;
+        }
         gpu.creative.open = gpu.creative.survival.is_some() && !cast;
         gpu.draw(
             &world,
@@ -266,8 +270,14 @@ fn main() {
                 event: DeviceEvent::MouseMotion { delta: (x, y) },
                 ..
             } if captured => {
-                yaw += x as f32 * 0.002;
-                pitch = (pitch - y as f32 * 0.002).clamp(-1.56, 1.56);
+                let (gain, sign) = gpu.creative.survival.as_ref().map_or((0.002, 1.), |s| {
+                    (
+                        s.travel.sensitivity as f32 * 0.00021,
+                        if s.travel.invert { -1. } else { 1. },
+                    )
+                });
+                yaw += x as f32 * gain;
+                pitch = (pitch - y as f32 * gain * sign).clamp(-1.56, 1.56);
             }
             Event::WindowEvent { event, .. } => match event {
                 WindowEvent::CloseRequested => {
@@ -294,10 +304,16 @@ fn main() {
                         },
                     ..
                 } => {
+                    let mut pause = false;
                     if let Some(s) = &mut gpu.creative.survival {
-                        s.cancel()
+                        pause = !s.dead()
+                            && (!gpu.creative.open || matches!(event, WindowEvent::Focused(false)));
+                        s.cancel();
+                        if pause {
+                            s.screen = 1;
+                        }
                     }
-                    gpu.creative.open = false;
+                    gpu.creative.open = pause;
                     keys.clear();
                     captured = false;
                     let _ = window.set_cursor_grab(CursorGrabMode::None);
@@ -337,6 +353,11 @@ fn main() {
                                         }
                                         player = player::Player::spawn(&world);
                                         gpu.creative.survival.as_mut().unwrap().revive();
+                                    }
+                                    KeyV if !gpu.creative.open => {
+                                        if let Some(s) = &mut gpu.creative.survival {
+                                            s.travel.camera = (s.travel.camera + 1) % 3;
+                                        }
                                     }
                                     F10 => {
                                         if let Some(s) = &mut gpu.creative.survival {
@@ -428,6 +449,32 @@ fn main() {
                         }
                         if gpu.creative.open {
                             s.audio.sound("click");
+                            if s.screen != 0 {
+                                let quit =
+                                    s.menu(size, gpu.creative.cursor, button == MouseButton::Right);
+                                s.checkpoint(
+                                    &mut stream.log,
+                                    player.eye,
+                                    yaw,
+                                    pitch,
+                                    gpu.creative.selected,
+                                )
+                                .expect("Save options");
+                                if quit {
+                                    s.smelt(0., &mut stream.log, true).expect("Flush furnaces");
+                                    el.exit();
+                                } else if s.screen == 0 {
+                                    gpu.creative.open = false;
+                                    captured = window
+                                        .set_cursor_grab(CursorGrabMode::Locked)
+                                        .or_else(|_| {
+                                            window.set_cursor_grab(CursorGrabMode::Confined)
+                                        })
+                                        .is_ok();
+                                    window.set_cursor_visible(!captured);
+                                }
+                                return;
+                            }
                             s.click(size, gpu.creative.cursor, button == MouseButton::Right);
                             s.save(&mut stream).expect("Save inventory");
                             return;
@@ -549,7 +596,9 @@ fn main() {
                         el.exit();
                         return;
                     }
-                    if let Some(s) = &mut gpu.creative.survival {
+                    if let Some(s) = &mut gpu.creative.survival
+                        && s.screen == 0
+                    {
                         s.smelt(dt, &mut stream.log, false).expect("Save furnaces");
                     }
                     if !gpu.creative.open
@@ -565,6 +614,12 @@ fn main() {
                         }
                         let before = player.eye;
                         player.advance(&world, movement, dt);
+                        gpu.fauna.hero(
+                            &world,
+                            player.eye,
+                            (player.eye - before).with_y(0.).length() / dt.max(0.0001),
+                            dt,
+                        );
                         if let Some(s) = &mut gpu.creative.survival {
                             gpu.fauna.update(
                                 &world,
