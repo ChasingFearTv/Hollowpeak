@@ -1,0 +1,113 @@
+HOLLOWPEAK: NAMES FOR YOUR PICTURES AND MODELS
+
+Name a file after the thing, for example "iron sword.glb" or "oak planks.png". Capitals, spaces and dashes do not matter.
+Anything without a file of yours keeps the look it has now. Start the game again to see new files.
+
+art/blocks  (PNG, square, 1024 x 1024, straight on, no shadow, edges that repeat)
+One picture covers the whole block. Add "top", "side" or "bottom" for a picture of one side only, such as "oak log top.png".
+Grass, dirt (Soil), stone, sand and other ground: the top is enough, the game lets grass and snow hang over the edge by itself.
+Flowers: one flower on a clear background. The game makes small bunches of it.
+
+Amber Ore, Bed, Bedrock, Birch Log, Birch Planks, Blue Roof Tiles, Blue Wool, Bookshelf, Cactus, Cherry Leaves, Cherry Log, Cherry Planks, Chest, Clay, 
+Clay Bricks, Coal Ore, Cobblestone, Coins and Treasure, Copper Block, Copper Ore, Crystal Lamp, Cyan Crystal, Daisy, Dead Bush, Diamond Block, 
+Diamond Ore, Door, Emberite Ore, Fern, Froststeel Ore, Furnace, Giant Mushroom Cap, Giant Mushroom Stem, Glass, Glowcap, Glowfruit, Gold Block, 
+Gold Ore, Golden Wool, Heartwood, Heather, Ice, Iron Block, Iron Ore, Ladder, Lantern, Lily Pad, Luminite Ore, Marble, Moonbloom, Moonsilver Ore, 
+Moss Stone, Mossy Bricks, Nightglass Ore, Oak Leaves, Oak Log, Oak Planks, Palm Log, Palm Planks, Peso Gem Ore, Pine Leaves, Pine Log, Pine Planks, 
+Plaster, Ploughed Soil, Poppy, Red Rock, Red Roof Tiles, Red Wool, Reeds, Rose Crystal, Ruby Ore, Runestone, Sand, Sandstone Bricks, Sapling, 
+Sapphire Ore, Skybell, Skysilver Ore, Skystone, Slate, Slate Bricks, Snow, Soil, Starmetal Ore, Stone, Stone Bricks, Sunbloom, Tall Grass, 
+Teal Roof Tiles, Thatch, Timber Frame, Torch, Turf, Village Path, Wax Comb, Wool, Workbench
+
+art/items  (PNG, one thing per picture, clear background): the picture in the bag
+Every item below, every weapon and every piece of armor.
+
+Amber, Antler, Barkskin Brew, Bear Roast, Berries, Berry Pie, Boar Roast, Boat, Bone, Bread, Cinder Heart, Clear Head, Cliff Milk, Coal, Copper Bar, 
+Delver's Fire, Diamond, Dragon Heart, Dragon Scale, Dragon Tooth, Egg, Emberite Bar, Fang, Feather, Fried Egg, Froststeel Bar, Glider, Gold Bar, 
+Golem Core, Grave Mist, Grilled Alligator, Grilled Fish, Harefoot, Healing Draught, Hide, Hive Chitin, Honey, Horse Steak, Iron Bar, Jelly, 
+Living Stone, Lucky Fox, Luminite, Maze Horn, Mimic Wood, Moonsilver Bar, Mushroom, Mushroom Stew, Nightglass Shard, Ogre Bone, Old Relic, Otter Oil, 
+Owl Eyes, Ox Blood, Plant Fibre, Raw Alligator, Raw Bear Meat, Raw Beef, Raw Boar Meat, Raw Camel Meat, Raw Chicken, Raw Copper, Raw Donkey Meat, 
+Raw Emberite, Raw Fish, Raw Froststeel, Raw Gold, Raw Horse Meat, Raw Iron, Raw Meat, Raw Moonsilver, Raw Mutton, Raw Pork, Raw Rabbit, Raw Skysilver, 
+Raw Venison, Roast Camel, Roast Chicken, Roast Donkey, Roast Meat, Roast Mutton, Roast Pork, Roast Rabbit, Roast Venison, Royal Jelly, Ruby, Sapphire, 
+Shade Heart, Shells, Shot, Skysilver Bar, Spark Powder, Spell Book: Blink, Spell Book: Chain Lightning, Spell Book: Fireball, Spell Book: Frost Ring, 
+Spell Book: Gale Leap, Spell Book: Lantern Wisp, Spell Book: Mend, Spell Book: Spark Bolt, Spell Book: Starfall, Spell Book: Stillness, 
+Spell Book: Stoneskin, Star Fragment, Starmetal Bar, Starwater, Steak, Stick, Tonic, Troll Sinew, Venom Fang, Weaver Silk, Winter Heart, Wraith Cloth, 
+pesoGems
+
+art/enchantments  (PNG, square, clear background): the sign of an enchantment, shown in the Enchanter
+Until a file is here, a disc with two letters stands in. The Enchanter itself: art/items/enchanter.png for the picture in the bag, art/models/enchanter.glb for the model.
+
+Sharpness, Smite, Beastbane, Keen Edge, Flame, Frostbite, Venom, Knockback, Swift Strikes, Efficiency, Prospecting, Sturdiness, Protection, Fire Ward, 
+Spell Ward, Second Wind, Magnetism, Leaping, Deep Breath, Night Eyes
+
+art/cards  (PNG, square): the painting on a perk card
+
+Adrenaline, Air Step, Ambush, Bare Knuckles, Berserker, Big Heart, Blood Feast, Blood Magic, Bonebreaker, Born Leader, Bright Mind, Buckshot, Bulwark, 
+Careful Shot, Cat Eyes, Clear Water, Cleaver, Close Quarters, Collector, Comet, Cook, Counterblow, Cutpurse, Dancer's Grace, Deep Cuts, Deep Miner, 
+Deep Well, Dolphin, Duelist, Earthbreaker, Echo, Ember Edge, Falling Blade, First Strike, Friend of Towns, Frost Edge, Gardener, Gem Eyes, Good Eater, 
+Gunslinger, Hawk Eye, Healing Spring, Heavy Hand, Iron Grip, Keen Mind, Kolvar of the Anvil, Lantern Moth, Last Stand, Light Feet, Little Glob, 
+Long Breath, Long Fingers, Long Runner, Long Shot, Lucky Dig, Lucky Hen, Lucky Star, Mage Skin, Marked, Mason, Master Smith, Mender, Mercy Stroke, 
+Moon Fawn, Moonborn, Mountain Goat, Nimble Fingers, Old Marrow, Old Soul, Ore Sense, Overflow, Pathfinder, Pebble, Perfect Step, Phoenix, Powder Keg, 
+Prospector, Quick Chant, Quick Loader, Quick Wrists, Ricochet, Runic Blade, Sailor, Second Wind, Shadow Dash, Shadow Veil, Sharp Edge, Silver Tongue, 
+Sister Veil, Slippery, Smoke, Soft Steps, Spell Thief, Spring Heels, Steady Hand, Storm Caller, Storm Edge, Storm of Blades, Storyteller, Strong Arm, 
+Strong Back, Stuff of Legend, Sturdy Bones, Sunborn, The Ashen Stag, The Hundred Hands, The Quiet Hour, Thick Boots, Thorny, Titan's Blood, Tough Skin, 
+Treasure Hunter, Treasure Nose, Tusker, Victor's Breath, War Cry, War Mage, Warm Blood, Warm Smile, Whirlwind, Wind Rider, Woodcutter, Young Wolf
+
+art/materials  (PNG, square, 512 x 512 or larger, edges that repeat): what blocks, ground, leaves and flowers are made of. Files here are blended with the look of the game; a file in art/blocks takes its place completely.
+
+Birch, Birch Bark, Blossoms, Bookshelf, Cactus, Cap, Cherry, Chest, Chest Lid, Clay, Clay Bricks, Cobblestone, Crystal, Daisy, Dry grass, Endgrain, 
+Fern, Frond, Furnace, Gravel, Heartwood, Heather, Honeycomb, Ice, Iron, Lamp, Lily, Marble, Moonbloom, Moss, Mossy Bricks, Oak, Oak Bark, Oak leaves, 
+Palm, Pine, Pine Bark, Pine needles, Plaster, Poppy, Red Rock, Reeds, Runestone, Sand, Sandstone Bricks, Sapling, Shingles, Skybell, Skystone, Slate, 
+Slate Bricks, Snow, Soil, Stem, Stone, Stone Bricks, Sunbloom, Tall grass, Thatch, Timber, Turf, Wool, Workbench, Workbench Top
+
+art/gui  (PNG, one part per picture, clear background, no text)
+
+window, button, button hover, button on, button off, slot, slot on, tab, tab on, tooltip, heart, heart empty, heart metal, heart gold, bar, 
+stamina bar, mana bar, logo
+
+art/models  (GLB with the pictures inside, one thing per file, at most about 90,000 triangles are used)
+Size and direction do not matter for things held in the hand. Everything else should stand upright and face you.
+Items use the names above.
+
+Furniture and other things that stand in the world (one block is 1 m wide; upright, facing you)
+Anvil, Banner, Barrel, Bed, Beehive, Brazier, Bread Counter, Candles, Carved Bracket, Carved Roof Boards, Cauldron, Chain, Chair, Chest, Chimney Pot, 
+Climbing Ivy, Cobweb, Crate, Crossed Timber Brace, Door, Enchanter, Fish Rack, Flower Box, Founder's Statue, Furnace, Grindstone, Harp, Hay Bale, 
+Iron Bars, Ladder, Lamp Post, Lantern, Lectern, Loom, Map Table, Market Crate, Painted Vases, Painting, Palisade Log, Pennant, Pile of Bones, 
+Pointed Palisade Log, Potted Shrub, Potter's Wheel, Railing, Reed Wall, Rug, Sacks of Grain, Scarecrow, Shelf of Clay Dolls, Shelf of Potions, 
+Smith's Sign, Spikes, Stacked Firewood, Stone Coffin, Table, Tailor's Dummy, Telescope, Throne, Timber Brace, rising left, Timber Brace, rising right, 
+Timber Stud, Torch, Trough, Village Bell, Wall Lantern, Weapon Rack, Weather Vane, Window Flower Box, Window Shutters, Workbench
+
+Weapons and tools: a material and a kind, such as "Iron Sword"
+Materials: Wooden, Stone, Copper, Iron, Golden, Diamond, Bonefang, Heartwood, Nightglass, Emberite, Froststeel, Moonsilver, Skysilver, Starmetal, Ogrebone, Venomfang, Dragontooth, Shadeheart, Winterheart, Cinderheart
+Kinds: Pickaxe, Axe, Shovel, Great Hammer, Sword, Rapier, Greatsword, Twin Daggers, Battle Axe, Mace, Spear, Staff, Scythe, Pistol, Rifle, Scattergun, Halberd
+
+Armor, clothes and shields
+Linen Cloak, Linen Hood, Linen Shoes, Linen Targe, Linen Trousers, Linen Tunic
+Woollen Cloak, Woollen Hood, Woollen Shoes, Woollen Targe, Woollen Trousers, Woollen Tunic
+Leather Boots, Leather Buckler, Leather Cap, Leather Jerkin, Leather Leggings, Leather Mantle
+Bone Boots, Bone Buckler, Bone Cap, Bone Jerkin, Bone Leggings, Bone Mantle
+Copper Cuirass, Copper Greaves, Copper Helm, Copper Sabatons, Copper Shield, Copper Warcloak
+Iron Cuirass, Iron Greaves, Iron Helm, Iron Sabatons, Iron Shield, Iron Warcloak
+Golden Cuirass, Golden Greaves, Golden Helm, Golden Sabatons, Golden Shield, Golden Warcloak
+Heartwood Cuirass, Heartwood Greaves, Heartwood Helm, Heartwood Sabatons, Heartwood Shield, Heartwood Warcloak
+Nightglass Cuirass, Nightglass Greaves, Nightglass Helm, Nightglass Sabatons, Nightglass Shield, Nightglass Warcloak
+Emberite Cuirass, Emberite Greaves, Emberite Helm, Emberite Sabatons, Emberite Shield, Emberite Warcloak
+Froststeel Cuirass, Froststeel Greaves, Froststeel Helm, Froststeel Sabatons, Froststeel Shield, Froststeel Warcloak
+Moonsilver Cuirass, Moonsilver Greaves, Moonsilver Helm, Moonsilver Sabatons, Moonsilver Shield, Moonsilver Warcloak
+Skysilver Cuirass, Skysilver Greaves, Skysilver Helm, Skysilver Sabatons, Skysilver Shield, Skysilver Warcloak
+Diamond Cuirass, Diamond Greaves, Diamond Helm, Diamond Sabatons, Diamond Shield, Diamond Warcloak
+Starmetal Cuirass, Starmetal Greaves, Starmetal Helm, Starmetal Sabatons, Starmetal Shield, Starmetal Warcloak
+Moonweave Cloak, Moonweave Hood, Moonweave Shoes, Moonweave Targe, Moonweave Trousers, Moonweave Tunic
+Lumisilk Cloak, Lumisilk Hood, Lumisilk Shoes, Lumisilk Targe, Lumisilk Trousers, Lumisilk Tunic
+Direhide Boots, Direhide Buckler, Direhide Cap, Direhide Jerkin, Direhide Leggings, Direhide Mantle
+Silken Cloak, Silken Hood, Silken Shoes, Silken Targe, Silken Trousers, Silken Tunic
+Chitin Cuirass, Chitin Greaves, Chitin Helm, Chitin Sabatons, Chitin Shield, Chitin Warcloak
+Wraith Cloak, Wraith Hood, Wraith Shoes, Wraith Targe, Wraith Trousers, Wraith Tunic
+Dragonscale Cuirass, Dragonscale Greaves, Dragonscale Helm, Dragonscale Sabatons, Dragonscale Shield, Dragonscale Warcloak
+Living Stone Cuirass, Living Stone Greaves, Living Stone Helm, Living Stone Sabatons, Living Stone Shield, Living Stone Warcloak
+Wooden Cuirass, Wooden Greaves, Wooden Helm, Wooden Sabatons, Wooden Shield, Wooden Warcloak
+Stone Cuirass, Stone Greaves, Stone Helm, Stone Sabatons, Stone Shield, Stone Warcloak
+Shadeheart Cuirass, Shadeheart Greaves, Shadeheart Helm, Shadeheart Sabatons, Shadeheart Shield, Shadeheart Warcloak
+Winterheart Cuirass, Winterheart Greaves, Winterheart Helm, Winterheart Sabatons, Winterheart Shield, Winterheart Warcloak
+Cinderheart Cuirass, Cinderheart Greaves, Cinderheart Helm, Cinderheart Sabatons, Cinderheart Shield, Cinderheart Warcloak
+
+Animals and monsters (standing on straight legs, arms and wings as in a resting pose)
+Wolf, Sheep, Boar, Deer, Chicken, Cow, Pig, Rabbit, Alligator, Horse, Donkey, Camel, Bear, Cat, Goblin, Skeleton, Golem, Slime, Ogre, Troll, Minotaur, Gargoyle, Ghost, Mimic, Spider, Skitter, Queen, Dragon

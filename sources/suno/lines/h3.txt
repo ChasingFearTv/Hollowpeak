@@ -1,0 +1,54 @@
+attack|Hyah!
+attack|Hoh!
+attack|Take that!
+attack|Hah!
+attack|Hraah!
+attack|Here I come!
+attack|Stand back!
+attack|Raaah!
+hurt|Ugh!
+hurt|Agh!
+hurt|Oof!
+hurt|Gah!
+hurt|Ow! Nice hit!
+hurt|Nngh!
+low|I'm still standing!
+low|Breathe. Just breathe.
+low|Not yet. I'm not done yet!
+win|Ha! That's how it's done!
+win|Everybody all right?
+win|What a fight!
+win|Sorry, friend. You started it.
+win|Another one for the songs.
+level|I can feel it! Stronger!
+level|Whoa! That tingles!
+level|Hard work pays off.
+loot|Now that's what I call a find!
+loot|Oh, you beauty.
+loot|The bag is getting heavy. I love it.
+loot|Look what I found!
+tired|My legs have filed a complaint.
+tired|I'd trade a kingdom for a pillow.
+cave|Watch your head. Ow. I said watch it.
+cave|Something is breathing down here. I hope it's me.
+town|Lights, voices, supper! At last!
+town|What a fine little town.
+night|Keep the fire bright tonight.
+night|Every star is up there. Beautiful.
+boss|By all the stars, look at the size of it!
+boss|The bigger they are, the longer the story.
+boss|You and me, monster!
+idle|I could get used to this view.
+idle|Which way now? That way. Definitely that way.
+idle|Good boots, good weather, good day.
+idle|I should have packed more bread.
+idle|A house right here. With a big window.
+idle|Do you hear that? No? Good.
+hello|Hello there!
+hello|Well met!
+hello|Need a hand?
+hello|Good to see a friendly face!
+heal|Ah! Good as new.
+heal|That hits the spot.
+die|I almost had it.
+die|Tell them I was brave.

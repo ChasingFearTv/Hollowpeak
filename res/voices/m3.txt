@@ -1,0 +1,20 @@
+hello|0|73680|Aye, come in. Mind the step.
+hello|73680|144720|Well, look what the hill blew in.
+haste|144720|216480|Make it quick. I'm due back.
+rude|216480|288960|Ah, out with it, then.
+grumble|288960|362880|You've got a cheek, coming here.
+grumble|362880|433200|I saw enough. On your way.
+grumble|433200|503040|Find another door to knock on.
+friend|503040|575520|Ah, there's a face I've missed.
+morning|575520|646320|Up before the crows, are you?
+evening|646320|713040|Late to be out on the road.
+hurt|713040|782640|You're bleeding. Sit down a minute.
+bye|782640|853920|Watch your footing out there.
+bye|853920|925680|Aye. Off you go.
+thanks|925680|998640|Many thanks. That'll do nicely.
+warn|998640|1072080|Keep a torch handy after dark.
+fear|1072080|1140000|Get back! Run!
+help|1140000|1210800|Help! Over here!
+sorrow|1210800|1271280|We used to sit here together.
+gossip|1271280|1339920|The baker's goat ate the tax roll.
+reply|1339920|1404000|Aye, so I've heard.

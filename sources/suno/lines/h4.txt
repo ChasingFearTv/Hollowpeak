@@ -1,0 +1,54 @@
+attack|Hrah!
+attack|Hmph!
+attack|Move.
+attack|Hah!
+attack|Down!
+attack|Grah!
+attack|Enough!
+attack|Rrraaah!
+hurt|Ngh!
+hurt|Agh!
+hurt|Hrk!
+hurt|Tch!
+hurt|Wrong move.
+hurt|Grrh!
+low|That's a lot of blood.
+low|Walk it off. Walk it off.
+low|Death can wait.
+win|Done.
+win|Told you.
+win|Stay in the ground this time.
+win|One less.
+win|Hm. My sword needs cleaning.
+level|Stronger. Good.
+level|About time.
+level|I'm getting too good at this.
+loot|Hm. That'll sell.
+loot|Well, well.
+loot|Not bad. Not bad at all.
+loot|Somebody died for this. Probably.
+tired|I'm getting old. Or it's just late.
+tired|Sleep first. Trouble later.
+cave|Caves. Always caves.
+cave|Something lives here. Lived.
+town|Walls, guards, ale. Good enough.
+town|Smile. They like it when you smile.
+night|The night has teeth. So do I.
+night|Dark already.
+boss|You're going to be a problem.
+boss|I've killed bigger. No, I haven't.
+boss|Come on, then.
+idle|Hm. Nice.
+idle|Wind's changing.
+idle|Long road. Good.
+idle|I miss my dog.
+idle|Trees. More trees.
+idle|Talking to myself again.
+hello|What.
+hello|Hm. Hello.
+hello|Talk to me.
+hello|You again. Good.
+heal|That'll do.
+heal|Tastes awful. Works, though.
+die|Figures.
+die|Finally, some rest.

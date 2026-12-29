@@ -1,0 +1,105 @@
+{
+  "axisOrder": "width, height, depth",
+  "instruments": [
+    {
+      "name": "Hearthstring Cittern",
+      "role": "bright strummed chords",
+      "note": "Strum above the sound hole. An amber inlay warms on the downbeat, giving the drummer a silent cue.",
+      "asset": 0,
+      "model": "art/models/Hearthstring Cittern.glb",
+      "icon": "art/items/Hearthstring Cittern.png",
+      "reference": "art/reference/Hearthstring Cittern.png",
+      "pixels": [
+        512,
+        512
+      ],
+      "dimensionsM": [
+        0.2934,
+        0.651,
+        0.111
+      ],
+      "triangles": 4832,
+      "pose": "Set the back of the soundbox against the ribs and angle the short neck up toward the left hand. Keep the picking hand off the bridge."
+    },
+    {
+      "name": "Springreed Pipe",
+      "role": "clear high melody",
+      "note": "Blow into the beak and cover three holes with each hand. The turquoise bead draws condensation away from the whistle window.",
+      "asset": 1,
+      "model": "art/models/Springreed Pipe.glb",
+      "icon": "art/items/Springreed Pipe.png",
+      "reference": "art/reference/Springreed Pipe.png",
+      "pixels": [
+        512,
+        512
+      ],
+      "dimensionsM": [
+        0.0855,
+        0.3738,
+        0.0488
+      ],
+      "triangles": 4320,
+      "pose": "Place the beak at the lips and point the bell down and out. The top three holes take the left hand. Leave the tassel on the outside."
+    },
+    {
+      "name": "Emberhide Drum",
+      "role": "dancing pulse",
+      "note": "Tap the center for a low beat and the rim for an accent. The ember stones hold the skin at even tension in damp caverns.",
+      "asset": 2,
+      "model": "art/models/Emberhide Drum.glb",
+      "icon": "art/items/Emberhide Drum.png",
+      "reference": "art/reference/Emberhide Drum.png",
+      "pixels": [
+        512,
+        512
+      ],
+      "dimensionsM": [
+        0.342,
+        0.2,
+        0.342
+      ],
+      "triangles": 8160,
+      "pose": "Brace the shell between the knees. Alternate relaxed palm strokes and finger taps."
+    },
+    {
+      "name": "Mothwing Concertina",
+      "role": "sustained harmony",
+      "note": "Slide both hands under the straps. Work the bellows while pressing the buttons. A violet stone glows as the bellows approach either limit.",
+      "asset": 3,
+      "model": "art/models/Mothwing Concertina.glb",
+      "icon": "art/items/Mothwing Concertina.png",
+      "reference": "art/reference/Mothwing Concertina.png",
+      "pixels": [
+        512,
+        512
+      ],
+      "dimensionsM": [
+        0.3392,
+        0.1749,
+        0.202
+      ],
+      "triangles": 6388,
+      "pose": "Anchor palms to the two leather loops. Split the ends and bellows before animating. Move the end boxes apart while extending just the cloth along X."
+    },
+    {
+      "name": "Rootsong Bass",
+      "role": "low plucked bass",
+      "note": "Rest the foot on stone, stop the strings with the left hand and pluck with the right. The green stone dampens the final rumble so the next note stays clear.",
+      "asset": 4,
+      "model": "art/models/Rootsong Bass.glb",
+      "icon": "art/items/Rootsong Bass.png",
+      "reference": "art/reference/Rootsong Bass.png",
+      "pixels": [
+        512,
+        512
+      ],
+      "dimensionsM": [
+        0.405,
+        1.427,
+        0.225
+      ],
+      "triangles": 4184,
+      "pose": "Set the endpin on the ground. Keep the body against the hip and pluck above the bridge."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+// Tables for the sky: 0 how much light passes through the air, 1 light scattered many times, 2 colour of the sky by direction (every frame)
+#include "common.glsl"
+#include "air.glsl"
+layout(local_size_x = 8, local_size_y = 8) in; layout(rgba16f, binding = 0) uniform writeonly image2D iOut; uniform int uMode;
+layout(binding = 26) uniform sampler2D uTrans; layout(binding = 27) uniform sampler2D uMulti;
+vec3 through(float r, float mu) { return toGround(r, mu) > 0. ? vec3(0) : textureLod(uTrans, uvT(r, mu), 0.).rgb; }
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), S = imageSize(iOut); if (any(greaterThanEqual(p, S))) return; vec2 uv = (vec2(p) + .5) / vec2(S);
+    if (uMode == 0) { float q = uv.x * 2. - 1., mu = sign(q) * q * q, r = RG + uv.y * uv.y * (RT - RG), L = toTop(r, mu); vec3 tau = vec3(0); const int N = 48; for (int i = 0; i < N; i++) { float t = L * (float(i) + .5) / float(N), h = sqrt(r * r + t * t + 2. * r * mu * t) - RG; vec3 a, e; float m; medium(max(h, 0.), a, m, e); tau += e * L / float(N); } imageStore(iOut, p, vec4(exp(-tau), 1.)); return; }
+    if (uMode == 1) { // Hillaire's closed form for all further bounces
+        float sq = uv.x * 2. - 1., ms = sign(sq) * sq * sq, r = RG + .01 + uv.y * uv.y * (RT - RG - .02); vec3 sun = vec3(sqrt(max(0., 1. - ms * ms)), ms, 0), L2 = vec3(0), F = vec3(0); const int D = 8;
+        for (int j = 0; j < D * D; j++) { float cy = 1. - 2. * (float(j / D) + .5) / float(D), ph = TAU * (float(j % D) + .5) / float(D), s = sqrt(1. - cy * cy); vec3 d = vec3(s * cos(ph), cy, s * sin(ph)); float g = toGround(r, d.y), L = g > 0. ? g : toTop(r, d.y); vec3 T = vec3(1); const int N = 20; for (int i = 0; i < N; i++) { float dt = L / float(N), t = dt * (float(i) + .5); vec3 q = vec3(0, r, 0) + d * t; float rr = length(q); vec3 a, e; float m; medium(max(rr - RG, 0.), a, m, e); vec3 st = exp(-e * dt), sc = a + m, I = (sc - sc * st) / max(e, 1e-7); L2 += T * I * through(rr, dot(q, sun) / rr) / (4. * PI); F += T * I; T *= st; } if (g > 0.) { vec3 q = vec3(0, r, 0) + d * L; float rr = length(q); L2 += T * through(rr, dot(q, sun) / rr) * max(dot(q, sun) / rr, 0.) * .3 / PI; } }
+        L2 /= float(D * D); F /= float(D * D); imageStore(iOut, p, vec4(L2 / max(1. - F, .05), 1.)); return;
+    }
+    float az = uv.x * PI, el = uv.y * uv.y * PI * .5, sy = clamp(uSunR.y, -.6, 1.); vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el)), sun = vec3(sqrt(1. - sy * sy), sy, 0); float r = RG + .2 + max(uCam.y, 0.) * .001, L = toTop(r, max(d.y, 0.)), mu = dot(d, sun);
+    float pr = 3. / (16. * PI) * (1. + mu * mu), g = .78, pm = 3. / (8. * PI) * (1. - g * g) * (1. + mu * mu) / ((2. + g * g) * pow(1. + g * g - 2. * g * mu, 1.5)); vec3 c = vec3(0), T = vec3(1); const int N = 32; float last = 0.;
+    for (int i = 0; i < N; i++) { float a = (float(i) + 1.) / float(N), t1 = L * a * a, t = mix(last, t1, .5), dt = t1 - last; last = t1; vec3 q = vec3(0, r, 0) + d * t; float rr = length(q), ms = dot(q, sun) / rr; vec3 sr, e; float m; medium(max(rr - RG, 0.), sr, m, e); vec3 st = exp(-e * dt), sq = vec3(.5 + .5 * sign(ms) * sqrt(abs(ms)), sqrt((rr - RG) / (RT - RG)), 0), ml = textureLod(uMulti, sq.xy, 0.).rgb, I = (sr * pr + m * min(pm, 6.)) * through(rr, ms) + (sr + m) * ml; c += T * (I - I * st) / max(e, 1e-7); T *= st; }
+    c *= uGlow.rgb; float n = 1. - exp(-max(d.y, 0.) * 3.1); c += mix(uHor.rgb, uZen.rgb, n); imageStore(iOut, p, vec4(min(c, vec3(60.)), 1.));
+}

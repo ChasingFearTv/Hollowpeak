@@ -1,0 +1,69 @@
+hello|Hello, friend!
+hello|Ah, a new face. Welcome.
+hello|Hey there! Good to see you.
+hello|What can I do for you?
+hello|Look who it is!
+morning|Morning! Did you sleep well?
+morning|Good morning to you.
+evening|Evening, friend.
+evening|Long day, huh? Same here.
+evening|It's late. Everything all right?
+bye|Farewell, friend.
+bye|Until next time.
+bye|Watch your step out there.
+bye|Good luck. You'll need it.
+thanks|Thanks! I owe you one.
+thanks|Now that is a fair deal.
+thanks|Much appreciated.
+thanks|You're a good one, you know that?
+grumble|I've got nothing to say to you.
+grumble|You've got some nerve, showing up here.
+grumble|Go on. Get lost.
+grumble|No deal. Not with you.
+fear|Run! Everybody, inside!
+fear|Whoa, whoa! Stay away from me!
+fear|By the stars, what is that thing?
+fear|I'm not a fighter! Leave me be!
+help|Help! Guards! Help!
+help|I could use a hand here!
+awe|Now that is a fine blade.
+awe|Where in the world did you find that?
+awe|Incredible. Just incredible.
+gossip|Want to hear something strange? The well was singing last night.
+gossip|My cousin went into that cave. Came back with white hair.
+gossip|I'm telling you, that scarecrow moved.
+gossip|The innkeeper lost his boots in a bet again.
+gossip|Somebody stole my chickens. Or something did.
+gossip|There's a stranger camping by the river. Never lights a fire.
+gossip|They say the king's crown is still down there somewhere.
+gossip|Traders say the road is bad again. Thieves, they say.
+gossip|You should have seen the fish I caught. This big!
+gossip|The miner hit something hollow. Now he won't talk about it.
+gossip|I heard a troll was asking for directions. Politely!
+gossip|The smith is in love. He burned three swords this week.
+reply|You don't say!
+reply|Huh. I heard it differently.
+reply|Ah, that's an old story.
+reply|I wouldn't worry about it.
+reply|That's bad news. Very bad news.
+reply|I'd bet my hat on it.
+reply|Poor fellow.
+reply|Well, somebody had to say it.
+reply|Hm. I'll keep my eyes open.
+reply|Ha! Serves them right.
+care|Here, I saved you some bread.
+care|You work too much, my friend. Rest a little.
+care|I fixed your fence this morning. No, no, no charge.
+care|How's the leg? Still hurting?
+care|Come by tonight. Nobody should eat alone.
+care|I'll walk you home. It's getting dark.
+back|You're a true friend.
+back|Can't complain. Well, I could.
+back|You didn't have to do that.
+sorrow|No. No! Say something. Please.
+sorrow|Rest well, old friend.
+sorrow|They deserved better than this.
+joke|Ha ha ha! Oh, that's a good one!
+warn|Don't stay out too late. The nights have teeth.
+warn|You're hurt! Get inside, quick.
+warn|If you hear humming in the dark, don't hum back.

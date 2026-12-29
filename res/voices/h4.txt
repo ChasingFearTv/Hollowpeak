@@ -1,0 +1,54 @@
+attack|0|22192|Hrah!
+attack|22192|33888|Hmph!
+attack|33888|51472|Move.
+attack|51472|70848|Hah!
+attack|70848|85360|Down!
+attack|85360|106528|Grah!
+attack|106528|140240|Enough!
+attack|140240|155008|Rrraaah!
+hurt|155008|166960|Ngh!
+hurt|166960|184032|Agh!
+hurt|184032|208016|Hrk!
+hurt|208016|226624|Tch!
+hurt|226624|258800|Wrong move.
+hurt|258800|287648|Grrh!
+low|287648|364880|That's a lot of blood.
+low|364880|447232|Walk it off. Walk it off.
+low|447232|477360|Death can wait.
+win|477360|511328|Done.
+win|511328|542224|Told you.
+win|542224|581568|Stay in the ground this time.
+win|581568|630640|One less.
+win|630640|676384|Hm. My sword needs cleaning.
+level|676384|713680|Stronger. Good.
+level|713680|746368|About time.
+level|746368|810288|I'm getting too good at this.
+loot|810288|871392|Hm. That'll sell.
+loot|871392|918416|Well, well.
+loot|918416|976704|Not bad. Not bad at all.
+loot|976704|1027056|Somebody died for this. Probably.
+tired|1027056|1102240|I'm getting old. Or it's just late.
+tired|1102240|1151568|Sleep first. Trouble later.
+cave|1151568|1206528|Caves. Always caves.
+cave|1206528|1264048|Something lives here. Lived.
+town|1264048|1335904|Walls, guards, ale. Good enough.
+town|1335904|1408528|Smile. They like it when you smile.
+night|1408528|1489600|The night has teeth. So do I.
+night|1489600|1530480|Dark already.
+boss|1530480|1560352|You're going to be a problem.
+boss|1560352|1617616|I've killed bigger. No, I haven't.
+boss|1617616|1662336|Come on, then.
+idle|1662336|1702192|Hm. Nice.
+idle|1702192|1775584|Wind's changing.
+idle|1775584|1829264|Long road. Good.
+idle|1829264|1887808|I miss my dog.
+idle|1887808|1953776|Trees. More trees.
+idle|1953776|2022304|Talking to myself again.
+hello|2022304|2043216|What.
+hello|2043216|2091008|Hm. Hello.
+hello|2091008|2137008|Talk to me.
+hello|2137008|2165344|You again. Good.
+heal|2165344|2179856|That'll do.
+heal|2179856|2257600|Tastes awful. Works, though.
+die|2257600|2273136|Figures.
+die|2273136|2353440|Finally, some rest.

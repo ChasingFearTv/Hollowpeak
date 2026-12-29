@@ -1,0 +1,23 @@
+HOLLOWPEAK: PICTURES THAT CHATGPT STILL HAS TO MAKE
+
+Everything on the earlier list is done and in the game. Thank you! This is all that is left.
+
+One picture per file. Name the file exactly like the thing and put it into the folder named above the list.
+Restart the game to see new pictures. Whatever is missing keeps its stand-in.
+
+Style for all of them: hand-painted fantasy game art like The Legend of Zelda: soft shading, clear outline, warm light from the upper left, no words, no frame, no watermark.
+
+1. art/items: 10 pictures for the bag (PNG, 512 x 512, one thing in the middle, clear background)
+Butter                    a pat of butter on a small wooden dish
+Apple                     red and gold, one leaf
+Drowse Bread              a dark round loaf with violet poppy seeds and a sleepy blue glow
+Cartographer's Compass    brass, open lid, small glowing needle
+Delver's Satchel          worn leather bag with a brass clasp and a little lamp
+Wheat, Cabbage, Pumpkin, Carrot, Grapes
+
+2. art/reference: 5 pictures to make 3D models from (PNG, 1024 x 1024)
+The whole thing alone, seen from the front and a little from the side, plain light grey background, soft even light, no shadow on the floor.
+Apple, Drowse Bread, Cartographer's Compass, Delver's Satchel, Butter
+
+3. Not urgent, only if you feel like it: art/reference, armor (the same rules, but shown empty, without anybody inside)
+Helmet, breastplate, gloves, trousers and boots each in one picture of their own, for: Leather, Iron, Moonsilver, Dragonscale

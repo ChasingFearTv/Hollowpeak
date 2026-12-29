@@ -1,0 +1,35 @@
+# Generated builds and distributions
+/build/
+/dist/
+/out/
+/out-starter/
+/out-test/
+
+# Local runtime and testing data
+/.lwjgl/
+/test-home/
+
+# Private configuration
+.mcp.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Java compiled files
+*.class
+
+# Build logs
+*.log
+*.log.*
+
+# Operating system files
+Thumbs.db
+.DS_Store
+
+# Temporary files
+*.tmp
+*.bak

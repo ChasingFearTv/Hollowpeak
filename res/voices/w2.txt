@@ -1,0 +1,69 @@
+hello|0|31664|Hello, dear.
+hello|31664|95584|Oh, let me look at you.
+hello|95584|181520|Come closer, my eyes aren't what they were.
+hello|181520|291008|Ah, there you are, child.
+hello|291008|360816|Welcome to our little town.
+morning|360816|421152|Good morning, dear.
+morning|421152|472528|The birds woke me. Good morning.
+evening|472528|523904|Good evening, dear.
+evening|523904|596528|You should be in bed by now.
+evening|596528|671200|My old bones don't like the night.
+bye|671200|723088|Goodbye, dear. Eat something.
+bye|723088|779328|Off you go, then.
+bye|779328|848880|Come and visit an old woman again.
+bye|848880|913568|May the road be kind to you.
+thanks|913568|947792|Bless you, dear.
+thanks|947792|1025024|Oh, how sweet of you.
+thanks|1025024|1098928|You remind me of my grandson.
+thanks|1098928|1136480|That will do nicely.
+grumble|1136480|1226512|I have seen your kind before. Go away.
+grumble|1226512|1294784|Shame on you.
+grumble|1294784|1337968|I'm old, not stupid.
+grumble|1337968|1450016|Hmph! Manners!
+fear|1450016|1550032|Oh, heavens! Oh, heavens!
+fear|1550032|1643392|Shoo! Shoo, you horrid thing!
+fear|1643392|1735216|Get inside, children! Quickly!
+fear|1735216|1800160|I'm too old for this!
+help|1800160|1917328|Help! Help an old woman!
+help|1917328|1968704|Is nobody there? Help!
+awe|1968704|2051312|My grandmother told stories about that one.
+awe|2051312|2121120|Oh my. How it shines.
+awe|2121120|2187344|I haven't seen one of those in sixty years.
+gossip|2187344|2376192|In my day, the mountain was taller. Yes, taller.
+gossip|2376192|2496944|That house over there? Nobody has lived in it since the long winter.
+gossip|2496944|2687072|He never paid for that cow. Forty years, and I still remember.
+gossip|2687072|2809872|The stones moved again. They always move before a storm.
+gossip|2809872|2906304|I danced with a king once. Terrible dancer.
+gossip|2906304|3065712|There used to be a city under this hill. Listen, sometimes you can hear it.
+gossip|3065712|3191584|The young ones are sneaking out to the river again. So did I.
+gossip|3191584|3325392|My knee says rain. My knee is never wrong.
+gossip|3325392|3443584|Something is eating my cabbages. Something with good taste.
+gossip|3443584|3523632|She smiles too much, that one. She is hiding something.
+gossip|3523632|3655904|They rang the bell last night. We have no bell.
+gossip|3655904|3785872|The scaled folk under the hill make the best tea, you know.
+reply|3785872|3904320|Well, I never!
+reply|3904320|3999216|I told you so, years ago.
+reply|3999216|4148384|Oh, hush. Somebody might hear you.
+reply|4148384|4217424|That boy was always trouble.
+reply|4217424|4285952|It was the same with his father.
+reply|4285952|4394160|Speak up, dear, I missed the best part.
+reply|4394160|4440672|How dreadful.
+reply|4440672|4484624|Isn't that lovely.
+reply|4484624|4596672|Mark my words, it will end badly.
+reply|4596672|4681840|Hee hee! Tell me more.
+care|4681840|4745760|You're too thin. Take this pie.
+care|4745760|4842960|Put on something warm, dear.
+care|4842960|4904832|I knitted you some socks.
+care|4904832|5017904|Did you sleep at all? Tell me what's wrong.
+care|5017904|5122272|Hold still, let me look at that cut.
+care|5122272|5233040|I made your favorite tea.
+back|5233040|5281088|You're a good child.
+back|5281088|5395696|Oh, I manage, dear. I always manage.
+back|5395696|5519776|You came to see me! How nice.
+sorrow|5519776|5604176|It should have been me. Not the young ones.
+sorrow|5604176|5658880|Sleep now, dear. Sleep.
+sorrow|5658880|5724592|I have buried too many friends.
+joke|5724592|5834592|Hee hee hee! Oh, you rascal!
+warn|5834592|5906448|Never follow a light in the swamp, dear.
+warn|5906448|6028992|You're hurt! Sit down this instant.
+warn|6028992|6144880|Leave the old graves alone, do you hear me?

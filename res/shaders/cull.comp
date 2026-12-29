@@ -1,0 +1,32 @@
+// GPU culling: writes the draw commands for one view. VIEW 0 = seen last frame, 1 = newly visible (tested against this frame's depth), 2-5 = shadow cascades.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(std430, binding = 1) readonly buffer Objs { Obj objs[]; };
+layout(std430, binding = 4) writeonly buffer Cmds { uint cmd[]; };
+layout(std430, binding = 5) buffer Counts { uint cnt[64]; };
+layout(std430, binding = 8) buffer Vis { uint vis[]; };
+layout(std430, binding = 14) readonly buffer Order { uint order[]; }; // object ids from near to far
+layout(binding = 21) uniform sampler2D uHiZ;
+uniform int uView, uCount, uMax; uniform float uShadowDist;
+void emitI(int l, uint n, uint first, uint base, uint id) { if (n == 0u) return; uint s = atomicAdd(cnt[l], 1u), k = (uint(l * uMax) + s) * 5u; cmd[k] = n; cmd[k + 1u] = 1u; cmd[k + 2u] = first; cmd[k + 3u] = base; cmd[k + 4u] = id; }
+void emitA(int l, uint verts, uint inst, uint first, uint id) { if (inst == 0u) return; uint s = atomicAdd(cnt[l], 1u), k = (uint(l * uMax) + s) * 5u; cmd[k] = verts; cmd[k + 1u] = inst; cmd[k + 2u] = first; cmd[k + 3u] = id; cmd[k + 4u] = 0u; }
+void main() {
+    if (gl_GlobalInvocationID.x >= uint(uCount)) return; uint id = order[gl_GlobalInvocationID.x]; Obj o = objs[id]; if (o.scale.w < .5) return;
+    vec3 lo = relOf(o.org.xyz) + o.bmin.xyz, hi = relOf(o.org.xyz) + o.bmax.xyz, near = clamp(vec3(0), lo, hi); float d = length(near); int base = uView * 5;
+    if (uView >= 2) {
+        if (o.c.y != 0u || (uView == 5) != (o.org.w == 1) || o.org.w > 1 || d > uShadowDist) return; /* the widest cascade uses the lighter distant terrain */ vec3 a = vec3(1e9), b = vec3(-1e9); mat4 m = uSh[uView - 2]; for (int k = 0; k < 8; k++) { vec3 p = (m * vec4(mix(lo, hi, vec3(k & 1, k >> 1 & 1, k >> 2)), 1.)).xyz; a = min(a, p); b = max(b, p); }
+        if (any(greaterThan(a.xy, vec2(1.))) || any(lessThan(b.xy, vec2(0.))) || a.z > 1.) return;
+        emitI(base, o.a.z, o.a.y, o.a.x, id); if (uView < 5) emitI(base + 1, o.a.w, o.a.y + o.a.z, o.a.x, id); emitA(base + 4, 6u, uint(ceil(float(o.c.x) * (o.org.w > 0 ? 1. : keepLeaf(d)))), 0u, id); return;
+    }
+    vec2 a = vec2(2), b = vec2(-2); float zmax = 0.; bool cross_ = false; int out_[5] = int[5](0, 0, 0, 0, 0);
+    for (int k = 0; k < 8; k++) { vec4 p = uVP * vec4(mix(lo, hi, vec3(k & 1, k >> 1 & 1, k >> 2)), 1.); if (p.x < -p.w) out_[0]++; if (p.x > p.w) out_[1]++; if (p.y < -p.w) out_[2]++; if (p.y > p.w) out_[3]++; if (p.w < .1) { out_[4]++; cross_ = true; } else { vec2 q = p.xy / p.w; a = min(a, q); b = max(b, q); zmax = max(zmax, p.z / p.w); } }
+    bool v = true; for (int k = 0; k < 5; k++) if (out_[k] == 8) v = false; uint was = vis[id];
+    if (uView == 0) { if (!v || was == 0u) return; }
+    else {
+        if (v && !cross_ && d > 2.) { vec2 u0 = sat(vec3(a * .5 + .5, 0)).xy, u1 = sat(vec3(b * .5 + .5, 0)).xy, sz = (u1 - u0) * vec2(textureSize(uHiZ, 0)); float m = ceil(log2(max(max(sz.x, sz.y), 1.))); m = min(m, float(textureQueryLevels(uHiZ) - 1)); float q = min(min(textureLod(uHiZ, u0, m).r, textureLod(uHiZ, u1, m).r), min(textureLod(uHiZ, vec2(u0.x, u1.y), m).r, textureLod(uHiZ, vec2(u1.x, u0.y), m).r)); if (zmax < q) v = false; }
+        vis[id] = v ? 1u : 0u; if (!v || was != 0u) return;
+    }
+    emitI(base, o.a.z, o.a.y, o.a.x, id); emitI(base + 1, o.a.w, o.a.y + o.a.z, o.a.x, id); if (o.b.x > 0u) emitI(base + 2, o.b.x, o.a.y + o.a.z + o.a.w, o.a.x, id);
+    if (o.b.z > 0u && d < uMisc.x) { float k = keepGrass(d); bool far = d > 34.; emitA(base + 3, far ? 9u : 45u, uint(ceil(float(o.b.z) * k)), far ? 45u : 0u, id); }
+    emitA(base + 4, 6u, uint(ceil(float(o.c.x) * (o.org.w > 0 ? 1. : keepLeaf(d)))), 0u, id);
+}

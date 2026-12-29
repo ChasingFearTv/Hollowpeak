@@ -1,0 +1,69 @@
+hello|Hello, dear.
+hello|Oh, let me look at you.
+hello|Come closer, my eyes aren't what they were.
+hello|Ah, there you are, child.
+hello|Welcome to our little town.
+morning|Good morning, dear.
+morning|The birds woke me. Good morning.
+evening|Good evening, dear.
+evening|You should be in bed by now.
+evening|My old bones don't like the night.
+bye|Goodbye, dear. Eat something.
+bye|Off you go, then.
+bye|Come and visit an old woman again.
+bye|May the road be kind to you.
+thanks|Bless you, dear.
+thanks|Oh, how sweet of you.
+thanks|You remind me of my grandson.
+thanks|That will do nicely.
+grumble|I have seen your kind before. Go away.
+grumble|Shame on you.
+grumble|I'm old, not stupid.
+grumble|Hmph! Manners!
+fear|Oh, heavens! Oh, heavens!
+fear|Shoo! Shoo, you horrid thing!
+fear|Get inside, children! Quickly!
+fear|I'm too old for this!
+help|Help! Help an old woman!
+help|Is nobody there? Help!
+awe|My grandmother told stories about that one.
+awe|Oh my. How it shines.
+awe|I haven't seen one of those in sixty years.
+gossip|In my day, the mountain was taller. Yes, taller.
+gossip|That house over there? Nobody has lived in it since the long winter.
+gossip|He never paid for that cow. Forty years, and I still remember.
+gossip|The stones moved again. They always move before a storm.
+gossip|I danced with a king once. Terrible dancer.
+gossip|There used to be a city under this hill. Listen, sometimes you can hear it.
+gossip|The young ones are sneaking out to the river again. So did I.
+gossip|My knee says rain. My knee is never wrong.
+gossip|Something is eating my cabbages. Something with good taste.
+gossip|She smiles too much, that one. She is hiding something.
+gossip|They rang the bell last night. We have no bell.
+gossip|The scaled folk under the hill make the best tea, you know.
+reply|Well, I never!
+reply|I told you so, years ago.
+reply|Oh, hush. Somebody might hear you.
+reply|That boy was always trouble.
+reply|It was the same with his father.
+reply|Speak up, dear, I missed the best part.
+reply|How dreadful.
+reply|Isn't that lovely.
+reply|Mark my words, it will end badly.
+reply|Hee hee! Tell me more.
+care|You're too thin. Take this pie.
+care|Put on something warm, dear.
+care|I knitted you some socks.
+care|Did you sleep at all? Tell me what's wrong.
+care|Hold still, let me look at that cut.
+care|I made your favorite tea.
+back|You're a good child.
+back|Oh, I manage, dear. I always manage.
+back|You came to see me! How nice.
+sorrow|It should have been me. Not the young ones.
+sorrow|Sleep now, dear. Sleep.
+sorrow|I have buried too many friends.
+joke|Hee hee hee! Oh, you rascal!
+warn|Never follow a light in the swamp, dear.
+warn|You're hurt! Sit down this instant.
+warn|Leave the old graves alone, do you hear me?

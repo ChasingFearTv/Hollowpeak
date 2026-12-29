@@ -1,0 +1,25 @@
+// Fog as a volume in front of the camera: 0 how much each cell scatters towards the eye, 1 added up from near to far
+#include "common.glsl"
+#include "tex.glsl"
+#include "sky.glsl"
+#include "lighting.glsl"
+layout(local_size_x = 8, local_size_y = 8) in; layout(rgba16f, binding = 0) uniform writeonly image3D iOut; uniform int uMode, uFresh;
+layout(binding = 29) uniform sampler3D uCells; layout(binding = 30) uniform sampler2D uMist; // mist: height of the valley floor, how misty the place is
+uniform int uSprays; uniform vec4 uSpray[8]; uniform float uSprayD[8]; // spray at the foot of waterfalls: position relative to the camera, radius
+float hg(float mu, float g) { return (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5); }
+float sunAt(vec3 q) { for (int c = 0; c < 4; c++) { vec3 u = (uSh[c] * vec4(q, 1.)).xyz; if (all(greaterThan(u.xy, vec2(.01))) && all(lessThan(u.xy, vec2(.99)))) return texture(uShadow, vec4(u.xy, float(c), u.z - .0006)); } return 1.; }
+float density(vec3 wp) {
+    vec2 m = vec2(uWater.x, .25); vec2 mu = (wp.xz - uMap.xy) * uMap.z; if (uMap.w > .5) { float e = smoothstep(.0, .08, min(min(mu.x, mu.y), min(1. - mu.x, 1. - mu.y))); m = mix(m, textureLod(uMist, mu, 0.).rg, e); }
+    float h = wp.y - m.x, k = uAir.w * exp(-max(h, 0.) / 38.); if (uAir.y > 0. && h < uAir.z * 6.) { vec3 q = wp / vec3(96., 60., 96.) + vec3(uCam.w * .011, -uCam.w * .003, uCam.w * .006); float n = textureLod(uNoise3, q, 0.).r * .65 + textureLod(uNoise3, q * 3.1, 0.).g * .35; k += uAir.y * m.y * exp(-max(h, 0.) / uAir.z) * smoothstep(.30, .72, n) * 1.7; } return k;
+}
+void main() {
+    ivec3 S = imageSize(iOut); ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, S.xy))) return;
+    if (uMode == 1) { vec3 L = vec3(0); float T = 1., d0 = 0.; for (int k = 0; k < S.z; k++) { float s = float(k + 1) / float(S.z), d1 = uFogR.x * s * s; vec4 c = texelFetch(uCells, ivec3(p, k), 0); float t = exp(-c.a * (d1 - d0)); L += T * c.rgb * (1. - t); T *= t; imageStore(iOut, ivec3(p, k), vec4(L, T)); d0 = d1; } return; }
+    vec2 uv = (vec2(p) + .5) / vec2(S.xy); vec3 rd = dirAt(uv); float j = fract(ign(vec2(p)) + float(uCamI.w & 63) * .618034); float mu = dot(rd, uSun.xyz), ph = .30 + .55 * .25 * hg(mu, .62) + .15 * .25 * hg(mu, .86); vec3 base = vec3(uCamI.xyz & WRAP) + uCamF.xyz;
+    for (int k = 0; k < S.z; k++) {
+        float s = (float(k) + j) / float(S.z), d = uFogR.x * s * s; vec3 rel = rd * d, wp = rel + uCam.xyz; float den = density(wp); vec3 l = vec3(1, 0, 0); if (max(abs(rel.x), abs(rel.z)) < 120. && wp.y < 511. && wp.y > 0.) { vec4 v = textureLod(uLit, (base + rel).yxz / VOL, 0.); if (v.a > .05) l = v.rgb / max(v.a, .08); else l = vec3(0); }
+        float vis = uSun.w > .02 || uSun.y > .0 ? sunAt(rel) * cloudShade(wp) : 0.; vec3 c = uSunCol.rgb * ph * vis * uFog.w + uAmb.rgb * .85 * l.x * l.x + WARM * l.y * l.y * 1.3 + COOL * l.z * l.z * 1.1; if (l.y + l.z > .12) den = max(den, .0035 * uAir.w * 1500.); for (int q = 0; q < uSprays; q++) { vec3 o = rel - uSpray[q].xyz; float w = length(o * vec3(1., o.y > 0. ? .62 : 2., 1.)) / uSpray[q].w; if (w < 1.) { float n = textureLod(uNoise3, wp / vec3(17., 23., 17.) + vec3(0, -uCam.w * .06, uCam.w * .02), 0.).r; den += uSprayD[q] * (1. - w) * (1. - w) * smoothstep(.25, .7, n) * 2.; } } vec4 r = vec4(c, den);
+        if (uFresh == 0) { float sm = (float(k) + .5) / float(S.z); vec3 w = rd * uFogR.x * sm * sm; vec4 pc = uPrev * vec4(w, 1.); vec2 pu = pc.xy / pc.w * .5 + .5; if (pc.w > 0. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) { vec4 h = textureLod(uCells, vec3(pu, sm), 0.); if (!any(isnan(h))) r = mix(h, r, .10); } }
+        imageStore(iOut, ivec3(p, k), r);
+    }
+}

@@ -1,0 +1,69 @@
+hello|Oh! A visitor from the bright side.
+hello|Hello, little warm one.
+hello|Mind your head. No, wait, you fit.
+hello|You found the stairs! Most people find the hole.
+hello|Come, come. The clay is still soft.
+morning|Good morning. The glowcaps just opened.
+morning|Morning! I have been up since the first drip.
+evening|Good evening. The water sings softly now.
+evening|The lamps are sleepy. So am I.
+evening|A quiet dark to you.
+bye|Walk softly, small one.
+bye|Come back when you are hungry.
+bye|Tell the sun we said hello.
+bye|Do not forget us up there.
+thanks|Oh, you kept your word. Thank you.
+thanks|How shiny! Thank you.
+thanks|I will tell my sisters about you.
+thanks|You trade like one of us.
+grumble|My tail is turned to you. That means go.
+grumble|You hurt our friends. I have no words for you.
+grumble|No. Not even for all your gems.
+grumble|Do not touch the jars.
+fear|It is inside! It is inside!
+fear|Take the hatchlings and run!
+fear|Do not let it near the water!
+fear|Please! We are only potters!
+help|Help! I am trapped!
+help|Somebody! The roof is coming down!
+awe|Oh, look at the colors in it.
+awe|I could stare at this until I shed.
+awe|Only the old kiln could make a thing like that.
+gossip|I sold a pot to a human. He grows flowers in it. It was a hat.
+gossip|The mason hums when he thinks nobody listens. He is very good.
+gossip|I saw a star once. Through the well. It winked at me.
+gossip|The mushrooms leaned toward the north wall last night. All of them.
+gossip|A human lives with us now. He sleeps in socks. Imagine it.
+gossip|The fish in the cistern are getting bigger. Nobody feeds them.
+gossip|The elder forgot a name today. It frightened me.
+gossip|There is wind in the sealed tunnel. Where does it come from?
+gossip|My brother wants to see snow. He thinks it is food.
+gossip|Two hatchlings hid in the ruler's house for a whole day. She gave them cake.
+gossip|They are digging up there, day and night. What are they looking for?
+gossip|I dreamed the mountain opened its eyes.
+reply|No! By my grandmother's scales!
+reply|Hush, the walls carry it.
+reply|I thought so. I thought so!
+reply|You must tell me everything.
+reply|Hm. My tail does not like that.
+reply|How wonderful!
+reply|Humans. Every time.
+reply|Then we should bring them something.
+reply|I will not sleep tonight.
+reply|Hss! You are terrible. Go on.
+care|I made you a cup. It has your name on it.
+care|You carry too much. Give me half.
+care|Drink this. It is bitter, but it works.
+care|I sang to your eggs while you slept.
+care|You were missed at the water today.
+care|Sit. Tell me about it, slowly.
+back|You always know what I need.
+back|Better today. My tail moves again.
+back|Stay a little longer, will you?
+sorrow|Wake up. Wake up, please.
+sorrow|I will keep your lamp lit.
+sorrow|The cup is still warm. How can the cup still be warm?
+joke|Hss hss hss! Oh, my ribs!
+warn|The third step is not a step. Remember that.
+warn|You are hurt! Come, sit by the moss.
+warn|Never answer a voice that knows only your name.

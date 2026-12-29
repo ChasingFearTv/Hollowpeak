@@ -1,0 +1,54 @@
+attack|0|21168|Hah!
+attack|21168|63072|Tch!
+attack|63072|89616|Too slow.
+attack|89616|148672|Hyah!
+attack|148672|178288|Fall!
+attack|178288|212512|Hmph!
+attack|212512|248272|Good night!
+attack|248272|270720|Haaa!
+hurt|270720|307760|Ngh!
+hurt|307760|366304|Ah!
+hurt|366304|402320|Tsk!
+hurt|402320|425024|Ugh!
+hurt|425024|478960|You'll pay for that.
+hurt|478960|494752|Hnn!
+low|494752|559952|Is that my blood? Annoying.
+low|559952|624384|I've had worse. I think.
+low|624384|677296|Not dying today. I have plans.
+win|677296|695904|Boring.
+win|695904|723984|Next.
+win|723984|749504|You should have run.
+win|749504|785776|And I liked this outfit.
+win|785776|824608|Sweet dreams.
+level|824608|875216|Hm. That's new.
+level|875216|940672|More power. Naturally.
+level|940672|1006640|Finally, some progress.
+loot|1006640|1054688|Ooh. Mine.
+loot|1054688|1099664|Pretty. Deadly. I'll keep it.
+loot|1099664|1151552|Finders, keepers.
+loot|1151552|1209840|Well, hello there, treasure.
+tired|1209840|1281952|Wake me when it's over.
+tired|1281952|1361744|I need a bed, or a coffin. Either is fine.
+cave|1361744|1442048|Dark, cold, quiet. Lovely.
+cave|1442048|1482928|I feel at home down here.
+town|1482928|1528672|Ugh, people.
+town|1528672|1594128|Let's hope they have tea.
+night|1594128|1643456|The night suits me.
+night|1643456|1724784|Finally, the sun is gone.
+boss|1724784|1787936|Oh, you're a big one.
+boss|1787936|1863120|Try to make this interesting.
+boss|1863120|1915264|Everything that lives can fall.
+idle|1915264|1947440|Not bad. For a hill.
+idle|1947440|1998816|It's quiet. I like it.
+idle|1998816|2043536|I'm not lost. I'm wandering.
+idle|2043536|2124608|The crows are staring again. Let them.
+idle|2124608|2176240|I should write a poem about this. Or not.
+idle|2176240|2264224|Silence. My favorite song.
+hello|2264224|2317648|Hey.
+hello|2317648|2351872|Oh. It's you.
+hello|2351872|2431664|Hm? What is it?
+hello|2431664|2497376|Hello, stranger.
+heal|2497376|2522896|Better.
+heal|2522896|2557632|I'll live. Lucky you.
+die|2557632|2604144|How disappointing.
+die|2604144|2664224|So this is how it ends.

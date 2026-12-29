@@ -1,0 +1,169 @@
+# name [flip] | length in metres, place of the hand from the top in hundredths | parts from the top: kind from to numbers (see solid.py)
+iron_daggers_0 | .60 82 | blade 0 65 .3 .008; guard 65 72; rod 72 100
+iron_greataxe_0 | 1.45 75 | axe 0 40 .067 .036 .36 .052; haft 40 100
+iron_greatsword_0 | 1.85 79 | blade 0 67 .25 .015; guard 67 75 .7 .026; rod 75 100
+iron_halberd_0 flip | 2.10 66 | blade 0 13 .5 .015; axe 13 27 .024 .022 .20 .024; haft 27 100
+iron_hammer_0 | 1.30 72 | head 0 5.5; block 5.5 24.5 .095; haft 24.5 100
+iron_mace_0 | .95 86 | head 0 37; fins 5.5 34 .5 4; haft 37 100
+iron_pick_0 | .85 84 | head 0 6; guard 6 16 .95 .030; haft 16 100
+iron_shield_0 | .80 50 | dome 0 100 .075 .018
+iron_spear_0 | 2.25 72 | blade 0 17 .45 .014; guard 17 22 .9; haft 22 100
+iron_sword_0 | 1.12 82 | blade 0 69 .25 .010; guard 69 73.5 .9; rod 73.5 100
+dark_axe_0 | .90 86 | axe 0 35 .034 .030 .21 .034; haft 35 100
+dark_daggers_0 | .62 80 | blade 0 62 .3 .008; guard 62 70 .8; rod 70 100
+dark_daggers_1 | .56 80 | blade 0 55 .3 .008; guard 55 65 .8; rod 65 100
+dark_daggers_2 | .62 80 | blade 0 60 .3 .008; guard 60 71 .8; rod 71 100
+dark_daggers_3 | .62 80 | blade 0 60 .3 .008; guard 60 71 .8; rod 71 100
+dark_flailgrip_0 | .42 45 | haft 0 100
+dark_greataxe_0 | 1.45 75 | axe 0 38 .040 .034 .33 .042; haft 38 100
+dark_greatsword_0 | 1.90 80 | blade 0 65 .25 .016; guard 65 76 .7 .030; rod 76 100
+dark_halberd_0 | 2.10 66 | blade 0 13 .5 .015; axe 13 31 .024 .022 .22 .026; haft 31 100
+dark_halberd_1 | 2.10 66 | blade 0 13 .5 .015; axe 13 31 .024 .022 .22 .026; haft 31 100
+dark_hammer_0 | 1.30 72 | head 0 4; block 4 26 .100; haft 26 100
+dark_mace_0 | .95 86 | head 0 31; fins 4.5 31 .6 4; haft 31 100
+dark_pick_0 flip | .86 84 | head 0 11; guard 11 29 .8 .026; haft 29 100
+dark_scythe_0 | 1.70 62 | guard 0 27 .45 .016; haft 27 100
+dark_shield_0 | 1.02 50 | dome 0 100 .060 .020
+dark_spear_0 | 2.25 72 | blade 0 18 .5 .015; guard 18 30 .9; haft 30 100
+dark_sword_0 | 1.12 84 | blade 0 67 .25 .011; guard 67 76 .8; rod 76 100
+dark_sword_1 | 1.12 84 | blade 0 67.5 .25 .011; guard 67.5 77 .8; rod 77 100
+dark_sword_2 | 1.12 86 | blade 0 71 .25 .011; guard 71 79 .8; rod 79 100
+ice_daggers_0 | .60 82 | blade 0 58 .3 .010; guard 58 72 .9; rod 72 100
+ice_daggers_1 | .60 82 | blade 0 58 .3 .010; guard 58 72 .9; rod 72 100
+ice_greatsword_0 | 1.90 79 | blade 0 65 .25 .020; guard 65 74 .9 .036; rod 74 100
+ice_halberd_0 | 2.10 64 | blade 0 27 .5 .022; guard 27 31 .9; haft 31 100
+ice_hammer_0 | 1.30 72 | head 0 27; log 5 27; haft 27 100
+ice_mace_0 | .92 87 | ball 0 40 23 .110 4; haft 40 100
+ice_rapier_0 | 1.22 88 | blade 0 65 .95 .030; turn 65 79 2; rod 79 100
+ice_shield_0 | .90 50 | dome 0 100 .050 .020
+ice_spear_0 | 2.25 70 | blade 0 13 .8 .022; turn 13 37 2 1; haft 37 100
+ice_sword_0 | 1.12 85 | blade 0 68 .28 .013; guard 68 76 .9; rod 76 100
+fire_daggers_1 | .60 80 | blade 0 58 .35 .009; guard 58 66 .9; rod 66 100
+fire_greatsword_0 | 1.90 81 | blade 0 65 .25 .018; guard 65 77 .8 .032; rod 77 100
+fire_halberd_0 | 2.10 66 | blade 0 38 .5 .020; haft 38 100
+fire_hammer_0 | 1.30 72 | head 0 3; block 3 31 .115; haft 31 100
+fire_mace_0 | .92 87 | ball 0 34.5 20 .113 4; haft 34.5 100
+fire_rapier_0 | 1.22 88 | blade 0 71 .7 .013; turn 71 82 2; rod 82 100
+fire_shield_0 | .98 50 | dome 0 100 .050 .020
+fire_spear_0 | 2.25 70 | blade 0 17 .8 .024; turn 17 34 2 1; haft 34 100
+fire_sword_0 flip | 1.12 84 | blade 0 68 .25 .012; guard 68 73 .9; rod 73 100
+diamond_daggers_0 | .60 81 | blade 0 60 .3 .009; guard 60 68 .9; rod 68 100
+diamond_greataxe_0 | 1.45 75 | axe 0 42 .065 .036 .41 .050; haft 42 100
+diamond_greatsword_0 | 1.85 80 | blade 0 70 .25 .016; guard 70 77 .8 .028; rod 77 100
+diamond_halberd_0 flip | 2.10 66 | axe 0 32 .024 .024 .26 .026; haft 32 100
+diamond_hammer_0 | 1.30 72 | head 0 4; block 4 29 .120; haft 29 100
+diamond_mace_0 | .92 88 | ball 0 48 27 .145 4; haft 48 100
+diamond_pick_0 | .85 84 | head 0 7; guard 7 20 .85 .032; haft 20 100
+diamond_shield_0 | .80 50 | dome 0 100 .055 .018
+diamond_spear_0 | 2.25 72 | blade 0 18 .5 .014; guard 18 28 .9; haft 28 100
+diamond_sword_0 flip | 1.12 86 | blade 0 69 .25 .011; guard 69 77 .9; rod 77 100
+gold_daggers_0 | .60 80 | blade 0 53 .3 .008; guard 53 65 .8; rod 65 100
+gold_greataxe_0 | 1.45 75 | axe 0 34 .042 .032 .31 .044; haft 34 100
+gold_greatsword_0 | 1.85 80 | blade 0 64 .25 .015; guard 64 78 .8 .030; rod 78 100
+gold_halberd_0 | 2.10 66 | blade 0 7 .8 .015; axe 7 35 .024 .022 .29 .026; haft 35 100
+gold_hammer_0 | 1.30 72 | head 0 4; block 4 21.5 .085; haft 21.5 100
+gold_mace_0 | .95 86 | head 0 33; fins 4 33 .4 4; haft 33 100
+gold_pick_0 flip | .86 84 | head 0 5; guard 5 18 1 .034; haft 18 100
+gold_shield_0 | .80 50 | dome 0 100 .060 .018
+gold_spear_0 | 2.25 72 | blade 0 19 .5 .013; guard 19 27 .9; haft 27 100
+gold_sword_0 | 1.12 86 | blade 0 68 .25 .011; guard 68 76 .9; rod 76 100
+wood_daggers_0 | .60 80 | blade 0 62 .35 .010; guard 62 68 .95; rod 68 100
+wood_greataxe_0 | 1.40 75 | axe 0 35 .055 .042 .35 .060; haft 35 100
+wood_greatsword_0 | 1.85 80 | blade 0 68 .28 .020; guard 68 77 .9 .034; rod 77 100
+wood_halberd_0 flip | 2.05 66 | blade 0 40 .5 .020; haft 40 100
+wood_hammer_0 | 1.26 72 | head 0 30; log 4 30; haft 30 100
+wood_mace_0 | .92 84 | head 0 70; haft 70 100
+wood_rapier_0 | 1.18 88 | blade 0 69 .7 .011; turn 69 79 2; rod 79 100
+wood_shield_0 | .82 50 | dome 0 100 .045 .030
+wood_spear_0 | 2.20 72 | blade 0 20 .5 .017; haft 20 100
+wood_sword_0 | 1.12 82 | blade 0 70 .28 .013; guard 70 75 .95; rod 75 100
+stone_daggers_0 | .56 80 | blade 0 58 .5 .013; guard 58 66 .95; rod 66 100
+stone_greataxe_0 | 1.40 75 | axe 0 36 .060 .050 .33 .065; haft 36 100
+stone_greatsword_0 | 1.85 81 | blade 0 69 .3 .026; guard 69 77 .95 .045; rod 77 100
+stone_halberd_0 flip | 2.10 66 | axe 0 36 .028 .028 .27 .030; haft 36 100
+stone_hammer_0 | 1.26 72 | head 0 4; block 4 31 .145; haft 31 100
+stone_mace_0 | .92 84 | head 0 62; haft 62 100
+stone_pick_0 | .84 84 | head 0 4; guard 4 20 1 .046; haft 20 100
+stone_shield_0 | .82 50 | dome 0 100 .040 .036
+stone_spear_0 | 2.20 72 | blade 0 24 .55 .024; haft 24 100
+stone_sword_0 | 1.10 84 | blade 0 64 .3 .015; guard 64 70 .95; rod 70 100
+# painted by compose.py
+wood_axe_0 | 0.92 86 | axe 0 43 0.043 0.036 0.275 0.051; haft 43 100
+wood_pick_0 | .88 84 | guard 0 24 .8 .032; haft 24 100
+wood_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+wood_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+wood_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+wood_flailgrip_0 | .46 50 | haft 0 100
+wood_flailball_0 | .32 50 | ball 0 100 54 .11 4
+wood_pistol_0 | .42 70 | rod 0 100
+wood_rifle_0 | 1.25 72 | rod 0 100
+wood_scatter_0 | 1.05 72 | rod 0 100
+stone_axe_0 | 0.92 86 | axe 0 40 0.047 0.043 0.259 0.055; haft 40 100
+stone_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+stone_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+stone_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+stone_rapier_0 | 1.18 88 | blade 0 71 .35 .008; turn 71 80 2; rod 80 100
+stone_flailgrip_0 | .46 50 | haft 0 100
+stone_flailball_0 | .32 50 | ball 0 100 54 .11 4
+stone_pistol_0 | .42 70 | rod 0 100
+stone_rifle_0 | 1.25 72 | rod 0 100
+stone_scatter_0 | 1.05 72 | rod 0 100
+iron_axe_0 | 0.95 86 | axe 0 48 0.054 0.031 0.292 0.044; haft 48 100
+iron_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+iron_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+iron_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+iron_rapier_0 | 1.18 88 | blade 0 71 .35 .008; turn 71 80 2; rod 80 100
+iron_flailgrip_0 | .46 50 | haft 0 100
+iron_flailball_0 | .32 50 | ball 0 100 54 .11 4
+iron_pistol_0 | .42 70 | rod 0 100
+iron_rifle_0 | 1.25 72 | rod 0 100
+iron_scatter_0 | 1.05 72 | rod 0 100
+gold_axe_0 | 0.95 86 | axe 0 42 0.034 0.027 0.252 0.037; haft 42 100
+gold_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+gold_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+gold_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+gold_rapier_0 | 1.18 88 | blade 0 71 .35 .008; turn 71 80 2; rod 80 100
+gold_flailgrip_0 | .46 50 | haft 0 100
+gold_flailball_0 | .32 50 | ball 0 100 54 .11 4
+gold_pistol_0 | .42 70 | rod 0 100
+gold_rifle_0 | 1.25 72 | rod 0 100
+gold_scatter_0 | 1.05 72 | rod 0 100
+diamond_axe_0 | 0.95 86 | axe 0 53 0.053 0.031 0.333 0.043; haft 53 100
+diamond_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+diamond_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+diamond_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+diamond_rapier_0 | 1.18 88 | blade 0 71 .35 .008; turn 71 80 2; rod 80 100
+diamond_flailgrip_0 | .46 50 | haft 0 100
+diamond_flailball_0 | .32 50 | ball 0 100 54 .11 4
+diamond_pistol_0 | .42 70 | rod 0 100
+diamond_rifle_0 | 1.25 72 | rod 0 100
+diamond_scatter_0 | 1.05 72 | rod 0 100
+dark_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+dark_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+dark_rapier_0 | 1.18 88 | blade 0 71 .35 .008; turn 71 80 2; rod 80 100
+dark_flailball_0 | .32 50 | ball 0 100 57 .11 4
+dark_pistol_0 | .42 70 | rod 0 100
+dark_rifle_0 | 1.25 72 | rod 0 100
+dark_scatter_0 | 1.05 72 | rod 0 100
+ice_greataxe_0 | 1.45 75 | axe 0 35 .048 .036 .30 .046; haft 35 100
+ice_axe_0 | .95 86 | axe 0 37 .040 .036 .30 .044; haft 37 100
+ice_pick_0 | .88 84 | guard 0 24 .8 .032; haft 24 100
+ice_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+ice_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+ice_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+ice_flailgrip_0 | .46 50 | haft 0 100
+ice_flailball_0 | .32 50 | ball 0 100 56 .11 4
+ice_pistol_0 | .42 70 | rod 0 100
+ice_rifle_0 | 1.25 72 | rod 0 100
+ice_scatter_0 | 1.05 72 | rod 0 100
+fire_greataxe_0 | 1.45 75 | axe 0 35 .048 .036 .30 .046; haft 35 100
+fire_axe_0 | .95 86 | axe 0 37 .040 .036 .30 .044; haft 37 100
+fire_pick_0 | .88 84 | guard 0 24 .8 .032; haft 24 100
+fire_shovel_0 | 1.25 66 | guard 0 31 .5 .014; haft 31 91; guard 91 100 1 .02
+fire_scythe_0 | 1.75 62 | guard 0 23 .5 .016; haft 23 100
+fire_staff_0 | 1.80 62 | guard 0 23 1 .055; haft 23 100
+fire_flailgrip_0 | .46 50 | haft 0 100
+fire_flailball_0 | .32 50 | ball 0 100 54 .11 4
+fire_pistol_0 | .42 70 | rod 0 100
+fire_rifle_0 | 1.25 72 | rod 0 100
+fire_scatter_0 | 1.05 72 | rod 0 100

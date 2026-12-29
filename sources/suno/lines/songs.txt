@@ -1,0 +1,15 @@
+# recording  moment  first number  where to cut (seconds, 0 = in one piece)
+c3405c9f-f0c8-450f-b26c-971ee83454dc title 0 0
+1612165c-c0bb-45b0-a4de-fadf64700ab7 title 1 0
+f3eaf340-263b-419b-838a-9cd3742f3292 day 4 96.5
+f76eb472-b920-4334-ad98-1031c62ef375 night 2 171.5
+25079cea-b331-49d1-8630-781d30c85c8c town 4 78.5
+2245844d-d155-405a-ad79-7019a4e1a1d7 inn 1 136.5
+0123137e-fbd8-4fc7-8f3b-17048cad1c46 cave 2 135.5
+c2654f98-71db-408d-8ced-4f03ff19b6c8 dungeon 2 142.5
+e0931660-48f0-42ff-84ab-6bd9138d5ece battle 3 0
+c04e33ac-5e63-4165-90ce-efd037f68100 boss 1 0
+ad5c665c-b7c0-4071-bcf8-27d694744378 deepwell 0 131.5
+4e77e5d9-87c8-45ed-9ade-8ff827b66a3d snow 0 157.5
+79e5c4f7-883f-4f97-b697-8a4b354b78c5 desert 0 166.5
+e01cd01e-f014-46b4-bb8c-f7d1e7563f3d forest 0 91.5

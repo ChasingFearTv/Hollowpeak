@@ -1,0 +1,1033 @@
+{
+  "collection": "Hollowpeak • Darkfall",
+  "status": "Reference art only. Model paths and gameplay are proposals.",
+  "artSizePx": 1024,
+  "assets": [
+    {
+      "key": "throne",
+      "name": "Throne",
+      "category": "Furniture",
+      "role": "Seat",
+      "reference": "art/reference/Throne.png",
+      "proposedModel": "art/models/Throne.glb",
+      "existingProp": "Props.THRONE",
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.8
+      },
+      "modelNotes": "Fit the seat to the existing sitting height and keep the tall crest clear.",
+      "gameplayIdea": "Wearing the Hollow Crown here reveals the short route out of the crypt."
+    },
+    {
+      "key": "vesper_wardrobe",
+      "name": "Vesper Wardrobe",
+      "category": "Furniture",
+      "role": "Wardrobe",
+      "reference": "art/reference/Vesper Wardrobe.png",
+      "proposedModel": "art/models/Vesper Wardrobe.glb",
+      "existingProp": null,
+      "proposedDungeon": "TOWER",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "width": 1.5,
+        "depth": 0.7,
+        "height": 2
+      },
+      "modelNotes": "Hinge both doors at their outside edges. Keep the bat fittings rigid.",
+      "gameplayIdea": "Store a spare outfit and swap it for the equipped outfit in one action."
+    },
+    {
+      "key": "raven_bureau",
+      "name": "Raven Bureau",
+      "category": "Furniture",
+      "role": "Writing desk",
+      "reference": "art/reference/Raven Bureau.png",
+      "proposedModel": "art/models/Raven Bureau.glb",
+      "existingProp": null,
+      "proposedDungeon": "TOWER",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 1.4,
+        "depth": 0.8,
+        "height": 1.3
+      },
+      "modelNotes": "Separate the center drawer and keep the writing slope clear.",
+      "gameplayIdea": "Copy a map found in the library to mark a hidden passage."
+    },
+    {
+      "key": "abbot_bookcase",
+      "name": "Abbot's Bookcase",
+      "category": "Furniture",
+      "role": "Secret door",
+      "reference": "art/reference/Abbot Bookcase.png",
+      "proposedModel": "art/models/Abbot Bookcase.glb",
+      "existingProp": null,
+      "proposedDungeon": "TOWER",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 1.6,
+        "depth": 0.5,
+        "height": 2.2
+      },
+      "modelNotes": "Pivot the whole case on its left edge. Bake the thin spines.",
+      "gameplayIdea": "A misplaced volume opens a shortcut when the Moth Grimoire is returned."
+    },
+    {
+      "key": "mourning_settee",
+      "name": "Mourning Settee",
+      "category": "Furniture",
+      "role": "Double seat",
+      "reference": "art/reference/Mourning Settee.png",
+      "proposedModel": "art/models/Mourning Settee.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 1.8,
+        "depth": 0.8,
+        "height": 1
+      },
+      "modelNotes": "Keep both cushion centers available as seat anchors.",
+      "gameplayIdea": "A safe conversation spot for two travelers in the ruined manor."
+    },
+    {
+      "key": "pilgrim_cot",
+      "name": "Pilgrim Cot",
+      "category": "Furniture",
+      "role": "Rest point",
+      "reference": "art/reference/Pilgrim Cot.png",
+      "proposedModel": "art/models/Pilgrim Cot.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "ENTRY",
+      "suggestedMetres": {
+        "width": 1,
+        "depth": 2,
+        "height": 0.55
+      },
+      "modelNotes": "Align the long axis with depth and place the pillow at the back.",
+      "gameplayIdea": "Rest once before entering the dungeon while the room is safe."
+    },
+    {
+      "key": "bone_altar",
+      "name": "Bone Altar",
+      "category": "Furniture",
+      "role": "Ritual station",
+      "reference": "art/reference/Bone Altar.png",
+      "proposedModel": "art/models/Bone Altar.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "width": 1.8,
+        "depth": 0.85,
+        "height": 1
+      },
+      "modelNotes": "Leave a flat socket above the central skull for the chalice.",
+      "gameplayIdea": "Place a charged Cinder Chalice to break one of the lich's wards."
+    },
+    {
+      "key": "vigil_kneeler",
+      "name": "Vigil Kneeler",
+      "category": "Furniture",
+      "role": "Prayer bench",
+      "reference": "art/reference/Vigil Kneeler.png",
+      "proposedModel": "art/models/Vigil Kneeler.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 0.75,
+        "depth": 0.9,
+        "height": 0.9
+      },
+      "modelNotes": "Use a low kneeling anchor behind the rest.",
+      "gameplayIdea": "Kneel to hear which bell sounds false in the next chamber."
+    },
+    {
+      "key": "saint_reliquary",
+      "name": "Saint Reliquary",
+      "category": "Furniture",
+      "role": "Treasure shrine",
+      "reference": "art/reference/Saint Reliquary.png",
+      "proposedModel": "art/models/Saint Reliquary.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "VAULT",
+      "suggestedMetres": {
+        "width": 0.65,
+        "depth": 0.45,
+        "height": 1
+      },
+      "modelNotes": "Separate the glazed door and the carved hand. Keep glass low-reflection.",
+      "gameplayIdea": "The hand points toward the hidden exit when lit by the Hush Lantern."
+    },
+    {
+      "key": "tithe_coffer",
+      "name": "Tithe Coffer",
+      "category": "Furniture",
+      "role": "Coin vault",
+      "reference": "art/reference/Tithe Coffer.png",
+      "proposedModel": "art/models/Tithe Coffer.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "width": 0.85,
+        "depth": 0.85,
+        "height": 0.65
+      },
+      "modelNotes": "Keep the lid, lock and deposit slot distinct.",
+      "gameplayIdea": "Giving a coin here quiets the next patrol of Crypt Hounds."
+    },
+    {
+      "key": "lectern",
+      "name": "Lectern",
+      "category": "Furniture",
+      "role": "Lore stand",
+      "reference": "art/reference/Lectern.png",
+      "proposedModel": "art/models/Lectern.glb",
+      "existingProp": "Props.LECTERN",
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 0.8,
+        "depth": 0.65,
+        "height": 1.25
+      },
+      "modelNotes": "Keep the eagle wings inside the available footprint. Separate the book.",
+      "gameplayIdea": "A marginal sketch shows how to interrupt the Tollkeeper's swing."
+    },
+    {
+      "key": "stone_coffin",
+      "name": "Stone Coffin",
+      "category": "Furniture",
+      "role": "Sarcophagus",
+      "reference": "art/reference/Stone Coffin.png",
+      "proposedModel": "art/models/Stone Coffin.glb",
+      "existingProp": "Props.COFFIN",
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "width": 1,
+        "depth": 1.86,
+        "height": 0.76
+      },
+      "modelNotes": "Keep the effigy on a single sliding lid. Check the existing two-cell reach.",
+      "gameplayIdea": "A steady tapping warns that a Pale Sexton is waiting inside."
+    },
+    {
+      "key": "stillroom_bench",
+      "name": "Stillroom Bench",
+      "category": "Furniture",
+      "role": "Alchemy bench",
+      "reference": "art/reference/Stillroom Bench.png",
+      "proposedModel": "art/models/Stillroom Bench.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "width": 1.85,
+        "depth": 0.8,
+        "height": 1.7
+      },
+      "modelNotes": "Keep still, coil and green flask readable. Anchor the flask independently.",
+      "gameplayIdea": "Distill a Waking Draught from honey and berries to resist the moth's sleep."
+    },
+    {
+      "key": "apothecary_drawers",
+      "name": "Apothecary Drawers",
+      "category": "Furniture",
+      "role": "Ingredient storage",
+      "reference": "art/reference/Apothecary Drawers.png",
+      "proposedModel": "art/models/Apothecary Drawers.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "width": 1.3,
+        "depth": 0.55,
+        "height": 1.8
+      },
+      "modelNotes": "Use one moving drawer with baked handles on the others.",
+      "gameplayIdea": "Sort reagents and mark recipes that use the selected ingredient."
+    },
+    {
+      "key": "iron_cookstove",
+      "name": "Iron Cookstove",
+      "category": "Furniture",
+      "role": "Kitchen stove",
+      "reference": "art/reference/Iron Cookstove.png",
+      "proposedModel": "art/models/Iron Cookstove.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORGE",
+      "proposedRoom": "ENTRY",
+      "suggestedMetres": {
+        "width": 1.2,
+        "depth": 0.7,
+        "height": 1.4
+      },
+      "modelNotes": "Separate the firebox and give the grate its own ember mask.",
+      "gameplayIdea": "Cook a warm meal that helps against the chill of the Rime Lynx."
+    },
+    {
+      "key": "tavern_tap",
+      "name": "Tavern Tap",
+      "category": "Furniture",
+      "role": "Drinks cask",
+      "reference": "art/reference/Tavern Tap.png",
+      "proposedModel": "art/models/Tavern Tap.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 0.75,
+        "depth": 1,
+        "height": 0.95
+      },
+      "modelNotes": "Pivot the tap lever and leave space for a cup beneath.",
+      "gameplayIdea": "Refill a flask at the last friendly inn before the descent."
+    },
+    {
+      "key": "tanners_frame",
+      "name": "Tanner's Frame",
+      "category": "Furniture",
+      "role": "Leatherworking",
+      "reference": "art/reference/Tanners Frame.png",
+      "proposedModel": "art/models/Tanners Frame.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "width": 1.6,
+        "depth": 0.55,
+        "height": 1.6
+      },
+      "modelNotes": "Keep the hide a two-sided panel inside a solid timber frame.",
+      "gameplayIdea": "Treat hide for the Delver's Satchel and padded shield grips."
+    },
+    {
+      "key": "fletchers_rack",
+      "name": "Fletcher's Rack",
+      "category": "Furniture",
+      "role": "Ammunition rack",
+      "reference": "art/reference/Fletchers Rack.png",
+      "proposedModel": "art/models/Fletchers Rack.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "width": 1,
+        "depth": 0.65,
+        "height": 1.45
+      },
+      "modelNotes": "Bundle the arrow shafts and make the front bow removable.",
+      "gameplayIdea": "Supply bolts for the Rook Crossbow in a cleared guardroom."
+    },
+    {
+      "key": "vault_portcullis",
+      "name": "Vault Portcullis",
+      "category": "Furniture",
+      "role": "Rising gate",
+      "reference": "art/reference/Vault Portcullis.png",
+      "proposedModel": "art/models/Vault Portcullis.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "width": 3,
+        "depth": 0.75,
+        "height": 3
+      },
+      "modelNotes": "Slide the grille vertically inside a fixed arch. Clear the walkable center when open.",
+      "gameplayIdea": "The Chain Winch raises the gate. The Vault Key bypasses a jammed mechanism."
+    },
+    {
+      "key": "chain_winch",
+      "name": "Chain Winch",
+      "category": "Furniture",
+      "role": "Gate control",
+      "reference": "art/reference/Chain Winch.png",
+      "proposedModel": "art/models/Chain Winch.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "width": 1.3,
+        "depth": 0.85,
+        "height": 0.9
+      },
+      "modelNotes": "Put the crank and chain drum on a shared horizontal axle.",
+      "gameplayIdea": "Turn the crank to open a linked portcullis. The clicks draw a patrol."
+    },
+    {
+      "key": "jailers_cage",
+      "name": "Jailer's Cage",
+      "category": "Furniture",
+      "role": "Cage",
+      "reference": "art/reference/Jailers Cage.png",
+      "proposedModel": "art/models/Jailers Cage.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "width": 1.25,
+        "depth": 1.25,
+        "height": 2.1
+      },
+      "modelNotes": "Build a separate swinging door. Leave spacing between bars.",
+      "gameplayIdea": "A freed captive gives a route clue and leaves once the room is safe."
+    },
+    {
+      "key": "brazier",
+      "name": "Brazier",
+      "category": "Furniture",
+      "role": "Fire source",
+      "reference": "art/reference/Brazier.png",
+      "proposedModel": "art/models/Brazier.glb",
+      "existingProp": "Props.BRAZIER",
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "ENTRY",
+      "suggestedMetres": {
+        "width": 0.85,
+        "depth": 0.85,
+        "height": 0.7
+      },
+      "modelNotes": "Use the existing light position and mask only the coal bed for emission.",
+      "gameplayIdea": "Heat the Cinder Chalice here. A lit bowl also wards off Wax Pilgrims."
+    },
+    {
+      "key": "crypt_mirror",
+      "name": "Crypt Mirror",
+      "category": "Furniture",
+      "role": "Puzzle mirror",
+      "reference": "art/reference/Crypt Mirror.png",
+      "proposedModel": "art/models/Crypt Mirror.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "width": 1.1,
+        "depth": 0.55,
+        "height": 1.8
+      },
+      "modelNotes": "Pivot the oval inside the frame. Use a dark material for the glass.",
+      "gameplayIdea": "Turn the crescent toward a lamp to expose a hidden sigil."
+    },
+    {
+      "key": "ossuary_urn",
+      "name": "Ossuary Urn",
+      "category": "Furniture",
+      "role": "Breakable vessel",
+      "reference": "art/reference/Ossuary Urn.png",
+      "proposedModel": "art/models/Ossuary Urn.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "width": 0.55,
+        "depth": 0.55,
+        "height": 0.8
+      },
+      "modelNotes": "Make a removable lid and a few large ceramic fracture pieces.",
+      "gameplayIdea": "Shake to hear coins or a warning rattle before opening it."
+    },
+    {
+      "key": "gravebell",
+      "name": "Gravebell",
+      "category": "Items",
+      "role": "Hand tool",
+      "reference": "art/reference/Gravebell.png",
+      "proposedModel": "art/models/Gravebell.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "longestAxis": 0.27
+      },
+      "modelNotes": "Grip at the handle. Give the clapper a short swing.",
+      "gameplayIdea": "Ringing reveals hollow walls but also calls nearby Crypt Hounds."
+    },
+    {
+      "key": "vault_key",
+      "name": "Vault Key",
+      "category": "Items",
+      "role": "Key",
+      "reference": "art/reference/Vault Key.png",
+      "proposedModel": "art/models/Vault Key.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "longestAxis": 0.19
+      },
+      "modelNotes": "Keep all three teeth and a thick bow readable.",
+      "gameplayIdea": "Open the optional gate from the vault side, even if the winch is jammed."
+    },
+    {
+      "key": "hush_lantern",
+      "name": "Hush Lantern",
+      "category": "Items",
+      "role": "Offhand light",
+      "reference": "art/reference/Hush Lantern.png",
+      "proposedModel": "art/models/Hush Lantern.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "ENTRY",
+      "suggestedMetres": {
+        "longestAxis": 0.36
+      },
+      "modelNotes": "Use the top loop as the grip. Limit green emission to the panes.",
+      "gameplayIdea": "Reveals ghost tracks. Its soft light leaves sleeping hounds undisturbed."
+    },
+    {
+      "key": "cartographers_compass",
+      "name": "Cartographer's Compass",
+      "category": "Items",
+      "role": "Navigation tool",
+      "reference": "art/reference/Cartographers Compass.png",
+      "proposedModel": "art/models/Cartographers Compass.glb",
+      "existingProp": null,
+      "proposedDungeon": "MINE",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "longestAxis": 0.12
+      },
+      "modelNotes": "Pivot the brass lid and the red needle independently.",
+      "gameplayIdea": "Points back to the last safe room when passages shift."
+    },
+    {
+      "key": "delvers_satchel",
+      "name": "Delver's Satchel",
+      "category": "Items",
+      "role": "Travel gear",
+      "reference": "art/reference/Delvers Satchel.png",
+      "proposedModel": "art/models/Delvers Satchel.glb",
+      "existingProp": null,
+      "proposedDungeon": "MINE",
+      "proposedRoom": "ENTRY",
+      "suggestedMetres": {
+        "longestAxis": 0.42
+      },
+      "modelNotes": "Anchor at the hip and keep the broad strap clear of the arm.",
+      "gameplayIdea": "Keeps expedition supplies together for quick access during exploration."
+    },
+    {
+      "key": "ashen_rope",
+      "name": "Ashen Rope",
+      "category": "Items",
+      "role": "Climbing tool",
+      "reference": "art/reference/Ashen Rope.png",
+      "proposedModel": "art/models/Ashen Rope.glb",
+      "existingProp": null,
+      "proposedDungeon": "MINE",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "longestAxis": 0.4
+      },
+      "modelNotes": "Keep hook and rope separable. Replace the coil with a line when cast.",
+      "gameplayIdea": "Hook a marked iron ring to lower a return path for the party."
+    },
+    {
+      "key": "cinder_chalice",
+      "name": "Cinder Chalice",
+      "category": "Items",
+      "role": "Ritual vessel",
+      "reference": "art/reference/Cinder Chalice.png",
+      "proposedModel": "art/models/Cinder Chalice.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "longestAxis": 0.25
+      },
+      "modelNotes": "Mask ember veins separately. Center pivot under the base.",
+      "gameplayIdea": "Carry fire from the Brazier to the Bone Altar. A visible ember shows its charge."
+    },
+    {
+      "key": "waking_draught",
+      "name": "Waking Draught",
+      "category": "Items",
+      "role": "Potion",
+      "reference": "art/reference/Waking Draught.png",
+      "proposedModel": "art/models/Waking Draught.glb",
+      "existingProp": null,
+      "proposedDungeon": "ROOTS",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "longestAxis": 0.14
+      },
+      "modelNotes": "Tint the liquid separately from the sealed glass.",
+      "gameplayIdea": "Clear drowsiness and briefly resist the Moon Eater's dust."
+    },
+    {
+      "key": "hollow_crown",
+      "name": "Hollow Crown",
+      "category": "Items",
+      "role": "Head relic",
+      "reference": "art/reference/Hollow Crown.png",
+      "proposedModel": "art/models/Hollow Crown.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "VAULT",
+      "suggestedMetres": {
+        "longestAxis": 0.22
+      },
+      "modelNotes": "Fit the band at the temples. Keep the central stone forward.",
+      "gameplayIdea": "Claim the crown after the Vesper Lich falls and use it at the Throne."
+    },
+    {
+      "key": "moth_grimoire",
+      "name": "Moth Grimoire",
+      "category": "Items",
+      "role": "Spellbook",
+      "reference": "art/reference/Moth Grimoire.png",
+      "proposedModel": "art/models/Moth Grimoire.glb",
+      "existingProp": null,
+      "proposedDungeon": "TOWER",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "longestAxis": 0.32
+      },
+      "modelNotes": "Hinge at the spine and retain a single rigid moth clasp.",
+      "gameplayIdea": "Cast a short revealing light or return the book to the Abbot Bookcase."
+    },
+    {
+      "key": "frost_reliquary",
+      "name": "Frost Reliquary",
+      "category": "Items",
+      "role": "Focus",
+      "reference": "art/reference/Frost Reliquary.png",
+      "proposedModel": "art/models/Frost Reliquary.glb",
+      "existingProp": null,
+      "proposedDungeon": "ICE",
+      "proposedRoom": "VAULT",
+      "suggestedMetres": {
+        "longestAxis": 0.21
+      },
+      "modelNotes": "Preserve a clear blue core and three dark prongs.",
+      "gameplayIdea": "Store one frost burst that can temporarily slow a charging foe."
+    },
+    {
+      "key": "vow_ring",
+      "name": "Vow Ring",
+      "category": "Items",
+      "role": "Ring",
+      "reference": "art/reference/Vow Ring.png",
+      "proposedModel": "art/models/Vow Ring.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "VAULT",
+      "suggestedMetres": {
+        "longestAxis": 0.03
+      },
+      "modelNotes": "Keep the signet face broad and engrave the serpent as relief.",
+      "gameplayIdea": "Surviving a lethal hit cracks the stone. Repair it at a shrine."
+    },
+    {
+      "key": "wardens_buckler",
+      "name": "Warden's Buckler",
+      "category": "Items",
+      "role": "Shield",
+      "reference": "art/reference/Wardens Buckler.png",
+      "proposedModel": "art/models/Wardens Buckler.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "longestAxis": 0.48
+      },
+      "modelNotes": "Place the grip behind the central sun boss with forearm clearance.",
+      "gameplayIdea": "A precisely timed block reflects a single projectile."
+    },
+    {
+      "key": "rook_crossbow",
+      "name": "Rook Crossbow",
+      "category": "Items",
+      "role": "Ranged weapon",
+      "reference": "art/reference/Rook Crossbow.png",
+      "proposedModel": "art/models/Rook Crossbow.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "longestAxis": 0.84
+      },
+      "modelNotes": "Separate string, bolt, winding crank and stock. Grip beneath the stock.",
+      "gameplayIdea": "Fire an armor-piercing bolt, then reload behind cover."
+    },
+    {
+      "key": "dusk_falchion",
+      "name": "Dusk Falchion",
+      "category": "Items",
+      "role": "Sword",
+      "reference": "art/reference/Dusk Falchion.png",
+      "proposedModel": "art/models/Dusk Falchion.glb",
+      "existingProp": null,
+      "proposedDungeon": "DEN",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "longestAxis": 0.92
+      },
+      "modelNotes": "Align the blade to the grip. Preserve the flared tip.",
+      "gameplayIdea": "A wide slash punishes enemies that have just missed a charge."
+    },
+    {
+      "key": "censer_flail",
+      "name": "Censer Flail",
+      "category": "Items",
+      "role": "Flail",
+      "reference": "art/reference/Censer Flail.png",
+      "proposedModel": "art/models/Censer Flail.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "longestAxis": 0.86
+      },
+      "modelNotes": "Separate head, grip and chain. Limit the swing around the wrist.",
+      "gameplayIdea": "The heavy head reaches around shields after a slow windup."
+    },
+    {
+      "key": "ashwood_wand",
+      "name": "Ashwood Wand",
+      "category": "Items",
+      "role": "Wand",
+      "reference": "art/reference/Ashwood Wand.png",
+      "proposedModel": "art/models/Ashwood Wand.glb",
+      "existingProp": null,
+      "proposedDungeon": "ROOTS",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "longestAxis": 0.34
+      },
+      "modelNotes": "Anchor the effect at the tip. Keep the copper mount opaque.",
+      "gameplayIdea": "Send a short flash through a mirror to expose the next glyph."
+    },
+    {
+      "key": "shrike_helm",
+      "name": "Shrike Helm",
+      "category": "Items",
+      "role": "Helmet",
+      "reference": "art/reference/Shrike Helm.png",
+      "proposedModel": "art/models/Shrike Helm.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYSTAL",
+      "proposedRoom": "VAULT",
+      "suggestedMetres": {
+        "longestAxis": 0.39
+      },
+      "modelNotes": "Leave the neck opening clear. Pivot visor at the side pins.",
+      "gameplayIdea": "A lowered visor reduces the effect of the basilisk's gaze."
+    },
+    {
+      "key": "tollkeeper",
+      "name": "Tollkeeper",
+      "category": "Monsters",
+      "role": "Armored sentinel",
+      "reference": "art/reference/Tollkeeper.png",
+      "proposedModel": "art/models/Tollkeeper.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "height": 2.2
+      },
+      "modelNotes": "Humanoid. Anchor the bell to the neck and keep the clapper free.",
+      "gameplayIdea": "The bell tilts before a shockwave. Step inside the expanding ring or jump it.",
+      "possibleDrop": "Gravebell"
+    },
+    {
+      "key": "pale_sexton",
+      "name": "Pale Sexton",
+      "category": "Monsters",
+      "role": "Undead support",
+      "reference": "art/reference/Pale Sexton.png",
+      "proposedModel": "art/models/Pale Sexton.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "height": 1.93
+      },
+      "modelNotes": "Humanoid. Separate the hanging stole from the legs.",
+      "gameplayIdea": "Lifts both hands to restore fallen sentries. Stagger it before the hands meet.",
+      "possibleDrop": "Censer Flail"
+    },
+    {
+      "key": "gutterkin",
+      "name": "Gutterkin",
+      "category": "Monsters",
+      "role": "Ratfolk scout",
+      "reference": "art/reference/Gutterkin.png",
+      "proposedModel": "art/models/Gutterkin.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORT",
+      "proposedRoom": "STORE",
+      "suggestedMetres": {
+        "height": 1.24
+      },
+      "modelNotes": "Small biped with tail joints and a hip pouch.",
+      "gameplayIdea": "Sniffs before darting to the alarm. Block the corridor to stop the call.",
+      "possibleDrop": "Vault Key"
+    },
+    {
+      "key": "saltbound",
+      "name": "Saltbound",
+      "category": "Monsters",
+      "role": "Drowned brute",
+      "reference": "art/reference/Saltbound.png",
+      "proposedModel": "art/models/Saltbound.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "height": 2.06
+      },
+      "modelNotes": "Broad biped with an anchor swinging from each cuff.",
+      "gameplayIdea": "Raises one anchor to drag a target forward. Sidestep as the chain goes taut.",
+      "possibleDrop": "Ashen Rope"
+    },
+    {
+      "key": "wax_pilgrim",
+      "name": "Wax Pilgrim",
+      "category": "Monsters",
+      "role": "Wax ambusher",
+      "reference": "art/reference/Wax Pilgrim.png",
+      "proposedModel": "art/models/Wax Pilgrim.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "height": 1.7
+      },
+      "modelNotes": "Humanoid. Bend at the waist and keep a separate wick.",
+      "gameplayIdea": "Stands among candles until its wick twitches. Draw it toward a lit brazier.",
+      "possibleDrop": "Waking Draught"
+    },
+    {
+      "key": "briar_hag",
+      "name": "Briar Hag",
+      "category": "Monsters",
+      "role": "Woodland hexer",
+      "reference": "art/reference/Briar Hag.png",
+      "proposedModel": "art/models/Briar Hag.glb",
+      "existingProp": null,
+      "proposedDungeon": "ROOTS",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "height": 1.82
+      },
+      "modelNotes": "Stooped biped. Attach the branch crown to the skull.",
+      "gameplayIdea": "Leaves whirl around the next root trap. Move off the marked patch before it closes.",
+      "possibleDrop": "Ashwood Wand"
+    },
+    {
+      "key": "crypt_hound",
+      "name": "Crypt Hound",
+      "category": "Monsters",
+      "role": "Pack hunter",
+      "reference": "art/reference/Crypt Hound.png",
+      "proposedModel": "art/models/Crypt Hound.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "height": 0.95
+      },
+      "modelNotes": "Canine. Articulate the jaw under a fixed skull mask.",
+      "gameplayIdea": "Stops to howl before calling its pack. Interrupt the howl or break line of sight.",
+      "possibleDrop": "Fang"
+    },
+    {
+      "key": "glass_basilisk",
+      "name": "Glass Basilisk",
+      "category": "Monsters",
+      "role": "Gaze hunter",
+      "reference": "art/reference/Glass Basilisk.png",
+      "proposedModel": "art/models/Glass Basilisk.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYSTAL",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "height": 1.04
+      },
+      "modelNotes": "Low reptile with a broad tail and folding crest.",
+      "gameplayIdea": "The crest glows before its slowing gaze. Turn away or get behind a pillar.",
+      "possibleDrop": "Frost Reliquary"
+    },
+    {
+      "key": "cave_manticore",
+      "name": "Cave Manticore",
+      "category": "Monsters",
+      "role": "Winged predator",
+      "reference": "art/reference/Cave Manticore.png",
+      "proposedModel": "art/models/Cave Manticore.glb",
+      "existingProp": null,
+      "proposedDungeon": "DEN",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 2.35
+      },
+      "modelNotes": "Feline with separate wings and a segmented stinger tail.",
+      "gameplayIdea": "Curls the tail before a fan of spines. Evade sideways, then approach as it lands.",
+      "possibleDrop": "Shrike Helm"
+    },
+    {
+      "key": "mire_toad",
+      "name": "Mire Toad",
+      "category": "Monsters",
+      "role": "Swamp ambusher",
+      "reference": "art/reference/Mire Toad.png",
+      "proposedModel": "art/models/Mire Toad.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "HALL",
+      "suggestedMetres": {
+        "height": 0.85
+      },
+      "modelNotes": "Frog with jaw, throat and powerful hind-leg controls.",
+      "gameplayIdea": "The orange throat swells before a tongue strike. Move behind a rock.",
+      "possibleDrop": "Waking Draught"
+    },
+    {
+      "key": "barrow_boar",
+      "name": "Barrow Boar",
+      "category": "Monsters",
+      "role": "Graveyard charger",
+      "reference": "art/reference/Barrow Boar.png",
+      "proposedModel": "art/models/Barrow Boar.glb",
+      "existingProp": null,
+      "proposedDungeon": "ROOTS",
+      "proposedRoom": "GUARD",
+      "suggestedMetres": {
+        "height": 1.48
+      },
+      "modelNotes": "Boar. Weight upright stones to the spine and tusks to the jaw.",
+      "gameplayIdea": "Scrapes the ground before charging. Lure it into a wall to expose its flanks.",
+      "possibleDrop": "Wardens Buckler"
+    },
+    {
+      "key": "rime_lynx",
+      "name": "Rime Lynx",
+      "category": "Monsters",
+      "role": "Frost stalker",
+      "reference": "art/reference/Rime Lynx.png",
+      "proposedModel": "art/models/Rime Lynx.glb",
+      "existingProp": null,
+      "proposedDungeon": "ICE",
+      "proposedRoom": "HEART",
+      "suggestedMetres": {
+        "height": 1.15
+      },
+      "modelNotes": "Feline. Keep crystals away from the shoulder joints.",
+      "gameplayIdea": "The mane frosts over before a pounce. Dodge toward the launch point.",
+      "possibleDrop": "Frost Reliquary"
+    },
+    {
+      "key": "vesper_lich",
+      "name": "Vesper Lich",
+      "category": "Monsters",
+      "role": "Undead sovereign",
+      "reference": "art/reference/Vesper Lich.png",
+      "proposedModel": "art/models/Vesper Lich.glb",
+      "existingProp": null,
+      "proposedDungeon": "CRYPT",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 2.65
+      },
+      "modelNotes": "Biped. Keep the halo on an independent pivot and split the robes for movement.",
+      "gameplayIdea": "The halo locks into place before a beam. Hide behind a column, then attack the exposed crown.",
+      "possibleDrop": "Hollow Crown"
+    },
+    {
+      "key": "root_colossus",
+      "name": "Root Colossus",
+      "category": "Monsters",
+      "role": "Shrine guardian",
+      "reference": "art/reference/Root Colossus.png",
+      "proposedModel": "art/models/Root Colossus.glb",
+      "existingProp": null,
+      "proposedDungeon": "ROOTS",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 4.2
+      },
+      "modelNotes": "Heavy biped with separate chest roots over a gold core.",
+      "gameplayIdea": "Raises both arms before a ground slam. Step out of the cracks and strike the exposed heart.",
+      "possibleDrop": "Heartwood"
+    },
+    {
+      "key": "catacomb_hydra",
+      "name": "Catacomb Hydra",
+      "category": "Monsters",
+      "role": "Three-headed reptile",
+      "reference": "art/reference/Catacomb Hydra.png",
+      "proposedModel": "art/models/Catacomb Hydra.glb",
+      "existingProp": null,
+      "proposedDungeon": "TEMPLE",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 3.45
+      },
+      "modelNotes": "Quadruped with three independent neck chains and jaw pivots.",
+      "gameplayIdea": "Heads rear in attack order. Dodge successive bites to earn a short opening at the chest.",
+      "possibleDrop": "Vow Ring"
+    },
+    {
+      "key": "belfry_drake",
+      "name": "Belfry Drake",
+      "category": "Monsters",
+      "role": "Horned flier",
+      "reference": "art/reference/Belfry Drake.png",
+      "proposedModel": "art/models/Belfry Drake.glb",
+      "existingProp": null,
+      "proposedDungeon": "TOWER",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 3.2
+      },
+      "modelNotes": "Two legs, two arms and two wings. Fold wings for grounded movement.",
+      "gameplayIdea": "Pulls its wings together before a diving rush. Shelter under the stone arches.",
+      "possibleDrop": "Dragon Scale"
+    },
+    {
+      "key": "moon_eater",
+      "name": "Moon Eater",
+      "category": "Monsters",
+      "role": "Dream moth",
+      "reference": "art/reference/Moon Eater.png",
+      "proposedModel": "art/models/Moon Eater.glb",
+      "existingProp": null,
+      "proposedDungeon": "HIVE",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 1.65
+      },
+      "modelNotes": "Hovering insect with four separate wing pivots. Allow about four metres of span.",
+      "gameplayIdea": "Wings pulse before sleep dust falls. Move into the clear lanes or use a Waking Draught.",
+      "possibleDrop": "Moth Grimoire"
+    },
+    {
+      "key": "iron_widow",
+      "name": "Iron Widow",
+      "category": "Monsters",
+      "role": "Clockwork arachnid",
+      "reference": "art/reference/Iron Widow.png",
+      "proposedModel": "art/models/Iron Widow.glb",
+      "existingProp": null,
+      "proposedDungeon": "FORGE",
+      "proposedRoom": "BOSS",
+      "suggestedMetres": {
+        "height": 1.85
+      },
+      "modelNotes": "Eight articulated legs and an independently tilting abdomen.",
+      "gameplayIdea": "Hourglass flips before web traps tighten. Break a marked strand to escape.",
+      "possibleDrop": "Rook Crossbow"
+    }
+  ]
+}

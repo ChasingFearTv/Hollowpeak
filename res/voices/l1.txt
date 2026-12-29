@@ -1,0 +1,69 @@
+hello|0|110256|Warm stones to you, soft-skin.
+hello|110256|225888|You walk quietly, for a small one.
+hello|225888|262416|Welcome below.
+hello|262416|351424|Ah. I smelled you coming.
+hello|351424|400752|Enter. The water is clean.
+morning|400752|520480|The day fires are lit. Good morning.
+morning|520480|576208|You woke before the mushrooms.
+evening|576208|658816|The lamps are low. Good evening.
+evening|658816|762928|Rest. The mountain is awake for you.
+evening|762928|913120|Night is only a deeper cave.
+bye|913120|938128|Go with dry feet.
+bye|938128|1058368|Until the water brings you back.
+bye|1058368|1151728|Keep one hand on the wall.
+bye|1151728|1199264|Your steps will be remembered.
+thanks|1199264|1247312|My tail thanks you.
+thanks|1247312|1360384|A good trade. An honest trade.
+thanks|1360384|1432240|This will feed many.
+thanks|1432240|1468768|You honor us.
+grumble|1468768|1518608|You bring cold with you. Leave.
+grumble|1518608|1558464|We remember what you did.
+grumble|1558464|1651056|No trade. No tea. Go.
+grumble|1651056|1725984|I will not hiss twice.
+fear|1725984|1809360|Teeth in the dark! Move!
+fear|1809360|1891968|To the inner halls! Quickly!
+fear|1891968|1937456|It climbs the walls!
+fear|1937456|1988832|We do not want this fight!
+help|1988832|2055312|Help! By the water, help!
+help|2055312|2133056|Brothers! To me!
+awe|2133056|2188784|This was made before the river.
+awe|2188784|2249632|It glows like the old lamps.
+awe|2249632|2350928|Your people made this? Truly?
+gossip|2350928|2493184|The eastern wall is warm again. Something sleeps behind it.
+gossip|2493184|2748592|The humans above are hammering at night. We hammer back. It is a kind of song.
+gossip|2748592|2879328|The keeper found a boot in the cistern. Only one.
+gossip|2879328|2992144|Somebody fed the cave bear. Now it knocks.
+gossip|2992144|3113664|The blue mushrooms are listening. Speak kindly to them.
+gossip|3113664|3361904|A child of the upper town got lost here. She cried when she had to go home.
+gossip|3361904|3482400|The elder heard an echo that nobody had shouted.
+gossip|3482400|3626448|Our cousin steals from travelers. We do not say his name at dinner.
+gossip|3626448|3768704|The potter broke three jars. She says the mountain sneezed.
+gossip|3768704|3988528|They say the sun is on fire. Who allowed this?
+gossip|3988528|4047584|A human asked if we lay eggs. I asked if he does.
+gossip|4047584|4117648|The deep stairs go further down than yesterday.
+reply|4117648|4166208|The stone says the same.
+reply|4166208|4287728|Strange. Very strange.
+reply|4287728|4365728|Ha. Soft-skins.
+reply|4365728|4405840|I will ask the elder.
+reply|4405840|4456192|That is bad water.
+reply|4456192|4501680|I felt it in my tail.
+reply|4501680|4539488|May it stay asleep.
+reply|4539488|4655376|Good. The young ones need good news.
+reply|4655376|4715456|Speak lower. Caves carry words.
+reply|4715456|4813680|I do not believe it. Say it again.
+care|4813680|4899872|Your scales are dull. Eat with us.
+care|4899872|5008080|Sit by the kiln. It is the warmest place.
+care|5008080|5061248|I kept a place for you at the water.
+care|5061248|5099312|Give me the heavy end.
+care|5099312|5179616|Your little one learned to swim today. I watched over her.
+care|5179616|5243536|You are not alone down here.
+back|5243536|5283904|You have a warm heart.
+back|5283904|5399280|I shed well. Thank you.
+back|5399280|5440672|Then I will sit a while.
+sorrow|5440672|5569872|The stone takes back its own. Too early. Too early.
+sorrow|5569872|5614592|We will carve the name deep.
+sorrow|5614592|5664944|One lamp less tonight.
+joke|5664944|5769568|Hss, hss, hss! That is a very good joke!
+warn|5769568|5821456|Do not drink from the black pool.
+warn|5821456|6002880|You are leaking. Come, we have moss for that.
+warn|6002880|6157680|If the dripping stops, run.

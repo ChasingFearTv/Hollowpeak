@@ -1,0 +1,12 @@
+package engine.combat;
+import engine.anim.*;
+/** Finds which body part a blade, fist or bullet touches, using the bones exactly as they are drawn. */
+public final class Hits {
+    public static final class Hit { public int bone = -1, part; public double x, y, z, t = 1e9; }
+    /** Closest distance between segments p-q and a-b; writes the position along p-q to o[0] and along a-b to o[1]. */
+    public static double segments(double[] p, double[] q, double[] a, double[] b, double[] o) { double ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2], wx = p[0] - a[0], wy = p[1] - a[1], wz = p[2] - a[2], A = ux * ux + uy * uy + uz * uz, B = ux * vx + uy * vy + uz * vz, C = vx * vx + vy * vy + vz * vz, D = ux * wx + uy * wy + uz * wz, E = vx * wx + vy * wy + vz * wz, d = A * C - B * B, s = d < 1e-9 ? 0 : Math.max(0, Math.min(1, (B * E - C * D) / d)), t = C < 1e-9 ? 0 : (B * s + E) / C; if (t < 0) { t = 0; s = A < 1e-9 ? 0 : Math.max(0, Math.min(1, -D / A)); } else if (t > 1) { t = 1; s = A < 1e-9 ? 0 : Math.max(0, Math.min(1, (B - D) / A)); } o[0] = s; o[1] = t; double x = wx + ux * s - vx * t, y = wy + uy * s - vy * t, z = wz + uz * s - vz * t; return Math.sqrt(x * x + y * y + z * z); }
+    /** Does the segment p-q with thickness r touch the body? mask leaves out parts that are already gone. */
+    public static Hit test(Pose b, double s, int mask, double[] p, double[] q, double r) { Hit h = null; double[] o = new double[2]; for (Rig.Bone k : b.rig.bones) { if (k.soft || k.rides() || (mask >> k.part & 1) == 0) continue; double[] a = b.wp[k.id], e = b.tip(k.id, s); double d = segments(p, q, a, e, o) - r - k.r * s; if (d > 0) continue; double t = o[0] + d * .02; if (h == null || t < h.t) { if (h == null) h = new Hit(); h.t = t; h.bone = k.id; h.part = k.part; h.x = a[0] + (e[0] - a[0]) * o[1]; h.y = a[1] + (e[1] - a[1]) * o[1]; h.z = a[2] + (e[2] - a[2]) * o[1]; } } return h; }
+    /** A moving blade: several in-between positions are tested so fast swings cannot pass through anyone. */
+    public static Hit sweep(Pose b, double s, int mask, double[] p0, double[] q0, double[] p1, double[] q1, double r) { for (int i = 1; i <= 5; i++) { double f = i / 5.0; double[] p = new double[3], q = new double[3]; for (int k = 0; k < 3; k++) { p[k] = p0[k] + (p1[k] - p0[k]) * f; q[k] = q0[k] + (q1[k] - q0[k]) * f; } Hit h = test(b, s, mask, p, q, r); if (h != null) return h; } return null; }
+}

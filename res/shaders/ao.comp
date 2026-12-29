@@ -1,0 +1,10 @@
+#include "common.glsl"
+#include "tex.glsl"
+layout(local_size_x = 8, local_size_y = 8) in; layout(r8, binding = 0) uniform writeonly image2D iOut; uniform int uBlur;
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), S = imageSize(iOut); if (any(greaterThanEqual(p, S))) return; vec2 uv = (vec2(p) + .5) / vec2(S);
+    if (uBlur == 1) { float z0 = textureLod(uDepth, uv, 0.).r, s = 0., w = 0.; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 q = uv + vec2(x, y) / vec2(S); float z = textureLod(uDepth, q, 0.).r, k = exp(-abs(z - z0) / max(z0, 1e-6) * 40.); s += textureLod(uAO, q, 0.).r * k; w += k; } imageStore(iOut, p, vec4(s / max(w, 1e-4))); return; }
+    float z = textureLod(uDepth, uv, 0.).r; if (z <= 0. || uCamF.w > 0. && z > uCamF.w) { imageStore(iOut, p, vec4(1)); return; } vec3 P = relAt(uv, z), N = octD(textureLod(uG1, uv, 0.).xy); float d = length(P), R = 1.1 + d * .012, pr = min(R / d * uRes.y * .7 / uRes.x, .16), a = 0., n0 = ign(vec2(p)) * TAU; const int K = 10;
+    for (int i = 0; i < K; i++) { float r = (float(i) + .5) / float(K), an = n0 + float(i) * 2.399963 * 2.; vec2 q = uv + vec2(cos(an), sin(an) * uRes.x / uRes.y) * r * pr; if (any(lessThan(q, vec2(0))) || any(greaterThan(q, vec2(1)))) continue; float zq = textureLod(uDepth, q, 0.).r; if (zq <= 0.) continue; vec3 v = relAt(q, zq) - P; float vv = dot(v, v), vn = dot(v, N) - .012 * d * .1 - .03; float f = max(R * R - vv, 0.); a += f * f * f * max(vn / (vv + .02), 0.); }
+    a = 1. - a * 5.5 / (pow(R, 6.) * float(K)) * R; imageStore(iOut, p, vec4(sat(a)));
+}

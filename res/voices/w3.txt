@@ -1,0 +1,20 @@
+hello|0|68880|Come on in. Plenty of room.
+hello|68880|137520|How far have those boots taken you?
+haste|137520|206400|Walk with me. I'm running late.
+rude|206400|276480|Well? I haven't got all day.
+grumble|276480|346080|I see. You've got some nerve showing up.
+grumble|346080|418080|I saw you. Get out.
+grumble|418080|485760|I thought better of you. Go.
+friend|485760|553200|Oh, it's you! How've you been?
+morning|553200|623520|Morning! Did you sleep all right?
+evening|623520|675840|You're keeping late hours, mate.
+hurt|675840|745920|Easy there. You look hurt.
+bye|745920|819600|Safe trip. Mind the loose stones.
+bye|819600|860160|Right, back to it.
+thanks|860160|929280|Cheers. That's a weight off my mind.
+warn|929280|981120|Watch the treeline after sunset.
+fear|981120|1046160|Run! Get inside!
+help|1046160|1108080|Someone help me!
+sorrow|1108080|1157040|I still set a place for them.
+gossip|1157040|1209600|Guess who fell in the well again.
+reply|1209600|1273680|Oh, that explains a few things.

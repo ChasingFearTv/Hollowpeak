@@ -1,0 +1,69 @@
+hello|0|33712|Oh, hello there!
+hello|33712|75104|Well met, traveler.
+hello|75104|144144|Hello! Come in, come in.
+hello|144144|194752|Hey, it's you again!
+hello|194752|238960|Welcome, welcome!
+morning|238960|289056|Good morning!
+morning|289056|330448|You're up early. Good morning.
+evening|330448|356480|Good evening.
+evening|356480|412208|Still awake? Me too.
+evening|412208|470240|Lovely night, isn't it?
+bye|470240|514448|Goodbye! Take care.
+bye|514448|543808|Come back soon.
+bye|543808|578800|Safe travels.
+bye|578800|643232|See you around!
+thanks|643232|680272|Thank you so much!
+thanks|680272|737792|Oh, that's perfect. Thank you.
+thanks|737792|784048|You're very kind.
+thanks|784048|826464|A pleasure, truly.
+grumble|826464|863248|I don't want to talk to you.
+grumble|863248|891072|Leave me alone.
+grumble|891072|944496|After what you did? No.
+grumble|944496|990752|Hmph. Suit yourself.
+fear|990752|1045968|Monsters! Run!
+fear|1045968|1093248|No, no, no! Stay back!
+fear|1093248|1132336|Somebody do something!
+fear|1132336|1186784|Please, don't hurt me!
+help|1186784|1245584|Help! Somebody, help me!
+help|1245584|1306176|Over here! Please, hurry!
+awe|1306176|1356016|Oh, wow. Is that real?
+awe|1356016|1399456|I have never seen anything like it.
+awe|1399456|1440592|That must be worth a fortune!
+gossip|1440592|1546752|Did you hear? Somebody saw lights up on the mountain last night.
+gossip|1546752|1617328|Between you and me, the baker waters down the milk.
+gossip|1617328|1695072|They say the old cave has a new owner. With teeth.
+gossip|1695072|1816592|My sister swears she saw a dragon. She also swears she can cook.
+gossip|1816592|1889984|The merchant is asking double again. Double!
+gossip|1889984|1977200|I found footprints behind the house this morning. Big ones.
+gossip|1977200|2042144|Somebody has been leaving flowers at the old grave.
+gossip|2042144|2121424|The guards have been very quiet lately. I don't like it.
+gossip|2121424|2202496|You will never guess who was dancing on the tables last night.
+gossip|2202496|2284848|They found a whole room under the hill. Full of gold, they say.
+gossip|2284848|2350560|I heard the wolves are coming closer this year.
+gossip|2350560|2411920|The neighbors are getting married. Finally!
+reply|2411920|2512704|No! Really?
+reply|2512704|2548976|I heard the very same thing.
+reply|2548976|2605728|Oh, you're making that up.
+reply|2605728|2685264|I knew it. I knew it!
+reply|2685264|2733056|Well, that explains the smell.
+reply|2733056|2781872|Don't tell anyone I told you.
+reply|2781872|2820448|That is so sad.
+reply|2820448|2878480|Good for them, I say.
+reply|2878480|2916544|Somebody should look into that.
+reply|2916544|2989168|Ha! I would have paid to see it.
+care|2989168|3067936|Have you eaten today? I made too much soup.
+care|3067936|3131088|You look tired. Sit down for a moment.
+care|3131088|3206784|Here, let me carry that for you.
+care|3206784|3282480|How is your mother? Is she feeling better?
+care|3282480|3348192|Take my scarf. It will be cold tonight.
+care|3348192|3404944|If you ever need anything, my door is open.
+back|3404944|3439936|You are too good to me.
+back|3439936|3517168|Much better, thank you for asking.
+back|3517168|3545504|What would I do without you?
+sorrow|3545504|3638096|Oh, no. Not them. Please, not them.
+sorrow|3638096|3683584|We will remember you. I promise.
+sorrow|3683584|3725488|It's so quiet without them.
+joke|3725488|3818592|Ha ha ha! Stop it, my belly hurts!
+warn|3818592|3878928|Be careful out there after dark.
+warn|3878928|3956672|You're bleeding! Let somebody look at that.
+warn|3956672|3998832|Don't go into the caves alone.

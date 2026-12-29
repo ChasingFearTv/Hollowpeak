@@ -1,0 +1,69 @@
+hello|Warm stones to you, soft-skin.
+hello|You walk quietly, for a small one.
+hello|Welcome below.
+hello|Ah. I smelled you coming.
+hello|Enter. The water is clean.
+morning|The day fires are lit. Good morning.
+morning|You woke before the mushrooms.
+evening|The lamps are low. Good evening.
+evening|Rest. The mountain is awake for you.
+evening|Night is only a deeper cave.
+bye|Go with dry feet.
+bye|Until the water brings you back.
+bye|Keep one hand on the wall.
+bye|Your steps will be remembered.
+thanks|My tail thanks you.
+thanks|A good trade. An honest trade.
+thanks|This will feed many.
+thanks|You honor us.
+grumble|You bring cold with you. Leave.
+grumble|We remember what you did.
+grumble|No trade. No tea. Go.
+grumble|I will not hiss twice.
+fear|Teeth in the dark! Move!
+fear|To the inner halls! Quickly!
+fear|It climbs the walls!
+fear|We do not want this fight!
+help|Help! By the water, help!
+help|Brothers! To me!
+awe|This was made before the river.
+awe|It glows like the old lamps.
+awe|Your people made this? Truly?
+gossip|The eastern wall is warm again. Something sleeps behind it.
+gossip|The humans above are hammering at night. We hammer back. It is a kind of song.
+gossip|The keeper found a boot in the cistern. Only one.
+gossip|Somebody fed the cave bear. Now it knocks.
+gossip|The blue mushrooms are listening. Speak kindly to them.
+gossip|A child of the upper town got lost here. She cried when she had to go home.
+gossip|The elder heard an echo that nobody had shouted.
+gossip|Our cousin steals from travelers. We do not say his name at dinner.
+gossip|The potter broke three jars. She says the mountain sneezed.
+gossip|They say the sun is on fire. Who allowed this?
+gossip|A human asked if we lay eggs. I asked if he does.
+gossip|The deep stairs go further down than yesterday.
+reply|The stone says the same.
+reply|Strange. Very strange.
+reply|Ha. Soft-skins.
+reply|I will ask the elder.
+reply|That is bad water.
+reply|I felt it in my tail.
+reply|May it stay asleep.
+reply|Good. The young ones need good news.
+reply|Speak lower. Caves carry words.
+reply|I do not believe it. Say it again.
+care|Your scales are dull. Eat with us.
+care|Sit by the kiln. It is the warmest place.
+care|I kept a place for you at the water.
+care|Give me the heavy end.
+care|Your little one learned to swim today. I watched over her.
+care|You are not alone down here.
+back|You have a warm heart.
+back|I shed well. Thank you.
+back|Then I will sit a while.
+sorrow|The stone takes back its own. Too early. Too early.
+sorrow|We will carve the name deep.
+sorrow|One lamp less tonight.
+joke|Hss, hss, hss! That is a very good joke!
+warn|Do not drink from the black pool.
+warn|You are leaking. Come, we have moss for that.
+warn|If the dripping stops, run.

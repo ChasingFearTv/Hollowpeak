@@ -1,0 +1,13 @@
+--- a/src/hp/Mob.java
++++ b/src/hp/Mob.java
+@@ -35,5 +35,9 @@
+     /** Becomes one of the smaller relatives: another body, less strength, a name of its own. */
+     public Mob kin(Kin.One o) {
+-        kin = o; model(g.cast.get(o.key())); double full = g.cast.get(kind.model).height, k = o.pal() ? 1 : o.tall() / full; scale = Kin.GROWN * (.94 + rnd.nextDouble() * .12); size = Math.max(.5, model.height * Kin.GROWN / 1.75); m.w = wide() * scale; m.h = high() * scale; if (!o.pal()) max = Math.max(8, kind.hp * (.24 + .07 * o.tier())); else max = 20; hp = max; tintA = tintB = 0xffffff; if (f != null) { f.weapon.damage = kind.dmg * (.4 + .06 * o.tier()); f.tempo *= 1.12; }
++        kin = o; model(g.cast.get(o.key())); double full = g.cast.get(kind.model).height;
++        // Keep companion sizing. A wild relative should always fit below its parent.
++        double growth = o.pal() ? Kin.GROWN : Math.min(Kin.GROWN, full * (.60 + .06 * o.tier()) / model.height);
++        scale = growth * (.94 + rnd.nextDouble() * .12);
++        size = Math.max(.5, model.height * growth / 1.75); m.w = wide() * scale; m.h = high() * scale; if (!o.pal()) max = Math.max(8, kind.hp * (.24 + .07 * o.tier())); else max = 20; hp = max; tintA = tintB = 0xffffff; if (f != null) { f.weapon.damage = kind.dmg * (.4 + .06 * o.tier()); f.tempo *= 1.12; }
+         c = model.crawl == null ? null : new Crawler.State(); if (model.quad == null) q = null; else if (q == null) q = new Quad.State(); return this;
+     }

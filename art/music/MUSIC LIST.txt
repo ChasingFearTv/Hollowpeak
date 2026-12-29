@@ -1,0 +1,30 @@
+YOUR OWN MUSIC
+
+Put your pieces in this folder and start the game again. OGG (Vorbis) or WAV. The file name says when a piece plays.
+Several pieces for one moment: add a number, for example "Boss 1.ogg", "Boss 2.ogg". The game picks one each time.
+Your pieces take the place of the ones that came with the game. A moment without a piece of yours keeps the old one.
+
+MOMENTS
+  Title           the main menu
+  Day             out in the world by day
+  Night           out in the world by night
+  Village         towns and villages by day
+  Village Night   towns and villages in the evening
+  Cave            under the ground
+  Dungeon         dungeons and lairs
+  Battle          a fight
+  Boss            a fight against a boss
+  Deepwell        the village of the lizard folk
+  Snow            any cold land without a piece of its own
+  Desert          any dry land without a piece of its own
+  Forest          any woodland without a piece of its own
+
+LANDS (instead of "Day"; add "Night" for the night, for example "Whisperwood Night.ogg")
+  Verdant Meadow, Whisperwood, Amber Woods, Blossom Vale, Sunscar Desert, Golden Steppe, Mistfern Jungle, Frostfell,
+  Pinewatch, Skyreach Peaks, Azure Coast, Sky Isle, Mirefen Marsh, Heatherfell Moor, Elderwood, Painted Badlands,
+  Shimmercap Glade, Sunpetal Fields
+
+ONE MONSTER (instead of "Boss", when it is a boss)
+  Dragon, Queen, Ogre, Troll, Bull, Vesper Lich, Root Colossus, Catacomb Hydra, Cave Manticore, Belfry Drake, Tollkeeper, ...
+
+A good length is 1.5 to 4 minutes, with a quiet beginning and end: the game fades pieces in and out and leaves pauses between them.

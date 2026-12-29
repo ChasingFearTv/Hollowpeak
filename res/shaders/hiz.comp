@@ -1,0 +1,8 @@
+layout(local_size_x = 8, local_size_y = 8) in; uniform int uFirst;
+layout(binding = 3) uniform sampler2D uSrc; layout(r32f, binding = 0) uniform readonly image2D iSrc; layout(r32f, binding = 1) uniform writeonly image2D iDst;
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), s = imageSize(iDst); if (any(greaterThanEqual(p, s))) return; float m = 1.;
+    if (uFirst == 1) { ivec2 S = textureSize(uSrc, 0); vec2 k = vec2(S) / vec2(s); ivec2 a = ivec2(floor(vec2(p) * k)), b = min(ivec2(ceil(vec2(p + 1) * k)), S); for (int y = a.y; y < b.y; y++) for (int x = a.x; x < b.x; x++) m = min(m, texelFetch(uSrc, ivec2(x, y), 0).r); }
+    else { ivec2 S = imageSize(iSrc); for (int k = 0; k < 4; k++) m = min(m, imageLoad(iSrc, min(p * 2 + ivec2(k & 1, k >> 1), S - 1)).r); }
+    imageStore(iDst, p, vec4(m));
+}

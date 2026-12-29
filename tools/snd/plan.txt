@@ -1,0 +1,191 @@
+# What every sound of the game is made of. See Mix.java for the notation. Loudness follows the drawn sound of the same name unless db= is given.
+# --- steps
+step_grass max=10 len=.4 = fantozzis*sand*.ogg<3400 & x/leaves0*.8
+step_stone max=12 len=.35 = fantozzis*stone*.ogg ; x/stone01 ; x/stone01*1.1
+step_wood max=12 len=.35 = sfx100v2_footstep_wood ; x/wood0 ; x/wood0*.9
+step_sand split max=10 len=.4 = sand_footsteps
+step_snow max=12 len=.6 = 42-snow*gravel_*ice ; walking-on-snow*SnowWalk
+gear_metal max=4 len=.3 db=-24 = footsteps__step_metal
+gear_leather max=8 len=.3 db=-26 = footsteps__step_lth ; footsteps__step_cloth
+land max=5 len=.5 = boots-leather-jump & stomp_01 ; boots-leather-step & stomp_01
+splash max=10 len=1.4 = 40-cc0*/splash_0 ; 40-cc0*/splash_1 ; sfx100v2_footstep_wet
+# --- blades and blows
+swing max=10 len=.4 = swishes__swish*.7
+bigswing max=8 len=.6 = swishes__swish*.42
+hit max=8 len=.45 = 150-*/01_combat_melee__impact_punch_medium & creature_slime*.9 ; 5-hit*ogg__hit
+smash max=6 len=.7 = 150-*/01_combat_melee__impact_punch_heavy & bfh1_hit
+punch max=8 len=.45 = 150-*/01_combat_melee__impact_punch_heavy ; 150-*/01_combat_melee__smallimpact
+slice max=8 len=.6 = 150-*/01_combat_melee__knife_slice ; 50-rpg*knifeslice ; starninjas__sword.
+clang max=12 len=1.2 = sword_clash. ; sword-knife-clash~1
+parry max=6 len=1.6 = sword_clash.*.82 ; sword-thermos-hit
+draw lead=.06 max=8 len=.8 db=-20 = knife-unsheathe~1 ; seax-unsheathe ; 50-rpg*drawknife
+sheathe lead=.06 max=8 len=.8 db=-22 = knife-sheathe ; seax-sheathe
+slowtime len=2.4 = wind_spell_impact_1*.6 & magical_6*.6
+cloth lead=.06 max=8 len=.6 = 50-rpg*__cloth ; 50-rpg*handlesmallleather
+buckle lead=.06 max=8 len=.9 db=-19 = belt-buckle ; sheath-buckle ; 50-rpg*beltHandle
+# --- magic
+spell_bolt lead=.06 max=3 len=1 = 04_magic_spells__heavyzap ; 04_magic_spells__energyzap ; 04_magic_spells__electrozap
+spell_fire lead=.06 max=8 len=1.8 = 80-cc0-rpg*spell_fire ; fire_spell_impact
+spell_soft lead=.06 max=10 len=2.2 = cure-magic/ ; healing_spell_impact_1_ ; healing_spell_impact_4 ; healing_spell_impact_9
+spell_frost lead=.06 max=7 len=2.2 db=-17 = ice_spell_impact ; freeze-spell ; ice-spells
+spell_thunder lead=.06 max=5 len=3 db=-15 = lightning_spell_impact
+spell_earth lead=.06 max=6 len=2.4 db=-15 = earth_spell_impact ; earth_element
+spell_wind lead=.06 max=5 len=2.4 db=-16 = wind_spell_impact
+spell_blink max=3 len=1.6 = teleport-spell ; magic-spell-sfx/magical_1 ; magical_7
+spell_boom max=6 len=2 = 150-*/03_*explosion_crunch & low_frequency_explosion_001
+# --- digging and building
+lock max=4 len=.5 = 80-cc0-rpg*lock_0 ; key_open
+thud max=8 len=.5 = wood_slam ; 100-cc0-sfx/*/slam
+dig_stone max=12 len=.7 lead=.01 db=-13 = mining-pick*pick_hitting@.455-1.2 & bfh1_rock_hit ; mining-pick*pick_hitting@1.48-2.3 & 80-cc0-rpg*item_stone_02*.8 ; mining-pick*pick_hitting@2.55-3.3 & bfh1_rock_hit*.8 ; mining-pick*pick_hitting@3.525-4.18 & bfh1_rock_hit ; mining-pick*pick_hitting@.455-1.2*.9 & 80-cc0-rpg*item_stone_02*.8 ; mining-pick*pick_hitting@1.48-2.3*.9 & bfh1_rock_hit*.8 ; mining-pick*pick_hitting@2.55-3.3*.9 & bfh1_rock_hit ; mining-pick*pick_hitting@3.525-4.18*.9 & 80-cc0-rpg*item_stone_02*.8 ; mining-pick*pick_hitting@.455-1.2*1.09 & bfh1_rock_hit*.8 ; mining-pick*pick_hitting@1.48-2.3*1.09 & bfh1_rock_hit ; mining-pick*pick_hitting@2.55-3.3*1.09 & 80-cc0-rpg*item_stone_02*.8 ; mining-pick*pick_hitting@3.525-4.18*1.09 & bfh1_rock_hit*.8
+dig_soil max=10 len=.45 = x/gravel<3000 & fantozzis*sand*.ogg<1800*.75 ; 42-snow*covered_gravel<2800*.8
+dig_wood max=9 len=.4 = 50-rpg*chop ; wood_hit ; wood_hammer
+dig_leaf max=6 len=.4 = fantozzis*sandr*.ogg>1400*1.25 ; arrow-feathers>900~1
+dig_metal max=5 len=.5 db=-16 = 100-cc0-metal*metal_hit
+step_dirt max=12 len=.35 db=-16 = footsteps-0*footstep<2600*.9 ; fantozzis*sand*.ogg<2000*.85
+step_gravel max=10 len=.4 db=-16 = 42-snow*covered_gravel ; x/gravel ; x/gravel*1.12
+step_leaves max=8 len=.45 db=-17 = x/leaves0 ; x/leaves0*.88 ; x/leaves0*1.12
+step_mud max=10 len=.4 db=-16 = x/mud02 ; x/mud02*.9 ; x/mud_06 ; x/mud_10 ; x/mud_11 ; x/mud_24 ; x/mud_25
+step_water max=9 len=.4 db=-16 = sfx100v2_footstep_wet ; sfx100v2_footstep_wet*.88 ; sfx100v2_footstep_wet*1.1
+step_ice max=8 len=.35 db=-18 = 42-snow*gravel_*ice>1800 & x/stone01*1.25
+step_cloth max=8 len=.3 db=-22 = fantozzis*sand*.ogg<900*.8
+step_metal max=6 len=.35 db=-17 = footsteps__step_metal & fantozzis*stone*.ogg
+fist_stone max=8 len=.35 db=-14 = 150-*/01_combat_melee__smallimpact<1500 & 80-cc0-rpg*item_stone<1800*.8 ; 150-*/01_combat_melee__smallimpact<1500*.88 & 80-cc0-rpg*item_stone<1800*.72
+fist_wood max=8 len=.35 db=-14 = 150-*/01_combat_melee__smallimpact<1700 & bfh1_wood_hit<1600*.85 ; 150-*/01_combat_melee__smallimpact<1700*.9 & bfh1_wood_hit<1600*.76
+chips max=8 len=.6 db=-20 = 80-cc0-rpg*stones_0>700 ; bfh1_rock_falling>900*1.2
+mine_echo split max=4 len=2.2 lead=.01 db=-20 = mining-sample*mining_1<1600
+break max=8 len=1 = bfh1_rock_breaking ; bfh1_breaking ; breaking-rock*rock_break & bfh1_rock_falling
+break_wood max=6 len=.7 db=-14 = bfh1_wood_breaking ; 100-cc0*wood_breaking
+break_glass max=6 len=.8 db=-15 = bfh1_glass_breaking
+place max=8 len=.35 = 80-cc0-rpg*item_stone*.85 ; bfh1_wood_hit ; 100-cc0-sfx/*/wooden
+place_wood max=8 len=.35 db=-16 = bfh1_wood_hit ; 80-cc0-rpg*item_wood ; 100-cc0-sfx/*/wooden
+tree split max=4 len=2.2 = tree_creak
+fall max=5 len=1.2 db=-13 = wood_falling*.62 ; bfh1_wood_falling*.6
+crumble max=8 len=1.4 = bfh1_rock_falling*.85 ; stones_0*.8
+door lead=.06 max=6 len=1 = 50-rpg*doorclose ; 100-cc0-sfx/*/door_close
+door_open max=4 len=1.2 db=-15 = 50-rpg*dooropen ; metal-and-wood*door_open ; 100-cc0-sfx/*/door_open
+chest max=3 len=.9 = wooded_box_open & 50-rpg*creak1 ; 50-rpg*creak2 & wooded_box_open
+pluck max=2 len=1.4 = audio__pluck
+clink max=8 len=.6 = 80-cc0-rpg*item_misc ; sfx100v2_glass
+bell max=4 len=3 = bell_ding
+alarm_bell max=2 len=2.4 db=-13 = 100-cc0-sfx/*/bell_*.7
+gate max=2 len=1.8 = stone-door/ ; iron-door/
+bubble max=3 len=.8 = 40-cc0*/bubble
+hammer max=9 len=.9 = 100-cc0-metal*hammer ; 100-cc0-metal*metal_hit*.9
+fire max=6 len=1.2 = catching-fire/ ; 80-cc0-rpg*spell_fire
+# --- guns
+shot_pistol lead=.06 split gap=30 min=1 max=6 len=1.2 = gunshots/22_ ; gunshot-sounds*cz
+shot_rifle lead=.06 split gap=45 min=1 max=8 len=1.8 = gunshot-sounds*mosin ; gunshots/black
+shot_scatter lead=.06 max=2 len=1.6 = shotty*.92 ; shotty*.82
+empty max=3 len=.3 = 50-rpg*metallatch ; 50-rpg*metalclick
+reload max=2 len=1.5 = 2-gun-reloads
+ricochet max=3 len=.6 = 80-cc0-rpg*blade
+# --- animals
+sheep max=4 len=1.6 = sheep_baa ; sheep_baa*.9 ; sheep_baa*1.12 ; sheep_baa*.8
+boar max=3 len=1.2 = boar_0 ; boar_0*.86 ; boar_0*1.1
+hen split max=10 len=1.4 = nri-chickens ; hen_announcing
+rooster split gap=40 max=3 len=3.2 db=-15 = medium_rooster ; small_rooster
+deer split max=5 len=2 = elkcalf
+elk lead=9 split gap=30 max=6 len=4 db=-17 = nri-elkbugling ; yell-elkbugle
+cow max=4 len=3 db=-15 = moo-notification*.8 ; moo-death*.8 ; bison~1 ; moo-notification*.7
+pig max=9 len=1.2 split = pig_grunt ; man_grunts_like_pig~2,4,6,8,10,12
+sniff max=2 len=.5 = 80-cc0-creature*nose ; creature-sfx/*breath.
+squeak split max=8 len=.6 = rabbit_oinks~2,6,11,17,23,30,38,45
+horse max=2 len=2.4 = wiehern ; wiehern*.9
+donkey max=2 len=2 = donkey_bray ; donkey_bray*.9
+camel lead=9 split gap=40 max=4 len=2.4 = camel-groan*ogg
+gator split gap=20 max=6 len=2.2 = alligatorever
+bear max=6 len=2 = bear-growls*ogg ; bear-growls*ogg*.85 ; bearwithcubs~1
+cat max=5 len=1.4 = meow/ ; cat_softmew ; cat_mewfood
+growl split gap=16 max=8 len=1.8 = monster-snarls/monster-snarls_0 ; monster-snarls-2 ; beast growl
+yelp max=4 len=.6 db=-14 = barking_0*1.25 ; barking_0*1.05
+howl lead=9 split gap=40 max=5 len=7 db=-20 fade=.4 = nri-wolf ; wolvesdec~2,5,8 ; coyotes~3
+raven split max=5 len=1.4 db=-20 = nri-commonraven ; yell-raven~2,5,8
+owl lead=9 split gap=60 max=3 len=3.6 db=-22 = spottedowl
+frog split max=5 len=1 db=-24 = greentreefrog~2,4,6,8,10
+# --- monsters
+ogre max=6 len=1.6 = troll_0*.8 ; creture*grunt_0*.85
+troll max=7 len=1.8 = monster_sfx_pack*.8 ; roar_03*.8 ; creature_roar*.85
+bull split max=6 len=1.8 = mino ; gorilla_roar.ogg*.8 ; gorilla_snarl*ogg*.8
+creak max=5 len=1.6 split = creaky_door_hinge*.85 ; 50-rpg*creak*.8
+hiss max=6 len=1 = spit_0*.8 ; small_dino*.8 ; creature_misc_06*.7
+chitter max=10 len=.7 = bug_0 ; bug_1
+gruk max=9 len=1 = monster-sounds-volume-2__monster ; yucky beast
+grukhurt max=6 len=.7 = creature-sfx/*/hurt_0 ; illagers*pillager_hurt*1.2
+bones max=7 len=.8 = 100-cc0-metal*wood_cracking & chain_0 ; wood_misc*1.3
+dragon max=5 len=3.6 fade=.5 = cc0-deep-monster-roar*.9@0-4 ; demon growl*.8 ; creture*roar_0*.5
+breath lead=.06 max=3 len=2.4 fade=.4 db=-17 = fire_spell_impact_1*.7 ; fire_spell_impact_2*.7 ; fire_spell_impact_3*.6
+wraith lead=9 max=8 len=3.6 fade=.4 = ghostbreath ; spirit shout*.8 ; ghost_and_lich
+rock max=6 len=1 = bfh1_rock_falling*.6 ; bfh1_rock_breaking*.6
+blob max=8 len=.6 db=-18 = 40-cc0*/slime
+hop max=6 len=.5 = creture*slime_0
+flap split gap=5 max=4 len=.8 db=-22 = dragonflap
+horn max=2 len=2.4 = 100-cc0-sfx/*/gong*.6 ; 100-cc0-sfx/*/gong*.5
+# --- people
+folk_f babble=6 max=12 len=2 db=-19 = female_standard_ ; female_light_
+folk_m babble=6 max=12 len=2 db=-19 = male_standard_ ; male_deep_
+hello_f max=11 len=1.4 db=-18 = bright_female__0*-hello ; bright_female__0*-hey ; mature*hello ; mature*alright
+hello_m max=4 len=1.4 db=-18 = adventurer__greet ; adventurer__greet*.9 ; h-hello*.94@0-1.2 ; h-hello*.86@0-1.3
+morning_f max=4 len=1.6 db=-18 = bright*good_morning ; mature*good_morning
+day_f max=4 len=1.6 db=-18 = bright*good_afternoon ; mature*good_afternoon
+evening_f max=4 len=1.6 db=-18 = bright*good_evening ; mature*good_evening
+thanks_m max=2 len=1.2 db=-18 = adventurer__yes
+bye_m babble=3 max=4 len=1 db=-19 = male_standard_ ; male_deep_
+bye_f max=8 len=1.6 db=-18 = bright*goodbye ; bright*-bye ; bright*see_ya ; mature*goodbye ; mature*see_you
+thanks_f max=6 len=1.6 db=-18 = bright*thank_you. ; mature*thanks_happy ; mature*thanks_normal
+grumble_f max=2 len=1.3 db=-19 = mature*annoyed_grumble ; mature*sigh1
+grumble_m max=4 len=1.3 db=-19 = adventurer__no ; adventurer__no*.92
+laugh_f max=7 len=2 = bright*-laughter ; mature*noises__laugh ; mature*small_single ; group_giggling@0-1.8
+laugh_m max=6 len=2.2 split gap=22 = ogalaughter
+gasp_f max=4 len=1.1 = bright*anime_gasp ; mature*__gasp
+gasp_m max=5 len=.9 = slightscream-02 ; slightscream-12 ; slightscream-06
+sob_f max=2 len=1.3 = mature*sigh1 ; mature*sigh2
+sob_m max=2 len=1.4 = adventurer__gameover ; adventurer__gameover*.9
+folkhurt_f max=10 len=1 = type_1__damaged ; type_2__damaged ; type_3__damaged ; female_hurt_grunts@0-1.2
+folkhurt_m max=12 len=1 = adventurer__hurt ; slightscream-0
+oof_f max=9 len=.7 = type_1__damaged ; type_3__damaged ; type_2__damaged
+oof_m max=10 len=.8 = adventurer__hurt
+die_f max=3 len=2 db=-16 split = female_hurt_grunts~4,6,8
+die_m max=8 len=2.2 db=-16 = adventurer__death ; humandeath ; enemy_dead_03*wav ; enemy_dead_07*wav ; enemy_dead_21*wav ; enemy_dead_24*wav
+shout_f max=9 len=.7 db=-17 = type_1__attack ; type_2__attack ; type_3__attack
+shout_m max=15 len=1 db=-17 = adventurer__attack0 ; adventurer__attack2 ; adventurer__attack4 ; adventurer__attack5 ; adventurer__attack8 ; adventurer__attackbig2 ; adventurer__attackbig3 ; adventurer__attackbig4
+jump_f max=9 len=.4 db=-22 = type_1__jump ; type_2__jump ; type_3__jump
+jump_m max=2 len=.5 db=-22 = adventurer__jump
+# --- menus
+click max=5 len=.12 db=-22 = audio__click_0
+open max=4 len=.5 = 50-rpg*bookflip ; 50-rpg*bookopen
+close max=3 len=.4 db=-19 = 50-rpg*bookclose ; 50-rpg*bookplace
+page lead=.06 max=4 len=.9 db=-19 = 80-cc0-rpg*book_0
+pickup max=4 len=.3 = 100-cc0-sfx/*/plop ; audio__drop
+coin max=7 len=.9 = 80-cc0-rpg*item_gem ; 50-rpg*handlecoins
+eat max=4 len=.7 = creature-sfx/*/eat
+drink max=3 len=.9 db=-18 = burble*1.2 ; 40-cc0*/bubble_01
+craft lead=.06 max=8 len=.6 = 100-cc0-metal*tools
+nope max=3 len=.4 = audio__error_00
+goal max=4 len=1.8 = jingles_steel00 ; jingles_steel04 ; jingles_steel07 ; jingles_steel10
+level len=4 = magic-spell-sfx/magical_1 & jingles_steel15
+glitter max=3 len=2.2 = 80-cc0-rpg*item_gem*.7 & cure-magic*cure
+wake len=2 = healing_spell_impact_10
+won len=8 db=-17 stereo fade=2 = medieval-victory
+lost len=6 db=-18 stereo fade=2 = qubodup*gameover-lose*.7
+heart loop=.2 db=-20 = stomp_01*.9
+# --- places that never stop
+wind loop=4 stereo music db=-22 = nps/*windambient*@20-110<5200
+birds loop=4 stereo music db=-23 = forest-bird*forest 1 ; forest-bird*forest 2 ; forest-bird*forest 3
+dawn loop=4 stereo music db=-23 = nps/yell-yelldawnchorus
+night loop=1.5 stereo music db=-26 = crickets-ambient ; nps/nri-cricket
+cave loop=6 stereo music db=-22 max=2 = dark_cavern_ambient*.ogg ; dripping-water-loop
+dungeon loop=4 stereo music db=-22 = loopable-dungeon
+river loop=3 stereo music db=-19 = nps/*streamambient*@30-90
+falls loop=3 stereo music db=-18 = nps/*streamambient*@120-180*.72
+sea loop=1.2 stereo music db=-20 = nps/nri-ocean
+under loop=1 stereo music db=-21 = 40-cc0*loop_bubbles<900*.7
+# --- music
+tune_title music db=-22 = once-upon-a-time
+tune_day music db=-23 = medieval-exploration ; the-field-of-dreams ; medieval-harvest ; medieval-the-bards
+tune_night music db=-24 = fantasy-rising-moon ; fantasy-lament
+tune_town loop=.08 music db=-23 = town-theme ; medieval-market ; medieval-minstrel ; medieval-rejoicing
+tune_inn loop=.08 music db=-23 = medieval-the-old-tower
+tune_cave music db=-24 = cave-theme ; crystal-cave
+tune_dungeon music db=-24 = dungeon-ambience/
+tune_battle music db=-21 = battle-theme-a ; battle-theme-b ; swordfight
+tune_boss music db=-20 = boss-battle

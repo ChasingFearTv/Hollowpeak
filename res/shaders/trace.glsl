@@ -1,0 +1,42 @@
+// Voxel ray tracing over a 256 x 512 x 256 window that wraps around the camera. Positions are relative to the camera's block (rel + uCamF).
+// Palette: x = rgb | type << 24 (0 air, 1 smooth ground, 2 block, 3 leaves, 4 light source) | ground texture layer << 27, y = emitted rgb | level << 24
+layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[256]; };
+layout(std430, binding = 6) readonly buffer LightCells { uint lightCell[]; }; // 32^3 cells of 8 blocks: count, then up to 15 light numbers
+layout(std430, binding = 7) readonly buffer LightList { ivec4 lightPos[]; };  // block xyz, rgb | level << 24
+struct Hit { bool hit; float t; vec3 n; uint id; };
+uint voxAt(ivec3 c) { return (c.y < 0 || c.y > 511) ? 0u : texelFetch(uVox, c.yxz & WRAP.yxz, 0).r; }
+uint vtype(uint v) { uint t = pal[v & 255u].x >> 24 & 7u; return t == 1u && (v & 0x8000u) != 0u ? 2u : t; }
+float denAt(vec3 p) { return texture(uDen, (p + vec3(uCamI.xyz & WRAP)).yxz / VOL).r; }
+vec4 litAt(vec3 p) { vec4 l = texture(uLit, (p + vec3(uCamI.xyz & WRAP)).yxz / VOL); return vec4(l.rgb / max(l.a, .08), l.a); }
+float hitShape(uint s, vec3 lo, vec3 o, vec3 d, float t0, float t1, inout vec3 n) { // partial blocks; returns entry distance or -1
+    if (s == 0u || s >= 3u && s <= 6u || s >= 15u) return t0; if (s >= 11u) return -1.;
+    vec3 pn = s == 1u ? vec3(0, 1, 0) : s == 2u ? vec3(0, -1, 0) : s == 7u ? vec3(-1, 1, 0) : s == 8u ? vec3(1, 1, 0) : s == 9u ? vec3(0, 1, -1) : vec3(0, 1, 1); float k = s == 1u ? .5 : s == 2u ? -.5 : s == 7u || s == 9u ? 0. : 1.;
+    float a = dot(o + d * t0 - lo, pn) - k; if (a <= 0.) return t0; float b = dot(o + d * t1 - lo, pn) - k; if (b > 0.) return -1.; n = normalize(pn); return mix(t0, t1, a / (a - b));
+}
+Hit trace(vec3 o, vec3 d, float tmax, int steps, float rnd) {
+    Hit h; h.hit = false; h.t = tmax; h.n = -d; h.id = 0u; vec3 sg = vec3(d.x < 0. ? -1. : 1., d.y < 0. ? -1. : 1., d.z < 0. ? -1. : 1.), id = sg / max(abs(d), 1e-6); float t = 0.; vec3 n = -d; float cy = float(uCamI.y);
+    for (int i = 0; i < steps; i++) {
+        vec3 p = o + d * (t + 1e-3); if (t > tmax || p.y + cy >= 512. || p.y + cy < 0.) break; ivec3 c = ivec3(floor(p)) + uCamI.xyz; uint occ = texelFetch(uBrick, (c.yxz & WRAP.yxz) >> 2, 0).r;
+        if (occ == 0u) { vec3 e = (vec3(((c >> 2) << 2) - uCamI.xyz) + max(sg, 0.) * 4. - o) * id; float te = min(e.x, min(e.y, e.z)); n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-3); continue; }
+        vec3 lo = vec3(c - uCamI.xyz), e = (lo + max(sg, 0.) - o) * id; float te = min(e.x, min(e.y, e.z)); uint v = voxAt(c), ty = vtype(v);
+        if (ty == 2u) { vec3 m = n; float q = hitShape(v >> 8 & 127u, lo, o, d, t, te, m); if (q >= 0.) { h.hit = true; h.t = q; h.n = m; h.id = v; return h; } }
+        else if (ty == 4u) { float q = dot(lo + .5 - o, d); vec3 w = o + d * q - lo - .5; if (dot(w, w) < .09 || (pal[v & 255u].y >> 24) == 14u && (v & 255u) == 31u) { h.hit = true; h.t = max(t, q - .2); h.n = -d; h.id = v; return h; } }
+        else if (ty == 3u && fract(rnd + float(i) * .618034) < .5) { h.hit = true; h.t = mix(t, te, .5); h.n = normalize(n - d * .5); h.id = v; return h; }
+        if ((occ & 2u) != 0u) {
+            float m = mix(t, te, .5), dm = denAt(o + d * m), de = denAt(o + d * te);
+            if (dm > 0. || de > 0.) {
+                float a = dm > 0. ? t : m, b = dm > 0. ? m : te; for (int k = 0; k < 4; k++) { float q = .5 * (a + b); if (denAt(o + d * q) > 0.) b = q; else a = q; } vec3 hp = o + d * b; const vec2 E = vec2(.6, 0);
+                vec3 g = vec3(denAt(hp - E.xyy) - denAt(hp + E.xyy), denAt(hp - E.yxy) - denAt(hp + E.yxy), denAt(hp - E.yyx) - denAt(hp + E.yyx)); h.hit = true; h.t = b; h.n = dot(g, g) > 1e-7 ? normalize(g) : n;
+                uint w = voxAt(ivec3(floor(hp - h.n * .5)) + uCamI.xyz); if (vtype(w) != 1u) w = voxAt(ivec3(floor(hp - vec3(0, .7, 0))) + uCamI.xyz); h.id = vtype(w) == 1u ? w : 3u; return h;
+            }
+        }
+        n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-4);
+    } return h;
+}
+vec3 voxCol(uint v) { return lin(unpackUnorm4x8(pal[v & 255u].x).rgb); }
+vec3 voxGlow(uint v) { uint e = pal[v & 255u].y; float l = float(e >> 24) / 15.; return lin(unpackUnorm4x8(e).rgb) * l * l; }
+// Light leaving a surface a ray has hit: sun with a shadow-map test, flood-filled light as the next bounce, and glow.
+vec3 hitLight(vec3 hp, vec3 n, uint id, float noise) {
+    vec3 rel = hp - uCamF.xyz + n * .3, a = voxCol(id); vec4 l = litAt(hp + n * .6); float nl = max(dot(n, uSun.xyz), 0.); vec3 s = nl > 0. ? uSunCol.rgb * nl * shadowAt(rel, n, .6, noise) : vec3(0);
+    return a * (s + mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) * l.x * l.x + WARM * l.y * l.y * 1.1 + COOL * l.z * l.z) + voxGlow(id) * 5.;
+}

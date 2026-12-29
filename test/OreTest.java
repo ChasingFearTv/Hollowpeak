@@ -1,0 +1,11 @@
+package hp;
+import static hp.Blocks.*;
+import java.util.*;
+/** How common each ore is, how much of it can be seen from a cave, cliff or crater, and where stars fell: ./run-test.sh hp.OreTest seed */
+public class OreTest { public static void main(String[] a) {
+    int seed = a.length > 0 ? Integer.parseInt(a[0]) : 1337; Gen.Shared sh = new Gen.Shared(seed); ThreadLocal<Gen> tl = ThreadLocal.withInitial(() -> new Gen(sh)); Random r = new Random(seed); List<int[]> cs = new ArrayList<>(); for (int i = 0; i < 700; i++) cs.add(new int[]{r.nextInt(400) - 200, r.nextInt(400) - 200});
+    int[] ids = {COAL, COPPER, IRON, GOLD, AMBER, RUBY, SAPPHIRE, DIAMOND, LUMINITE, NIGHTGLASS, EMBERITE, FROSTSTEEL, MOONSILVER, SKYSILVER, STARMETAL}; String[] n = {"coal", "copper", "iron", "gold", "amber", "ruby", "sapphire", "diamond", "luminite", "nightglass", "emberite", "froststeel", "moonsilver", "skysilver", "starmetal"}; long t = System.nanoTime();
+    long[] s = cs.parallelStream().map(c -> { Chunk k = new Chunk(c[0], c[1]); tl.get().generate(k); long[] o = new long[45]; boolean[] has = new boolean[15]; for (int i = 0; i < VOX; i++) { int id = k.T[i] & 255, q = -1; if (id < COAL) continue; for (int j = 0; j < 15; j++) if (ids[j] == id) q = j; if (q < 0) continue; o[q]++; has[q] = true; int y = i & H - 1; if (y > 0 && y < H - 1 && (KIND[k.T[i + 1] & 255] != K_SMOOTH || KIND[k.T[i - 1] & 255] != K_SMOOTH)) o[15 + q]++; } for (int j = 0; j < 15; j++) if (has[j]) o[30 + j]++; return o; }).reduce(new long[45], (p, q) -> { long[] o = new long[45]; for (int i = 0; i < 45; i++) o[i] = p[i] + q[i]; return o; });
+    System.out.printf("700 chunks in %.0f ms; per chunk: total, in the open, share of chunks that have it%n", (System.nanoTime() - t) / 1e6); for (int j = 0; j < 15; j++) System.out.printf("  %-10s %6.1f %6.2f %4.0f%%%s", n[j], s[j] / 700.0, s[15 + j] / 700.0, s[30 + j] / 7.0, j % 3 == 2 ? "\n" : "  |");
+    Gen g = tl.get(); int c = 0; StringBuilder b = new StringBuilder(); for (int x = -3000; x < 3000; x += 60) for (int z = -3000; z < 3000; z += 60) { double[] q = g.craters.near(x + 30, z + 30, 0); if (q != null && q[0] >= x && q[0] < x + 60 && q[1] >= z && q[1] < z + 60) { if (c++ < 6) b.append(String.format("  %.0f,%.0f r%.0f", q[0], q[1], q[2])); } } System.out.println(c + " craters found in 6 x 6 km:" + b);
+} }

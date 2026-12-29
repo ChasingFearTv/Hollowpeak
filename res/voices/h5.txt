@@ -1,0 +1,54 @@
+attack|0|25776|Hyah!
+attack|25776|40544|Hup!
+attack|40544|62736|Catch!
+attack|62736|88256|Hah!
+attack|88256|109680|Boom!
+attack|109680|138784|Surprise!
+attack|138784|162000|Over here!
+attack|162000|187008|Yaaah!
+hurt|187008|200496|Ow!
+hurt|200496|217312|Oof!
+hurt|217312|237968|Ouch!
+hurt|237968|253504|Agh!
+hurt|253504|316656|Hey! Not the face!
+hurt|316656|353696|Eek!
+low|353696|424016|This is fine. Everything is fine.
+low|424016|482560|Potion, potion, where is my potion?
+low|482560|522672|Can we talk about this?
+win|522672|567392|Ha! Did anybody see that?
+win|567392|614672|I can't believe that worked!
+win|614672|657856|And that's why you stretch first.
+win|657856|742256|Easy! My hands are shaking, but easy!
+win|742256|754976|Ta-da!
+level|754976|798928|Ooh, sparkles!
+level|798928|863872|I'm basically a legend now.
+level|863872|895792|Look at these muscles! Look!
+loot|895792|920288|Shiny!
+loot|920288|950416|Mine, mine, mine!
+loot|950416|980800|Best day ever!
+loot|980800|1019120|Nobody was using this, right?
+tired|1019120|1058720|Five more minutes. Please.
+tired|1058720|1106768|I'm so tired, I could hug a cactus.
+cave|1106768|1153536|Nope. Don't like it. Going in anyway.
+cave|1153536|1208240|If anything touches me, I will scream.
+town|1208240|1307488|Do I smell pie? I smell pie!
+town|1307488|1346576|Act normal. Act normal.
+night|1346576|1383360|Who turned off the sun?
+night|1383360|1465712|Night time. My favorite time to be indoors.
+boss|1465712|1519648|Oh no. Oh no, no, no.
+boss|1519648|1558224|Is it too late to be friends?
+boss|1558224|1601152|You're big. I'm fast. Let's go!
+idle|1601152|1653552|Wow. Just, wow.
+idle|1653552|1720800|La la la, walking along.
+idle|1720800|1802384|I should name my sword. Stabby? No. Gerald.
+idle|1802384|1865280|Are we there yet? Oh, right. It's just me.
+idle|1865280|1904368|I bet I could climb that.
+idle|1904368|1978272|Hello, tree. Hello, other tree.
+hello|1978272|2021968|Hi! Hello! Hi!
+hello|2021968|2072320|Hey, you look nice today!
+hello|2072320|2106544|Got any snacks?
+hello|2106544|2143840|My favorite person!
+heal|2143840|2218000|Mmm! Tastes like strawberries.
+heal|2218000|2262720|Good as new! Almost.
+die|2262720|2307696|Tell nobody about this.
+die|2307696|2360032|Well, that's embarrassing.

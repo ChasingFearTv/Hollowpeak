@@ -1,0 +1,54 @@
+attack|0|24240|Hyah!
+attack|24240|62304|Hoh!
+attack|62304|89872|Take that!
+attack|89872|116416|Hah!
+attack|116416|141424|Hraah!
+attack|141424|172832|Here I come!
+attack|172832|215248|Stand back!
+attack|215248|273024|Raaah!
+hurt|273024|286000|Ugh!
+hurt|286000|301024|Agh!
+hurt|301024|311440|Oof!
+hurt|311440|339008|Gah!
+hurt|339008|393712|Ow! Nice hit!
+hurt|393712|409504|Nngh!
+low|409504|449104|I'm still standing!
+low|449104|514560|Breathe. Just breathe.
+low|514560|564912|Not yet. I'm not done yet!
+win|564912|609888|Ha! That's how it's done!
+win|609888|643088|Everybody all right?
+win|643088|671168|What a fight!
+win|671168|717168|Sorry, friend. You started it.
+win|717168|754720|Another one for the songs.
+level|754720|831184|I can feel it! Stronger!
+level|831184|881280|Whoa! That tingles!
+level|881280|925232|Hard work pays off.
+loot|925232|970976|Now that's what I call a find!
+loot|970976|999824|Oh, you beauty.
+loot|999824|1053248|The bag is getting heavy. I love it.
+loot|1053248|1080304|Look what I found!
+tired|1080304|1128864|My legs have filed a complaint.
+tired|1128864|1182288|I'd trade a kingdom for a pillow.
+cave|1182288|1241600|Watch your head. Ow. I said watch it.
+cave|1241600|1327792|Something is breathing down here. I hope it's me.
+town|1327792|1432672|Lights, voices, supper! At last!
+town|1432672|1469456|What a fine little town.
+night|1469456|1515968|Keep the fire bright tonight.
+night|1515968|1569392|Every star is up there. Beautiful.
+boss|1569392|1634592|By all the stars, look at the size of it!
+boss|1634592|1703888|The bigger they are, the longer the story.
+boss|1703888|1766784|You and me, monster!
+idle|1766784|1801520|I could get used to this view.
+idle|1801520|1875424|Which way now? That way. Definitely that way.
+idle|1875424|1934736|Good boots, good weather, good day.
+idle|1934736|1984832|I should have packed more bread.
+idle|1984832|2034416|A house right here. With a big window.
+idle|2034416|2113952|Do you hear that? No? Good.
+hello|2113952|2138704|Hello there!
+hello|2138704|2163200|Well met!
+hello|2163200|2193840|Need a hand?
+hello|2193840|2246496|Good to see a friendly face!
+heal|2246496|2317840|Ah! Good as new.
+heal|2317840|2356160|That hits the spot.
+die|2356160|2389872|I almost had it.
+die|2389872|2464800|Tell them I was brave.

@@ -1,0 +1,69 @@
+hello|Halt. Oh, it's you. Go on.
+hello|All quiet at the gate.
+hello|Stay out of trouble.
+hello|Greetings, citizen.
+hello|I've got my eye on you. In a good way.
+morning|Morning. The night was quiet.
+morning|End of my shift, finally. Good morning.
+evening|Evening. Gates close soon.
+evening|Keep to the lanterns tonight.
+evening|Long watch ahead of me.
+bye|Move along, now.
+bye|Safe roads.
+bye|Keep your blade sharp.
+bye|Dismissed. Ha. Always wanted to say that.
+thanks|You have the town's thanks.
+thanks|Good work. I mean it.
+thanks|I'll tell the captain about this.
+thanks|We could use more like you.
+grumble|I know your face. And I don't like it.
+grumble|One wrong step. Just one.
+grumble|You're not welcome in this town.
+grumble|Keep walking.
+fear|To arms! To arms!
+fear|Get behind me!
+fear|Hold the line!
+fear|You picked the wrong town!
+help|Man down! I need help!
+help|Guards! To me!
+awe|That's no toy. Be careful with it.
+awe|I'd give a year's pay for that.
+awe|Where did you earn a thing like that?
+gossip|Tracks at the north fence again. Wolves, or worse.
+gossip|Captain says we need a higher wall. Captain says that every week.
+gossip|I heard scratching under the gate last night. I scratched back. It stopped.
+gossip|Thieves on the road. They hide behind the big rocks.
+gossip|The last guard in this post saw a ghost. Now I have the post.
+gossip|They pay us in soup this month.
+gossip|Somebody painted a mustache on the statue. I'm looking into it. Slowly.
+gossip|I used to be a baker. Fewer teeth in that job.
+gossip|There was smoke over the hills. Nobody lives over there.
+gossip|The big ones never come alone. Remember that.
+gossip|I caught a goblin in the pantry. He'd done the dishes.
+gossip|The ruler couldn't sleep again. The light was on all night.
+reply|Is that a report, or a rumor?
+reply|I'll write that down.
+reply|Not on my watch.
+reply|Understood.
+reply|I don't like the sound of that.
+reply|Seen it myself.
+reply|May they rest.
+reply|About time we had some luck.
+reply|Keep your voice down.
+reply|Ha! Don't tell the captain.
+care|Take my cloak. I have the fire.
+care|Go home and rest. I'll stand your watch.
+care|Get that arm looked at. That's an order.
+care|I'll walk with you as far as the gate.
+care|Your family is safe. I checked twice.
+care|Here. Half my bread is yours.
+back|I won't forget that.
+back|Just a scratch.
+back|Good to have somebody at my back.
+sorrow|No! We were supposed to go home together.
+sorrow|Rest now. I have the watch.
+sorrow|We say their names at the gate tonight.
+joke|Ha ha ha! All right, that one was good.
+warn|Don't go beyond the lanterns alone.
+warn|You're bleeding. Find the healer, now.
+warn|If you see something with too many legs, you run.

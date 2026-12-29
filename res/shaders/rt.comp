@@ -1,0 +1,27 @@
+// Ray-traced light at half resolution: bounce rays, one shadowed light sample, and a soft sun shadow ray. Accumulated over time.
+#include "common.glsl"
+#include "tex.glsl"
+#include "sky.glsl"
+#include "lighting.glsl"
+#include "trace.glsl"
+layout(local_size_x = 8, local_size_y = 8) in; layout(rgba16f, binding = 0) uniform writeonly image2D iGI; layout(rgba16f, binding = 1) uniform writeonly image2D iSh;
+layout(binding = 24) uniform sampler2D uHistS;
+uint seed; float rnd() { seed = seed * 747796405u + 2891336453u; uint w = ((seed >> ((seed >> 28) + 4u)) ^ seed) * 277803737u; w = (w >> 22) ^ w; return float(w) / 4294967296.; }
+vec3 cosDir(vec3 N, vec2 x) { float f = TAU * x.x, r = sqrt(x.y); vec3 T = normalize(cross(N, abs(N.y) < .9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), B = cross(N, T); return normalize(T * cos(f) * r + B * sin(f) * r + N * sqrt(max(1. - x.y, 0.))); }
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), S = imageSize(iGI); if (any(greaterThanEqual(p, S))) return; vec2 uv = (vec2(p) + .5) / vec2(S); ivec2 fp = min(p * 2 + ivec2(uCamI.w & 1, uCamI.w >> 1 & 1), textureSize(uDepth, 0) - 1); float z = texelFetch(uDepth, fp, 0).r; vec2 fuv = (vec2(fp) + .5) / vec2(textureSize(uDepth, 0));
+    if (z <= 0.) { imageStore(iGI, p, vec4(0, 0, 0, -1)); imageStore(iSh, p, vec4(1, 0, 0, 0)); return; } vec3 rel = relAt(fuv, z); float dist = length(rel); if (dist > uRT.w) { imageStore(iGI, p, vec4(0, 0, 0, -1)); imageStore(iSh, p, vec4(1, 0, 0, 0)); return; }
+    seed = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(uCamI.w & 1023) * 26699u | 1u; rnd(); vec3 N = octD(texelFetch(uG1, fp, 0).xy); vec4 g2 = texelFetch(uG2, fp, 0); int mat = int(texelFetch(uG0, fp, 0).a * 255. + .5); float off = .10 + dist * .003; vec3 o = rel + uCamF.xyz + N * off; for (int k = 0; k < 3 && denAt(o) > 0.; k++) o += N * .14;
+    vec3 L = vec3(0); float reach = uRT.w; int steps = int(uRT.y);
+    if (uOpt.x > .5) {
+        int R = int(uRT.x); for (int r = 0; r < R; r++) { vec2 x = vec2(fract(ign(vec2(p) + float(r) * 17.) + rnd() * .35), rnd()); vec3 d = cosDir(N, x); Hit h = trace(o, d, 72., steps, rnd()); vec3 c; if (h.hit) c = hitLight(o + d * h.t, h.n, h.id, rnd()) * uRT.z; else { vec4 l = litAt(o + d * min(h.t, 24.)); c = atmos(d) * mix(1., .55, sat(-d.y * 2.)) * max(sat(l.x * 1.5 - .2), g2.x * g2.x) * 1.05; } L += min(c, vec3(9.)); } L /= float(R);
+        // one light, chosen in proportion to its unshadowed brightness, then tested with a shadow ray
+        ivec3 lc = ivec3(floor(o)) + uCamI.xyz; ivec3 cc = lc >> 3; if (cc.y >= 0 && cc.y < 64) { uint cb = uint((cc.x & 31) + 32 * (cc.y + 64 * (cc.z & 31))) * 16u, n = min(lightCell[cb], 15u); float ws = 0.; vec3 fs = vec3(0), ts = vec3(0);
+            for (uint k = 0u; k < n; k++) { ivec4 q = lightPos[lightCell[cb + 1u + k]]; vec3 t = vec3(q.xyz - uCamI.xyz) + .5 + (vec3(rnd(), rnd(), rnd()) - .5) * .35, v = t - o; float d2 = dot(v, v), lv = float(uint(q.w) >> 24) / 15., rg = 16. * lv, w = sat(1. - d2 * d2 / (rg * rg * rg * rg)); vec3 f = lin(unpackUnorm4x8(uint(q.w)).rgb) * lv * lv * 11. * sat(dot(N, v * inversesqrt(d2)) * .88 + .12) * w * w / (1. + d2); float W = luma(f); if (W <= 0.) continue; ws += W; if (rnd() * ws < W) { fs = f / W; ts = t; } }
+            if (ws > 0.) { vec3 v = ts - o; float d = length(v); Hit h = trace(o, v / d, d - .75, 40, .5); if (!h.hit) L += fs * ws; } }
+    }
+    float sh = 1.; if (uOpt.y > .5 && dot(N, uSun.xyz) > -.1) { float a = rnd() * TAU, r = sqrt(rnd()) * .022; vec3 T = normalize(cross(uSun.xyz, vec3(.3, .9, .1))), B = cross(uSun.xyz, T), d = normalize(uSun.xyz + (T * cos(a) + B * sin(a)) * r); Hit h = trace(o + N * .12, d, 100., steps + 32, rnd()); if (h.hit && (mat != 2 || h.t > 1.2)) sh = 0.; }
+    if (any(isnan(L))) L = vec3(0); float hl = 1.; vec4 pc = uPrev * vec4(rel, 1.); vec2 pu = pc.xy / pc.w * .5 + .5; float len = 1.;
+    if (pc.w > 0. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) { vec4 h = textureLod(uHist, pu, 0.); vec4 hs = textureLod(uHistS, pu, 0.); float pd = pc.w; if (h.a > 0. && abs(h.a - pd) < .06 * pd + .15 && !any(isnan(h))) { len = min(hs.g * 32. + 1., 24.); L = mix(h.rgb, L, 1. / len); sh = mix(hs.r, sh, max(1. / len, .10)); } }
+    float vd = (uVPn * vec4(rel, 1.)).w; imageStore(iGI, p, vec4(L, vd)); imageStore(iSh, p, vec4(sh, len / 32., 0, 0));
+}

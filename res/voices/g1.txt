@@ -1,0 +1,69 @@
+hello|0|128432|Halt. Oh, it's you. Go on.
+hello|128432|171104|All quiet at the gate.
+hello|171104|217616|Stay out of trouble.
+hello|217616|264384|Greetings, citizen.
+hello|264384|317040|I've got my eye on you. In a good way.
+morning|317040|382752|Morning. The night was quiet.
+morning|382752|462288|End of my shift, finally. Good morning.
+evening|462288|528000|Evening. Gates close soon.
+evening|528000|592944|Keep to the lanterns tonight.
+evening|592944|648416|Long watch ahead of me.
+bye|648416|707984|Move along, now.
+bye|707984|748352|Safe roads.
+bye|748352|777200|Keep your blade sharp.
+bye|777200|860064|Dismissed. Ha. Always wanted to say that.
+thanks|860064|908624|You have the town's thanks.
+thanks|908624|955392|Good work. I mean it.
+thanks|955392|997808|I'll tell the captain about this.
+thanks|997808|1072224|We could use more like you.
+grumble|1072224|1146896|I know your face. And I don't like it.
+grumble|1146896|1222080|One wrong step. Just one.
+grumble|1222080|1268336|You're not welcome in this town.
+grumble|1268336|1291808|Keep walking.
+fear|1291808|1369552|To arms! To arms!
+fear|1369552|1429376|Get behind me!
+fear|1429376|1483312|Hold the line!
+fear|1483312|1535456|You picked the wrong town!
+help|1535456|1610384|Man down! I need help!
+help|1610384|1669952|Guards! To me!
+awe|1669952|1716464|That's no toy. Be careful with it.
+awe|1716464|1795232|I'd give a year's pay for that.
+awe|1795232|1837392|Where did you earn a thing like that?
+gossip|1837392|1945856|Tracks at the north fence again. Wolves, or worse.
+gossip|1945856|2080944|Captain says we need a higher wall. Captain says that every week.
+gossip|2080944|2181984|I heard scratching under the gate last night. I scratched back. It stopped.
+gossip|2181984|2272272|Thieves on the road. They hide behind the big rocks.
+gossip|2272272|2432448|The last guard in this post saw a ghost. Now I have the post.
+gossip|2432448|2501232|They pay us in soup this month.
+gossip|2501232|2597408|Somebody painted a mustache on the statue. I'm looking into it. Slowly.
+gossip|2597408|2676944|I used to be a baker. Fewer teeth in that job.
+gossip|2676944|2835328|There was smoke over the hills. Nobody lives over there.
+gossip|2835328|2902576|The big ones never come alone. Remember that.
+gossip|2902576|3032032|I caught a goblin in the pantry. He'd done the dishes.
+gossip|3032032|3137424|The ruler couldn't sleep again. The light was on all night.
+reply|3137424|3244352|Is that a report, or a rumor?
+reply|3244352|3270896|I'll write that down.
+reply|3270896|3346592|Not on my watch.
+reply|3346592|3383888|Understood.
+reply|3383888|3446784|I don't like the sound of that.
+reply|3446784|3485360|Seen it myself.
+reply|3485360|3568736|May they rest.
+reply|3568736|3641616|About time we had some luck.
+reply|3641616|3667904|Keep your voice down.
+reply|3667904|3782000|Ha! Don't tell the captain.
+care|3782000|3859488|Take my cloak. I have the fire.
+care|3859488|3947472|Go home and rest. I'll stand your watch.
+care|3947472|4061824|Get that arm looked at. That's an order.
+care|4061824|4129584|I'll walk with you as far as the gate.
+care|4129584|4218080|Your family is safe. I checked twice.
+care|4218080|4289168|Here. Half my bread is yours.
+back|4289168|4337216|I won't forget that.
+back|4337216|4405232|Just a scratch.
+back|4405232|4444832|Good to have somebody at my back.
+sorrow|4444832|4691792|No! We were supposed to go home together.
+sorrow|4691792|4751360|Rest now. I have the watch.
+sorrow|4751360|4830384|We say their names at the gate tonight.
+joke|4830384|5014368|Ha ha ha! All right, that one was good.
+warn|5014368|5157648|Don't go beyond the lanterns alone.
+warn|5157648|5257152|You're bleeding. Find the healer, now.
+warn|5257152|5434480|If you see something with too many legs, you run.

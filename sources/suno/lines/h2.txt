@@ -1,0 +1,54 @@
+attack|Hah!
+attack|Tch!
+attack|Too slow.
+attack|Hyah!
+attack|Fall!
+attack|Hmph!
+attack|Good night!
+attack|Haaa!
+hurt|Ngh!
+hurt|Ah!
+hurt|Tsk!
+hurt|Ugh!
+hurt|You'll pay for that.
+hurt|Hnn!
+low|Is that my blood? Annoying.
+low|I've had worse. I think.
+low|Not dying today. I have plans.
+win|Boring.
+win|Next.
+win|You should have run.
+win|And I liked this outfit.
+win|Sweet dreams.
+level|Hm. That's new.
+level|More power. Naturally.
+level|Finally, some progress.
+loot|Ooh. Mine.
+loot|Pretty. Deadly. I'll keep it.
+loot|Finders, keepers.
+loot|Well, hello there, treasure.
+tired|Wake me when it's over.
+tired|I need a bed, or a coffin. Either is fine.
+cave|Dark, cold, quiet. Lovely.
+cave|I feel at home down here.
+town|Ugh, people.
+town|Let's hope they have tea.
+night|The night suits me.
+night|Finally, the sun is gone.
+boss|Oh, you're a big one.
+boss|Try to make this interesting.
+boss|Everything that lives can fall.
+idle|Not bad. For a hill.
+idle|It's quiet. I like it.
+idle|I'm not lost. I'm wandering.
+idle|The crows are staring again. Let them.
+idle|I should write a poem about this. Or not.
+idle|Silence. My favorite song.
+hello|Hey.
+hello|Oh. It's you.
+hello|Hm? What is it?
+hello|Hello, stranger.
+heal|Better.
+heal|I'll live. Lucky you.
+die|How disappointing.
+die|So this is how it ends.

@@ -1,0 +1,69 @@
+hello|0|118192|Hm? Oh. Hello.
+hello|118192|165728|Greetings, young one.
+hello|165728|257296|Ah. A visitor. Good.
+hello|257296|365248|Sit, sit. The stone is warm.
+hello|365248|465008|Well, well. You came back.
+morning|465008|517152|Good morning. It is morning, isn't it?
+morning|517152|604112|Another sunrise. I'll take it.
+evening|604112|668544|Good evening, young one.
+evening|668544|731952|The stars are loud tonight.
+evening|731952|781024|I don't sleep much anymore.
+bye|781024|813456|Go well, young one.
+bye|813456|882752|Don't do anything I would have done.
+bye|882752|942064|Farewell. Shut the gate.
+bye|942064|989600|We'll meet again. Or we won't.
+thanks|989600|1026128|I thank you kindly.
+thanks|1026128|1112832|Ah, that's good work.
+thanks|1112832|1162672|You have an honest face.
+thanks|1162672|1221728|Fair is fair. Thank you.
+grumble|1221728|1290000|I have nothing for you.
+grumble|1290000|1352384|I have a long memory, stranger.
+grumble|1352384|1429360|Off my porch.
+grumble|1429360|1452832|Bah!
+fear|1452832|1550032|To arms! Oh, where is my stick?
+fear|1550032|1631616|Not again! Not in my lifetime!
+fear|1631616|1709104|Back, beast! Back!
+fear|1709104|1792224|Run, you fools, I'll only slow you down!
+help|1792224|1899664|Help! Over here!
+help|1899664|1952832|Where are those guards when you need them?
+awe|1952832|2010352|I thought those were only in songs.
+awe|2010352|2069408|Ah. Now that is craftsmanship.
+awe|2069408|2134608|My father died looking for one of those.
+gossip|2134608|2210048|I fought a giant once. We both lost.
+gossip|2210048|2277040|There is a door in the mountain. I have knocked on it.
+gossip|2277040|2387040|The river used to run the other way. Nobody believes me.
+gossip|2387040|2564112|They built this town on top of an older one. And that one, on top of another.
+gossip|2564112|2638016|The mayor owes me six gems and a goat.
+gossip|2638016|2764912|Every hundred years, something wakes up down there. Count for yourself.
+gossip|2764912|2933280|Young folk don't look at the stars anymore. The stars have noticed.
+gossip|2933280|3017424|I buried something in the garden. I forget what. It hums.
+gossip|3017424|3140224|There was a dragon here in my youth. Good neighbor. Kept to himself.
+gossip|3140224|3289904|The lizard folk never lie. It makes them very bad at cards.
+gossip|3289904|3440864|I saw the same crow three times today. It saw me, too.
+gossip|3440864|3511440|Somebody has been in the crypt. The dust is wrong.
+reply|3511440|3539776|Is that so.
+reply|3539776|3622896|Hm. That's how it starts.
+reply|3622896|3668640|I have heard worse.
+reply|3668640|3716944|Nonsense. Go on.
+reply|3716944|3770112|Everything comes around again.
+reply|3770112|3829680|He was a good man. Terrible singer.
+reply|3829680|3868256|I'm sorry to hear it.
+reply|3868256|3899664|Good. About time.
+reply|3899664|3963072|I would keep that quiet, if I were you.
+reply|3963072|4031344|Heh. I like that one.
+care|4031344|4101152|Take my chair. I've sat enough in my life.
+care|4101152|4160720|You remind me of myself. Eat something.
+care|4160720|4216704|I carved this for your little one.
+care|4216704|4262960|Talk to me. I have all day.
+care|4262960|4312288|You did well today. I saw it.
+care|4312288|4363920|Lean on me. I'm older than I look.
+back|4363920|4396864|You're good company.
+back|4396864|4447216|Still here. Still complaining.
+back|4447216|4482720|Kind of you to ask.
+sorrow|4482720|4647760|No. That's not the right order. The old go first.
+sorrow|4647760|4679424|Go in peace.
+sorrow|4679424|4783536|One chair fewer at the table.
+joke|4783536|4857952|Heh heh heh! That's terrible. Tell it again.
+warn|4857952|4956944|Keep your fire small, and your sword close.
+warn|4956944|5021120|You're bleeding on my floor. Sit down.
+warn|5021120|5087856|Some doors were closed for a reason.

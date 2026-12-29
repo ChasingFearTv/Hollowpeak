@@ -1,0 +1,54 @@
+attack|Hyah!
+attack|Ha!
+attack|Take this!
+attack|Hah!
+attack|Rrah!
+attack|Now!
+attack|For everyone!
+attack|Haaah!
+hurt|Ugh!
+hurt|Ah!
+hurt|Ow!
+hurt|Argh!
+hurt|Hey! That hurt!
+hurt|Nngh!
+low|I can't give up. Not here.
+low|I need a moment. Just one.
+low|Get up. Come on, get up!
+win|Yes! We did it!
+win|And stay down!
+win|That was close!
+win|Who's next?
+win|Nobody else gets hurt today.
+level|I feel stronger!
+level|Did you see that? I'm glowing!
+level|Every day a little better.
+loot|Oh, look at that!
+loot|This is going straight in the bag.
+loot|Jackpot!
+loot|Somebody hid this well.
+tired|I could sleep standing up.
+tired|A warm bed. That's all I want.
+cave|It's dark down here. Good thing I'm brave.
+cave|Hello? Hello! Ha, echo.
+town|Smells like fresh bread. I love this place.
+town|People! Finally, people!
+night|The stars are out. Better find a fire.
+night|Night already? Stay sharp.
+boss|That thing is enormous!
+boss|All right, big one. Let's dance.
+boss|I'm not afraid of you!
+idle|What a view.
+idle|I wonder what's behind that hill.
+idle|One foot after the other.
+idle|Hm, hm, hmm. Now that song is stuck in my head.
+idle|I should build something here.
+idle|I hope I locked the door.
+hello|Hi there!
+hello|Good to see you!
+hello|Hello! Do you have a minute?
+hello|Hey, friend!
+heal|Ah, much better.
+heal|That did the trick.
+die|Not like this.
+die|I'm sorry. I tried.

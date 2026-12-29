@@ -1,0 +1,54 @@
+attack|0|26368|Hyah!
+attack|26368|45232|Ha!
+attack|45232|67680|Take this!
+attack|67680|84240|Hah!
+attack|84240|107456|Rrah!
+attack|107456|138352|Now!
+attack|138352|166432|For everyone!
+attack|166432|228816|Haaah!
+hurt|228816|242560|Ugh!
+hurt|242560|276272|Ah!
+hurt|276272|308448|Ow!
+hurt|308448|340368|Argh!
+hurt|340368|386368|Hey! That hurt!
+hurt|386368|419824|Nngh!
+low|419824|457632|I can't give up. Not here.
+low|457632|510544|I need a moment. Just one.
+low|510544|552448|Get up. Come on, get up!
+win|552448|592816|Yes! We did it!
+win|592816|638560|And stay down!
+win|638560|676880|That was close!
+win|676880|696256|Who's next?
+win|696256|750704|Nobody else gets hurt today.
+level|750704|786976|I feel stronger!
+level|786976|858064|Did you see that? I'm glowing!
+level|858064|894080|Every day a little better.
+loot|894080|918064|Oh, look at that!
+loot|918064|981216|This is going straight in the bag.
+loot|981216|1022352|Jackpot!
+loot|1022352|1067840|Somebody hid this well.
+tired|1067840|1110512|I could sleep standing up.
+tired|1110512|1178016|A warm bed. That's all I want.
+cave|1178016|1244496|It's dark down here. Good thing I'm brave.
+cave|1244496|1313536|Hello? Hello! Ha, echo.
+town|1313536|1377200|Smells like fresh bread. I love this place.
+town|1377200|1441632|People! Finally, people!
+night|1441632|1518352|The stars are out. Better find a fire.
+night|1518352|1577408|Night already? Stay sharp.
+boss|1577408|1638000|That thing is enormous!
+boss|1638000|1714464|All right, big one. Let's dance.
+boss|1714464|1745360|I'm not afraid of you!
+idle|1745360|1793920|What a view.
+idle|1793920|1852976|I wonder what's behind that hill.
+idle|1852976|1879264|One foot after the other.
+idle|1879264|2011024|Hm, hm, hmm. Now that song is stuck in my head.
+idle|2011024|2050368|I should build something here.
+idle|2050368|2099952|I hope I locked the door.
+hello|2099952|2126496|Hi there!
+hello|2126496|2178128|Good to see you!
+hello|2178128|2232576|Hello! Do you have a minute?
+hello|2232576|2270128|Hey, friend!
+heal|2270128|2318432|Ah, much better.
+heal|2318432|2364688|That did the trick.
+die|2364688|2407360|Not like this.
+die|2407360|2439664|I'm sorry. I tried.

@@ -1,0 +1,86 @@
+# Hollowpeak update
+
+## Windows startup fix
+
+Extract the entire ZIP into a new folder and open Hollowpeak.exe. A small loading window shows the current step and elapsed time. The game chooses first-launch graphics settings from the GPU and CPU. Existing settings take priority.
+
+If startup still stalls, open **Hollowpeak Safe Mode.cmd** in the same folder. It uses a smaller window, low graphics and no sound for this session. Game saves still work. Your graphics and controls stay unchanged after you close it.
+
+If you need to report a startup problem, copy `%USERPROFILE%\Saved Games\Hollowpeak\log.txt` before restarting. Each launch replaces the log. Include the last loading step and how long you waited.
+
+## Shoulders, Creative mode and liquid effects
+
+* The shoulders slope smoothly into both arms. Tunics and cuirasses include fitted leggings when the leg slot is empty. Those leggings are cosmetic. Rare and higher plate pieces have rolled edges and raised ridges.
+* Ground sprinting is 12% faster. The field of view widens as you gain speed and streaks fade in at the edges of the screen.
+* Creative characters have unlimited health, stamina, mana, XP and enchantment points. Use Character > Level up to train for free, even after reaching level 50.
+* Open Character > All cards to choose any perk. Click to equip or raise its rank. Right-click to remove a rank. All 30 slots are open in Creative, and each card keeps its usual maximum rank.
+* Water rolls in small waves. Molten rock flows between drifting plates of crust, throwing up sparks and smoke. Look for blue water drops or glowing orange lava drops under ceilings one or two blocks thick. These are warnings and do no damage.
+
+## Character update
+
+* The player and adult humanoid villagers have new male and female body shapes, softer elbow and knee bends, and a smoother jaw and nape. The editor shows a more upright stance. Your saved sliders and hairstyle numbers still work.
+* The Hair tab adds Tidal waves and Wind swept. Short locks follow the head more closely. Shirts, leggings, boots and armor follow the new body underneath.
+* Tool and melee grips are narrower. The fingers close around the finished handle.
+* At biome borders, local patches of plants and ground now overlap. Look for snow on the crowns of trees in cold regions and on snowy slopes.
+
+The adult bodies use adapted CC0 geometry and shape targets from the [MakeHuman community](https://github.com/makehumancommunity/mpfb2/tree/master/src/mpfb/data). Hollowpeak retains its own skeleton, face controls and animations.
+
+## Frontier Plus
+
+Start a new world for smaller biomes, more settlements and winding travel routes. Existing worlds keep their original layout. Watch for toppled pillars in the Ruins of Caldris and explore Gloam Barrows, Dawnspire Gardens, March of the Keep, Glassroot Basin, Cinder March, Moonlit Sanctuary, Briar Court, Ivory Reach, Frostveil Steps and Saffron Bazaar. Most travelers are peaceful. Their notes point to local destinations.
+
+* Craft a bow at a bench with 4 sticks and 3 fiber. Make 8 flint arrows with 2 sticks, 1 feather and 1 stone. At the bench, add coals, ice or a venom fang to upgrade arrows. Right-click to switch tips. Hold left-click to draw and release to fire.
+* Try Bowyer for more arrow damage or Thornblood for shorter poison effects. With Polymorph equipped, press X to transform, scroll to change form, left-click to attack and right-click for a special power. Press X again to return early. Forms last up to 24 seconds. Use R for a heavy attack. Each of the 33 forms has its own special power. Switching forms cancels pending impacts and summoned allies. It keeps your current cooldown.
+* Look for Ice Lance, Tempest and Purify. Watch the lower left for timed effects. Check the character sheet for details.
+* Base health is one row of ten hearts. Each health upgrade adds half a heart. Existing characters use the new health scale. Pesogems move from inventory slots into a wallet that stays with you after death.
+* Outdoor encounters are less frequent. Roaming undead rise at night. Skeletons also rise at night in dungeons and at shrines. If a site is quiet, come back after dark. Creatures that have already emerged can survive sunrise. Monster sizes vary, stronger enemies have more health and ordinary enemies can drop up to four loot stacks. Pesogems and enchanting points are scarcer.
+* On the road, thieves are uncommon. Starting on your second night, a lone Nightblade may challenge you. Watch for the warning before the attack.
+* In Options > Game, choose **Hide current song** during a recording to remove it from rotation. **Restore hidden songs** undoes your choices. These controls leave your music files untouched.
+* First-person guns have adjusted sights. Windows have clear openings even at close range. Cobwebs cross diagonally to fill a block. The game handles missing shape names when displaying items.
+
+### Polymorph field notes
+
+* A dragon breathes a stream of flame, frost, lightning or poison. A hydra strikes in three beats. A drake uses its wings to push enemies back.
+* The queen hatches a brood. The lich raises spectral allies. The tollkeeper rings a bell and calls reinforcements. These temporary allies leave no loot.
+* The toad's tongue and the salt captain's hook can pull a target into melee range. The weaver throws a web and the widow's barbs cause bleeding.
+* The troll regenerates unless it is burning. The wraith siphons magic. A gutter thief takes a small amount from an enemy's existing purse.
+
+## Default controls
+
+| Action | Control |
+| --- | --- |
+| Learn a spell or improve it | Hold its book and right-click |
+| Cast the selected spell | G |
+| Cycle spells | Tap T |
+| Cycle equipped guardian spirits | Tap H |
+| Choose from a wheel | Hold T or H, point with the mouse, then release. Release in the center to cancel. |
+| Cycle backward | Hold Shift while tapping T or H |
+| Dual wield | Put swords, rapiers, one-handed axes or maces in adjacent hotbar slots. Select the first, remove your shield and press Ctrl + F. Repeat to switch back. |
+| Use a shield | Equip a shield with a one-handed weapon |
+| Change style | F with a melee weapon that has an alternate style |
+| Heavy attack | R with a melee weapon. Try a greatsword spin or hammer slam. |
+| Open or close a window or door | Point at the frame or door and right-click |
+| Search a container | Right-click. For the Raven Bureau and Saint Reliquary, use Ctrl + right-click to access storage. |
+
+The Controls screen shows your current bindings. Spells need enough magic power and time to recharge. Equip spirit cards before opening the guardian wheel. The next choice appears in the lower left after switching.
+
+## Characters and combat
+
+* The Identity tab offers optional pronouns and LGBTQ+ identity. Pick a suggestion, type your own or leave either field blank.
+* Horses avoid combat and stay near where you leave them. The riding pose places the rider higher and spreads the knees around the horse.
+* Characters push apart when they have room. Lizard tails swing from their resting pose. Villager greetings stay put while the conversation is open.
+* Residents return home, close nearby doors and lie down when a bed is available. Guards still keep watch and alarms wake the village.
+* Weapon families have different opening moves and combos. Large melee weapons use both hands. Sharp swings cut grass, and the first-person staff sits lower.
+* Starter weapons deal less damage, and damage increases as you progress. Legendary equipment is rarer. Ordinary wildlife gives species-specific materials.
+
+## Exploring and building
+
+* The royal barrows beneath the giant stone swords now have undead kings and boar guards. In combat worlds, undefeated bosses can return if they were missing while their guards remained. Cleared sites stay cleared.
+* Natural lava turns to hard obsidian where it touches water. Bring a tier-four pick or better.
+* Barrels, crates, coffins, sacks and other storage pieces hold items. Naturally generated containers can contain loot. Placing one yourself starts it empty.
+* Lay matching rugs side by side in a rectangle for one centered design. Different colors remain separate.
+* Furniture bases sit level, and smooth soil meets the edges of built paths more closely. Window frames now have clear openings. Near structures replace their distant meshes when you approach.
+
+## Saves
+
+Existing characters can leave the new identity fields blank. Keep a backup before opening a valued world. Older builds may not understand new blocks or identity data saved by this update.

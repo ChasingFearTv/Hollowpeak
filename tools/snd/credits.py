@@ -1,0 +1,10 @@
+# writes res/sounds/CREDITS.txt: where every recording that is used comes from
+import json, os
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); p = json.load(open(here + '/pages.json', encoding='utf-8')); used = open(root + '/res/sounds/used.txt', encoding='utf-8').read().split()
+out = ['The sounds and music of Hollowpeak', '==================================', '', 'All of these are free to use. CC0 and public domain recordings need no credit, but the people who made them deserve one. Thank you!', '', 'Two recordings ask for credit (Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/):', '  "Pig grunt" by Erdie, from Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg); cut and made as loud as the others.', '  "Mining Pick" by spookymodem, from OpenGameArt (https://opengameart.org/content/mining-pick); cut, layered and made as loud as the others.', '', 'Public domain, recorded by the National Park Service of the United States (https://www.nps.gov/subjects/sound/gallery.htm):', '  wolves, coyotes, elk, bison, alligators, ravens, owls, frogs, bears, streams, wind, the sea and the morning birds', '', 'Public domain and CC0, from Wikimedia Commons (https://commons.wikimedia.org):', '  Wiehern.ogg (a horse); Hen announcing shes lain an egg.ogg, Medium rooster crowing.ogg, Small rooster crowing.ogg by alys; Man grunts like pig.ogg by stilgar; Rabbit oinks and squeaks.wav by kessir', '', 'CC0, from OpenGameArt (https://opengameart.org):']
+miss = []
+for n in used:
+    if n == 'nps' or n.startswith('commons-') or n == 'mining-pick': continue
+    if n not in p: miss.append(n); continue
+    out.append('  %-58s by %-22s https://opengameart.org/content/%s' % (n.replace('-', ' '), p[n]['author'], n)); assert 'CC0' in p[n]['lic'], n
+open(root + '/res/sounds/CREDITS.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print(len(used), 'sources in the credits', 'WITHOUT SOURCE: ' + str(miss) if miss else '')

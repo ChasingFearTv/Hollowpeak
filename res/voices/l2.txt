@@ -1,0 +1,58 @@
+hello|0|100272|Oh! A visitor from the bright side.
+hello|100272|162912|Hello, little warm one.
+hello|162912|256272|Mind your head. No, wait, you fit.
+hello|256272|367808|You found the stairs! Most people find the hole.
+hello|367808|466032|Come, come. The clay is still soft.
+morning|466032|551968|Good morning. The glowcaps just opened.
+morning|551968|651984|Morning! I have been up since the first drip.
+evening|651984|724864|Good evening. The water sings softly now.
+evening|724864|819760|The lamps are sleepy. So am I.
+evening|819760|870880|A quiet dark to you.
+bye|870880|947088|Walk softly, small one.
+bye|947088|1005632|Come back when you are hungry.
+bye|1005632|1054192|Tell the sun we said hello.
+bye|1054192|1096096|Do not forget us up there.
+thanks|1096096|1173840|Oh, you kept your word. Thank you.
+thanks|1173840|1282304|How shiny! Thank you.
+thanks|1282304|1334704|I will tell my sisters about you.
+thanks|1334704|1377888|You trade like one of us.
+grumble|1377888|1469712|My tail is turned to you. That means go.
+grumble|1469712|1533376|You hurt our friends. I have no words for you.
+grumble|1533376|1618288|No. Not even for all your gems.
+grumble|1618288|1661216|Do not touch the jars.
+fear|1661216|1773008|It is inside! It is inside!
+fear|1773008|1831552|Take the hatchlings and run!
+fear|1831552|1872176|Do not let it near the water!
+fear|1872176|1962208|Please! We are only potters!
+help|1962208|2036624|Help! I am trapped!
+help|2036624|2154304|Somebody! The roof is coming down!
+awe|2154304|2251504|Oh, look at the colors in it.
+awe|2251504|2332832|I could stare at this until I shed.
+awe|2332832|2400336|Only the old kiln could make a thing like that.
+gossip|2400336|2562304|I sold a pot to a human. He grows flowers in it. It was a hat.
+gossip|2562304|2729648|The mason hums when he thinks nobody listens. He is very good.
+gossip|2729648|2806368|I saw a star once. Through the well. It winked at me.
+gossip|2806368|2897168|The mushrooms leaned toward the north wall last night. All of them.
+gossip|2897168|3078336|A human lives with us now. He sleeps in socks. Imagine it.
+gossip|3078336|3181680|The fish in the cistern are getting bigger. Nobody feeds them.
+gossip|3181680|3247904|The elder forgot a name today. It frightened me.
+gossip|3247904|3364816|There is wind in the sealed tunnel. Where does it come from?
+gossip|3364816|3445632|My brother wants to see snow. He thinks it is food.
+gossip|3445632|3569968|Two hatchlings hid in the ruler's house for a whole day. She gave them cake.
+gossip|3569968|3795936|They are digging up there, day and night. What are they looking for?
+gossip|3795936|3850128|I dreamed the mountain opened its eyes.
+reply|3850128|3955520|No! By my grandmother's scales!
+reply|3955520|4033008|Hush, the walls carry it.
+reply|4033008|4092832|I thought so. I thought so!
+reply|4092832|4131920|You must tell me everything.
+reply|4131920|4187904|Hm. My tail does not like that.
+reply|4187904|4245168|How wonderful!
+reply|4245168|4302688|Humans. Every time.
+reply|4302688|4343056|Then we should bring them something.
+reply|4343056|4383936|I will not sleep tonight.
+reply|4383936|4509296|Hss! You are terrible. Go on.
+care|4509296|4568096|I made you a cup. It has your name on it.
+care|4568096|4633552|You carry too much. Give me half.
+care|4633552|4733824|Drink this. It is bitter, but it works.
+care|4733824|4789296|I sang to your eggs while you slept.
+care|4789296|4831456|You were missed at the water today.

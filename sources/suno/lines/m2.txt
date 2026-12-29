@@ -1,0 +1,69 @@
+hello|Hm? Oh. Hello.
+hello|Greetings, young one.
+hello|Ah. A visitor. Good.
+hello|Sit, sit. The stone is warm.
+hello|Well, well. You came back.
+morning|Good morning. It is morning, isn't it?
+morning|Another sunrise. I'll take it.
+evening|Good evening, young one.
+evening|The stars are loud tonight.
+evening|I don't sleep much anymore.
+bye|Go well, young one.
+bye|Don't do anything I would have done.
+bye|Farewell. Shut the gate.
+bye|We'll meet again. Or we won't.
+thanks|I thank you kindly.
+thanks|Ah, that's good work.
+thanks|You have an honest face.
+thanks|Fair is fair. Thank you.
+grumble|I have nothing for you.
+grumble|I have a long memory, stranger.
+grumble|Off my porch.
+grumble|Bah!
+fear|To arms! Oh, where is my stick?
+fear|Not again! Not in my lifetime!
+fear|Back, beast! Back!
+fear|Run, you fools, I'll only slow you down!
+help|Help! Over here!
+help|Where are those guards when you need them?
+awe|I thought those were only in songs.
+awe|Ah. Now that is craftsmanship.
+awe|My father died looking for one of those.
+gossip|I fought a giant once. We both lost.
+gossip|There is a door in the mountain. I have knocked on it.
+gossip|The river used to run the other way. Nobody believes me.
+gossip|They built this town on top of an older one. And that one, on top of another.
+gossip|The mayor owes me six gems and a goat.
+gossip|Every hundred years, something wakes up down there. Count for yourself.
+gossip|Young folk don't look at the stars anymore. The stars have noticed.
+gossip|I buried something in the garden. I forget what. It hums.
+gossip|There was a dragon here in my youth. Good neighbor. Kept to himself.
+gossip|The lizard folk never lie. It makes them very bad at cards.
+gossip|I saw the same crow three times today. It saw me, too.
+gossip|Somebody has been in the crypt. The dust is wrong.
+reply|Is that so.
+reply|Hm. That's how it starts.
+reply|I have heard worse.
+reply|Nonsense. Go on.
+reply|Everything comes around again.
+reply|He was a good man. Terrible singer.
+reply|I'm sorry to hear it.
+reply|Good. About time.
+reply|I would keep that quiet, if I were you.
+reply|Heh. I like that one.
+care|Take my chair. I've sat enough in my life.
+care|You remind me of myself. Eat something.
+care|I carved this for your little one.
+care|Talk to me. I have all day.
+care|You did well today. I saw it.
+care|Lean on me. I'm older than I look.
+back|You're good company.
+back|Still here. Still complaining.
+back|Kind of you to ask.
+sorrow|No. That's not the right order. The old go first.
+sorrow|Go in peace.
+sorrow|One chair fewer at the table.
+joke|Heh heh heh! That's terrible. Tell it again.
+warn|Keep your fire small, and your sword close.
+warn|You're bleeding on my floor. Sit down.
+warn|Some doors were closed for a reason.

@@ -1,0 +1,69 @@
+hello|0|22960|Hello, friend!
+hello|22960|80992|Ah, a new face. Welcome.
+hello|80992|116752|Hey there! Good to see you.
+hello|116752|145600|What can I do for you?
+hello|145600|170608|Look who it is!
+morning|170608|216352|Morning! Did you sleep well?
+morning|216352|245712|Good morning to you.
+evening|245712|270720|Evening, friend.
+evening|270720|310576|Long day, huh? Same here.
+evening|310576|343008|It's late. Everything all right?
+bye|343008|373904|Farewell, friend.
+bye|373904|405312|Until next time.
+bye|405312|443888|Watch your step out there.
+bye|443888|478368|Good luck. You'll need it.
+thanks|478368|520528|Thanks! I owe you one.
+thanks|520528|560896|Now that is a fair deal.
+thanks|560896|593328|Much appreciated.
+thanks|593328|635488|You're a good one, you know that?
+grumble|635488|675856|I've got nothing to say to you.
+grumble|675856|738240|You've got some nerve, showing up here.
+grumble|738240|764016|Go on. Get lost.
+grumble|764016|800288|No deal. Not with you.
+fear|800288|874448|Run! Everybody, inside!
+fear|874448|942976|Whoa, whoa! Stay away from me!
+fear|942976|996656|By the stars, what is that thing?
+fear|996656|1041120|I'm not a fighter! Leave me be!
+help|1041120|1085328|Help! Guards! Help!
+help|1085328|1127744|I could use a hand here!
+awe|1127744|1179120|Now that is a fine blade.
+awe|1179120|1216416|Where in the world did you find that?
+awe|1216416|1264976|Incredible. Just incredible.
+gossip|1264976|1342976|Want to hear something strange? The well was singing last night.
+gossip|1342976|1414320|My cousin went into that cave. Came back with white hair.
+gossip|1414320|1495648|I'm telling you, that scarecrow moved.
+gossip|1495648|1549328|The innkeeper lost his boots in a bet again.
+gossip|1549328|1599680|Somebody stole my chickens. Or something did.
+gossip|1599680|1671024|There's a stranger camping by the river. Never lights a fire.
+gossip|1671024|1741088|They say the king's crown is still down there somewhere.
+gossip|1741088|1799120|Traders say the road is bad again. Thieves, they say.
+gossip|1799120|1850496|You should have seen the fish I caught. This big!
+gossip|1850496|1942064|The miner hit something hollow. Now he won't talk about it.
+gossip|1942064|2038752|I heard a troll was asking for directions. Politely!
+gossip|2038752|2126736|The smith is in love. He burned three swords this week.
+reply|2126736|2151232|You don't say!
+reply|2151232|2186992|Huh. I heard it differently.
+reply|2186992|2232224|Ah, that's an old story.
+reply|2232224|2264912|I wouldn't worry about it.
+reply|2264912|2318336|That's bad news. Very bad news.
+reply|2318336|2358192|I'd bet my hat on it.
+reply|2358192|2379872|Poor fellow.
+reply|2379872|2417680|Well, somebody had to say it.
+reply|2417680|2465472|Hm. I'll keep my eyes open.
+reply|2465472|2500208|Ha! Serves them right.
+care|2500208|2560288|Here, I saved you some bread.
+care|2560288|2631632|You work too much, my friend. Rest a little.
+care|2631632|2690176|I fixed your fence this morning. No, no, no charge.
+care|2690176|2735408|How's the leg? Still hurting?
+care|2735408|2782944|Come by tonight. Nobody should eat alone.
+care|2782944|2828944|I'll walk you home. It's getting dark.
+back|2828944|2857280|You're a true friend.
+back|2857280|2902256|Can't complain. Well, I could.
+back|2902256|2935968|You didn't have to do that.
+sorrow|2935968|2990928|No. No! Say something. Please.
+sorrow|2990928|3048960|Rest well, old friend.
+sorrow|3048960|3089328|They deserved better than this.
+joke|3089328|3162720|Ha ha ha! Oh, that's a good one!
+warn|3162720|3217424|Don't stay out too late. The nights have teeth.
+warn|3217424|3262400|You're hurt! Get inside, quick.
+warn|3262400|3396976|If you hear humming in the dark, don't hum back.

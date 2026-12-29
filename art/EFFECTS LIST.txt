@@ -1,0 +1,77 @@
+HOLLOWPEAK: EFFECT PICTURES FOR CHATGPT
+
+All pictures go into the folder  art/effects  and are named exactly like the names below (.png).
+Make list A first: those are on screen all the time. Whatever is missing keeps today's look.
+
+
+==================== PASTE THIS FIRST INTO CHATGPT ====================
+
+You are painting 2D effect sprites for a fantasy game in the look of The Legend of Zelda: Breath of the Wild: hand-painted, soft and elegant, clear shapes that read well when small.
+
+Rules for every picture:
+- PNG, 1024 x 1024, pure black background (#000000). No scenery, no floor, no words, no frame, no grid lines, no watermark.
+- Paint only in white and soft greys, unless I write "in colour". The game adds the colour. Bright = solid or glowing, black = see-through.
+- Every shape fades out softly into black and never touches the edge of its square.
+- "Sheet of 4" means: 2 x 2 equal squares, one different version centred in each square.
+- "Sheet of 16" means: 4 x 4 equal squares, one animation, read from left to right and top to bottom, always the same size and the same middle.
+- One picture per file. I will send you one name with a description at a time. Paint it exactly by these rules.
+
+=======================================================================
+
+
+A. MAKE THESE FIRST (12)
+
+Slash              Sheet of 4    a sword swing, arched like a rainbow: thin crescent, sharp bright outer edge on top, both tips pointing down, brush streaks trailing inside
+Hit                Sheet of 4    a hit flash: a small bright star burst with uneven long and short rays
+Fire               Sheet of 16   one flame, stylized curling tongues, burning in a loop, the last picture leads back to the first. In colour: white-yellow heart, orange, red tips
+Smoke              Sheet of 4    one soft billowing puff of smoke, painted with rounded swirls
+Dust               Sheet of 4    a low cloud of dust kicked up by a foot, wider than tall, with a few tiny grains
+Spark              Sheet of 4    a tiny glowing ember with a short tail, pointing up
+Magic Glow         Sheet of 4    a soft ball of magic light with fine swirling threads inside
+Magic Star         Sheet of 4    a delicate four-pointed twinkle, long thin rays, small soft halo
+Splash             Sheet of 16   one crown-shaped water splash that rises, opens and falls back into drops, seen from the side
+Mist               Sheet of 4    thin torn wisps of mist, very soft, wider than tall
+Leaves             Sheet of 4    single falling leaves: oak, birch, maple, willow, each turned another way. In colour: natural greens and gold
+Blood              Sheet of 4    a small stylized splatter of round drops, not gory
+
+
+B. MAGIC AND FIGHTING (12)
+
+Magic Circle       one picture   a round magic circle seen from straight above, thin lines, stars and invented signs, no real letters
+Shockwave          one picture   a ring of air pressed outwards, bright thin front edge, soft streaks inside, empty middle
+Lightning          Sheet of 4    a jagged bolt from the top to the bottom with small side branches
+Frost              Sheet of 4    a burst of ice crystals and snow stars
+Poison             Sheet of 4    a bubbling cloud with round bubbles and small drops
+Shadow             Sheet of 4    curling dark-magic smoke with hooked ends, like claws of fog
+Heal               Sheet of 4    a small glowing leaf, a plus of light, a petal, a soft heart of light
+Explosion          Sheet of 16   one round explosion: flash, fireball, curling smoke that thins out. In colour
+Arrow Trail        one picture   a long thin streak of air from left to right, bright at the right end, fading to the left
+Stun               Sheet of 4    a small five-pointed star with a curved trail behind it
+Block              Sheet of 4    a shield spark: a half circle of bright splinters flying upwards from the bottom middle
+Dragon Breath      Sheet of 16   one rolling ball of dragon fire that grows and breaks up. In colour
+
+
+C. NATURE AND WEATHER (10)
+
+Raindrop           Sheet of 4    a thin falling streak of rain, upright
+Rain Ring          Sheet of 4    rings that a raindrop makes on water, seen from straight above, small to large
+Snowflake          Sheet of 4    simple soft snowflakes, two round and fluffy, two crystal
+Firefly            Sheet of 4    a tiny glowing point with a wide soft halo and two faint wings
+Petals             Sheet of 4    single flower petals, each turned another way. In colour: rose, white, lilac, yellow
+Pollen             Sheet of 4    fluffy dandelion seeds
+Butterfly          Sheet of 4    one butterfly from above: wings open, half open, nearly closed, half open. In colour: sky blue
+Foam               Sheet of 4    a patch of white water foam seen from above, with holes like lace
+Sun Ray            one picture   one soft broad ray of light from the top middle, wider at the bottom, fading out
+Bubbles            Sheet of 4    clear round water bubbles with a small highlight, one to three together
+
+
+D. REWARDS AND LITTLE JOYS (8)
+
+Level Up           Sheet of 16   a burst of stars and ribbons of light opening from the middle and fading
+Loot Beam          one picture   an upright pillar of soft light, strongest at the bottom, thin threads rising in it
+Loot Glow          one picture   a round glow lying on the ground, seen from above, with a fine bright ring
+Gem Glint          Sheet of 4    a sharp little sparkle as on a cut gem
+Teleport           Sheet of 16   threads of light that spiral upwards, close together and vanish
+Heart              Sheet of 4    a small friendly painted heart, each tilted differently
+Sleep              Sheet of 4    a small curled dream swirl with a tiny star
+Music Note         Sheet of 4    small hand-painted music notes

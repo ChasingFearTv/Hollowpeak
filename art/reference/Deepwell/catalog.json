@@ -1,0 +1,795 @@
+{
+  "title": "Deepwell",
+  "setting": "The beaded lizard villagers spend roughly 90% of their time underground. Surface trips are occasional.",
+  "adultHeightM": 2.1336,
+  "scene": "art/reference/Deepwell/Settlement.png",
+  "brief": "art/reference/Deepwell/README.md",
+  "axes": "Y up, +Z front",
+  "assets": [
+    {
+      "name": "Deepwell Splitback Chair",
+      "room": "Household",
+      "note": "Two tall separate back posts flank a generous central tail opening. Align the seat about 0.53 m above the floor.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Splitback Chair.png",
+      "dimensionsM": {
+        "width": 0.95,
+        "depth": 1,
+        "height": 1.36
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Longtail Bench",
+      "room": "Household",
+      "note": "Keep both long sides clear. Seat two with tails hanging over the rear edge.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Longtail Bench.png",
+      "dimensionsM": {
+        "width": 2.35,
+        "depth": 0.72,
+        "height": 0.53
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Hearth Table",
+      "room": "Household",
+      "note": "Keep a single central support so knees and tails can move freely.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Hearth Table.png",
+      "dimensionsM": {
+        "width": 1.65,
+        "depth": 1.65,
+        "height": 0.8
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Warmstone Bed",
+      "room": "Household",
+      "note": "Reserve the long open end for a resting tail. Keep the folded blanket separate.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Warmstone Bed.png",
+      "dimensionsM": {
+        "width": 1.6,
+        "depth": 3.05,
+        "height": 0.64
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Bead Chest",
+      "room": "Household",
+      "note": "Hinge the lid along the back edge. Make the five colored beads separate from the latch.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Bead Chest.png",
+      "dimensionsM": {
+        "width": 1.2,
+        "depth": 0.66,
+        "height": 0.88
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Reed Partition",
+      "room": "Household",
+      "note": "Join three separate leaves with copper pins. Leave a little clearance at each hinge.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Reed Partition.png",
+      "dimensionsM": {
+        "width": 1.95,
+        "depth": 0.38,
+        "height": 2.05
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Masons Block",
+      "room": "Workshop",
+      "note": "Keep the chisel rack aligned along the back edge and the top clear at the front.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Masons Block.png",
+      "dimensionsM": {
+        "width": 1.5,
+        "depth": 0.92,
+        "height": 1.08
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Glowcap Nursery",
+      "room": "Workshop",
+      "note": "Three removable trays. Use a low cyan emissive mask on the mushroom gills only.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Glowcap Nursery.png",
+      "dimensionsM": {
+        "width": 1.6,
+        "depth": 0.86,
+        "height": 1.88
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Cistern Fountain",
+      "room": "Workshop",
+      "note": "Put the spout above the basin and give the water its own flat surface.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Cistern Fountain.png",
+      "dimensionsM": {
+        "width": 1.5,
+        "depth": 1.24,
+        "height": 1.92
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Potters Kiln",
+      "room": "Workshop",
+      "note": "Anchor to a vent shaft. Separate the door, ember bed and upper flue.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Potters Kiln.png",
+      "dimensionsM": {
+        "width": 1.45,
+        "depth": 1.48,
+        "height": 2.08
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Echo Seat",
+      "room": "Council",
+      "note": "Split the back around the tail. Chimes move independently above the shoulders.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Echo Seat.png",
+      "dimensionsM": {
+        "width": 1.26,
+        "depth": 1.05,
+        "height": 1.85
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Mineral Loom",
+      "room": "Workshop",
+      "note": "Give the shuttle its own pivot. Keep the half-woven cloth replaceable.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Mineral Loom.png",
+      "dimensionsM": {
+        "width": 1.78,
+        "depth": 0.86,
+        "height": 1.85
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Glowcap Sconce",
+      "room": "Lighting",
+      "note": "Attach the backplate to rock. Tint only the mushroom undersides with cool emission.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Glowcap Sconce.png",
+      "dimensionsM": {
+        "width": 0.46,
+        "depth": 0.52,
+        "height": 0.76
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Caged Ember Lamp",
+      "room": "Lighting",
+      "note": "Hang from a ceiling hook. Use one warm source inside the central cage.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Caged Ember Lamp.png",
+      "dimensionsM": {
+        "width": 0.52,
+        "depth": 0.52,
+        "height": 0.86
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Well Beacon",
+      "room": "Lighting",
+      "note": "A blue droplet marks potable water. Keep the symbol visible when the light is off.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Well Beacon.png",
+      "dimensionsM": {
+        "width": 0.72,
+        "depth": 0.72,
+        "height": 1.42
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Heat Basin",
+      "room": "Lighting",
+      "note": "Recess a heat source under the grate. Keep a walkable buffer around the rim.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Heat Basin.png",
+      "dimensionsM": {
+        "width": 1.1,
+        "depth": 1.1,
+        "height": 0.72
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Cave Chimes",
+      "room": "Ventilation",
+      "note": "Suspend the tubes at staggered heights. Place where a tunnel draft can reach them.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Cave Chimes.png",
+      "dimensionsM": {
+        "width": 0.68,
+        "depth": 0.4,
+        "height": 1.08
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Vent Crown",
+      "room": "Ventilation",
+      "note": "Fit this cover to a ceiling or shaft. Leave dark gaps between louvers.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Vent Crown.png",
+      "dimensionsM": {
+        "width": 1.15,
+        "depth": 1.15,
+        "height": 1.2
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Spring Reservoir",
+      "room": "Commons",
+      "note": "The round lip is a separate stone ring. Keep the water plane slightly below it.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Spring Reservoir.png",
+      "dimensionsM": {
+        "width": 2.4,
+        "depth": 2.4,
+        "height": 1.1
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Clay Pantry",
+      "room": "Commons",
+      "note": "Mark the jars as removable. Use thick shelves in the solid stone carcass.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Clay Pantry.png",
+      "dimensionsM": {
+        "width": 1.54,
+        "depth": 0.7,
+        "height": 1.96
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Mushroom Stall",
+      "room": "Commons",
+      "note": "Keep two body widths of space on the seller side. Use a separate material for the awning.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Mushroom Stall.png",
+      "dimensionsM": {
+        "width": 2.3,
+        "depth": 1.3,
+        "height": 2.28
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Bead Exchange",
+      "room": "Commons",
+      "note": "Make the scales a moving piece. Use solid strands for the bead samples.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Bead Exchange.png",
+      "dimensionsM": {
+        "width": 1.68,
+        "depth": 0.8,
+        "height": 1.28
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Resting Pool",
+      "room": "Commons",
+      "note": "Sink the bottom into rock. Leave one end open with shallow submerged entry steps.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Resting Pool.png",
+      "dimensionsM": {
+        "width": 2.1,
+        "depth": 2.5,
+        "height": 0.78
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Memory Arch",
+      "room": "Commons",
+      "note": "Keep the center opening at least 1.65 m wide and 2.65 m high. Modular jambs fit adjoining rock.",
+      "kind": "Prop",
+      "file": "art/reference/Deepwell Memory Arch.png",
+      "dimensionsM": {
+        "width": 2.85,
+        "depth": 0.95,
+        "height": 3.3
+      },
+      "measured": false,
+      "origin": "suggested"
+    },
+    {
+      "name": "Deepwell Quarry Banner",
+      "kind": "Banner",
+      "room": "Quarry",
+      "trade": "Basalt Mason",
+      "palette": "rust red, charcoal, sandstone and ochre",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Quarry Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Quarry Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Quarry Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Nursery Banner",
+      "kind": "Banner",
+      "room": "Nursery",
+      "trade": "Glowcap Tender",
+      "palette": "deep forest green, jade, cream and warm saffron",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Nursery Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Nursery Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Nursery Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Spring Banner",
+      "kind": "Banner",
+      "room": "Spring",
+      "trade": "Cistern Keeper",
+      "palette": "midnight indigo, turquoise, lapis and bone white",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Spring Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Spring Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Spring Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Kiln Banner",
+      "kind": "Banner",
+      "room": "Kiln",
+      "trade": "Ember Potter",
+      "palette": "burnt terracotta, cinnabar, amber, cream and deep brown",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Kiln Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Kiln Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Kiln Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Council Banner",
+      "kind": "Banner",
+      "room": "Council",
+      "trade": "Echo Elder",
+      "palette": "deep plum, amethyst, warm old gold and pearl white",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Council Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Council Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Council Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Commons Banner",
+      "kind": "Banner",
+      "room": "Commons",
+      "trade": "Deepwell",
+      "palette": "dark petrol teal, copper gold, warm ivory and hints of rust",
+      "note": "Mount on the wall beside a doorway or work bay. Keep the fringe out of the passage.",
+      "file": "art/reference/Deepwell Commons Banner.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Commons Banner.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Commons Banner.png",
+      "pixels": [
+        1024,
+        1536
+      ],
+      "triangles": 3772,
+      "dimensionsM": {
+        "width": 1.7553,
+        "depth": 0.2292,
+        "height": 2.308
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Quarry Carpet",
+      "kind": "Carpet",
+      "room": "Quarry",
+      "trade": "Basalt Mason",
+      "palette": "rust red, charcoal, sandstone and ochre",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Quarry Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Quarry Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Quarry Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 2.118,
+        "depth": 2.2682,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Nursery Carpet",
+      "kind": "Carpet",
+      "room": "Nursery",
+      "trade": "Glowcap Tender",
+      "palette": "deep forest green, jade, cream and warm saffron",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Nursery Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Nursery Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Nursery Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 1.818,
+        "depth": 1.9682,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Spring Carpet",
+      "kind": "Carpet",
+      "room": "Spring",
+      "trade": "Cistern Keeper",
+      "palette": "midnight indigo, turquoise, lapis and bone white",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Spring Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Spring Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Spring Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 2.418,
+        "depth": 2.5682,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Kiln Carpet",
+      "kind": "Carpet",
+      "room": "Kiln",
+      "trade": "Ember Potter",
+      "palette": "burnt terracotta, cinnabar, amber, cream and deep brown",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Kiln Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Kiln Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Kiln Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 2.068,
+        "depth": 2.2182,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Council Carpet",
+      "kind": "Carpet",
+      "room": "Council",
+      "trade": "Echo Elder",
+      "palette": "deep plum, amethyst, warm old gold and pearl white",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Council Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Council Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Council Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 2.718,
+        "depth": 2.8682,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Commons Carpet",
+      "kind": "Carpet",
+      "room": "Commons",
+      "trade": "Deepwell",
+      "palette": "dark petrol teal, copper gold, warm ivory and hints of rust",
+      "note": "Map the complete square once. Keep the top above the floor. No collision needed.",
+      "file": "art/reference/Deepwell Commons Carpet.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Commons Carpet.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Commons Carpet.png",
+      "pixels": [
+        1254,
+        1254
+      ],
+      "triangles": 2678,
+      "dimensionsM": {
+        "width": 3.018,
+        "depth": 3.1682,
+        "height": 0.021
+      },
+      "measured": true,
+      "origin": "floor center"
+    },
+    {
+      "name": "Deepwell Quarry Painting",
+      "kind": "Painting",
+      "room": "Quarry",
+      "trade": "Basalt Mason",
+      "palette": "rust red, charcoal, sandstone and ochre",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Quarry Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Quarry Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Quarry Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Nursery Painting",
+      "kind": "Painting",
+      "room": "Nursery",
+      "trade": "Glowcap Tender",
+      "palette": "deep forest green, jade, cream and warm saffron",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Nursery Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Nursery Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Nursery Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Spring Painting",
+      "kind": "Painting",
+      "room": "Spring",
+      "trade": "Cistern Keeper",
+      "palette": "midnight indigo, turquoise, lapis and bone white",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Spring Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Spring Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Spring Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Kiln Painting",
+      "kind": "Painting",
+      "room": "Kiln",
+      "trade": "Ember Potter",
+      "palette": "burnt terracotta, cinnabar, amber, cream and deep brown",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Kiln Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Kiln Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Kiln Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Council Painting",
+      "kind": "Painting",
+      "room": "Council",
+      "trade": "Echo Elder",
+      "palette": "deep plum, amethyst, warm old gold and pearl white",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Council Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Council Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Council Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    },
+    {
+      "name": "Deepwell Commons Painting",
+      "kind": "Painting",
+      "room": "Commons",
+      "trade": "Deepwell",
+      "palette": "dark petrol teal, copper gold, warm ivory and hints of rust",
+      "note": "Face into the chamber and anchor the stone backing to a flat wall.",
+      "file": "art/reference/Deepwell Commons Painting.png",
+      "model": "art/reference/Deepwell/Models/Deepwell Commons Painting.glb",
+      "texture": "art/reference/Deepwell/Textures/Deepwell Commons Painting.png",
+      "pixels": [
+        1536,
+        1024
+      ],
+      "triangles": 446,
+      "dimensionsM": {
+        "width": 1.941,
+        "depth": 0.2165,
+        "height": 1.3677
+      },
+      "measured": true,
+      "origin": "bottom rear center"
+    }
+  ],
+  "weaves": [
+    {
+      "name": "Deepwell Ochre Weave",
+      "color": "art/reference/Deepwell/Weaves/Deepwell Ochre Weave.png",
+      "normal": "art/reference/Deepwell/Weaves/Deepwell Ochre Weave Normal.png",
+      "pixels": [
+        2048,
+        2048
+      ],
+      "normalConvention": "OpenGL +Y tangent space, linear",
+      "wrap": "repeat XY"
+    },
+    {
+      "name": "Deepwell Spring Weave",
+      "color": "art/reference/Deepwell/Weaves/Deepwell Spring Weave.png",
+      "normal": "art/reference/Deepwell/Weaves/Deepwell Spring Weave Normal.png",
+      "pixels": [
+        2048,
+        2048
+      ],
+      "normalConvention": "OpenGL +Y tangent space, linear",
+      "wrap": "repeat XY"
+    },
+    {
+      "name": "Deepwell Moss Weave",
+      "color": "art/reference/Deepwell/Weaves/Deepwell Moss Weave.png",
+      "normal": "art/reference/Deepwell/Weaves/Deepwell Moss Weave Normal.png",
+      "pixels": [
+        2048,
+        2048
+      ],
+      "normalConvention": "OpenGL +Y tangent space, linear",
+      "wrap": "repeat XY"
+    }
+  ]
+}
