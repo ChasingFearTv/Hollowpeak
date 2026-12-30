@@ -6,6 +6,8 @@ const COLOR: vk::ImageAspectFlags = vk::ImageAspectFlags::COLOR;
 const DEPTH: vk::ImageAspectFlags = vk::ImageAspectFlags::DEPTH;
 const GENERAL: vk::ImageLayout = vk::ImageLayout::GENERAL;
 const CHUNK: u64 = 16 << 20;
+/// Uploads of one batch before it is sent early, in bytes.
+const MOST_WAITING: u64 = 256 << 20;
 const STAMPS: u32 = 1024;
 
 #[derive(Clone, Copy)] struct Buffer { raw: vk::Buffer, mem: Option<Span> }
@@ -143,6 +145,8 @@ impl Device {
     }
     fn buf(&self, b: i32) -> Buffer { self.buffers.get(b as usize).copied().flatten().unwrap_or(Buffer { raw: vk::Buffer::null(), mem: None }) }
     pub fn buffer_map(&mut self, b: i32) -> *mut u8 { self.buf(b).mem.map_or(std::ptr::null_mut(), |m| m.ptr) }
+    /// Many uploads in one frame, such as a big explosion or a building placed at once: sends what there is and takes its memory back before more is needed. Not while drawing.
+    fn relieve(&mut self) { if self.now.chunks.iter().map(|c| c.size).sum::<u64>() >= MOST_WAITING { self.finish(); } }
     /// Room for data on its way to the graphics card, kept until this batch is done.
     fn staging(&mut self, bytes: u64) -> (vk::Buffer, u64, *mut u8) {
         let bytes = bytes.div_ceil(256) * 256;
@@ -150,7 +154,7 @@ impl Device {
         if self.chunk.is_none() || self.chunk_at + bytes > CHUNK { if let Some(c) = self.chunk.take() { self.now.chunks.push(c); } let c = self.chunks.pop().unwrap_or_else(|| { let (raw, mem) = self.raw_buffer(CHUNK, true).expect("upload memory"); Chunk { raw, mem, size: CHUNK } }); self.chunk = Some(c); self.chunk_at = 0; }
         let c = self.chunk.as_ref().unwrap(); let at = self.chunk_at; self.chunk_at += bytes; (c.raw, at, unsafe { c.mem.ptr.add(at as usize) })
     }
-    pub fn buffer_put(&mut self, b: i32, at: u64, v: &[u8]) { if v.is_empty() { return } let to = self.buf(b); let (raw, from, p) = self.staging(v.len() as u64); unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), p, v.len()) }; self.copy_of(&[(0, b)]); unsafe { self.dev.cmd_copy_buffer(self.now.cmd, raw, to.raw, &[vk::BufferCopy { src_offset: from, dst_offset: at, size: v.len() as u64 }]) } }
+    pub fn buffer_put(&mut self, b: i32, at: u64, v: &[u8]) { if v.is_empty() { return } self.relieve(); let to = self.buf(b); let (raw, from, p) = self.staging(v.len() as u64); unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), p, v.len()) }; self.copy_of(&[(0, b)]); unsafe { self.dev.cmd_copy_buffer(self.now.cmd, raw, to.raw, &[vk::BufferCopy { src_offset: from, dst_offset: at, size: v.len() as u64 }]) } }
     pub fn buffer_copy(&mut self, a: i32, b: i32, from: u64, to: u64, bytes: u64) { if bytes == 0 { return } let (x, y) = (self.buf(a), self.buf(b)); if x.raw == vk::Buffer::null() || y.raw == vk::Buffer::null() { return }
         // uploads go to separate parts of the big heaps, so only a part written before in this row of copies needs to wait
         self.copy_of(&[]); if self.touched.contains(&(0, a)) || self.touched.contains(&(0, b)) { self.full_barrier(); } self.touched.insert((1, b)); unsafe { self.dev.cmd_copy_buffer(self.now.cmd, x.raw, y.raw, &[vk::BufferCopy { src_offset: from, dst_offset: to, size: bytes }]) } }
@@ -185,7 +189,7 @@ impl Device {
     fn part(&mut self, t: i32, level: u32, layer: u32, whole: bool) -> vk::ImageView { let dev = &self.dev; let x = self.textures[t as usize].as_mut().expect("picture"); let (raw, f, target, z) = (x.raw, x.format, x.target, x.size[2]); *x.parts.entry((level, layer, whole)).or_insert_with(|| { let kind = if !whole { vk::ImageViewType::TYPE_2D } else { match target { 0x806F => vk::ImageViewType::TYPE_3D, 0x8C1A => vk::ImageViewType::TYPE_2D_ARRAY, _ => vk::ImageViewType::TYPE_2D } };
         unsafe { dev.create_image_view(&vk::ImageViewCreateInfo::default().image(raw).view_type(kind).format(f).subresource_range(vk::ImageSubresourceRange { aspect_mask: if is_depth(f) { DEPTH } else { COLOR }, base_mip_level: level, level_count: 1, base_array_layer: layer, layer_count: if whole && target == 0x8C1A { z } else { 1 } }), None) }.expect("view") }) }
     pub unsafe fn texture_put(&mut self, t: i32, level: u32, at: [i32; 3], n: [u32; 3], fmt: u32, kind: u32, align: usize, v: *const u8) {
-        let (raw, f, solid) = { let x = self.tex(t); (x.raw, x.format, x.target == 0x806F) }; if n.contains(&0) { return } let (w, h, z) = (n[0] as usize, n[1] as usize, n[2] as usize); let from = (w * given(fmt, kind)).div_ceil(align) * align; let to = w * texel(f); let (b, o, p) = self.staging((to * h * z) as u64);
+        let (raw, f, solid) = { let x = self.tex(t); (x.raw, x.format, x.target == 0x806F) }; if n.contains(&0) { return } self.relieve(); let (w, h, z) = (n[0] as usize, n[1] as usize, n[2] as usize); let from = (w * given(fmt, kind)).div_ceil(align) * align; let to = w * texel(f); let (b, o, p) = self.staging((to * h * z) as u64);
         unsafe { if from == to && !(fmt == BGRA || kind == USHORT_4444 || kind == FLOAT && f != vk::Format::R32_SFLOAT) { std::ptr::copy_nonoverlapping(v, p, to * h * z) } else { for r in 0..h * z { row(v.add(r * from), p.add(r * to), w, fmt, kind, f) } } }
         self.copy_of(&[(2, t)]); let c = [vk::BufferImageCopy::default().buffer_offset(o).image_subresource(vk::ImageSubresourceLayers { aspect_mask: COLOR, mip_level: level, base_array_layer: if solid { 0 } else { at[2] as u32 }, layer_count: if solid { 1 } else { n[2] } }).image_offset(vk::Offset3D { x: at[0], y: at[1], z: if solid { at[2] } else { 0 } }).image_extent(vk::Extent3D { width: n[0], height: n[1], depth: if solid { n[2] } else { 1 } })];
         unsafe { self.dev.cmd_copy_buffer_to_image(self.now.cmd, b, raw, GENERAL, &c) }
