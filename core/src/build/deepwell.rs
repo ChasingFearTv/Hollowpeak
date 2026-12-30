@@ -287,7 +287,7 @@ impl Deepwell<'_, '_, '_> {
         if self.h(x, z, 863) < 0.2 { BR_MOSSY } else if self.n(x as f64, 3., z as f64, 0.15) > 0.22 { cube(MOSS) } else { COBBLE }
     }
     fn way_in(&mut self) {
-        let mut d = way(self.p.site.turns);
+        let d = way(self.p.site.turns);
         let mut y = DOOR_Y;
         let mut z = R - 3;
         let mut flat: i32 = 5;
@@ -360,7 +360,7 @@ impl Deepwell<'_, '_, '_> {
         self.p.arch_y = yy;
         let y0 = yy;
         yy = 0;
-        let mut stones = [M_COPPER, CAPFLESH, SAPPHIRE, AMBER, RUNESTONE];
+        let stones = [M_COPPER, CAPFLESH, SAPPHIRE, AMBER, RUNESTONE];
         for q in zz - 1..=zz + 4 {
             for x in -4..=4_i32 {
                 b.set(x, yy - 1, q, if x.abs() == 0 { CREAM } else if self.h(x, q, 864) < 0.3 { BR_MOSSY } else { COBBLE });
@@ -510,7 +510,7 @@ impl Deepwell<'_, '_, '_> {
             let sx = cx - dx * 1 + (if dx != 0 { 0 } else { s });
             let sz = cz - dz * 1 + (if dx != 0 { s } else { 0 });
             if i < l.len() as i32 {
-                let mut w = work[i as usize];
+                let w = work[i as usize];
                 self.p.lives(l[i as usize], sx, cy, sz, w[0], w[1], w[2], w[3]);
             }
         }
@@ -1043,15 +1043,15 @@ impl Deepwell<'_, '_, '_> {
         self.market();
         self.steps(-15, -3, 0, LEDGE, -1, 0, 1);
         self.deck(-20, -19, -4, -2, 99.);
-        let mut l = [Job::Keeper, Job::Tender, Job::Hewer, Job::Kilner];
+        let _l = [Job::Keeper, Job::Tender, Job::Hewer, Job::Kilner];
         self.stands.insert(Job::Keeper as i32, [8, 0, 15, 0]);
-        let mut well = [-3, 0, -5, 2];
-        let mut stall_a = [-7, 0, 16, 1];
-        let mut bench = self.stands[&(Job::Hewer as i32)];
-        let mut kiln = self.stands[&(Job::Kilner as i32)];
-        let mut bed = self.stands[&(Job::Tender as i32)];
-        let mut beads = [8, 0, 15, 0];
-        let mut seat = self.stands[&(Job::Echo as i32)];
+        let well = [-3, 0, -5, 2];
+        let stall_a = [-7, 0, 16, 1];
+        let bench = self.stands[&(Job::Hewer as i32)];
+        let kiln = self.stands[&(Job::Kilner as i32)];
+        let bed = self.stands[&(Job::Tender as i32)];
+        let beads = [8, 0, 15, 0];
+        let seat = self.stands[&(Job::Echo as i32)];
         // the ledge in the west, four round houses that look over the water; a higher one for the oldest
         self.home(-25, LEDGE, -10, 1, 0, 2, &[well, beads], &[Job::Keeper, Job::Merchant]);
         self.home(-26, LEDGE, 2, 1, 0, 4, &[bed, stall_a], &[Job::Tender, Job::Tender]);

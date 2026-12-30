@@ -30,6 +30,13 @@ pub struct Style {
     pub hall: Roof,
     pub round: f64,
 }
+/// In the order of Houses.ALL in Java.
+const STYLES: [Style; 10] = [CAMP, COURT, VALE, HILL, PINE, DESERT, BLOSSOM, FEN, STEPPE, GROVE];
+impl Style {
+    pub fn number(&self) -> i32 {
+        STYLES.iter().position(|s| s == self).unwrap() as i32
+    }
+}
 impl PartialEq for Style {
     fn eq(&self, o: &Style) -> bool {
         self.town == o.town

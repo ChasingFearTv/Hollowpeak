@@ -53,6 +53,8 @@ public final class Town {
         }
         if (best == null) return null; double k = g.N.hash(gx, gz, 703); best.size = score > 5.5 ? 0 : k < .12 ? 0 : k < .52 ? 1 : 2; best.radius = 64 + best.size * 18; best.seed = (int) (g.N.hash(gx, gz, 704) * 2e9); best.style = Houses.style(best.bio, best.y > SEA + 62); if(g.S.frontier) { if(k<.19) {best.style=Houses.CAMP; best.size=0; best.radius=64;} else if(k>.80 || bioCourt(best.bio)) best.style=Houses.COURT; } settled(g, best); return best;
     }
+    /** The same place as Rust found it: Site.numbers in build/sites.rs. */
+    static Site read(Gen g, Core.Numbers n) { Site s = new Site(); s.x = n.i(); s.y = n.i(); s.z = n.i(); s.size = n.i(); s.bio = n.i(); s.radius = n.d(); s.seed = n.i(); s.style = Houses.ALL[n.i()]; s.foe = Actor.Kind.values()[n.i()]; s.lair = n.d(); s.state = g.S.planet.state(s.x, s.z, null); s.name = name(s.seed); return s; }
     /** Its state, its name and who troubles it. */
     private static void settled(Gen g, Site best) {
         best.state = g.S.planet.state(best.x, best.z, null); best.name = name(best.seed); double danger = g.N.hash(best.x, best.z, 709); best.foe = switch (best.bio) { case 7, 8, 9 -> danger < .6 ? Actor.Kind.WOLF : Actor.Kind.BONELING; case 4, Gen.BADLANDS -> danger < .5 ? Actor.Kind.BONELING : Actor.Kind.GRUK; case Gen.MARSH, Gen.ELDER, 1, 6 -> danger < .5 ? Actor.Kind.GLOB : Actor.Kind.BONELING; default -> danger < .7 ? Actor.Kind.GRUK : Actor.Kind.BONELING; }; best.lair = g.N.hash(best.x, best.z, 710) * Math.PI * 2;

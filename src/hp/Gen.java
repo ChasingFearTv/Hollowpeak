@@ -55,7 +55,7 @@ public final class Gen {
         private final Feature[] recent=new Feature[128];
         private int cursor;
         synchronized void remember(Feature plan) { recent[cursor++ & (recent.length-1)]=plan; }
-        final Rivers.Data rivers = new Rivers.Data(); public final int seed; /** The kind of world, see Lands. */ public final Lands style; public final Planet planet; /** Chunks somebody had changed before there were lairs, which keep away from them. */ Set<Long> old = Set.of(); /** The same from before the lizard folk came. */ Set<Long> older = Set.of(); public Shared(int seed) { this(seed, Lands.WILD); } public Shared(int seed, Lands style) { this(seed,style,Generation.WILDS); }
+        final Rivers.Data rivers = new Rivers.Data(); public final int seed; /** The kind of world, see Lands. */ public final Lands style; public final Planet planet; /** Chunks somebody had changed before there were lairs, which keep away from them. */ Set<Long> old = Set.of(); /** The same from before the lizard folk came. */ Set<Long> older = Set.of(); /** Has to be told before anybody asks for buildings. */ void past(Set<Long> a, Set<Long> b) { synchronized (this) { old = a; older = b; core = null; } } public Shared(int seed) { this(seed, Lands.WILD); } public Shared(int seed, Lands style) { this(seed,style,Generation.WILDS); }
         public Shared(int seed,Lands style,Generation generation) {
             this.generation=Objects.requireNonNull(generation);
             frontier=generation!=Generation.CLASSIC;
@@ -384,6 +384,11 @@ public final class Gen {
         for (int t = 0; t < 11; t = t == 3 ? 7 : t + 1) { int C = t==0?spacing():FC[t]; double q = rad + (t == 10 ? Deepwell.FAR : t == 0 ? townReach() : t >= 8 ? 36 : t == 7 ? 26 : 20); for (int i = (int) Math.floor((x - q) / C); i <= Math.floor((x + q) / C); i++) for (int j = (int) Math.floor((z - q) / C); j <= Math.floor((z + q) / C); j++) { if (t == 0) { Town.Site s = site(i, j); if (s == null || Math.hypot(Math.max(0, Math.abs(s.x - x) - rad), Math.max(0, Math.abs(s.z - z) - rad)) > s.radius + 34) continue; } Feature f = feature(t, i, j); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } } }
         return out == null ? List.of() : out;
     }
+    /** What stands in a cell, planned by Rust where it can be. */
+    Feature made(int t, int gx, int gz) {
+        Core.Plan p = Core.on ? Core.plan(S, t, gx, gz) : null; if (p == null) return buildFeature(t, gx, gz); if (p == Core.Plan.NONE) return null; Feature f = Feature.read(p.n(), p.v(), p.r());
+        switch (t) { case 0 -> new Town(this, site(gx, gz), f, p.n()); case 4, 5, 6 -> new Dungeon(this, deep(t - 4, gx, gz), f, p.n()); case 7 -> new Summit(this, f, p.n()); case 8, 9, 10 -> new Place(this, f, p.n()); default -> { } } return f;
+    }
     /** Plans a landmark once, however many threads ask for it at the same time. */
     Feature feature(int t, int gx, int gz) {
         long k=Chunk.key(gx*16+t,gz);
@@ -396,7 +401,7 @@ public final class Gen {
                 continue;
             }
             if(value==null) {
-                var pending=new java.util.concurrent.FutureTask<Feature>(() -> new Gen(S,true).buildFeature(t,gx,gz));
+                var pending=new java.util.concurrent.FutureTask<Feature>(() -> new Gen(S,true).made(t,gx,gz));
                 if(S.feats.putIfAbsent(k,pending)!=null) continue;
                 pending.run();
                 value=pending;
@@ -418,7 +423,7 @@ public final class Gen {
         }
     }
     /** The dungeon site of a cell, or null: kind 0 is the lair of that cell's town, 1 a place nobody lives near, 2 one that is entered from a cave. */
-    public Dungeon.Site deep(int kind, int gx, int gz) { long k = Chunk.key(gx * 4 + kind, gz); Object o = S.deeps.get(k); if (o == null) { Gen g = new Gen(S, true); Dungeon.Site s; if (kind == 0) { Town.Site t = site(gx, gz); s = t == null ? null : Dungeon.lair(g, t, gx, gz); } else s = kind == 1 ? Dungeon.wild(g, gx, gz) : Dungeon.cave(g, gx, gz); if (s != null) s.cell = new int[]{4 + kind, gx, gz};
+    public Dungeon.Site deep(int kind, int gx, int gz) { long k = Chunk.key(gx * 4 + kind, gz); Object o = S.deeps.get(k); if (o == null) { Gen g = new Gen(S, true); Dungeon.Site s; Core.Numbers q = Core.on ? Core.site(S, kind, gx, gz) : null; if (q != null) s = q == Core.Numbers.NONE ? null : Dungeon.read(q, kind == 2, kind == 0 ? site(gx, gz) : null); else if (kind == 0) { Town.Site t = site(gx, gz); s = t == null ? null : Dungeon.lair(g, t, gx, gz); } else s = kind == 1 ? Dungeon.wild(g, gx, gz) : Dungeon.cave(g, gx, gz); if (s != null) s.cell = new int[]{4 + kind, gx, gz};
             // Publish only after the cell key used by deepFeature has been assigned.
             S.deeps.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Dungeon.Site) o; }
     /** Dungeons whose entrance lies within rad. */
@@ -428,7 +433,7 @@ public final class Gen {
     private Feature deepFeature(Dungeon.Site s) { return feature(s.cell[0], s.cell[1], s.cell[2]); }
     /** The full plan of a dungeon; the first call works it out. */ public Dungeon dungeon(Dungeon.Site s) { Feature f = deepFeature(s); return f == null ? null : f.dungeon; }
     /** The village of a grid cell, or null. Quick: only the place and the name are worked out. */
-    public Town.Site site(int gx, int gz) { long k = Chunk.key(gx, gz); Object o = S.sites.get(k); if (o == null) { Town.Site s = Town.place(new Gen(S, true), gx, gz); S.sites.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Town.Site) o; }
+    public Town.Site site(int gx, int gz) { long k = Chunk.key(gx, gz); Object o = S.sites.get(k); if (o == null) { Core.Numbers q = Core.on ? Core.site(S, 3, gx, gz) : null; Town.Site s = q == null ? Town.place(new Gen(S, true), gx, gz) : q == Core.Numbers.NONE ? null : Town.read(this, q); S.sites.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Town.Site) o; }
     /** The village around a place, or null. */
     public Town townAt(double x, double z, double margin) { for (int i = (int) Math.floor((x - townReach()) / spacing()); i <= Math.floor((x + townReach()) / spacing()); i++) for (int j = (int) Math.floor((z - townReach()) / spacing()); j <= Math.floor((z + townReach()) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) { Feature f = feature(0, i, j); if (f != null) return f.town; } } return null; }
     /** Buildings that stand alone in the land, within rad. */
@@ -514,9 +519,8 @@ public final class Gen {
     private final double[][] lat = new double[4][];
     private Core.Filler filler;
     public void generate(Chunk ck) {
-        List<Feature> built = featuresNear(ck.cx * CS + CS / 2.0, ck.cz * CS + CS / 2.0, CS / 2.0 + 1, true);
-        if (Core.on) { if (filler == null) filler = new Core.Filler(); if (filler.fill(S, ck, built.isEmpty() ? null : () -> features(ck, built))) { ck.state = Chunk.READY; return; } }
-        inJava(ck, built);
+        if (Core.on) { if (filler == null) filler = new Core.Filler(); if (filler.fill(S, ck)) { ck.state = Chunk.READY; return; } }
+        inJava(ck, featuresNear(ck.cx * CS + CS / 2.0, ck.cz * CS + CS / 2.0, CS / 2.0 + 1, true));
     }
     /** chunk.rs does the same: change both. */
     private void inJava(Chunk ck, List<Feature> built) {
@@ -679,12 +683,12 @@ public final class Gen {
     }
 
     // ------------------------------------------------------------ start position: open country with a long view, near a village when possible
-    public double[] findSpawn() {
+    public double[] findSpawn() { if (Core.on) { double[] p = Core.spawn(S); if (p != null) return p; }
         Col o = new Col(), q = new Col(); double[] best = {0, 0, column(0, 0, o).h, 0}; double bs = -1e9; int looked = 0;
         for (int r = 0; r < 2200 && !(bs > 5.2 && r > 300); r += 60) for (int k = 0, n = Math.max(1, r / 40); k < n; k++) {
-            double a = k / (double) n * 6.2832 + r, x = Math.round(Math.cos(a) * r), z = Math.round(Math.sin(a) * r); column(x, z, o); if (o.h < SEA + 4 || o.h > SEA + 40 || o.mm > .01 || o.edge < 6 || !(o.bio == 0 || o.bio == 3 || o.bio == FIELDS || o.bio == 1 && o.tree < .3 || S.style == Lands.NORTH && (o.bio == 8 || o.bio == MOOR || o.bio == 7))) continue; double h = o.h; int bio = o.bio;
+            double a = k / (double) n * 6.2832 + r, x = Math.round(StrictMath.cos(a) * r), z = Math.round(StrictMath.sin(a) * r); column(x, z, o); if (o.h < SEA + 4 || o.h > SEA + 40 || o.mm > .01 || o.edge < 6 || !(o.bio == 0 || o.bio == 3 || o.bio == FIELDS || o.bio == 1 && o.tree < .3 || S.style == Lands.NORTH && (o.bio == 8 || o.bio == MOOR || o.bio == 7))) continue; double h = o.h; int bio = o.bio;
             if (Math.abs(column(x + 3, z, q).h - h) + Math.abs(column(x, z + 3, q).h - h) > 1.8) continue; int seen = 1 << bio, open = 0; double view = -1, by = 0;
-            for (int j = 0; j < 12; j++) { double b = j / 12.0 * 6.2832, near = 0, far = 0; for (int d = 90; d <= 330; d += 80) near = Math.max(near, (column(x + Math.cos(b) * d, z + Math.sin(b) * d, q).h - h) / d); seen |= 1 << q.bio; for (int d = 700; d <= 1900; d += 400) { column(x + Math.cos(b) * d, z + Math.sin(b) * d, q); if (q.land > .9) seen |= 1 << q.bio; far = Math.max(far, q.h - h); } if (near < .07) open++; double v = Math.min(far, 110) / 110 - near * 5; if (v > view) { view = v; by = b; } }
+            for (int j = 0; j < 12; j++) { double b = j / 12.0 * 6.2832, near = 0, far = 0; for (int d = 90; d <= 330; d += 80) near = Math.max(near, (column(x + StrictMath.cos(b) * d, z + StrictMath.sin(b) * d, q).h - h) / d); seen |= 1 << q.bio; for (int d = 700; d <= 1900; d += 400) { column(x + StrictMath.cos(b) * d, z + StrictMath.sin(b) * d, q); if (q.land > .9) seen |= 1 << q.bio; far = Math.max(far, q.h - h); } if (near < .07) open++; double v = Math.min(far, 110) / 110 - near * 5; if (v > view) { view = v; by = b; } }
             double sc = -r * .0006 + (bio == 0 || bio == FIELDS ? .3 : 0) + open * .16 + Integer.bitCount(seen) * .30 + view * 1.2; Town.Site vl = site((int) Math.floor(x / spacing()), (int) Math.floor(z / spacing())); if (vl != null) { double d = Math.hypot(vl.x - x, vl.z - z); if (d < vl.radius + 25) sc -= 2; else sc += 1.3 * Math.max(0, 1 - d / 420); }
             boolean bad = !chasmsNear(x, z, 30).isEmpty(); bad |= !doorsNear(x, z, 30).isEmpty(); for (Feature f : featuresNear(x, z, 8, false)) if (f.keepClear > 0 || f.town != null) bad = true; if (bad) continue; if (sc > bs) { bs = sc; best = new double[]{x, z, h, by}; }
         }

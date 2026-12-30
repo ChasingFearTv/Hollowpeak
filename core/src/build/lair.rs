@@ -6,7 +6,7 @@ use super::ids::*;
 use super::place::{Draft, Site};
 use super::plan::{Gen, Plan};
 use super::sites::state;
-use crate::exact::{atan2, cos, hypot, pow, sin};
+use crate::exact::{cos, hypot, pow, sin};
 use crate::gen_rng::Rng;
 use crate::grove::round;
 use crate::world::{Cell, World};
@@ -169,10 +169,10 @@ impl Lair<'_, '_, '_> {
             let mut t = i as f64 / 26.0;
             let k = (q.len() as i32 - 2).min(t as i32);
             t -= k as f64;
-            let mut a = q[(0_i32).max(k - 1) as usize];
-            let mut c = q[k as usize];
-            let mut d = q[(k + 1) as usize];
-            let mut e = q[(q.len() as i32 - 1).min(k + 2) as usize];
+            let a = q[(0_i32).max(k - 1) as usize];
+            let c = q[k as usize];
+            let d = q[(k + 1) as usize];
+            let e = q[(q.len() as i32 - 1).min(k + 2) as usize];
             let mut v = [0.; 3];
             for j in 0..3 {
                 v[j as usize] = 0.5 * (2. * c[j as usize] + (d[j as usize] - a[j as usize]) * t + (2. * a[j as usize] - 5. * c[j as usize] + 4. * d[j as usize] - e[j as usize]) * t * t + (3. * c[j as usize] - a[j as usize] - 3. * d[j as usize] + e[j as usize]) * t * t * t);
@@ -598,7 +598,7 @@ impl Lair<'_, '_, '_> {
             {
                 'cell: while n < 4 {
                     'next1: {
-                        let mut d = [[1, 0], [0, 1], [-1, 0], [0, -1]][((f + n) % 4) as usize];
+                        let d = [[1, 0], [0, 1], [-1, 0], [0, -1]][((f + n) % 4) as usize];
                         let a = c[0] + d[0];
                         let e = c[1] + d[1];
                         if a < 0 || e < 0 || a >= rr || e >= rr || seen[a as usize][e as usize] {
@@ -730,7 +730,7 @@ impl Lair<'_, '_, '_> {
             }
         }
         self.hoard(0, 0, -8);
-        for i in 0..22 {
+        for _i in 0..22 {
             let x = self.p.r.n(17) - 8;
             let z = self.p.r.n(17) - 8;
             let y = self.p.r.n(7);
@@ -740,7 +740,7 @@ impl Lair<'_, '_, '_> {
         }
         self.lamp(-8, 3, 8, LANTERN);
         self.strew(14, 3., 8., &[prop::CRATE, prop::BARREL, prop::WEB, prop::BONEPILE, prop::CHAIN]);
-        let mut iron = [M_IRON, M_IRON, BR_SLATE];
+        let iron = [M_IRON, M_IRON, BR_SLATE];
         self.ball(0., 12.4, -4., 3.6, 2.8, 5., &iron);
         self.ball(0., 11.6, 3., 2.4, 2., 2.4, &iron);
         for s in (-1..=1).step_by(2) {
@@ -780,7 +780,7 @@ impl Lair<'_, '_, '_> {
         self.lamp(-5, 1, -5, CRYSTAL_CYAN | PLACED);
         self.hoard(0, 0, -6);
         self.strew(8, 3., 11., &[prop::BONEPILE, DEADBUSH, prop::VASES]);
-        let mut skin = [ICE, CRYSTAL_CYAN, ICE];
+        let skin = [ICE, CRYSTAL_CYAN, ICE];
         self.curve(1.9, 1.7, &skin, &[[10., -2., 10.], [13., 3., 1.], [8., 9., -8.], [-4., 11., -9.], [-11., 8., -1.], [-9.5, 9., 7.], [-3., 14., 9.], [0., 14.6, 10.]]);
         self.curve(0.4, 1.7, &skin, &[[4., -1., 13.5], [8., 0., 13.], [10., -1., 10.]]);
         self.ball(0., 14.6, 12., 2.8, 2.0, 3.6, &skin);
@@ -832,7 +832,7 @@ impl Lair<'_, '_, '_> {
             }
             self.p.b.set(xx + 1, t - 1, zz, BIGGLOW);
         }
-        for i in 0..80 {
+        for _i in 0..80 {
             let x = self.p.r.n(23) - 11;
             let z = self.p.r.n(23) - 11;
             if self.p.b.get(x, -1, z) & 255 != WATER || x.abs() < 2 && z > 0 {
@@ -962,7 +962,7 @@ impl Lair<'_, '_, '_> {
             let v1 = 10. + self.p.r.next() * 2.;
             self.arch(sin(a) * 12., cos(a) * 12., sin(c) * 11., cos(c) * 11., v1, 1.7, 0.8, &[ANCIENTWOOD, ANCIENTWOOD, MOSS]);
         }
-        for i in 0..90 {
+        for _i in 0..90 {
             let a = self.p.r.next() * 6.2832;
             let d = self.p.r.next() * 11.;
             let x = round(sin(a) * d);
@@ -984,7 +984,7 @@ impl Lair<'_, '_, '_> {
         self.lamp(-3, 0, -5, LUMINITE | PLACED);
         self.lamp(4, 0, -6, LUMINITE | PLACED);
         self.strew(46, 2., 13., &[FERN, FERN, GLOWCAP, FL_BLUE, TALLGRASS, SAPLING, MUSHROOM]);
-        let mut bark = [ANCIENTWOOD, ANCIENTWOOD, MOSS];
+        let bark = [ANCIENTWOOD, ANCIENTWOOD, MOSS];
         self.curve(3.2, 1.6, &bark, &[[0., 9.5, 0.], [0.6, 14., 0.], [-0.4, 20., 0.5]]);
         for i in 0..5 {
             let a = i as f64 * 1.2566 + 0.4;
@@ -1072,7 +1072,7 @@ impl Lair<'_, '_, '_> {
         self.strew(16, 7., 12., &[prop::BONEPILE, TALLGRASS, FL_YELLOW, prop::CRATE, FERN]);
         for s in (-1..=1).step_by(2) {
             let xx = s as f64 * 9.5;
-            let mut st = [BR_STONE, BR_STONE, BR_MOSSY];
+            let st = [BR_STONE, BR_STONE, BR_MOSSY];
             for k in (-1..=1).step_by(2) {
                 self.curve(1.3, 1.5, &st, &[[xx + k as f64 * 1.4, -3., 0.], [xx + k as f64 * 1.3, 3., 0.], [xx + k as f64, 8., 0.]]);
             }
@@ -1158,7 +1158,7 @@ impl Lair<'_, '_, '_> {
             self.p.prop(s * 3, 0, 11, prop::STATUE, 3);
         }
         self.strew(16, 9.5, 13., &[HEATHER, TALLGRASS, FERN, prop::VASES, MOONBLOOM]);
-        let mut robe = [BR_SLATE, BR_SLATE, RUNESTONE];
+        let robe = [BR_SLATE, BR_SLATE, RUNESTONE];
         self.curve(4.6, 2.9, &robe, &[[0., -1., -15.], [0., 9., -15.5], [0., 19., -15.]]);
         self.ball(0., 19., -15., 4.2, 2.6, 3., &[BR_SLATE]);
         self.ball(0., 23., -14.5, 2.9, 3.4, 2.9, &[BR_SLATE]);
@@ -1236,7 +1236,7 @@ impl Lair<'_, '_, '_> {
         self.hoard(0, 0, -2);
         self.p.prop(-2, 0, -1, prop::STATUE, 3);
         self.lamp(2, 0, -1, GLOWCAP);
-        for i in 0..40 {
+        for _i in 0..40 {
             let x = self.p.r.n(17) - 8;
             let z = self.p.r.n(17) - 8;
             if self.p.b.get(x, -1, z) & 255 == WATER && self.p.b.get(x, 0, z) == 0 {
@@ -1244,11 +1244,11 @@ impl Lair<'_, '_, '_> {
             }
         }
         self.strew(26, 10., 13., &[FERN, MOSS, GLOWCAP, prop::BONEPILE, TALLGRASS, REED]);
-        let mut scale = [ROOF_TEAL, BR_MOSSY, ROOF_TEAL];
-        let mut neck = [[[0., -3., -7.], [0., 6., -10.], [0., 13., -9.], [0., 15.5, -4.]], [[-6., -3., -5.], [-8., 5., -7.], [-7., 10., -4.], [-4., 10.5, 0.]], [[6., -3., -5.], [8., 6., -6.], [7.5, 11., -3.], [4., 11.5, 1.]]];
+        let scale = [ROOF_TEAL, BR_MOSSY, ROOF_TEAL];
+        let neck = [[[0., -3., -7.], [0., 6., -10.], [0., 13., -9.], [0., 15.5, -4.]], [[-6., -3., -5.], [-8., 5., -7.], [-7., 10., -4.], [-4., 10.5, 0.]], [[6., -3., -5.], [8., 6., -6.], [7.5, 11., -3.], [4., 11.5, 1.]]];
         for i in 0..3 {
-            let mut q = neck[i as usize];
-            let mut e = q[3];
+            let q = neck[i as usize];
+            let e = q[3];
             self.curve(2.0, 1.3, &scale, &q);
             self.ball(e[0], e[1], e[2] + 1.4, 2.0, 1.6, 2.8, &scale);
             self.curve(0.8, 0.5, &scale, &[[e[0], e[1] - 1.8, e[2] + 1.], [e[0], e[1] - 2.8, e[2] + 3.6]]);
@@ -1274,8 +1274,8 @@ impl Lair<'_, '_, '_> {
         self.hoard(0, 0, -5);
         self.lamp(3, 0, -4, at(prop::BRAZIER, 0, 0));
         self.strew(18, 2., 12., &[prop::BONEPILE, prop::BONEPILE, DEADBUSH, prop::SACKS]);
-        let mut seg = [[SLATE], [c]];
-        let mut tail = [[0., 8., -11.], [0., 17., -13.], [0., 24., -9.], [0., 26., -2.], [0., 22., 4.]];
+        let seg = [[SLATE], [c]];
+        let tail = [[0., 8., -11.], [0., 17., -13.], [0., 24., -9.], [0., 26., -2.], [0., 22., 4.]];
         self.curve(2.0, 1.1, &seg[0], &tail);
         for i in 0..9 {
             let mut t = i as f64 / 8.0 * 4.;
@@ -1506,7 +1506,7 @@ impl Lair<'_, '_, '_> {
         self.p.prop(-8, 0, -3, prop::BELL, 3);
         self.lamp(4, 0, 3, LANTERN);
         self.strew(26, 4., 11.5, &[prop::CRATE, prop::BARREL, prop::SACKS, prop::BONEPILE, prop::CHAIN, prop::GOODS]);
-        let mut arm = [CAPFLESH, WOOL_RED, WOOL_RED];
+        let arm = [CAPFLESH, WOOL_RED, WOOL_RED];
         self.curve(2.0, 0.45, &arm, &[[10., -2., -7.], [11., 8., -8.], [5., 13., -7.], [-3., 10., -6.], [-7., 4., -7.], [-5., 1., -9.]]);
         self.curve(1.8, 0.4, &arm, &[[-10., -2., 8.], [-12., 8., 8.], [-6., 13., 8.], [2., 9., 8.], [5., 4., 9.]]);
         self.curve(1.7, 0.35, &arm, &[[11., -2., 9.], [14., 7., 8.], [12., 14., 5.], [8., 17., 4.], [7., 14., 3.]]);
@@ -1545,7 +1545,7 @@ impl Lair<'_, '_, '_> {
             }
         }
         self.strew(12, 3., 12., &[prop::BONEPILE, SNOW, ICE]);
-        let mut ice = [ICE, ICE, CRYSTAL_CYAN];
+        let ice = [ICE, ICE, CRYSTAL_CYAN];
         for s in (-1..=1).step_by(2) {
             self.curve(2.8, 0.4, &ice, &[[(s * 5) as f64, 6., 1.], [s as f64 * 6.6, 11., 1.4], [(s * 8) as f64, 17., 2.]]);
             self.ball(s as f64 * 3.4, 6.6, 7.4, 1.2, 0.9, 1.4, &[AIR]);
@@ -1732,13 +1732,13 @@ impl Lair<'_, '_, '_> {
     /// Everything in here belonged to somebody else, and most of it still does.
     fn rags(&mut self) {
         self.ground(11.5, &[DIRT, PATH, DIRT, COBBLE]);
-        let mut dye = [WOOL_RED, WOOL_BLUE, WOOL_GOLD, WOOL];
+        let dye = [WOOL_RED, WOOL_BLUE, WOOL_GOLD, WOOL];
         self.heap(-7., -5., 4.2, 4., &[P_OAK, COBBLE, TIMBER, DIRT]);
         self.heap(7., -6., 4.6, 5., &[COBBLE, DIRT, P_PINE, BR_CLAY]);
         self.heap(0., -10., 4.0, 5., &[DIRT, TIMBER, COBBLE]);
         self.heap(-9., 4., 2.6, 2.6, &[DIRT, P_OAK]);
         self.heap(9., 4., 2.4, 2.2, &[DIRT, COBBLE]);
-        let mut hide = [P_PINE, LOG_PINE, P_PINE];
+        let hide = [P_PINE, LOG_PINE, P_PINE];
         self.ball(0., 1.4, -8., 4.2, 3.4, 6.4, &hide);
         self.curve(4.0, 4.3, &hide, &[[0., 1., -12.], [0., 8., -12.4], [0., 14., -12.]]);
         self.ball(0., 9., -12., 2.8, 8., 2.8, &[AIR]);
@@ -1860,7 +1860,7 @@ impl Lair<'_, '_, '_> {
         }
         self.p.prop(0, 0, -9, home::SAINT_RELIQUARY, 3);
         self.hoard(2, 0, -10);
-        for i in 0..46 {
+        for _i in 0..46 {
             let x = self.p.r.n(11) - 5;
             let z = self.p.r.n(15) - 10;
             if self.p.b.get(x, 0, z) & 255 != AIR || x.abs() < 2 && z > -8 {
@@ -1876,7 +1876,7 @@ impl Lair<'_, '_, '_> {
         }
         self.p.dyed(0, 0, -3, prop::RUG, 3, 1);
         self.strew(16, 7.5, 12., &[prop::CANDLES, TALLGRASS, FL_WHITE, FERN]);
-        let mut wax = [[-10., -8., 15.], [10., -9., 19.], [0., -14.5, 24.], [-9.5, -2., 9.], [9.5, 0., 7.]];
+        let wax = [[-10., -8., 15.], [10., -9., 19.], [0., -14.5, 24.], [-9.5, -2., 9.], [9.5, 0., 7.]];
         for q in &wax {
             let w = if q[2] > 12. { 2.3 } else { 1.6 };
             self.curve(w, w * 0.92, &[COMB, PLASTER, COMB], &[[q[0], -1., q[1]], [q[0], q[2] * 0.5, q[1]], [q[0], q[2], q[1]]]);

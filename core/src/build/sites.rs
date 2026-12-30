@@ -55,6 +55,19 @@ pub struct Den {
     /// Entered from a cave, not from the open land.
     pub deep: bool,
 }
+impl Site {
+    /// In the order in which Gen.site reads them.
+    pub fn numbers(&self) -> Vec<f64> {
+        [self.x, self.y, self.z, self.size, self.bio].map(f64::from).into_iter().chain([self.radius, self.seed as f64, self.style.number() as f64, self.foe as i32 as f64, self.lair]).collect()
+    }
+}
+impl Den {
+    /// In the order in which Gen.deep reads them.
+    pub fn numbers(&self) -> Vec<f64> {
+        let [a, b, c] = self.names;
+        [self.x, self.y, self.z, self.seed, self.kind as i32, a, b, c].map(f64::from).into_iter().chain([self.might, self.foe as i32 as f64]).collect()
+    }
+}
 /// Size of a cell with an old place in the open land, and with one under the ground.
 const WILD: i32 = 640;
 /// How far a dungeon may reach from its entrance: Dungeon.REACH.

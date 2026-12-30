@@ -11,9 +11,9 @@ use crate::land::{Around, Style};
 use crate::noise::Noise;
 use crate::rivers::{Edge, Seg};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
 
 pub type Cell = (i32, i32);
 
@@ -96,6 +96,35 @@ impl<V: Clone> Table<V> {
         }
         part.entry(k).or_insert(v).clone()
     }
+
+    /// Lets go of what is kept there if it is still that.
+    fn forget(&self, k: Cell, that: impl Fn(&V) -> bool) {
+        let mut part = self.part(k).write().unwrap_or_else(PoisonError::into_inner);
+        if part.get(&k).is_some_and(that) {
+            part.remove(&k);
+        }
+    }
+}
+
+/// Finished plans by kind and cell. One of a town or dungeon may own megabytes, so only the newest are held; others go when nobody
+/// uses them any more and are made again when they are needed.
+pub struct Plans {
+    table: Table<Arc<OnceLock<Option<Weak<Plan>>>>>,
+    recent: Mutex<(VecDeque<Arc<Plan>>, usize)>,
+}
+impl Plans {
+    /// How many bytes the held ones may have together.
+    const ROOM: usize = 192 << 20;
+
+    fn hold(&self, p: &Arc<Plan>) {
+        let mut r = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
+        r.1 += p.weight();
+        r.0.push_back(p.clone());
+        while r.1 > Self::ROOM && r.0.len() > 1 {
+            let old = r.0.pop_front().unwrap();
+            r.1 -= old.weight();
+        }
+    }
 }
 
 pub struct World {
@@ -117,7 +146,7 @@ pub struct World {
     /// Dungeons by kind and cell, see World::den.
     pub dens: Table<Option<Arc<Den>>>,
     /// By kind and cell. Whoever asks first works it out, the others wait for it.
-    pub plans: Table<Arc<OnceLock<Option<Arc<Plan>>>>>,
+    pub plans: Plans,
     pub facts: Facts,
     /// Chunks somebody had changed before there were lairs, and before the lizard folk came: such buildings keep away from
     /// them. And whether nothing at all is built, for surveys of the land alone.
@@ -153,7 +182,7 @@ impl World {
             trees: Table::new(),
             sites: Table::new(),
             dens: Table::new(),
-            plans: Table::new(),
+            plans: Plans { table: Table::new(), recent: Mutex::default() },
             facts,
             before: OnceLock::new(),
         }
@@ -175,7 +204,6 @@ impl World {
     /// What stands in a cell, by the numbers of Gen.FC: Gen.feature.
     pub fn plan(&self, m: &mut Walker, t: i32, k: Cell) -> Option<Arc<Plan>> {
         let key = (k.0 * 16 + t, k.1);
-        let once = self.plans.get(key).unwrap_or_else(|| self.plans.put(key, Arc::default(), 32 * 256));
         let den = if let 4..=6 = t { self.den(m, t - 4, k) } else { None };
         let mut make = || {
             let mut g = Gen::new(self, m);
@@ -190,7 +218,22 @@ impl World {
                 _ => None,
             }
         };
-        once.get_or_init(|| make().map(Arc::new)).clone()
+        loop {
+            let once = self.plans.table.get(key).unwrap_or_else(|| self.plans.table.put(key, Arc::default(), 32 * 256));
+            let mut new = None;
+            let kept = once.get_or_init(|| {
+                new = make().map(Arc::new);
+                new.as_ref().map(Arc::downgrade)
+            });
+            if let Some(p) = &new {
+                self.plans.hold(p);
+            }
+            let Some(p) = kept else { return None };
+            if let Some(p) = p.upgrade() {
+                return Some(p);
+            }
+            self.plans.table.forget(key, |o| Arc::ptr_eq(o, &once));
+        }
     }
 
     /// The finished land at a place, with rivers and lakes worked in: Gen.column.

@@ -90,9 +90,11 @@ public final class Dungeon {
     }
     /** The side on which the cave around the way in is widest. */
     private int widest() { g.column(site.x + .5, site.z + .5, c); int b = 0; double best = 1e9; for (int q = 0; q < 4; q++) { double v = 0; for (int k = 4; k <= 14; k += 3) v += Math.max(-4, Math.min(4, g.caveD(c, site.x + .5 + DX[q] * k, top + 1.5, site.z + .5 + DZ[q] * k))); if (v < best) { best = v; b = q; } } return b; }
+    private static String title(Type t, int[] w) { String n = Town.FIRST[w[0]], who = Mob.NAMES[w[1]]; return switch (t) { case DEN -> n + " Den"; case CRYPT -> "Crypt of " + who; case FORT -> "Fort " + n; case MINE -> n + " Mine"; case TEMPLE -> "Temple of the " + n; case CRYSTAL -> n + " Hollow"; case ICE -> "Vault of " + who; case FORGE -> "Forge of " + who; case ROOTS -> n + " Roots"; case TOWER -> n + " Spire"; case HIVE -> n + " Hive"; case BUNKER -> "Shelter " + w[2]; }; }
+    /** The same place as Rust found it: Den.numbers in build/sites.rs. */
+    static Site read(Core.Numbers n, boolean deep, Town.Site town) { Site s = new Site(); s.x = n.i(); s.y = n.i(); s.z = n.i(); s.seed = n.i(); s.type = Type.values()[n.i()]; s.name = title(s.type, n.i(3)); s.might = n.d(); s.foe = Actor.Kind.values()[n.i()]; s.town = town; s.deep = deep; s.key = Chunk.key(s.x, s.z); if (deep) s.key ^= 0x51ed27L << 20; return s; }
     private static Site done(Gen g, Site s, int x, int z, Rng r) {
-        g.column(x, z, g.cC); s.x = x; s.z = z; s.y = (int) Math.floor(g.cC.h - .5); s.key = Chunk.key(x, z); String n = Town.FIRST[r.next(Town.FIRST.length)], who = Mob.NAMES[r.next(Mob.NAMES.length)];
-        s.name = switch (s.type) { case DEN -> n + " Den"; case CRYPT -> "Crypt of " + who; case FORT -> "Fort " + n; case MINE -> n + " Mine"; case TEMPLE -> "Temple of the " + n; case CRYSTAL -> n + " Hollow"; case ICE -> "Vault of " + who; case FORGE -> "Forge of " + who; case ROOTS -> n + " Roots"; case TOWER -> n + " Spire"; case HIVE -> n + " Hive"; case BUNKER -> "Shelter " + (2 + r.next(97)); }; return s;
+        g.column(x, z, g.cC); s.x = x; s.z = z; s.y = (int) Math.floor(g.cC.h - .5); s.key = Chunk.key(x, z); s.name = title(s.type, new int[]{r.next(Town.FIRST.length), r.next(Mob.NAMES.length), s.type == Type.BUNKER ? 2 + r.next(97) : 0}); return s;
     }
     /** Level ground for the entrance, away from water, chasms, craters, pools and towns. */
     private static boolean fits(Gen g, int x, int z) {

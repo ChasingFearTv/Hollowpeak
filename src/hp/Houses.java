@@ -26,6 +26,7 @@ public final class Houses {
     static final Style FEN = new Style("reed village", new int[]{LOG_PALM, LOG_BIRCH}, new int[]{P_PALM, TIMBER, P_BIRCH}, new int[]{COBBLE, BR_MOSSY}, new int[]{P_PALM, P_BIRCH}, new int[]{THATCH}, new Roof[]{Roof.HIP, Roof.GABLE}, Roof.GABLE, .40);
     static final Style STEPPE = new Style("camp", new int[]{LOG_OAK, LOG_PALM}, new int[]{WOOL, PLASTER, TIMBER}, new int[]{BR_CLAY, COBBLE}, new int[]{P_OAK}, new int[]{THATCH, WOOL_RED, WOOL_GOLD}, new Roof[]{Roof.GABLE, Roof.HIP}, Roof.GABLE, .65);
     static final Style GROVE = new Style("elder grove", new int[]{ANCIENTWOOD | PLACED, LOG_BIRCH}, new int[]{P_BIRCH, BR_MOSSY, PLASTER}, new int[]{BR_MOSSY, COBBLE}, new int[]{P_BIRCH}, new int[]{ROOF_TEAL, THATCH}, new Roof[]{Roof.HIP, Roof.PAGODA}, Roof.PAGODA, .55);
+    /** In the order of STYLES in build/houses.rs. */ static final Style[] ALL = {CAMP, COURT, VALE, HILL, PINE, DESERT, BLOSSOM, FEN, STEPPE, GROVE};
 
     static Style style(int bio, boolean high) {
         return switch (bio) { case 3, Gen.GLADE -> BLOSSOM; case 4, Gen.BADLANDS -> DESERT; case 5 -> STEPPE; case 6, 10, Gen.MARSH -> FEN; case 7, 8 -> PINE; case Gen.MOOR, 9 -> HILL; case Gen.ELDER, 1 -> GROVE; default -> high ? HILL : VALE; };

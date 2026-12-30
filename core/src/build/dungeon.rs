@@ -10,7 +10,7 @@ use super::sites::Den;
 use crate::chasms::cave;
 use crate::exact::{atan2, cos, exp, hypot, sin};
 use crate::gen_rng::Rng;
-use crate::world::{Col, World};
+use crate::world::Col;
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
@@ -859,7 +859,7 @@ impl Draft<'_, '_> {
             // stairs along a wall, then a hole in the ceiling
             for j in 0..high {
                 for w in 5..=6 {
-                    let mut p = lane(q, j - 3, w);
+                    let p = lane(q, j - 3, w);
                     for u in 0..j {
                         self.set(self.site.x + p[0], y + u, self.site.z + p[1], self.trim);
                     }
@@ -882,7 +882,7 @@ impl Draft<'_, '_> {
                 (o.need, o.word) = (1, 2);
                 self.d.locks.push(o);
             }
-            let mut l = lane(q + 2, 2, 6);
+            let l = lane(q + 2, 2, 6);
             if k > 0 {
                 self.set(self.site.x + l[0], y + 2, self.site.z + l[1], at(prop::WALL_LAMP, [3, 0, 2, 1][(q + 2 & 3) as usize], 0));
             }
@@ -903,7 +903,7 @@ impl Draft<'_, '_> {
         let nn = &w.n;
         let bx = -DX[face as usize];
         let bz = -DZ[face as usize];
-        let mut e = self.d.rooms[0];
+        let e = self.d.rooms[0];
         for q in self.d.rooms.clone() {
             let hx = q.hx as f64 + 1.4;
             let hz = q.hz as f64 + 1.4;
@@ -1207,7 +1207,7 @@ impl Draft<'_, '_> {
                     let v4 = 3.4 + self.r.next() * 4.;
                     self.grow(x, (self.top - 1) as f64, z, -cos(a) * 0.22, 1., -sin(a) * 0.22, v4, 1.15, 0.35, COMB);
                 }
-                for k in 0..6 {
+                for _k in 0..6 {
                     let a = self.r.next() * 6.283;
                     let d = 5. + self.r.next() * 3.;
                     self.eggs(fx as f64 + cos(a) * d, self.top as f64, fz as f64 + sin(a) * d, 2);
@@ -1227,7 +1227,7 @@ impl Draft<'_, '_> {
                 self.set(fx - bz * 3, self.top, fz - bx * 3, GLOWCAP);
             },
             _ => {
-                for k in 0..5 {
+                for _k in 0..5 {
                     let x = fx - bx * self.r.n(4) + bz * (self.r.n(9) - 4);
                     let z = fz - bz * self.r.n(4) + bx * (self.r.n(9) - 4);
                     let y = if self.site.deep { self.floor(x, z, self.top + 2) } else { self.g.ground_y(x as f64 + 0.5, z as f64 + 0.5) + 1 };
@@ -1242,7 +1242,7 @@ impl Draft<'_, '_> {
 
     /// A free place for a thing on the floor along a wall, away from the doors, or null.
     fn wallside(&mut self, q: Room) -> Option<[i32; 4]> {
-        for tr in 0..30 {
+        for _tr in 0..30 {
             let s = self.r.n(4);
             let len = if s < 2 { q.hz } else { q.hx };
             let o = self.r.n(len * 2 + 1) - len;
@@ -1265,7 +1265,7 @@ impl Draft<'_, '_> {
     }
 
     fn put(&mut self, q: Room, id: i32, n: i32) {
-        for i in 0..n {
+        for _i in 0..n {
             let Some(p) = self.wallside(q) else { continue };
             let a = self.old(id, p);
             if a != id {
@@ -1669,7 +1669,7 @@ impl Draft<'_, '_> {
     }
 
     fn ore(&mut self, q: Room, mut n: i32) {
-        let mut l = if self.kind == Type::Hive { vec![AMBER] } else if self.site.might < 0.4 { vec![COPPER, IRON, COAL, IRON] } else if self.site.might < 0.8 { vec![IRON, GOLD, SAPPHIRE, PESO_ORE] } else { vec![GOLD, DIAMOND, LUMINITE, PESO_DEEP] };
+        let l = if self.kind == Type::Hive { vec![AMBER] } else if self.site.might < 0.4 { vec![COPPER, IRON, COAL, IRON] } else if self.site.might < 0.8 { vec![IRON, GOLD, SAPPHIRE, PESO_ORE] } else { vec![GOLD, DIAMOND, LUMINITE, PESO_DEEP] };
         {
             let mut i: i32 = 0;
             while i < n * 4 && n > 0 {

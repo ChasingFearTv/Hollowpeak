@@ -135,6 +135,11 @@ impl Plan {
         }
         o
     }
+    /// About how many bytes it takes.
+    pub fn weight(&self) -> usize {
+        let maps = self.soil.len() * 18 + self.foot.len() * 9 + self.paint.len() * 26 + self.busy.len() * 9;
+        1000 + self.cells.len() * 20 + self.folk.len() * 36 + maps + self.vol.as_ref().map_or(0, |v| v.v.len() * 3)
+    }
     pub fn grow(&mut self, x: i32, z: i32) {
         let r = &mut self.reach;
         *r = [r[0].min(x), r[1].max(x), r[2].min(z), r[3].max(z)];

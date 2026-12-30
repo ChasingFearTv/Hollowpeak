@@ -49,6 +49,12 @@ public final class Summit {
     // ------------------------------------------------------------ the plan
     // Preserve identity while this site is in play, even if its weak cache entry ages out.
     private final Gen.Feature owner;
+    private static String words(int smith) { String who = Mob.NAMES[smith]; return who + ", smith: A star came down on this mountain. I followed the light up, and it took me eleven years to learn how to hit it.\nThe blade is done. I am too old to carry it down. I have asked the four at the corners to wait with it, and stone is patient.\nIf you bring three pieces of star metal for the fire, the watchers will let you pass, for then you have paid what I paid. If you take without giving, they will ask you why."; }
+    /** The same summit as Rust planned it: Summit.numbers in build/summit.rs. */
+    Summit(Gen g, Gen.Feature f, Core.Numbers n) {
+        owner = f; this.g = g; f.summit = this; vol = f.vol; r = null; Site s = site = new Site(); s.x = n.i(); s.y = n.i(); s.z = n.i(); s.seed = n.i(); s.type = Type.values()[n.i()]; s.name = "Mount " + Town.FIRST[n.i()]; s.key = Chunk.key(s.x, s.z); top = s.y + 1; R0 = s.type == Type.LAIR ? 13 : 12; int who = n.i(); if (s.type == Type.FORGE) page = words(who);
+        chest = n.place(); altar = n.place(); book = n.place(); boolean there = n.i() != 0; double[] q = n.d(3); if (there) bed = q; for (int k = n.i(); k > 0; k--) posts.add(n.d(4));
+    }
     Summit(Gen g, Site s, Gen.Feature f) {
         owner=f;
         this.g = g; site = s; r = new Rng(s.seed * 17 + 3); top = s.y + 1; R0 = s.type == Type.LAIR ? 13 : 12; int R = R0 + 11; f.x = s.x; f.y = s.y; f.z = s.z; f.keepClear = R0 + 4; f.summit = this;
@@ -102,7 +108,7 @@ public final class Summit {
         set(4, top, 0, Props.at(Props.ANVIL, 0)); set(4, top, 2, Props.at(Props.GRINDSTONE, 0)); set(-4, top, -2, FURNACE); set(-4, top, -1, Props.at(Props.BRAZIER, 1)); set(-4, top, 1, Props.at(Props.LECTERN, 1)); book = new int[]{site.x - 4, top, site.z + 1}; set(0, top, -5, CHEST); chest = new int[]{site.x, top, site.z - 5}; set(1, top, -5, Props.at(Props.CRATE, 3)); set(3, top, -4, Props.at(Props.RACK, 3));
         for (int i = 0; i < 4; i++) { int x = i < 2 ? -5 : 5, z = i % 2 == 0 ? -3 : 3; if (i == 0) z = -4; set(x, top, z, BR_SLATE); posts.add(new double[]{site.x + x + .5, top + 1, site.z + z + .5, Math.atan2(-x, -z)}); }
         for (int i = 0; i < 6; i++) { double a = i * 1.05 + r.next() * .5, d = R0 + r.next() * 2, x = site.x + .5 + StrictMath.cos(a) * d, z = site.z + .5 + StrictMath.sin(a) * d; rod(x, target((int) x, (int) z) - 1.4, z, StrictMath.cos(a) * .3, 1, StrictMath.sin(a) * .3, 2.4 + r.next() * 2.4, 1.3, .5, i % 2 == 0 ? STARMETAL : SLATE); }
-        String who = Mob.NAMES[r.next(Mob.NAMES.length)]; page = who + ", smith: A star came down on this mountain. I followed the light up, and it took me eleven years to learn how to hit it.\nThe blade is done. I am too old to carry it down. I have asked the four at the corners to wait with it, and stone is patient.\nIf you bring three pieces of star metal for the fire, the watchers will let you pass, for then you have paid what I paid. If you take without giving, they will ask you why.";
+        page = words(r.next(Mob.NAMES.length));
     }
 
     // ------------------------------------------------------------ the garden of the sage

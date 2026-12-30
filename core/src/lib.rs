@@ -27,6 +27,7 @@ mod mesher;
 mod noise;
 mod rivers;
 mod rules;
+mod spawn;
 mod terrain;
 mod trees;
 mod water_mesh;
@@ -49,7 +50,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    9
+    10
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -206,6 +207,28 @@ pub unsafe extern "C" fn hp_world_before(w: *const World, chunks: *const i32, ol
     let _ = w.before.set((a.iter().copied().collect(), b.iter().copied().collect(), bare != 0));
 }
 
+/// Where a dungeon lies, by its kind (see World::den), or a town for kind 3: ten numbers. 0 when there is none, -1 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_site(w: *const World, kind: i32, gx: i32, gz: i32, out: *mut f64) -> i32 {
+    let (w, out) = unsafe { (&*w, from_raw_parts_mut(out, 10)) };
+    let work = || w.walk(|m| if kind == 3 { w.site(m, (gx, gz)).map(|s| s.numbers()) } else { w.den(m, kind, (gx, gz)).map(|s| s.numbers()) });
+    match catch_unwind(AssertUnwindSafe(work)) {
+        Ok(Some(n)) => {
+            out.copy_from_slice(&n);
+            1
+        }
+        Ok(None) => 0,
+        Err(_) => -1,
+    }
+}
+
+/// Where a new hero starts, see spawn.rs: four numbers. 0 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_spawn(w: *const World, north: i32, out: *mut f64) -> i32 {
+    let (w, out) = unsafe { (&*w, from_raw_parts_mut(out, 4)) };
+    i32::from(catch_unwind(AssertUnwindSafe(|| out.copy_from_slice(&w.walk(|m| w.spawn(m, north != 0))))).is_ok())
+}
+
 /// What stands in a cell, by the numbers of Gen.FC. Null when there is nothing; size[0] is -1 when it cannot be done, otherwise
 /// how many numbers and voxels there are. Lives until hp_plan_free.
 #[unsafe(no_mangle)]
@@ -248,33 +271,31 @@ pub unsafe extern "C" fn hp_chunk_free(c: *mut Chunk) {
     drop(unsafe { Box::from_raw(c) });
 }
 
-/// The ground of a chunk, up to where buildings are placed. 0 when it cannot be done.
+/// Fills a chunk: ground, buildings, then everything that grows. Gives the numbers of its waterfalls and of the people who live there.
+/// 0 when it cannot be done.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_chunk_ground(c: *mut Chunk, w: *const World, rules: *const Rules, cx: i32, cz: i32, cubic: i32) -> i32 {
-    let (c, w, rules) = unsafe { (&mut *c, &*w, &*rules) };
-    i32::from(catch_unwind(AssertUnwindSafe(|| w.walk(|m| c.ground(w, m, rules, cx, cz, cubic != 0)))).is_ok())
+pub unsafe extern "C" fn hp_chunk_fill(c: *mut Chunk, w: *const World, rules: *const Rules, cx: i32, cz: i32, cubic: i32, counts: *mut i32) -> i32 {
+    let (c, w, rules, counts) = unsafe { (&mut *c, &*w, &*rules, from_raw_parts_mut(counts, 2)) };
+    let work = || {
+        w.walk(|m| {
+            c.ground(w, m, rules, cx, cz, cubic != 0);
+            c.build(w, m);
+            c.grow(w, m);
+        });
+        counts.copy_from_slice(&[c.falls.len() as i32, c.folk.len() as i32]);
+    };
+    i32::from(catch_unwind(AssertUnwindSafe(work)).is_ok())
 }
 
-/// Plants, trees and isles, after the buildings. 0 when it cannot be done.
+/// Copies the blocks, their density and the people.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_chunk_grow(c: *mut Chunk, w: *const World) -> i32 {
-    let (c, w) = unsafe { (&mut *c, &*w) };
-    i32::from(catch_unwind(AssertUnwindSafe(|| w.walk(|m| c.grow(w, m)))).is_ok())
-}
-
-/// Copies the blocks and their density to Java, or back from there. Gives the number of waterfalls.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_chunk_blocks(c: *mut Chunk, t: *mut u16, d: *mut i8, back: i32) -> i32 {
-    let c = unsafe { &mut *c };
-    let (t, d) = unsafe { (from_raw_parts_mut(t, c.t.len()), from_raw_parts_mut(d, c.d.len())) };
-    if back != 0 {
-        c.t.copy_from_slice(t);
-        c.d.copy_from_slice(d);
-    } else {
-        t.copy_from_slice(&c.t);
-        d.copy_from_slice(&c.d);
+pub unsafe extern "C" fn hp_chunk_blocks(c: *const Chunk, t: *mut u16, d: *mut i8, folk: *mut i32) {
+    let c = unsafe { &*c };
+    unsafe {
+        from_raw_parts_mut(t, c.t.len()).copy_from_slice(&c.t);
+        from_raw_parts_mut(d, c.d.len()).copy_from_slice(&c.d);
+        from_raw_parts_mut(folk, c.folk.len() * build::plan::FOLK).copy_from_slice(c.folk.as_flattened());
     }
-    c.falls.len() as i32
 }
 
 /// Copies what belongs to the columns of the finished chunk, and its waterfalls.

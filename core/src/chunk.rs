@@ -1,5 +1,8 @@
-//! Fills a chunk with rock, water, ore, plants and trees: Gen.generate. The buildings between the two halves still come from Java.
+//! Fills a chunk with rock, water, ore, plants and trees: Gen.generate. Buildings are laid between the two halves.
 use crate::blocks::*;
+use crate::build::facts::Facts;
+use crate::build::plan::{FOLK, NONE, Plan, Vol};
+use crate::build::settle::{Soil, target};
 use crate::chasms::{halls, reach};
 use crate::cover::{BADLANDS, ELDER, GLADE, MARSH, MOOR};
 use crate::craters::Crater;
@@ -57,6 +60,8 @@ pub struct Chunk {
     /// Kinds of the 256 blocks.
     kind: [u8; 256],
     walls: Vec<usize>,
+    /// Who lives here, as in Chunk.npcs.
+    pub folk: Vec<[i32; FOLK]>,
 }
 
 fn beside(k: usize, q: isize) -> usize {
@@ -94,6 +99,7 @@ impl Chunk {
             star: None,
             kind: [0; 256],
             walls: Vec::new(),
+            folk: Vec::new(),
         }
     }
 
@@ -472,6 +478,108 @@ impl Chunk {
                     if matches!(self.t[i], STONE | SLATE | REDROCK | MOSS) {
                         self.t[i] = id;
                     }
+                }
+            }
+        }
+    }
+
+    /// Towns, buildings and dungeons on the finished ground: Gen.features.
+    pub fn build(&mut self, w: &World, m: &mut Walker) {
+        self.folk.clear();
+        for p in w.plans_near(m, (self.cx * 32 + 16) as f64, (self.cz * 32 + 16) as f64, 17., true) {
+            self.lay(&w.facts, &p);
+        }
+    }
+    /// The column of a place in the world, if it lies in this chunk.
+    fn own(&self, x: i32, z: i32) -> Option<usize> {
+        let (x, z) = (x - self.cx * 32, z - self.cz * 32);
+        ((0..32).contains(&x) && (0..32).contains(&z)).then(|| (x + z * 32) as usize)
+    }
+    fn lay(&mut self, f: &Facts, p: &Plan) {
+        for (&(x, z), &[y, far]) in &p.soil {
+            let Some(c) = self.own(x, z) else { continue };
+            if p.foot.contains(&(x, z)) {
+                continue;
+            }
+            let b = c * H;
+            let mut soil = Soil { f, t: &mut self.t[b..b + H], d: &mut self.d[b..b + H] };
+            if let Some(h) = soil.surface(y) {
+                soil.bring(y, target(h, y as f64, far as f64 / 100.));
+            }
+        }
+        for (&(x, z), &[at, ground, v, up]) in &p.paint {
+            let Some(c) = self.own(x, z) else { continue };
+            let t = &mut self.t[c * H..(c + 1) * H];
+            let mut y = (H as i32 - 4).min(at + 5);
+            while y > at - 7 && !f.is(t[y as usize] as i32, K_SMOOTH as i32) {
+                y -= 1;
+            }
+            let i = y as usize;
+            if y <= at - 7 || t[i] >= 0x8000 {
+                continue;
+            }
+            if ground != 0 {
+                t[i] = ground as u16;
+                if f.is(t[i - 1] as i32, K_SMOOTH as i32) {
+                    t[i - 1] = ground as u16;
+                }
+            }
+            if v != 0 && matches!(f.block(t[i + 1] as i32), K_AIR | K_PLANT) {
+                t[i + 1] = v as u16;
+                if up != 0 {
+                    t[i + 2] = up as u16;
+                }
+            }
+        }
+        for &[x, y, z, v, dens] in &p.cells {
+            let Some(c) = self.own(x, z) else { continue };
+            let i = c * H + y as usize;
+            if dens != 0 {
+                if dens > self.d[i] as i32 {
+                    self.d[i] = dens as i8;
+                    if dens > 0 {
+                        self.t[i] = v as u16;
+                    }
+                }
+                continue;
+            }
+            let old = self.t[i] as i32;
+            // small things and leaves give way to whatever is there
+            if (matches!(f.block(v), K_LEAF | K_PLANT | K_TRUNK) || f.hangs(v)) && !matches!(f.block(old), K_AIR | K_LEAF | K_PLANT) {
+                continue;
+            }
+            if f.smooth(old) {
+                self.d[i] = -128;
+            }
+            self.t[i] = v as u16;
+        }
+        if let Some(v) = &p.vol {
+            self.lay_box(f, v);
+        }
+        for n in &p.folk {
+            if self.own(n[0], n[2]).is_some() {
+                self.folk.push(*n);
+            }
+        }
+    }
+    fn lay_box(&mut self, f: &Facts, v: &Vol) {
+        let (x0, z0) = (self.cx * 32, self.cz * 32);
+        let h = v.h as usize;
+        for z in v.z0.max(z0)..(v.z0 + v.d).min(z0 + 32) {
+            for x in v.x0.max(x0)..(v.x0 + v.w).min(x0 + 32) {
+                let a = h * (x - v.x0 + v.w * (z - v.z0)) as usize;
+                let b = v.y0 as usize + H * (x - x0 + 32 * (z - z0)) as usize;
+                for y in 0..h {
+                    let id = v.v[a + y] as i32;
+                    if id == NONE {
+                        continue;
+                    }
+                    if v.r[a + y] != 0 {
+                        self.d[b + y] = v.r[a + y];
+                    } else if f.smooth(self.t[b + y] as i32) {
+                        self.d[b + y] = -128;
+                    }
+                    self.t[b + y] = id as u16;
                 }
             }
         }

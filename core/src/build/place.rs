@@ -521,7 +521,7 @@ impl Draft<'_, '_> {
         let yard = if self.site.bio == 4 || self.site.bio == BADLANDS { SAND | PLACED } else if self.site.bio == 7 { SNOW | PLACED } else { GRASS | PLACED };
         for z in -A..=A {
             for x in -A..=A {
-                let way = ((x.abs() - 2) as f64).min(6. - hypot(x as f64, (z - 3) as f64));
+                let _way = ((x.abs() - 2) as f64).min(6. - hypot(x as f64, (z - 3) as f64));
                 let q = self.g.w.n.n2((self.site.x + x) as f64 * 0.2, (self.site.z + z) as f64 * 0.2);
                 self.b.set(x, -1, z, if z > -4 && (x.abs() as f64) < 2.6 + q || hypot(x as f64, (z - 3) as f64) < 6. + q || z < 1 && z > -5 && x.abs() < 11 { if q > 0.1 { COBBLE } else if self.base == BR_CLAY { BR_CLAY } else { BR_STONE } } else { yard });
             }
@@ -657,7 +657,7 @@ impl Draft<'_, '_> {
         if yard != SAND | PLACED {
             self.tree(-10, -6, if self.site.bio == 3 { LOG_CHERRY } else { LOG_OAK }, if self.site.bio == 3 { L_CHERRY } else if self.site.bio == 2 { L_AUTUMN } else { L_OAK }, 5);
             self.tree(12, -8, LOG_OAK, if self.site.bio == 3 { L_CHERRY } else if self.site.bio == 2 { L_AUTUMN } else { L_OAK }, 6);
-            for i in 0..120 {
+            for _i in 0..120 {
                 let x = self.r.n(33) - 16;
                 let z = self.r.n(33) - 16;
                 if self.b.get(x, -1, z) == yard && self.b.get(x, 0, z) == 0 {
@@ -680,7 +680,7 @@ impl Draft<'_, '_> {
             self.page.push(winters);
         }
     }
-    pub fn gatehouse(&mut self, fallen: bool) {
+    pub fn gatehouse(&mut self, _fallen: bool) {
         for s in (-1..=1).step_by(2) {
             for x in 2..=6 {
                 for z in A - 3..=A + 3 {
@@ -759,7 +759,7 @@ impl Draft<'_, '_> {
         }
     }
     pub fn floor(&mut self, x: i32, z: i32) -> i32 {
-        let mut q = self.spin(x, 0, z, 0);
+        let q = self.spin(x, 0, z, 0);
         self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5)
     }
     pub fn keep(&mut self, fallen: bool) {
@@ -935,7 +935,7 @@ impl Draft<'_, '_> {
     }
     /// Time: what stands high comes down, walls get gaps, green things move in.
     pub fn fall(&mut self) {
-        let mut nn = self.g.w.n.clone();
+        let nn = self.g.w.n.clone();
         let mut cut: HashMap<Spot, i32> = HashMap::new();
         for i in 0..self.b.cells.len() {
             let c = self.b.cells[i];
@@ -983,7 +983,7 @@ impl Draft<'_, '_> {
                 self.b.cells[i][3] = FERN;
             }
         }
-        for i in 0..40 {
+        for _i in 0..40 {
             let x = self.r.n(35) - 17;
             let z = self.r.n(35) - 17;
             if self.b.get(x, 0, z) == 0 || self.b.get(x, 0, z) == AIR {
@@ -1179,7 +1179,7 @@ impl Draft<'_, '_> {
         for z in z0..=z1 {
             for x in x0..=x1 {
                 let e = x == x0 || x == x1 || z == z0 || z == z1;
-                let mut q = self.spin(x, 0, z, 0);
+                let q = self.spin(x, 0, z, 0);
                 let y = self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5);
                 if e {
                     if !(z == z1 && x == (x0 + x1) / 2) {
@@ -1200,7 +1200,7 @@ impl Draft<'_, '_> {
                     let x = x0 + (x1 - x0) * i / (1_i32).max(n) + dx;
                     let z = z0 + (z1 - z0) * i / (1_i32).max(n) + dz;
                     if self.g.w.n.hash(self.site.x + x, self.site.z + z, 779) < 0.8 {
-                        let mut q = self.spin(x, 0, z, 0);
+                        let q = self.spin(x, 0, z, 0);
                         self.p.paint(q[0], self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5), q[2], PATH, 0, 0);
                     }
                 }
@@ -1212,7 +1212,7 @@ impl Draft<'_, '_> {
         self.house(Job::Farmer, 8, 3, 0);
         self.road(-7, 4, 8, 5);
         self.road(0, 5, 0, 17);
-        let mut crop = [prop::WHEAT, prop::CABBAGE, prop::PUMPKIN, prop::CARROT];
+        let crop = [prop::WHEAT, prop::CABBAGE, prop::PUMPKIN, prop::CARROT];
         let a = self.r.n(4);
         self.field(-16, 7, -3, 17, crop[a as usize]);
         let v1 = crop[((a + 1 + self.r.n(3)) % 4) as usize];
@@ -1250,7 +1250,7 @@ impl Draft<'_, '_> {
     pub fn shroom(&mut self) {
         let q: f64 = 3.7;
         let h: i32 = 6;
-        let mut cut = [[0, 1]];
+        let _cut = [[0, 1]];
         for y in -3..=14_i32 {
             for z in -10..=10_i32 {
                 for x in -10..=10_i32 {
@@ -1284,7 +1284,7 @@ impl Draft<'_, '_> {
                         continue;
                     }
                     let id = if stem > cap { STEMFLESH } else if self.g.w.n.n2(a * 2.2 + 9., y as f64 * 0.45) > 0.28 && y as f64 > cy { STEMFLESH } else { CAPFLESH };
-                    let mut p = self.spin(x, y, z, 0);
+                    let p = self.spin(x, y, z, 0);
                     self.p.add(p[0], p[1], p[2], id, round(clamp(v, -0.99, 1.) * 127.) | 1);
                 }
             }
@@ -1331,7 +1331,7 @@ impl Draft<'_, '_> {
         self.dyed(2, 1, 5, prop::SIGN, 3, 6);
         self.prop(-3, 0, 6, prop::LAMPPOST, 3);
         self.lives(Job::Herbalist, -2, h + 2, 1, 1, 0, 0, 1);
-        for i in 0..26 {
+        for _i in 0..26 {
             let a = self.r.next() * 6.283;
             let d = 6. + self.r.next() * 4.5;
             let x = round(cos(a) * d);
@@ -1339,7 +1339,7 @@ impl Draft<'_, '_> {
             if x.abs() < 2 && z > 0 {
                 continue;
             }
-            let mut p = self.spin(x, 0, z, 0);
+            let p = self.spin(x, 0, z, 0);
             self.p.paint(p[0], self.g.ground_y(p[0] as f64 + 0.5, p[2] as f64 + 0.5), p[2], 0, if self.r.next() < 0.3 { GLOWCAP } else if self.r.next() < 0.5 { MUSHROOM } else { FERN }, 0);
         }
     }
@@ -1467,7 +1467,7 @@ impl Draft<'_, '_> {
         self.tree(10, -9, LOG_CHERRY, L_CHERRY, 4);
         self.tree(-10, -8, LOG_CHERRY, L_CHERRY, 5);
         self.prop(-4, 0, 8, prop::STATUE, 1);
-        for i in 0..190 {
+        for _i in 0..190 {
             let x = self.r.n(25) - 12;
             let z = self.r.n(25) - 12;
             if self.b.get(x, 0, z) == 0 && self.b.get(x, -1, z) == GRASS | PLACED {
@@ -1552,7 +1552,7 @@ impl Draft<'_, '_> {
         let dry = m == BR_SAND;
         if !dry {
             for t in 0..3 {
-                for i in 0..26 {
+                for _i in 0..26 {
                     let s = self.r.n(4);
                     let k = self.r.n(half[t as usize] * 2) - half[t as usize];
                     let d = half[t as usize] + (half[(t + 1) as usize] - half[t as usize]) / 2;

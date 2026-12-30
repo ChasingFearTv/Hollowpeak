@@ -89,7 +89,7 @@ public final class Game {
     /** Reads what was built. The first time a world from before there were lairs is opened, notes where, so that none lands on it. */
     private void before(Path f) {
         try {
-            if (Files.exists(f.resolve("world.dat"))) world.load(f.resolve("world.dat")); for (int i = 0; i < BEFORE.length; i++) { Set<Long> l = built(f.resolve(BEFORE[i])); if (i == 0) world.shared.old = l; else world.shared.older = l; }
+            if (Files.exists(f.resolve("world.dat"))) world.load(f.resolve("world.dat")); List<Set<Long>> past = new ArrayList<>(); for (int i = 0; i < BEFORE.length; i++) { past.add(built(f.resolve(BEFORE[i]))); } world.shared.past(past.get(0), past.get(1));
         } catch (IOException e) { throw new UncheckedIOException("Could not load terrain for "+name,e); }
     }
     /** What had been built before there were lairs, and before there were villages of lizard folk. */ private static final String[] BEFORE = {"before.txt", "before2.txt"};
