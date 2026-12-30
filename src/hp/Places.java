@@ -31,7 +31,7 @@ public final class Places {
             if (d < r + 52 && held(p) && g.world.ready(p.site.x, p.site.z)) garrison(p);
         }
     }
-    private String about(Place p) { if (p.site.type.lord != null) return held(p) ? p.site.type.about : p.site.type.label + ". Nobody is home any more"; return held(p) ? switch (p.site.type) { case FALLEN -> "Fallen castle. Somebody is still on watch"; case SHRINE -> "Stepped shrine. Its keepers do not sleep"; default -> "Taken by gruks"; } : p.site.type.label + (p.site.state == null ? "" : " in " + p.site.state.name); }
+    private String about(Place p) { if (p.site.type.lord != null) return held(p) ? p.site.type.about : p.site.type.label + ". Nobody is home any more"; return held(p) ? switch (p.site.type) { case FALLEN -> "Fallen castle. Somebody is still on watch"; case SHRINE -> "Stepped shrine. Its keepers do not sleep"; case FORSAKEN -> "Forsaken village. Gruks sleep in the empty beds"; default -> "Taken by gruks"; } : p.site.type.label + (p.site.state == null ? "" : " in " + p.site.state.name); }
 
     // ------------------------------------------------------------ the peace of the lizard folk
     /** Until when a village is angry with the hero, by its key. */ private final HashMap<Long, Double> anger = new HashMap<>();
@@ -80,7 +80,7 @@ public final class Places {
         switch (p.site.type) {
             case FALLEN -> { g.hud.banner(p.site.name + " is yours", "The watch is over. Nobody will take these walls from you"); g.player.spawnX = p.seat[0]; g.player.spawnY = p.seat[1] + .1; g.player.spawnZ = p.seat[2]; g.goal("ruler"); g.delve.note(p.site.name, "The castellan has been relieved. The castle belongs to nobody now, so it belongs to whoever sweeps the hall. If I fall, I will wake up here."); for (int i = 0; i < 60; i++) g.fx.add(Fx.STAR, g.player.a.m.x + g.rnd.nextGaussian() * 3, g.player.a.m.y + g.rnd.nextDouble() * 4, g.player.a.m.z + g.rnd.nextGaussian() * 3, 0, .8, 0, .14, 2.5, 0xffb8d0ff, 4, -.1, .5); }
             case HEARTH, STONE, MAZE, STRONG, HOLLOW, MIRE, MOUND, GROVE, TOLL, TOMB, CLOISTER, CRAG, BELFRY, BRIAR, WRECK, RIME, MOONRING, ACRE, RAGS, CHAPEL -> { g.hud.banner(p.site.name + " has no master", (master.isEmpty() ? "Its keeper" : master) + " is gone. What was gathered here is yours"); g.player.growth.gain(80); g.goal("lair"); }
-            case SHRINE -> g.hud.banner("The steps are quiet", "The way up is open to everybody again"); default -> { g.hud.banner(p.site.name + " is free", "Look through the telescope: the land is yours to see"); }
+            case SHRINE -> g.hud.banner("The steps are quiet", "The way up is open to everybody again"); case FORSAKEN -> g.hud.banner(p.site.name + " is quiet again", "Only the wind goes from house to house now"); default -> { g.hud.banner(p.site.name + " is free", "Look through the telescope: the land is yours to see"); }
         }
     }
 

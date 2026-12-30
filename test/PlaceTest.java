@@ -10,7 +10,7 @@ public class PlaceTest {
         for (Lands l : Lands.values()) {
             Gen g = new Gen(new Gen.Shared(seed, l)); List<String> bad = Collections.synchronizedList(new ArrayList<>()); double[] slow = {0, 0}; long t0 = System.nanoTime();
             List<Place> all = IntStream.range(0, n * n).parallel().mapToObj(k -> { long t = System.nanoTime(); Gen.Feature f = null; try { f = g.feature(Integer.getInteger("t", 8), k % n - n / 2, k / n - n / 2); } catch (RuntimeException e) { bad.add(e + " " + e.getStackTrace()[0]); } double ms = (System.nanoTime() - t) / 1e6; synchronized (slow) { slow[0] = Math.max(slow[0], ms); if (f != null) slow[1] = Math.max(slow[1], f.cells.size()); } return f == null ? null : f.place; }).filter(Objects::nonNull).toList();
-            TreeMap<String, Integer> m = new TreeMap<>(); for (Place p : all) { m.merge(p.site.type.name().toLowerCase(), 1, Integer::sum); if (p.site.type != Place.Type.FARM && p.site.type != Place.Type.INN && p.chest == null) bad.add(p.site.type + " has no chest"); }
+            TreeMap<String, Integer> m = new TreeMap<>(); for (Place p : all) { m.merge(p.site.type.name().toLowerCase(), 1, Integer::sum); if (p.site.type != Place.Type.FARM && p.site.type != Place.Type.INN && p.chest == null) bad.add(p.site.type + " has no chest"); if (p.site.type == Place.Type.FORSAKEN && p.houses < 3) bad.add(p.site.name + " has only " + p.houses + " houses at " + p.site.x + " " + p.site.z); }
             System.out.printf("%s: %d places in %d cells %s, slowest %.0f ms, most blocks %.0f, %d problems %s%n", l.title, all.size(), n * n, m, slow[0], slow[1], bad.size(), bad.stream().limit(3).toList());
         }
     }
