@@ -2,6 +2,19 @@
 
 Read this before editing, whether you are a person or an AI assistant. These are team conventions. GitHub still accepts direct pushes to `main`. Use a **separate branch per task** and a pull request (PR) unless the maintainer explicitly authorized a direct update.
 
+## Engine migration: preserve the game
+
+**Hollowpeak is an existing game getting a new engine. It is not being remade.** The Java game on `main` decides how gameplay, content and visuals should be. These rules override older notes, including those in `native/`:
+
+- Keep every existing feature and asset unless the owner approves its removal. No placeholders or simplified replacements.
+- Keep the original view distance at every preset: 7, 10, 12 or 16 chunks, plus distant land out to 4 to 16 km.
+- Old beta worlds need not load, but must be detected and left unchanged. This never permits dropping gameplay.
+- Code that compiles, or a Rust module with a matching name, is not proof of parity. Verify behavior.
+- Compare speed only with equal scene, quality, resolution and view distance.
+- Do not merge an incomplete migration into `main`.
+
+Before engine or `native/` work, read the [recovery plan](docs/MIGRATION_RECOVERY_PLAN.md) and [current progress](docs/MIGRATION_PROGRESS.md). Update the progress page when you finish.
+
 ## Before editing
 
 1. Check the requested scope, the current branch and any local edits. Run the following from the repository root.
