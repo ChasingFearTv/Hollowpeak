@@ -195,7 +195,7 @@ impl Survival {
             self.containers.remove(&p);
             self.ovens.remove(&p);
         }
-        self.audio.sound("place");
+        self.audio.at(crate::audio::Cue::Named("place"), 0.65, plan.edits()[0].0.as_vec3() + Vec3::splat(0.5));
         self.dirty = false;
         Ok(())
     }
@@ -219,7 +219,7 @@ impl Survival {
         }
         self.dirty = false;
         self.using = false;
-        self.audio.sound(if open { "door_open" } else { "door" });
+        self.audio.at(crate::audio::Cue::Named(if open { "door_open" } else { "door" }), 0.65, plan.edits()[0].0.as_vec3() + Vec3::splat(0.5));
         Ok(true)
     }
     pub fn cancel(&mut self) {
@@ -408,6 +408,7 @@ impl Survival {
             slot,
             impact,
         } = frame;
+        self.audio.listener(eye, dir);
         self.mend += dt;
         if self.mend > 5. {
             self.mend = 0.;
@@ -582,7 +583,7 @@ impl Survival {
                         self.ovens.remove(&q);
                     }
                     if tree.is_some_and(|t|t.trunks>2){ self.audio.sound("tree"); self.tree_fall=0.7; }
-                    self.audio.emit(crate::audio::Cue::Dig(block_id), 0.75);
+                    self.audio.at(crate::audio::Cue::Dig(block_id), 0.75, p.as_vec3() + Vec3::splat(0.5));
                     self.dirty = false;
                 } else {
                     self.rng = prior_rng;
@@ -809,7 +810,7 @@ impl Survival {
         let storage = if crate::home::cook(id) { Some(true) } else { self.rules.storage.get(&id).copied() };
         if let Some(furnace) = storage {
             self.cancel();
-            self.audio.sound("chest");
+            self.audio.at(crate::audio::Cue::Named("chest"), 0.65, p.as_vec3() + Vec3::splat(0.5));
             self.opened = Some(p);
             let c = self.containers.entry(p).or_default();
             if !c.occupied() {

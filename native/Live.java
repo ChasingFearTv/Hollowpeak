@@ -131,6 +131,7 @@ public final class Live {
         }
         return result;
     }
+    final EditRequest edits = new EditRequest();
     void run(boolean reference) throws IOException {
         furniture();
         Kernels.refreshBlockTables();
@@ -160,29 +161,20 @@ public final class Live {
             try{cx=in.readInt();}catch(EOFException end){return;}
             int cz=in.readInt();
             // Drain the entire request before generation can request a lattice.
-            int[][] edits=new int[9][];
-            for(int k=0;k<9;k++){
-                int count=in.readInt();
-                if(count<0||count>VOX)throw new IOException("Invalid edit count: "+count);
-                edits[k]=new int[count*2];
-                for(int j=0;j<edits[k].length;j+=2){
-                    int index=in.readInt();
-                    if(index<0||index>=VOX)throw new IOException("Invalid edit index: "+index);
-                    edits[k][j]=index;edits[k][j+1]=in.readShort();
-                }
-            }
+            edits.read(in, VOX);
             Chunk[] area=new Chunk[9];
             for(int k=0;k<9;k++){
                 int x=cx+k%3-1,z=cz+k/3-1;
                 Chunk c=area[k]=cache.computeIfAbsent(Chunk.key(x,z),key->{
                     Chunk v=new Chunk(x,z); gen.generate(v); return v;
                 });
-                for(int j=0;j<edits[k].length;j+=2){
-                    int i=edits[k][j];
-                    c.t()[i]=(short)edits[k][j+1];
+                for(int j=0;j<edits.length(k);j+=2){
+                    int i=edits.word(k,j);
+                    c.t()[i]=(short)edits.word(k,j+1);
                     c.d()[i]=(byte)(c.t()[i]>0 && c.t()[i]<30?70:c.t()[i]==WATER?0:-128);
                 }
             }
+            edits.releaseLarge();
             MeshData m=mesher.mesh(area);
             resolve(m,area);
             writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);

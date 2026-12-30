@@ -37,3 +37,6 @@ The second command intentionally measures reduced quality; never compare it as a
 ## Qualification
 
 Run the CP25 package `VALIDATE.cmd` (or `-Benchmark`) on Windows. Check F5/F6 while moving and editing, including a shrink while a packet is outstanding; check F7/F8 then re-enable and inspect cloud history/shadows; check F9 foliage, brackets, F11, launcher reopening and resolution/FPS settings. Use disposable worlds first. Existing save format and worker protocol are unchanged by CP25; prior extended saves must not be downgraded. CP25 introduces no new dependencies. Rust/WGSL, Windows UI and real Vulkan runtime were not executed in the browser environment.
+
+
+CP33 adds restart-time terrain texture Full/Half/Quarter and anisotropy 1/2/4/8/16; see TERRAIN_GRAPHICS.md. Defaults Full/1.

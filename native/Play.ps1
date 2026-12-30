@@ -13,14 +13,14 @@ function ConvertTo-WorldSeed([string]$value) {
     if ($hash -gt [int]::MaxValue) { $hash -= 4294967296L }
     return [int]$hash
 }
-$form = [Windows.Forms.Form]@{Text='Hollowpeak';StartPosition='CenterScreen';ClientSize='540,778';FormBorderStyle='FixedDialog';MaximizeBox=$false}
+$form = [Windows.Forms.Form]@{Text='Hollowpeak';StartPosition='CenterScreen';ClientSize='540,858';FormBorderStyle='FixedDialog';MaximizeBox=$false}
 $form.BackColor = [Drawing.ColorTranslator]::FromHtml('#1a252c')
 $form.ForeColor = [Drawing.ColorTranslator]::FromHtml('#ffeac3')
 $form.Font = [Drawing.Font]::new('Segoe UI',11)
 $form.AutoScroll=$true
-$form.AutoScrollMinSize=[Drawing.Size]::new(520,778)
+$form.AutoScrollMinSize=[Drawing.Size]::new(520,858)
 $available=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height-80
-$form.ClientSize = [Drawing.Size]::new(540,[Math]::Min(778,[Math]::Max(400,$available)))
+$form.ClientSize = [Drawing.Size]::new(540,[Math]::Min(858,[Math]::Max(400,$available)))
 function Add-WorldControl($control,$label,$x,$y,$w,$h) {
     $control.SetBounds($x,$y,$w,$h)
     $control.Text=$label
@@ -64,11 +64,13 @@ $res=Add-GraphicsChoice ' Window resolution' 552 @('960x540','1280x720','1600x90
 $shadow=Add-GraphicsChoice ' Sun shadows' 592 @('Off','1024','2048','4096') 2
 $cloud=Add-GraphicsChoice ' Volumetric clouds' 632 @('Off','On') 1
 $grass=Add-GraphicsChoice ' Grass distance' 672 @('Off','Low','Normal','High') 2
-$new=Add-WorldControl ([Windows.Forms.Button]::new()) 'Play' 24 722 492 40
+$tex=Add-GraphicsChoice ' Terrain texture resolution' 712 @('Full','Half','Quarter') 0
+$aniso=Add-GraphicsChoice ' Terrain anisotropic filtering' 752 @('1','2','4','8','16') 0
+$new=Add-WorldControl ([Windows.Forms.Button]::new()) 'Play' 24 802 492 40
 # Store launcher preferences locally, outside the source tree and world saves.
 $settingsDir=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Hollowpeak'
 $settingsFile=Join-Path $settingsDir 'native-graphics.json'
-$controls=@{radius=$rd;fov=$fov;resolution=$res;shadow=$shadow;cloud=$cloud;grass=$grass;pace=$pace}
+$controls=@{radius=$rd;fov=$fov;resolution=$res;shadow=$shadow;cloud=$cloud;grass=$grass;pace=$pace;terrainTextures=$tex;anisotropy=$aniso}
 if(!$Check -and (Test-Path -LiteralPath $settingsFile -PathType Leaf)){
     try{
         if((Get-Item -LiteralPath $settingsFile).Length -gt 16384){throw 'Oversized graphics preferences'}
@@ -80,7 +82,7 @@ if(!$Check -and (Test-Path -LiteralPath $settingsFile -PathType Leaf)){
     }catch{Write-Warning "Ignoring invalid graphics preferences: $_"}
 }
 function Get-GraphicsOptions {
-    $argsList=@("--render-distance=$($rd.SelectedIndex+2)","--fov=$($fov.Text)","--resolution=$($res.Text)","--grass=$($grass.Text.ToLowerInvariant())")
+    $argsList=@("--render-distance=$($rd.SelectedIndex+2)","--fov=$($fov.Text)","--resolution=$($res.Text)","--grass=$($grass.Text.ToLowerInvariant())","--terrain-textures=$($tex.Text.ToLowerInvariant())","--anisotropy=$($aniso.Text)")
     if($shadow.SelectedIndex -eq 0){$argsList+='--no-shadows'}else{$argsList+="--shadow-size=$($shadow.Text)"}
     if($cloud.SelectedIndex -eq 0){$argsList+='--no-clouds'}
     if($pace.Text -eq 'VSync'){$argsList+='--vsync'}elseif($pace.Text -ne 'Uncapped'){$argsList+="--fps=$($pace.Text)"}
@@ -116,12 +118,12 @@ if($Check){
     $a=Get-WorldInfo 'survival-smooth--42.hps';$b=Get-WorldInfo 'wild-5.hpe'
     if(!$a.Smooth -or $a.Seed -ne '-42' -or $a.Mode -ne 'Survival' -or $b.Smooth -or $b.Mode -ne 'Creative' -or (Get-WorldInfo 'survival-5.hpe')){throw 'World mode mismatch'}
     $defaultArgs=@(Get-GraphicsOptions)
-    foreach($expected in '--render-distance=3','--fov=68','--resolution=1280x720','--shadow-size=2048','--grass=normal'){
+    foreach($expected in '--render-distance=3','--fov=68','--resolution=1280x720','--shadow-size=2048','--grass=normal','--terrain-textures=full','--anisotropy=1'){
         if($expected -notin $defaultArgs){throw "Missing default graphics argument: $expected"}
     }
-    $rd.SelectedIndex=3;$shadow.SelectedIndex=0;$cloud.SelectedIndex=0;$grass.SelectedIndex=0
+    $rd.SelectedIndex=3;$shadow.SelectedIndex=0;$cloud.SelectedIndex=0;$grass.SelectedIndex=0;$tex.SelectedIndex=2;$aniso.SelectedIndex=4
     $changedArgs=@(Get-GraphicsOptions)
-    foreach($expected in '--render-distance=5','--no-shadows','--no-clouds','--grass=off'){
+    foreach($expected in '--render-distance=5','--no-shadows','--no-clouds','--grass=off','--terrain-textures=quarter','--anisotropy=16'){
         if($expected -notin $changedArgs){throw "Missing changed graphics argument: $expected"}
     }
     $form.Dispose()

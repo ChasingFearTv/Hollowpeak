@@ -30,8 +30,7 @@ unsafe extern "C" fn columns(seed: i32, x: i32, z: i32, h: i32, out: *mut f64) {
 
 // hp.Mesher.spread, with the same six-neighbour order and padded 64x512x64 region.
 const N: usize = 64 * 64 * 512;
-fn flood(r: &[u16], op: &[u8], a: &mut [u8], seeds: &[i32]) {
-    let mut queue = std::collections::VecDeque::from(seeds.to_vec());
+fn flood(r: &[u16], op: &[u8], a: &mut [u8], queue: &mut std::collections::VecDeque<i32>) {
     while let Some(i) = queue.pop_front() {
         let i = i as usize;
         let l = a[i].saturating_sub(1);
@@ -136,7 +135,7 @@ unsafe extern "C" fn illuminate(
             }
         }
     }
-    let mut seeds = Vec::new();
+    let mut seeds = std::collections::VecDeque::new();
     for c in 0usize..4096 {
         let x = c % 64;
         let z = c / 64;
@@ -164,21 +163,21 @@ unsafe extern "C" fn illuminate(
                     sky[b] < v && !solid(b)
                 })
             {
-                seeds.push(i as i32)
+                seeds.push_back(i as i32)
             }
         }
     }
-    flood(r, opaque, sky, &seeds);
+    flood(r, opaque, sky, &mut seeds);
     for (dst, strength) in [(warm, &emit[..256]), (cool, &emit[256..])] {
         dst.fill(0);
         seeds.clear();
         for &(i, id) in &sources {
             if strength[id] != 0 {
                 dst[i] = strength[id];
-                seeds.push(i as i32)
+                seeds.push_back(i as i32)
             }
         }
-        flood(r, opaque, dst, &seeds)
+        flood(r, opaque, dst, &mut seeds)
     }
 }
 
@@ -421,5 +420,79 @@ unsafe extern "C" fn instance_output(
         let area=[a0,a1,a2,a3,a4,a5,a6,a7,a8].map(|p|std::slice::from_raw_parts(p,mesh_output::CELLS));
         *count=mesh_output::instances(&area,std::slice::from_raw_parts(light,mesh_output::CELLS),std::slice::from_raw_parts(flags,65536),
             std::slice::from_raw_parts(full,65536),&*tops.cast::<[f32;256]>(),&*turns.cast::<[u32;4]>(),[x,z],std::slice::from_raw_parts_mut(out,cap as usize)) as i32;
+    }
+}
+
+mod mesh_detail;
+// SAFETY: Java checks array lengths and disjointness; no pointer survives a call.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_grass(cx:i32, cz:i32, cubic:i32, packed:*const u32, coords:*const f32, vertices:i32, patches:*const u32, patch_words:i32, out:*mut u32, capacity:i32) -> i32 {
+    if vertices <= 0 || patch_words <= 0 || capacity < 0 { return -1; }
+    let (v,f,p,o) = unsafe {
+        (std::slice::from_raw_parts(packed,vertices as usize*7),std::slice::from_raw_parts(coords,vertices as usize*6),
+         std::slice::from_raw_parts(patches,patch_words as usize),std::slice::from_raw_parts_mut(out,capacity as usize))
+    };
+    mesh_detail::grass(cx,cz,cubic!=0,v,f,p,o).map_or(-1,|n|n as i32)
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_shuffle_leaves(cx:i32,cz:i32,words:*mut u32,count:i32) -> i32 {
+    if count <= 0 {return -1;}
+    i32::from(mesh_detail::shuffle_leaves(cx,cz,unsafe{std::slice::from_raw_parts_mut(words,count as usize)}))
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_water_tile(tile:i32,blocks:*const u16,level:*const i16,fx:*const i8,fz:*const i8,foam:*const u8,lv:*mut f32,ox:*mut f32,oz:*mut f32,of:*mut f32) -> i32 {
+    if !(0..9).contains(&tile) {return -1;}
+    unsafe {
+        use std::slice::{from_raw_parts as read,from_raw_parts_mut as write};
+        i32::from(mesh_detail::water_tile(tile as usize,read(blocks,524288),read(level,1024),read(fx,1024),read(fz,1024),read(foam,1024),[write(lv,4096),write(ox,4096),write(oz,4096),write(of,4096)]))
+    }
+}
+
+mod water_mesh;
+// SAFETY: Kernels.java validates fixed extents and owns distinct output arrays.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_water_surfaces(cubic:i32, blocks:*const u16, density:*const i8, kind:*const u8, top:*const i32, lv:*const f32, fx:*const f32, fz:*const f32, foam:*const f32, surfaces:*mut f64, fluid:*mut u8) -> i32 {
+    unsafe {
+        use std::slice::{from_raw_parts as read,from_raw_parts_mut as write};
+        i32::from(water_mesh::prepare(cubic!=0,read(blocks,N),read(density,N),read(kind,65536),read(top,4096),[read(lv,4096),read(fx,4096),read(fz,4096),read(foam,4096)],write(surfaces,water_mesh::SURFACE_WORDS),write(fluid,512)))
+    }
+}
+
+mod mesh_finish;
+// All counts are words, not bytes. The Java adapter checks extents before
+// pinning arrays. Zero-length Java arrays need no pointer dereference.
+unsafe fn finish_read<'a>(p: *const u32, n: usize) -> &'a [u32] {
+    if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } }
+}
+unsafe fn finish_write<'a>(p: *mut u32, n: usize) -> &'a mut [u32] {
+    if n == 0 { &mut [] } else { unsafe { std::slice::from_raw_parts_mut(p, n) } }
+}
+fn finish_extents(v: i32, s: i32, c: i32, w: i32) -> Option<[usize; 4]> {
+    let lengths = [v,s,c,w];
+    if lengths.iter().any(|&x| x < 0 || x as usize > 2 * mesh_finish::MAX_WIRE_WORDS) { return None; }
+    let n = lengths.map(|x| x as usize);
+    (n[0].is_multiple_of(7) && n[1..].iter().all(|x| x.is_multiple_of(3))).then_some(n)
+}
+// SAFETY: each pointer refers to a distinct, live array with the checked
+// extent. Inputs are read-only; Java retains ownership of all scratch/output.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_finish_plan(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *mut u32, counts: *mut u32) -> i32 {
+    let Some(n) = finish_extents(vn,sn,cn,wn) else { return 0; };
+    unsafe {
+        let Some(plan) = mesh_finish::plan(shallow != 0, finish_read(v,n[0]), [finish_read(s,n[1]),finish_read(c,n[2]),finish_read(w,n[3])],finish_write(maps,2*(n[0]/7))) else { return 0; };
+        finish_write(counts,4).copy_from_slice(&plan);
+    }
+    1
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_finish_emit(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *const u32, counts: *const u32, dv: *mut u32, di: *mut u32, ev: *mut u32, ei: *mut u32) -> i32 {
+    let Some(n) = finish_extents(vn,sn,cn,wn) else { return 0; };
+    unsafe {
+        let p: [u32;4] = finish_read(counts,4).try_into().unwrap();
+        let q = p.map(|x| x as usize);
+        // Check derived lengths before constructing output slices.
+        let max = mesh_finish::MAX_WIRE_WORDS;
+        if q[0] > max/7 || q[2] > max/7 || q[1] > max || q[3] > max || q[1]+n[2]+n[3] > max { return 0; }
+        i32::from(mesh_finish::emit(shallow != 0,finish_read(v,n[0]),[finish_read(s,n[1]),finish_read(c,n[2]),finish_read(w,n[3])],finish_read(maps,2*(n[0]/7)),p,[finish_write(dv,q[0]*7),finish_write(ev,q[2]*7)],[finish_write(di,q[1]+n[2]+n[3]),finish_write(ei,q[3])]))
     }
 }

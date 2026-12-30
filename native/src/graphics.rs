@@ -12,13 +12,15 @@ pub struct Graphics {
     pub clouds: bool,
     pub grass: u32,
     pub shadow_size: u32,
+    pub texture_skip: u32,
+    pub anisotropy: u16,
     pub width: u32,
     pub height: u32,
 }
 impl Default for Graphics {
     fn default() -> Self {
         Self { radius: DEFAULT_RADIUS, fov: 68, shadows: true, clouds: true, grass: 119,
-            shadow_size: 2048, width: 1280, height: 720 }
+            shadow_size: 2048, texture_skip: 0, anisotropy: 1, width: 1280, height: 720 }
     }
 }
 impl Graphics {
@@ -36,6 +38,10 @@ impl Graphics {
                 s.grass = match n { "off" => 0, "low" => 60, "normal" => 119, "high" => 160, _ => return Err("Grass must be off, low, normal or high".into()) };
             } else if let Some(n) = arg.strip_prefix("--shadow-size=") {
                 s.shadow_size = match n { "1024" => 1024, "2048" => 2048, "4096" => 4096, _ => return Err("Shadow size must be 1024, 2048 or 4096".into()) };
+            } else if let Some(n) = arg.strip_prefix("--terrain-textures=") {
+                s.texture_skip = match n { "full" => 0, "half" => 1, "quarter" => 2, _ => return Err("Terrain textures must be full, half or quarter".into()) };
+            } else if let Some(n) = arg.strip_prefix("--anisotropy=") {
+                s.anisotropy = match n { "1" => 1, "2" => 2, "4" => 4, "8" => 8, "16" => 16, _ => return Err("Anisotropy must be 1, 2, 4, 8 or 16".into()) };
             } else if let Some(n) = arg.strip_prefix("--resolution=") {
                 let (w,h) = n.split_once('x').ok_or("Resolution must be WIDTHxHEIGHT")?;
                 s.width = w.parse().map_err(|_| "Invalid width")?;
@@ -43,7 +49,7 @@ impl Graphics {
                 if !(640..=3840).contains(&s.width) || !(360..=2160).contains(&s.height) { return Err("Resolution outside 640x360..3840x2160".into()); }
             } else if arg == "--no-shadows" { s.shadows = false; }
             else if arg == "--no-clouds" { s.clouds = false; }
-            else if ["--render-distance", "--fov", "--grass", "--shadow-size", "--resolution"].contains(&arg) {
+            else if ["--render-distance", "--fov", "--grass", "--shadow-size", "--resolution", "--terrain-textures", "--anisotropy"].contains(&arg) {
                 return Err(format!("{arg} requires =VALUE"));
             }
         }
@@ -79,6 +85,12 @@ mod tests {
         }
         g.step_fov(-100); assert_eq!(g.fov,50); g.step_fov(100); assert_eq!(g.fov,110);
         g.grass=119; for expected in [160,0,60,119] {g.grass_next();assert_eq!(g.grass,expected);}
+    }
+    #[test]
+    fn texture_quality_choices() {
+        let g=Graphics::parse(["--terrain-textures=quarter","--anisotropy=16"]).unwrap();
+        assert_eq!((g.texture_skip,g.anisotropy),(2,16));
+        for arg in ["--terrain-textures=ultra","--anisotropy=3","--anisotropy=0","--terrain-textures","--anisotropy"] { assert!(Graphics::parse([arg]).is_err()); }
     }
     #[test]
     fn invalid_args_and_quality_choices() {

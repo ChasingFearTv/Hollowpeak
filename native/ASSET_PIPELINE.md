@@ -25,3 +25,6 @@ HPI2 UI catalog and fixed atlas, HPB1 building forms, HPM3 mapped material banks
 ## Remaining implementation work
 
 A shared PBR material registry, texture compression/transcoding, mesh optimization, complete original model/rig/animation parity, async gear uploads, aggregate memory budgets, versioned mod asset import and user-facing tooling are still outstanding. Keep the present native formats readable until a migration is explicitly qualified. When the cousin updates models in the Java branch, use a new exact upstream commit and asset hashes; rebuild prepared packs and re-run validation. No blind overwrite of locally changed native files. The Rust renderer can consume updated packs only if their current contracts hold; otherwise implement and test an explicit exporter/importer change.
+
+
+CP33 terrain-specific quality contract: TERRAIN_GRAPHICS.md. No material format changes; coordinate PBR with cousin.

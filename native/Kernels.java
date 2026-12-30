@@ -497,4 +497,91 @@ final class Kernels {
             return Arrays.copyOf(buffer,n);
         }
     }
+    // CP32: native detail generation. Exact used extents, never the unused
+    // backing-array tails. All output storage remains owned by the mesher.
+    static MethodHandle bindInt(String name,MemoryLayout... args){
+        return Linker.nativeLinker().downcallHandle(lib.find(name).orElseThrow(),FunctionDescriptor.of(JAVA_INT,args),Linker.Option.critical(true));
+    }
+    static final MethodHandle grassDetail=bindInt("mesh_grass",JAVA_INT,JAVA_INT,JAVA_INT,ADDRESS,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT);
+    static final MethodHandle leafOrder=bindInt("mesh_shuffle_leaves",JAVA_INT,JAVA_INT,ADDRESS,JAVA_INT);
+    static final MethodHandle waterDetail=bindInt("mesh_water_tile",JAVA_INT,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static int grass(int cx,int cz,boolean cubic,int[] packed,int used,float[] coords,int[] patches,int count,int[] out,int offset){
+        if(used<0||used>packed.length||used%7!=0||coords.length<used/7*6||count<0||count>patches.length||count%4!=0||offset<0||offset>out.length||packed==out||patches==out)
+            throw new AssertionError("grass input extent");
+        int cap=Math.multiplyExact(count,14);
+        if(cap>out.length-offset)throw new AssertionError("grass output extent");
+        if(count==0)return 0;
+        int n;
+        try{n=(int)grassDetail.invokeExact(cx,cz,cubic?1:0,MemorySegment.ofArray(packed),MemorySegment.ofArray(coords),used/7,MemorySegment.ofArray(patches),count,MemorySegment.ofArray(out).asSlice(offset*4L),cap);}
+        catch(Throwable t){throw new IllegalStateException(t);}
+        if(n<0||n>cap||n%4!=0)throw new AssertionError("native grass count");
+        return n;
+    }
+    static void shuffleLeaves(int cx,int cz,int[] words,int count){
+        if(count<0||count>words.length||count%5!=0)throw new AssertionError("leaf extent");
+        if(count==0)return;
+        try{if((int)leafOrder.invokeExact(cx,cz,MemorySegment.ofArray(words),count)!=1)throw new AssertionError("native leaf order");}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    static void waterTile(int k,Chunk c,float[] lv,float[] fx,float[] fz,float[] foam){
+        short[] blocks=c.t();
+        if(k<0||k>=9||blocks.length!=524288||c.level.length!=1024||c.flowX.length!=1024||c.flowZ.length!=1024||c.foam.length!=1024||lv.length!=4096||fx.length!=4096||fz.length!=4096||foam.length!=4096||lv==fx||lv==fz||lv==foam||fx==fz||fx==foam||fz==foam)
+            throw new AssertionError("water tile extent");
+        try{if((int)waterDetail.invokeExact(k,MemorySegment.ofArray(blocks),MemorySegment.ofArray(c.level),MemorySegment.ofArray(c.flowX),MemorySegment.ofArray(c.flowZ),MemorySegment.ofArray(c.foam),MemorySegment.ofArray(lv),MemorySegment.ofArray(fx),MemorySegment.ofArray(fz),MemorySegment.ofArray(foam))!=1)throw new AssertionError("native water tile");}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+    static final MethodHandle waterSurfaces=bindInt("mesh_water_surfaces",JAVA_INT,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+    static void waterSurfaces(boolean cubic,short[] r,byte[] rd,int[] top,float[] lv,float[] fx,float[] fz,float[] foam,double[] surfaces,byte[] fluid){
+        if(r.length!=2097152||rd.length!=r.length||top.length!=4096||lv.length!=4096||fx.length!=4096||fz.length!=4096||foam.length!=4096||surfaces.length!=16384||fluid.length!=512||rd==fluid)
+            throw new AssertionError("water surface extent");
+        try{if((int)waterSurfaces.invokeExact(cubic?1:0,MemorySegment.ofArray(r),MemorySegment.ofArray(rd),MemorySegment.ofArray(meshKind),MemorySegment.ofArray(top),MemorySegment.ofArray(lv),MemorySegment.ofArray(fx),MemorySegment.ofArray(fz),MemorySegment.ofArray(foam),MemorySegment.ofArray(surfaces),MemorySegment.ofArray(fluid))!=1)throw new AssertionError("native water surfaces");}
+        catch(Throwable t){throw new IllegalStateException(t);}
+    }
+
+    // CP35: all remaps and final arrays remain caller-owned; no native pointer
+    // is retained between the planning and emission calls.
+    static final class MeshFinish {
+        private static final int MAX_WORDS=16*1024*1024, RETAIN_MAP_WORDS=2*262144;
+        private static final MethodHandle plan=bindInt("mesh_finish_plan",JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,ADDRESS);
+        private static final MethodHandle emit=bindInt("mesh_finish_emit",JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS);
+        private int[] retained=new int[0];
+        private final int[] counts=new int[4];
+        private static void bounds(engine.gfx.MeshWriter.Buf b,int stride){
+            if(b.n<0||b.n>b.a.length||b.n>2*MAX_WORDS||b.n%stride!=0)throw new AssertionError("mesh finish source extent");
+        }
+        private static void heights(engine.gfx.MeshData m){
+            int lo=0xffff,hi=0;
+            for(int i=0;i<m.v.length;i+=7){int y=m.v[i]>>>16;lo=Math.min(lo,y);hi=Math.max(hi,y);}
+            m.y0=lo/120f;m.y1=hi/120f;
+        }
+        engine.gfx.MeshData finish(boolean shallow,engine.gfx.MeshWriter.Buf v,engine.gfx.MeshWriter.Buf s,engine.gfx.MeshWriter.Buf c,engine.gfx.MeshWriter.Buf w,engine.gfx.MeshWriter.Buf g,engine.gfx.MeshWriter.Buf l){
+            bounds(v,7);bounds(s,3);bounds(c,3);bounds(w,3);bounds(g,4);bounds(l,5);
+            if(g.n>MAX_WORDS||l.n>MAX_WORDS)throw new AssertionError("mesh instance wire extent");
+            int needed=2*(v.n/7);
+            int[] maps;
+            if(needed<=RETAIN_MAP_WORDS){
+                if(retained.length<needed)retained=new int[needed];
+                maps=retained;
+            }else maps=new int[needed]; // do not retain a pathological mesh
+            try{
+                if((int)plan.invokeExact(shallow?1:0,MemorySegment.ofArray(v.a),v.n,MemorySegment.ofArray(s.a),s.n,MemorySegment.ofArray(c.a),c.n,MemorySegment.ofArray(w.a),w.n,MemorySegment.ofArray(maps),MemorySegment.ofArray(counts))!=1)throw new AssertionError("native mesh finish plan");
+                long dayWords=7L*counts[0],deepWords=7L*counts[2],dayIndices=(long)counts[1]+c.n+w.n;
+                if(counts[0]<0||counts[1]<0||counts[2]<0||counts[3]<0||dayWords>MAX_WORDS||deepWords>MAX_WORDS||dayIndices>MAX_WORDS||counts[3]>MAX_WORDS||counts[1]>s.n||counts[3]>s.n||counts[1]+counts[3]>s.n)throw new AssertionError("native mesh finish counts");
+                int[] dv=new int[(int)dayWords],di=new int[(int)dayIndices],ev=new int[(int)deepWords],ei=new int[counts[3]];
+                if((int)emit.invokeExact(shallow?1:0,MemorySegment.ofArray(v.a),v.n,MemorySegment.ofArray(s.a),s.n,MemorySegment.ofArray(c.a),c.n,MemorySegment.ofArray(w.a),w.n,MemorySegment.ofArray(maps),MemorySegment.ofArray(counts),MemorySegment.ofArray(dv),MemorySegment.ofArray(di),MemorySegment.ofArray(ev),MemorySegment.ofArray(ei))!=1)throw new AssertionError("native mesh finish emit");
+                engine.gfx.MeshData m=new engine.gfx.MeshData();m.v=dv;m.i=di;m.nv=counts[0];m.nSolid=counts[1];m.nCut=c.n;m.nWater=w.n;
+                m.g=g.out();m.l=l.out();m.ng=g.n/4;m.nl=l.n/5;
+                if(ev.length!=0){
+                    engine.gfx.MeshData d=new engine.gfx.MeshData();d.dark=true;d.v=ev;d.i=ei;d.nv=counts[2];d.nSolid=counts[3];d.g=d.l=new int[0];heights(d);d.y1+=1;m.deep=d;
+                }
+                heights(m);for(int i=0;i<l.n;i+=5)m.y1=Math.max(m.y1,(l.a[i]>>>16)/120f+1.5f);m.y0=Math.min(m.y0,m.y1);m.y1+=1;
+                return m;
+            }catch(Throwable t){throw new IllegalStateException(t);}
+        }
+        static void verify(engine.gfx.MeshData a,engine.gfx.MeshData b){
+            if(a==null||b==null){if(a!=b)throw new AssertionError("mesh deep presence mismatch");return;}
+            if(!Arrays.equals(a.v,b.v)||!Arrays.equals(a.i,b.i)||!Arrays.equals(a.g,b.g)||!Arrays.equals(a.l,b.l)||a.nv!=b.nv||a.nSolid!=b.nSolid||a.nCut!=b.nCut||a.nWater!=b.nWater||a.ng!=b.ng||a.nl!=b.nl||a.dark!=b.dark||Float.floatToRawIntBits(a.y0)!=Float.floatToRawIntBits(b.y0)||Float.floatToRawIntBits(a.y1)!=Float.floatToRawIntBits(b.y1))throw new AssertionError("native mesh finish mismatch");
+            verify(a.deep,b.deep);
+        }
+    }
 }

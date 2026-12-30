@@ -40,7 +40,8 @@ fn runs<T: Copy>(
 ) -> io::Result<Vec<T>> {
     // Initialize each element once from its run, rather than zero-filling
     // the full dense chunk and then overwriting it. No unsafe initialization.
-    let mut dst = Vec::with_capacity(len);
+    let mut dst = Vec::new();
+    dst.try_reserve_exact(len).map_err(io::Error::other)?;
     while dst.len() < len {
         let mut n = 0;
         for shift in [0, 7, 14] {

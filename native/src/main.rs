@@ -1,5 +1,6 @@
 mod actor_pack;
 mod audio;
+mod audio_bank;
 mod bag;
 mod box_sweep;
 mod motion_scene;
@@ -20,6 +21,7 @@ mod trees;
 mod furniture;
 mod gpu;
 mod graphics;
+mod texture_plan;
 mod journal;
 mod paths;
 mod player;

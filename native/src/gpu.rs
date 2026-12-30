@@ -1,7 +1,7 @@
 use crate::{graphics::{Graphics, MAX_CHUNKS}, presentation::FrameView};
 use glam::{Mat4, Vec3};
 use std::{
-    io::Read,
+    io::{Read, Seek, SeekFrom},
     sync::Arc,
 };
 // Conservative bounds for packed positions, animated cards and wind.
@@ -33,6 +33,7 @@ struct Batch {
     l: Buffer,
     heights: (f32, f32),
     indices: u32,
+    shadow_indices: u32,
     end: u32,
     grass: u32,
     leaves: u32,
@@ -180,8 +181,13 @@ impl Gpu {
         // Material handle was validated and positioned before world startup.
         let crate::ui_pack::MaterialBanks { low, high } = banks;
         // Bound staging allocations to a few layers, independent of the size of the art library.
-        let mut scratch = vec![0u8; 1024 * 1024 * 4];
-        let mut bank = |size: u32, count: u32, mips: u32| {
+        let mut scratch = vec![0u8; ((1024u32 >> graphics.texture_skip).pow(2) * 4) as usize];
+        let mut bank = |source_size: u32, count: u32| {
+            let plan = crate::texture_plan::MipPlan::new(source_size, graphics.texture_skip).expect("Valid HPM3 mip plan");
+            let size = plan.edge;
+            let mips = plan.levels;
+            assert!(size <= device.limits().max_texture_dimension_2d && count <= device.limits().max_texture_array_layers, "Terrain material bank exceeds GPU limits");
+            println!("Terrain bank: {count} layers at {size}, {} bytes of RGBA8 mip payload", plan.resident_bytes * u64::from(count));
             let texture = device.create_texture(&TextureDescriptor {
                 label: Some("HPM3"),
                 size: Extent3d {
@@ -197,6 +203,9 @@ impl Gpu {
                 view_formats: &[],
             });
             for layer in 0..count {
+                if plan.skipped_bytes != 0 {
+                    materials.seek(SeekFrom::Current(plan.skipped_bytes as i64)).expect("Seek terrain mip chain");
+                }
                 for level in 0..mips {
                     let n = size >> level;
                     let bytes = &mut scratch[..(n * n * 4) as usize];
@@ -232,15 +241,28 @@ impl Gpu {
             }
             texture.create_view(&Default::default())
         };
-        let atlas = bank(512, low, 10);
-        let authored = bank(1024, high, 11);
-        println!("Material banks {low} x 512, {high} x 1024");
+        let atlas = bank(512, low);
+        let authored = bank(1024, high);
+        assert_eq!(materials.stream_position().expect("Terrain pack position"), materials.metadata().expect("Terrain pack length").len(), "Terrain mip upload did not consume exact pack");
         let sampler = device.create_sampler(&SamplerDescriptor {
             address_mode_u: AddressMode::Repeat,
             address_mode_v: AddressMode::Repeat,
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        // Separate terrain sampling from UI, weather and the legacy furniture atlas.
+        let anisotropy = if adapter.get_downlevel_capabilities().flags.contains(DownlevelFlags::ANISOTROPIC_FILTERING) { graphics.anisotropy } else { 1 };
+        println!("Terrain anisotropy: requested {}, effective {anisotropy}", graphics.anisotropy);
+        let terrain_sampler = device.create_sampler(&SamplerDescriptor {
+            label: Some("Terrain material sampler"),
+            address_mode_u: AddressMode::Repeat,
+            address_mode_v: AddressMode::Repeat,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
+            anisotropy_clamp: anisotropy,
             ..Default::default()
         });
         let icons = device.create_buffer(&BufferDescriptor {
@@ -352,6 +374,12 @@ impl Gpu {
                     count: None,
                 },
                 BindGroupLayoutEntry {
+                    binding: 11,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                    count: None,
+                },
+                BindGroupLayoutEntry {
                     binding: 2,
                     visibility: ShaderStages::VERTEX_FRAGMENT,
                     ty: BindingType::Sampler(SamplerBindingType::Filtering),
@@ -402,6 +430,10 @@ impl Gpu {
                 BindGroupEntry {
                     binding: 3,
                     resource: BindingResource::TextureView(&authored),
+                },
+                BindGroupEntry {
+                    binding: 11,
+                    resource: BindingResource::Sampler(&terrain_sampler),
                 },
                 BindGroupEntry {
                     binding: 2,
@@ -691,6 +723,7 @@ impl Gpu {
             batch.furniture.clone_from(&m.furniture);
             batch.heights = m.heights;
             batch.indices = m.i.len() as u32 - m.water;
+            batch.shadow_indices = m.shadow_indices;
             batch.end = m.i.len() as u32;
             batch.grass = m.grass.len() as u32 / 4;
             batch.leaves = m.leaves.len() as u32 / 5;
@@ -732,6 +765,7 @@ impl Gpu {
                 l: make(&m.leaves, vertex),
                 heights: m.heights,
                 indices: m.i.len() as u32 - m.water,
+                shadow_indices: m.shadow_indices,
                 end: m.i.len() as u32,
                 grass: m.grass.len() as u32 / 4,
                 leaves: m.leaves.len() as u32 / 5,
@@ -865,12 +899,12 @@ impl Gpu {
             for (mode, pipeline) in self.shadows.iter().enumerate() {
                 pass.set_pipeline(pipeline);
                 for b in casters.iter().flatten() {
-                    if (mode == 0 && b.indices == 0) || (mode == 1 && b.leaves == 0) { continue; }
+                    if (mode == 0 && b.shadow_indices == 0) || (mode == 1 && b.leaves == 0) { continue; }
                     pass.set_bind_group(1, &b.origin, &[]);
-                    if mode == 0 && b.indices > 0 {
+                    if mode == 0 && b.shadow_indices > 0 {
                         pass.set_vertex_buffer(0, b.v.slice(..));
                         pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
-                        pass.draw_indexed(0..b.indices, 0, 0..1);
+                        pass.draw_indexed(0..b.shadow_indices, 0, 0..1);
                     } else if mode == 1 && b.leaves > 0 {
                         pass.set_vertex_buffer(0, b.l.slice(..));
                         pass.draw(0..6, 0..b.leaves);

@@ -1,3 +1,15 @@
+# CP35 collaboration update
+
+Validate CP35 before publishing. The cumulative installer checks all changed source paths against their exact accepted predecessor hashes and refuses unknown collaborator changes. `PUBLISH.cmd` requires exact-source validation and explicit confirmation; no push to main, force-push or automatic PR. Coordinate shared materials with cousin and avoid overwriting their source. Read AI_HANDOFF.md.
+
+# CP32
+
+Coordinate shared materials with the collaborator. CP32 source candidate is cumulative; validate before publishing. Use `native/Validate.cmd` for feature branches.
+
+# CP31 collaboration update
+
+CP29 passed its owner gate; CP30/31 await validation. CP26 is the last confirmed remote receipt. Coordinate shared materials with the asset contributor; do not implement a competing registry. CP31 adds Git identity preflight before staging. See AI_HANDOFF.md.
+
 # CP29 collaboration update
 
 CP26 is published. CP27 and CP29 are source candidates. Validate before publishing. See DYNAMIC_STRUCTURES.md for future movable player-built structures.
@@ -27,3 +39,6 @@ For this source-only package use APPLY.cmd, VALIDATE.cmd, then PUBLISH.cmd. PUBL
 ## AI continuation
 
 Read HANDOFF.md, PARITY.md, FOUNDATION_REVIEW.md, ASSET_PIPELINE.md and CODEX_NEXT.md. Update current status and evidence, keep buildable commits, and distinguish source implementation from tested behavior. Use the original Java source as the oracle until parity. Preserve the game's artistic identity, avoid needless abstraction, and use mature libraries only with justified benefit. No runtime AI. Prioritize a playable replacement before optional WASM modding, DLSS/FG, RT, VR and mobile.
+
+
+CP33: coordinate shared terrain and furniture PBR with cousin; no independent material format rewrite.

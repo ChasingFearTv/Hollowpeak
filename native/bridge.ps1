@@ -279,6 +279,96 @@ private static void refreshCubeRules(){
         dest.n+=faces*6; v.n+=faces*28; gq.n+=counts>>>8;
         return;
     }')
+# CP32: port detail generation without changing original source or LOD order.
+$grassSignature='private void grass(Chunk me) {'
+if(!$adaptedMesh.Contains($grassSignature)){throw 'Review grass adapter'}
+$adaptedMesh=$adaptedMesh.Replace($grassSignature,'private void grass(Chunk me){
+    if(scale!=1024)throw new AssertionError("grass scale");
+    int cap=Math.multiplyExact(gq.n,TUFTS);
+    if(Live.VERIFY){
+        int start=g.n; int[] checked=new int[cap];
+        int n=Kernels.grass(me.cx,me.cz,CUBIC,v.a,v.n,vf,gq.a,gq.n,checked,0);
+        originalGrass(me);
+        if(!Arrays.equals(checked,0,n,g.a,start,g.n))throw new AssertionError("grass detail mismatch");
+    }else{
+        g.need(cap);
+        g.n+=Kernels.grass(me.cx,me.cz,CUBIC,v.a,v.n,vf,gq.a,gq.n,g.a,g.n);
+    }
+}
+private void originalGrass(Chunk me){')
+$leafLines=@($meshLines | Where-Object { $_.Contains('shuffled so distant chunks') -or $_.Contains('for (int i = l.n / 5 - 1;') })
+if($leafLines.Count -ne 2){throw 'Review leaf order adapter'}
+$leafOriginal=($leafLines -join "`n").Trim()
+if(!$adaptedMesh.Contains($leafOriginal)){throw 'Leaf order anchor missing'}
+$adaptedMesh=$adaptedMesh.Replace($leafOriginal,'if(Live.VERIFY){
+    int[] checked=l.out(); Kernels.shuffleLeaves(me.cx,me.cz,checked,checked.length);
+    '+$leafOriginal+'
+    if(!Arrays.equals(checked,0,checked.length,l.a,0,l.n))throw new AssertionError("leaf order mismatch");
+}else Kernels.shuffleLeaves(me.cx,me.cz,l.a,l.n);')
+$waterLines=@($meshLines | Where-Object { $_.Contains('float lv = LV[d] = ck[k].surface(q)') })
+if($waterLines.Count -ne 1){throw 'Review water metadata adapter'}
+$waterOriginal=$waterLines[0].Trim()
+if(!$adaptedMesh.Contains($waterOriginal)){throw 'Water metadata anchor missing'}
+$adaptedMesh=$adaptedMesh.Replace($waterOriginal,'Kernels.waterTile(k,ck[k],LV,FX,FZ,FO);
+if(Live.VERIFY){
+    float[] lvCheck=LV.clone(),fxCheck=FX.clone(),fzCheck=FZ.clone(),foCheck=FO.clone();
+    '+$waterOriginal+'
+    if(!Arrays.equals(lvCheck,LV)||!Arrays.equals(fxCheck,FX)||!Arrays.equals(fzCheck,FZ)||!Arrays.equals(foCheck,FO))throw new AssertionError("water metadata mismatch");
+}')
+# CP34: batch surface preparation and fluid mask once per mesh pass. The
+# original surface emitter remains available in verification mode.
+$maskLines=@($meshLines | Where-Object { $_.Contains('byte[] hasW = new byte[H];') })
+if($maskLines.Count -ne 1){throw 'Review fluid mask adapter'}
+$maskOriginal=$maskLines[0].Trim()
+if(!$adaptedMesh.Contains($maskOriginal)){throw 'Fluid mask anchor missing'}
+$adaptedMesh=$adaptedMesh.Replace($maskOriginal,'Kernels.waterSurfaces(CUBIC,R,RD,top,LV,FX,FZ,FO,waterPrepared,fluidPrepared);
+        byte[] hasW=fluidPrepared;
+        if(Live.VERIFY){
+            '+$maskOriginal.Replace('byte[] hasW','byte[] originalMask').Replace('hasW[y]','originalMask[y]')+'
+            if(!Arrays.equals(originalMask,hasW))throw new AssertionError("fluid mask mismatch");
+        }')
+$surfaceSignature='private void surface(int x, int z) {'
+if(!$adaptedMesh.Contains($surfaceSignature)){throw 'Review water surface adapter'}
+$adaptedMesh=$adaptedMesh.Replace($surfaceSignature,'private final double[] waterPrepared=new double[CS*CS*16];
+private final byte[] fluidPrepared=new byte[H];
+private void surface(int x,int z){
+    int o=(x+z*CS)*16;
+    if(Live.VERIFY){int before=v.n;originalSurface(x,z);if((v.n!=before)!=(waterPrepared[o]!=0))throw new AssertionError("water surface presence mismatch");return;}
+    if(waterPrepared[o]==0)return;
+    double h0=waterPrepared[o],h1=waterPrepared[o+4],h2=waterPrepared[o+8],h3=waterPrepared[o+12];
+    double nx=(h0+h3-h1-h2)/2,nz=(h2+h3-h0-h1)/2;
+    int p0=surfaceVertex(x,z,o,0,nx,nz),p1=surfaceVertex(x,z,o,1,nx,nz),p2=surfaceVertex(x,z,o,2,nx,nz),p3=surfaceVertex(x,z,o,3,nx,nz);
+    Buf keep=cur;cur=wi;quad(p0,p1,p2,p3);cur=keep;
+}
+private int surfaceVertex(int x,int z,int o,int k,double nx,double nz){
+    int cx=x+(k==1||k==2?1:0),cz=z+(k<2?1:0),j=o+k*4;
+    double h=waterPrepared[j];lightAt(cx,h+1.1,cz);
+    return V(cx,h,cz,nx,1,nz,F_WATER,0xffffff,waterPrepared[j+3],0,0,ls,lw,lc,1,1+waterPrepared[j+1]*.2,1+waterPrepared[j+2]*.2);
+}
+private void originalSurface(int x, int z) {')
+$surfaceAnchor='double nx = (h[0] + h[3] - h[1] - h[2]) / 2'
+if(!$adaptedMesh.Contains($surfaceAnchor)){throw 'Review water surface verification anchor'}
+$adaptedMesh=$adaptedMesh.Replace($surfaceAnchor,'if(Live.VERIFY){int base=(x+z*CS)*16;for(int k=0;k<4;k++){
+    int j=base+k*4; if(Double.doubleToRawLongBits(h[k])!=Double.doubleToRawLongBits(waterPrepared[j]) ||
+        Double.doubleToRawLongBits(u[k*3])!=Double.doubleToRawLongBits(waterPrepared[j+1]) ||
+        Double.doubleToRawLongBits(u[k*3+1])!=Double.doubleToRawLongBits(waterPrepared[j+2]) ||
+        Double.doubleToRawLongBits(u[k*3+2])!=Double.doubleToRawLongBits(waterPrepared[j+3]))throw new AssertionError("water surface mismatch at "+x+","+z+" corner "+k);
+}} '+$surfaceAnchor)
+# CP35: finish geometry with exact output arrays; original MeshWriter stays
+# unchanged and runs independently in verification mode.
+$finishAnchor='MeshData out = finish(); out.light = lt; return out;'
+if(!$adaptedMesh.Contains($finishAnchor)){throw 'Review mesh finalization adapter'}
+$adaptedMesh=$adaptedMesh.Replace($finishAnchor,'MeshData out = nativeFinish(); out.light = lt; return out;')
+$finishSignature='private void ground(int yMax) {'
+if(!$adaptedMesh.Contains($finishSignature)){throw 'Review mesh finalization helper anchor'}
+$adaptedMesh=$adaptedMesh.Replace($finishSignature,'private final Kernels.MeshFinish meshFinish=new Kernels.MeshFinish();
+private MeshData nativeFinish(){
+    if(!parts)return finish();
+    MeshData m=meshFinish.finish(shallow,v,si,ci,wi,g,l);
+    if(Live.VERIFY){MeshData original=finish();Kernels.MeshFinish.verify(m,original);return original;}
+    return m;
+}
+private void ground(int yMax) {')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Mesher.java"), $adaptedMesh, $utf8)
 # Rivers.shape uses the vanilla sorted tile. Leave source tracing and joins
 # unchanged. New floating point code stays on the candidate path.
@@ -297,7 +387,7 @@ void shape(double x,double z,Gen.Col o){
 }
 private void originalShape(double x,double z,Gen.Col o){')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Rivers.java"), $rivers, $utf8)
-javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
+javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/EditRequest.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
 
 

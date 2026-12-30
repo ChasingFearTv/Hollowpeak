@@ -16,9 +16,10 @@ struct Camera {
 @group(0) @binding(1) var tiles: texture_2d_array<f32>;
 @group(0) @binding(2) var linear_sampler: sampler;
 @group(0) @binding(3) var authored:texture_2d_array<f32>;
+@group(0) @binding(11) var terrain_sampler: sampler;
 fn sample_tile(uv:vec2f,layer:u32,dx:vec2f,dy:vec2f)->vec4f{
-    if layer>=128u{return textureSampleGrad(authored,linear_sampler,uv,layer-128u,dx,dy);}
-    return textureSampleGrad(tiles,linear_sampler,uv,layer,dx,dy);
+    if layer>=128u{return textureSampleGrad(authored,terrain_sampler,uv,layer-128u,dx,dy);}
+    return textureSampleGrad(tiles,terrain_sampler,uv,layer,dx,dy);
 }
 // Port of the MeshWriter ABI in mesh.vert, foliage.vert and common.glsl.
 @group(1) @binding(0) var<uniform> origin:vec4f;
