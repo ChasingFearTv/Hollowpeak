@@ -27,7 +27,8 @@ public final class Mesher extends MeshWriter {
             if (z > 0 && A[i - RZ] < L && !LOP[R[i - RZ] & 0xffff]) { A[i - RZ] = (byte) L; Q[qt++] = i - RZ; } if (z < RS - 1 && A[i + RZ] < L && !LOP[R[i + RZ] & 0xffff]) { A[i + RZ] = (byte) L; Q[qt++] = i + RZ; }
         }
     }
-    private void light() {
+    void light() {
+        if (Core.on) { Core.light(R, sky, warm, cool, top, low); return; }
         Arrays.fill(sky, (byte) 0); Arrays.fill(warm, (byte) 0); Arrays.fill(cool, (byte) 0); int[] em = new int[256]; int en = 0;
         for (int c = 0; c < RS * RS; c++) {
             int b = c * H, y = H - 1; while (y >= 0 && R[b + y] == 0) y--; top[c] = y; Arrays.fill(sky, b + y + 1, b + H, (byte) 15); int L = 15;

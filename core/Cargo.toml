@@ -1,0 +1,14 @@
+[package]
+name = "hollowpeak-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The game's own systems, moved from Java one at a time (see docs/MIGRATION_PROGRESS.md)
+[lib]
+name = "hpcore"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+debug = 1
+panic = "abort"

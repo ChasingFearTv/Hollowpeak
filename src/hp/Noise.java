@@ -23,6 +23,9 @@ public final class Noise {
         for (int i = 0; i < 256; i++) { double t = i / 256.0 * Math.PI * 2; gx[i] = Math.cos(t); gy[i] = Math.sin(t); int k = (i % 12) * 3; g3[i * 3] = E[k]; g3[i * 3 + 1] = E[k + 1]; g3[i * 3 + 2] = E[k + 2]; }
     }
 
+    private volatile java.lang.foreign.MemorySegment core;
+    /** The same tables in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.noise(this, p, gx, gy, g3); } return c; }
+
     public double hash(int a, int b, int c) {
         int h = a * 374761393 ^ b * 668265263 ^ c * 1274126177 ^ mix; h = (h ^ (h >>> 13)) * 1274126177; h ^= h >>> 16; h *= 0x85ebca6b; h ^= h >>> 13;
         return (h & 0xffffffffL) / 4294967296.0;

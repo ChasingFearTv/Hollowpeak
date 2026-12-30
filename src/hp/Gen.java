@@ -497,28 +497,30 @@ public final class Gen {
         for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) { int k = x + 1 + (z + 1) * W; Col o = cols[k]; o.sx = (cols[k + 1].h - cols[k - 1].h) * .5; o.sz = (cols[k + W].h - cols[k - W].h) * .5; o.s = Math.sqrt(o.sx * o.sx + o.sz * o.sz); o.A = (o.mm * 5.5 + clamp(o.s - .7, 0, 1.2) * 4) * ss(2, 16, o.edge); mh = Math.max(Math.max(mh, o.h + o.A), Math.max(o.wl, o.fall)); }
         List<double[]> chs = chasmsNear(X0 + CS / 2.0, Z0 + CS / 2.0, 92);
         int yG = Math.min(H - 6, Math.max(SEA + 1, (int) Math.ceil(mh + 2))), ny = Math.min(LY, (yG >> 2) + 3), yTop = yG; for (Isles.Isle s : isl) yTop = Math.max(yTop, Math.min(H - 6, s.hi)); Isles.Isle[] of = new Isles.Isle[H]; double[] upA = new double[H], inA = new double[H];
-        for (int lz = 0; lz < LN; lz++) for (int lx = 0; lx < LN; lx++) { double x = X0 + lx * 4, z = Z0 + lz * 4; int b = (lx + lz * LN) * LY; for (int k = 0; k < ny; k++) { double y = k * 4; lat[0][b + k] = y > SEA - 24 ? over(x, y, z) : 0; lat[1][b + k] = N.n3(x * .0155, y * .023, z * .0155); lat[2][b + k] = N.n3(x * .0155 + 200, y * .023, z * .0155); lat[3][b + k] = N.n3(x * .011, y * .019, z * .011 + 90) * .75 + N.n3(x * .03, y * .038, z * .03) * .3; } }
-        double[] raw = new double[H + 2]; boolean[] ext = new boolean[H + 2], sky = new boolean[H + 2]; double[][] F = new double[4][LY]; int[] walls = new int[8192]; int wn = 0;
+        boolean rust = Core.on; double[] rc = rust ? new double[6] : null, rch = rust ? new double[chs.size() * 3] : null; if (rust) { for (int i = 0; i < chs.size(); i++) System.arraycopy(chs.get(i), 0, rch, i * 3, 3); Core.lattice(N, X0, Z0, ny, lat); }
+        else for (int lz = 0; lz < LN; lz++) for (int lx = 0; lx < LN; lx++) { double x = X0 + lx * 4, z = Z0 + lz * 4; int b = (lx + lz * LN) * LY; for (int k = 0; k < ny; k++) { double y = k * 4; lat[0][b + k] = y > SEA - 24 ? over(x, y, z) : 0; lat[1][b + k] = N.n3(x * .0155, y * .023, z * .0155); lat[2][b + k] = N.n3(x * .0155 + 200, y * .023, z * .0155); lat[3][b + k] = N.n3(x * .011, y * .019, z * .011 + 90) * .75 + N.n3(x * .03, y * .038, z * .03) * .3; } }
+        double[] raw = new double[H + 2]; byte[] ext = new byte[H + 2]; boolean[] sky = new boolean[H + 2]; double[][] F = new double[4][LY]; int[] walls = new int[8192]; int wn = 0;
         for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) {
             Col o = cols[x + 1 + (z + 1) * W]; int wx = X0 + x, wz = Z0 + z, ci = x + z * CS, base = ci * H; double px = wx + .5, pz = wz + .5;
             ck.tint[ci * 3] = (byte) (int) o.r; ck.tint[ci * 3 + 1] = (byte) (int) o.g; ck.tint[ci * 3 + 2] = (byte) (int) o.b; ck.bio[ci] = (byte) (o.mm > .45 ? 9 : (o.land < .5 || (o.h < SEA + 2 && o.land < .97)) ? 10 : o.bio);
             double u = ((x & 3) + .5) / 4, v = ((z & 3) + .5) / 4, w0 = (1 - u) * (1 - v), w1 = u * (1 - v), w2 = (1 - u) * v, w3 = u * v; int b0 = ((x >> 2) + (z >> 2) * LN) * LY, b1 = b0 + LY, b2 = b0 + LN * LY, b3 = b2 + LY;
-            for (int q = 0; q < 4; q++) { double[] A = lat[q], f = F[q]; for (int k = 0; k < ny; k++) f[k] = A[b0 + k] * w0 + A[b1 + k] * w1 + A[b2 + k] * w2 + A[b3 + k] * w3; }
-            double inv = o.edge <= 1 ? 1 : 1 / Math.sqrt(1 + Math.min(36, o.s * o.s)), rough = Math.min(1, clamp(o.s - .60, 0, 1) * 1.3 + o.mm * .25 * ss(.35, .7, o.s)) * ss(1.5, 7, o.edge); Arrays.fill(raw, -5); Arrays.fill(ext, true); Arrays.fill(sky, false); boolean open = o.edge > 9 && caveAtt(o, wx, wz, o.h) == 1, tight = o.edge < 9 || o.h < SEA + 5, inH = false; for (double[] c : chs) if (Math.hypot(c[0] - wx, c[1] - wz) < 44) inH = true; o.hollow=inH; double heart = ss(.25, .5, o.mm), halls = halls(px, pz);
-            for (int y = 0; y <= yG; y++) {
+            if (!rust) for (int q = 0; q < 4; q++) { double[] A = lat[q], f = F[q]; for (int k = 0; k < ny; k++) f[k] = A[b0 + k] * w0 + A[b1 + k] * w1 + A[b2 + k] * w2 + A[b3 + k] * w3; }
+            double inv = o.edge <= 1 ? 1 : 1 / Math.sqrt(1 + Math.min(36, o.s * o.s)), rough = Math.min(1, clamp(o.s - .60, 0, 1) * 1.3 + o.mm * .25 * ss(.35, .7, o.s)) * ss(1.5, 7, o.edge); Arrays.fill(raw, -5); Arrays.fill(ext, (byte) 1); Arrays.fill(sky, false); boolean open = o.edge > 9 && caveAtt(o, wx, wz, o.h) == 1, tight = o.edge < 9 || o.h < SEA + 5, inH = false; for (double[] c : chs) if (Math.hypot(c[0] - wx, c[1] - wz) < 44) inH = true; o.hollow=inH; double heart = ss(.25, .5, o.mm), halls = halls(px, pz);
+            if (rust) { rc[0] = o.h; rc[1] = o.A; rc[2] = inv; rc[3] = rough; rc[4] = heart; rc[5] = halls; Core.column(N, lat, rc, rch, chs.size(), wx, wz, ny, yG, (open ? 1 : 0) | (tight ? 2 : 0), hold == null ? -1 : hold[ci], raw, ext); }
+            else for (int y = 0; y <= yG; y++) {
                 double yc = y + .5, t = ((y & 3) + .5) / 4; int k = y >> 2; double d = (o.h - yc + o.A * (F[0][k] + (F[0][k + 1] - F[0][k]) * t)) * inv;
-                if (rough > .05 && d > -3 && d < 3) d += crag(wx, yc, wz) * rough; ext[y] = d <= 0;
+                if (rough > .05 && d > -3 && d < 3) d += crag(wx, yc, wz) * rough; ext[y] = (byte) (d <= 0 ? 1 : 0);
                 if (d > 0) { double dep = o.h - yc, att = open ? 1 : tight ? ss(7, 17, dep) : ss(3, 12, dep); d = Math.min(d, caveCombine(F[1][k] + (F[1][k + 1] - F[1][k]) * t, F[2][k] + (F[2][k + 1] - F[2][k]) * t, F[3][k] + (F[3][k + 1] - F[3][k]) * t, yc, dep, att, heart, halls)); }
                 for (double[] c : chs) d = Math.min(d, chasmD(px, yc, pz, c)); if (y < 3 || hold != null && y < hold[ci] && y >= hold[ci] - 4 && yc < o.h) d = Math.max(d, 1); raw[y] = d;
             }
-            for (Isles.Isle s : isl) { if (isles.column(s, px, pz, true) == 0) continue; for (int y = Math.max(3, s.lo); y <= Math.min(yTop, s.hi); y++) { double d = isles.at(s, px, y + .5, pz, true); if (d > raw[y]) { raw[y] = d; if (d > 0) { sky[y] = true; ext[y] = false; of[y] = s; upA[y] = isles.topAt - y - .5; inA[y] = isles.deepAt; } } } }
+            for (Isles.Isle s : isl) { if (isles.column(s, px, pz, true) == 0) continue; for (int y = Math.max(3, s.lo); y <= Math.min(yTop, s.hi); y++) { double d = isles.at(s, px, y + .5, pz, true); if (d > raw[y]) { raw[y] = d; if (d > 0) { sky[y] = true; ext[y] = 0; of[y] = s; upA[y] = isles.topAt - y - .5; inA[y] = isles.deepAt; } } } }
             int wet = o.wl < 0 ? 0 : (int) Math.ceil(Math.max(o.wl, o.fall - .3)); ck.water(ci, o);
             int depth = 99, cv = STONE; boolean topDone = false; double nS = N.n2(wx * .05, wz * .05);
             for (int y = yTop; y >= 0; y--) {
                 int i = base + y; double d = raw[y];
                 if (d <= 0) {
                     D[i] = (byte) Math.min(-1, Math.round(clamp(d, -1, 1) * 127));
-                    if (ext[y] && y < wet) T[i] = WATER; else if (ext[y] && y < SEA) { if (y == SEA - 1 && seaIce(o,px,pz)) { T[i] = ICE; D[i] = 60; } else T[i] = WATER; } else if (!ext[y] && y <= 13 && y <= yG) T[i] = (short) (N.n2(wx * .006 + 40, wz * .006) > .05 ? LAVA : WATER);
+                    if (ext[y] != 0 && y < wet) T[i] = WATER; else if (ext[y] != 0 && y < SEA) { if (y == SEA - 1 && seaIce(o,px,pz)) { T[i] = ICE; D[i] = 60; } else T[i] = WATER; } else if (ext[y] == 0 && y <= 13 && y <= yG) T[i] = (short) (N.n2(wx * .006 + 40, wz * .006) > .05 ? LAVA : WATER);
                     depth = -1; continue;
                 }
                 D[i] = (byte) Math.max(1, Math.round(clamp(d, -1, 1) * 127)); depth = depth == 99 ? 0 : depth + 1; if (y < 2) { T[i] = BEDROCK; continue; }
