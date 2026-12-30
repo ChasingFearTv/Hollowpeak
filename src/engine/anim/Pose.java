@@ -29,6 +29,12 @@ public final class Pose {
         Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; fkept = Solver.flat(kept, 4, fkept); if (!o.ease(r, turns(), fkept, most)) return false;
         for (int i = 0; i < q.length; i++) { double[] a = q[i]; int k = i * 4; if (a[0] != fq[k] || a[1] != fq[k + 1] || a[2] != fq[k + 2] || a[3] != fq[k + 3]) q[i] = Solver.four(fq, k); System.arraycopy(fkept, k, kept[i], 0, 4); } return true;
     }
+    /** Hands the bones in the world to something that moves some of them, and takes them back. */ interface Moves { boolean go(double[] q, double[] wq, double[] wp, double[] had, double quick); }
+    boolean moved(Moves m, int... only) { fwq = Solver.flat(wq, 4, fwq); fwp = Solver.flat(wp, 3, fwp); if (!m.go(turns(), fwq, fwp, had, quick)) return false; for (int i : only) { wq[i] = Solver.four(fwq, i * 4); System.arraycopy(fwp, i * 3, wp[i], 0, 3); } return true; }
+    double[] worldTurns() { return fwq = Solver.flat(wq, 4, fwq); } double[] worldPlaces() { return fwp = Solver.flat(wp, 3, fwp); }
+    double[] widths() { double[][] g = stretch == null ? girth : stretch; return g == null ? null : (fsize = Solver.flat(g, 3, fsize)); } double[] shapes() { return shape == null ? null : (fshape = Solver.flat(shape, 6, fshape, 1, 1, 1, 0, 0, 0)); }
+    /** Which part of the body a line touches, see core/src/anim/hits.rs: 1, 0, or -1 when it has to be found another way. */
+    public int hit(double[] line, boolean sweep, int mask, double[] out) { Solver o = Solver.core; Object r = o == null ? null : o.of(rig); return r == null ? -1 : o.hit(r, worldTurns(), worldPlaces(), line, sweep, mask, out); }
     private boolean skinned(double cx, double cy, double cz, double s) {
         Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; double[][] g = stretch == null ? girth : stretch; int n = q.length; if (sway != null || swell != null) { if (fsway == null) fsway = new double[n * 4]; for (int i = 0; i < n; i++) { double[] w = sway == null || sway[i] == null ? NONE : sway[i]; System.arraycopy(w, 0, fsway, i * 4, 3); fsway[i * 4 + 3] = swell == null ? 1 : swell[i]; } }
         return o.skin(r, fwq = Solver.flat(wq, 4, fwq), fwp = Solver.flat(wp, 3, fwp), new double[]{cx, cy, cz, s}, g == null ? null : (fsize = Solver.flat(g, 3, fsize)), shape == null ? null : (fshape = Solver.flat(shape, 6, fshape, 1, 1, 1, 0, 0, 0)), sway == null && swell == null ? null : fsway, mat);

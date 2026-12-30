@@ -5,10 +5,13 @@ mod body;
 mod channels;
 mod crawler;
 mod fighter;
+mod flesh;
 mod hands;
+mod hits;
 mod limb;
 mod place;
 mod quad;
+mod soft;
 mod turn;
 mod walk;
 use turn::{V, sub};
@@ -30,6 +33,18 @@ struct Bone {
     hind: bool,
     /// How far an arm leans from upright, see Pose.lean.
     lean: Option<[f64; 2]>,
+    /// Which part of the body it belongs to, and how thick it is.
+    part: i32,
+    r: f64,
+    /// Swings like a tail; hangs like hair, and how much the air slows it.
+    soft: bool,
+    hang: f64,
+    drag: f64,
+    /// Flesh: how fast it swings, how far it may, the joint that tenses it and how much it swells then.
+    pitch: f64,
+    most: f64,
+    tense: f64,
+    flex: usize,
 }
 /// No bone, for the root and for what a skeleton lacks.
 const NONE: usize = usize::MAX;
@@ -40,7 +55,7 @@ pub struct Rig {
     hand: f64,
 }
 /// Numbers per bone in the table from Java.
-const WIDE: usize = 14;
+const WIDE: usize = 22;
 impl Rig {
     fn new(t: &[f64], ids: &[i32], hand: f64) -> Option<Rig> {
         let one = |b: &[f64]| {
@@ -58,11 +73,20 @@ impl Rig {
                 leg: kind == 2,
                 hind: kind == 3,
                 lean: (b[12] != 0. || b[13] != 0.).then_some([b[12], b[13]]),
+                part: b[14] as i32,
+                r: b[15],
+                soft: b[10] as i32 & 4 != 0,
+                hang: b[16],
+                drag: b[17],
+                pitch: b[18],
+                most: b[19],
+                tense: b[20],
+                flex: if b[21] < 0. { NONE } else { b[21] as usize },
             }
         };
         let bones: Vec<Bone> = t.chunks_exact(WIDE).map(one).collect();
         let n = bones.len();
-        let fine = bones.iter().enumerate().all(|(i, b)| (b.parent < i || b.parent == NONE) && b.mid < n && (b.twist <= 0. || b.parent + 1 < n));
+        let fine = bones.iter().enumerate().all(|(i, b)| (b.parent < i || b.parent == NONE) && b.mid < n && (b.twist <= 0. || b.parent + 1 < n) && (b.flex == NONE || b.flex < n && bones[b.flex].parent != NONE) && (0..31).contains(&b.part));
         let ids: Vec<usize> = ids.iter().map(|&i| if i < 0 { NONE } else { i as usize }).collect();
         (fine && ids.iter().all(|&i| i < n || i == NONE)).then_some(Rig { bones, ids, hand })
     }

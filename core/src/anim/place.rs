@@ -94,12 +94,31 @@ impl Rig {
             let k = size.map_or([1.; 3], |g| g[p]);
             let h = shape.map_or([1., 1., 1., 0., 0., 0.], |h| h[i]);
             let w = sway.map_or([0., 0., 0., 1.], |w| w[i]);
-            let v = add(sub(b.at, self.bones[p].at), [h[3], h[4], h[5]]);
-            let v = widen(b.lean, v, k).map(|v| v * s);
-            let at = add(add(wp[p], rot(wq[p], v)), [w[0], w[1], w[2]]);
+            let at = add(self.anchor(i, wq, wp, size, shape, s), [w[0], w[1], w[2]]);
             let u = s * w[3];
             put(m, wq[p], sub(at, eye), b.at, [u * h[0] * k[0], u * h[1] * k[1], u * h[2] * k[2]], b.lean);
         }
+    }
+}
+impl Rig {
+    /// Where a piece of flesh would be if it did not swing.
+    pub(super) fn anchor(&self, i: usize, wq: &[Q], wp: &[V], size: Each<3>, shape: Each<6>, s: f64) -> V {
+        let (b, p) = (&self.bones[i], self.bones[i].parent);
+        let h = shape.map_or([0.; 6], |h| h[i]);
+        let v = add(sub(b.at, self.bones[p].at), [h[3], h[4], h[5]]);
+        let v = widen(b.lean, v, size.map_or([1.; 3], |g| g[p]));
+        add(wp[p], rot(wq[p], v.map(|v| v * s)))
+    }
+}
+/// Brings the joints between joints up to date after something else has moved the bones.
+pub fn halves(r: &Rig, wq: &mut [Q], wp: &mut [V], had: &mut [Q], quick: f64) {
+    for i in (1..r.bones.len()).rev() {
+        let b = &r.bones[i];
+        if b.mid == 0 {
+            break;
+        }
+        wq[i] = half(wq[b.parent], wq[b.mid], &mut had[i], quick);
+        wp[i] = wp[b.mid];
     }
 }
 /// A joint between two bones: turned half-way from one to the other.

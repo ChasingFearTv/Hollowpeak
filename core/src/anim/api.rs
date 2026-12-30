@@ -1,8 +1,10 @@
 //! What engine/anim in Java calls, through hp/Bones.java. Every skeleton is handed in once; a pose belongs to whoever calls.
 use super::channels::{C, Clip, Flow};
 use super::fighter::{Fighter, Move, Style};
+use super::flesh::Flesh;
 use super::hands::{Asked, Hands};
 use super::place::{Each, Where};
+use super::soft::{Air, Body, Soft};
 use super::turn::{Q, V};
 use super::walk::{Gaits, Travel, travel};
 use super::{Rig, WIDE, body, crawler, hands, quad};
@@ -130,6 +132,65 @@ pub unsafe extern "C" fn hp_fight(t: *const Gaits, s: *const Style, attack: *con
 pub unsafe extern "C" fn hp_travel(t: *const Gaits, s: *const Travel, stance: *const C, out: *mut C) -> i32 {
     safe(0, || {
         unsafe { travel(&*t, &*s, &*stance, &mut *out) };
+        1
+    })
+}
+/// Tails, hair and capes of one body; lies: see Soft::new.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_soft(r: *const Rig, lies: *const [i32; 7], t: f64) -> *mut Soft {
+    safe(std::ptr::null_mut(), || unsafe { Box::into_raw(Box::new(Soft::new(&*r, (*lies).map(|i| (*r).known(i)), t))) })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_soft_free(s: *mut Soft) {
+    drop(unsafe { Box::from_raw(s) });
+}
+/// fresh: forgets how it was moving first.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_soft_update(s: *mut Soft, r: *const Rig, a: *const Air, fresh: i32, q: *const Q, wq: *mut Q, wp: *mut V, had: *mut Q, quick: f64) -> i32 {
+    safe(0, || {
+        unsafe {
+            let n = (*r).count();
+            if fresh != 0 {
+                (*s).reset();
+            }
+            let mut b = Body { rig: &*r, q: from_raw_parts(q, n), wq: from_raw_parts_mut(wq, n), wp: from_raw_parts_mut(wp, n) };
+            (*s).update(&mut b, &*a, from_raw_parts_mut(had, n), quick);
+        }
+        1
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_flesh(r: *const Rig) -> *mut Flesh {
+    safe(std::ptr::null_mut(), || unsafe { Box::into_raw(Box::new(Flesh::new(&*r))) })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_flesh_free(f: *mut Flesh) {
+    drop(unsafe { Box::from_raw(f) });
+}
+/// how: size, seconds, firmness, 1 to forget how it was moving, and a knock. Gives how far the farthest part has moved, or -1.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_flesh_update(f: *mut Flesh, r: *const Rig, how: *const [f64; 7], wq: *const Q, wp: *const V, wide: *const V, shape: *const [f64; 6], weight: *const [f64; 2], out: *mut Q) -> f64 {
+    safe(-1., || unsafe {
+        let (f, r, h) = (&mut *f, &*r, *how);
+        let (n, k) = (r.count(), f.count());
+        if h[3] != 0. {
+            f.reset();
+        }
+        f.knock([h[4], h[5], h[6]]);
+        f.update(r, from_raw_parts(wq, n), from_raw_parts(wp, n), each(wide, n), each(shape, n), h[0], h[1], h[2], from_raw_parts(weight, k), from_raw_parts_mut(out, k));
+        f.most()
+    })
+}
+/// line: both ends of the blade or bullet, then both ends a moment later, its thickness and the size of the body. out: bone, place, how far along. 1 when it hits, 0 when not, -1 when Java has to look.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_hit(r: *const Rig, wq: *const Q, wp: *const V, line: *const [f64; 14], sweep: i32, mask: i32, out: *mut [f64; 5]) -> i32 {
+    safe(-1, || unsafe {
+        let (r, l) = (&*r, &*line);
+        let (wq, wp) = (from_raw_parts(wq, r.count()), from_raw_parts(wp, r.count()));
+        let at = |i: usize| [l[i], l[i + 1], l[i + 2]];
+        let h = if sweep != 0 { r.sweep(wq, wp, l[13], mask, [at(0), at(3)], [at(6), at(9)], l[12]) } else { r.hit(wq, wp, l[13], mask, at(0), at(3), l[12]) };
+        let Some(h) = h else { return 0 };
+        *out = [h.bone as f64, h.at[0], h.at[1], h.at[2], h.t];
         1
     })
 }

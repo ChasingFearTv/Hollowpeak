@@ -18,15 +18,22 @@ public final class Flesh {
     }
     public boolean any() { return ids.length > 0; }
     public int[] ids() { return ids; }
-    public void reset() { fresh = true; }
+    public void reset() { fresh = again = true; }
+    private Object core; private Solver coreOf; private Rig rig; private boolean again; private double farthest = -1; private final double[] blow = new double[3]; private double[] weight, out;
+    private boolean moved(Pose p, double s, double dt) {
+        Solver o = Solver.core; Object r = o == null ? null : o.of(p.rig); if (r == null) { farthest = -1; return false; } int n = ids.length; if (coreOf != o || rig != p.rig) { rig = p.rig; core = o.flesh(r); coreOf = o; weight = new double[n * 2]; out = new double[n * 4]; } if (core == null) return false;
+        for (int i = 0; i < n; i++) { weight[i * 2] = heft[i]; weight[i * 2 + 1] = held[i]; out[i * 4 + 3] = p.swell[ids[i]]; } double d = o.flesh(core, r, new double[]{s, dt, firm, again ? 1 : 0, blow[0], blow[1], blow[2]}, p.worldTurns(), p.worldPlaces(), p.widths(), p.shapes(), weight, out); if (d < 0) return false;
+        farthest = d; again = false; blow[0] = blow[1] = blow[2] = 0; for (int i = 0; i < n; i++) { System.arraycopy(out, i * 4, p.sway[ids[i]], 0, 3); p.swell[ids[i]] = out[i * 4 + 3]; } return true;
+    }
     /** How far the parts have moved from where they rest, for tests: the largest distance in metres. */
-    public double most() { double m = 0; for (double[] o : off) m = Math.max(m, Math.sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2])); return m; }
+    public double most() { if (farthest >= 0) return farthest; double m = 0; for (double[] o : off) m = Math.max(m, Math.sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2])); return m; }
 
     /** A blow or a hard landing: everything soft is thrown that way. */
-    public void knock(double x, double y, double z) { for (int i = 0; i < ids.length; i++) { double k = .6 + .4 * (i * 7 % 5) / 4; vel[i][0] += x * k; vel[i][1] += y * k; vel[i][2] += z * k; } }
+    public void knock(double x, double y, double z) { if (farthest >= 0) { blow[0] += x; blow[1] += y; blow[2] += z; return; } for (int i = 0; i < ids.length; i++) { double k = .6 + .4 * (i * 7 % 5) / 4; vel[i][0] += x * k; vel[i][1] += y * k; vel[i][2] += z * k; } }
 
     public void update(Pose p, double s, double dt) {
         if (ids.length == 0) return; dt = Math.min(dt, .05); if (dt < 1e-5) return; if (p.sway == null) { p.sway = new double[p.rig.size()][]; p.swell = new double[p.rig.size()]; java.util.Arrays.fill(p.swell, 1); for (int i : ids) p.sway[i] = new double[3]; }
+        if (moved(p, s, dt)) return;
         double[] a = new double[3], f = new double[3];
         for (int i = 0; i < ids.length; i++) {
             Rig.Bone b = p.rig.get(ids[i]); p.anchor(b.id, s, a); double[] q = p.wq[b.parent], l = last[i], sp = speed[i], o = off[i], v = vel[i];
