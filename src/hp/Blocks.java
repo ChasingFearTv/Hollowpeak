@@ -56,7 +56,7 @@ public final class Blocks {
     /** Does this number stand for a block, and not for a thing in the bag? */ public static boolean block(int id) { return id < 256 || id >= LIB0 && id < IDS; }
     /** Lets light through a material of the library from now on. */
     static void clear(int m, int see, boolean pane, double body, int tint) {
-        SEE[m] = (byte) see; PANE[m] = pane; BODY[m] = (float) body; TINT[m] = tint; OPQ[LIB0 + m] = false; for (int id : new int[]{LIB, LIB_X, LIB_Z}) for (int hi = 0; hi <= PLACED; hi += PLACED) LOP[id | m << 8 | hi] = FOP[id | m << 8 | hi] = false; solid = null;
+        SEE[m] = (byte) see; PANE[m] = pane; BODY[m] = (float) body; TINT[m] = tint; OPQ[LIB0 + m] = false; for (int id : new int[]{LIB, LIB_X, LIB_Z}) for (int hi = 0; hi <= PLACED; hi += PLACED) LOP[id | m << 8 | hi] = FOP[id | m << 8 | hi] = false; solid = full = null;
     }
     /** The voxel of a library material in a shape. It exists as a block, a slab and stairs; whatever else is asked for becomes the nearest of them. */
     public static int form(int id, int s) {
@@ -132,12 +132,13 @@ public final class Blocks {
     /** Chooses how natural ground and trees look and feel. Everything meshed before has to be built again. */
     public static void look(boolean blocks) {
         CUBIC = blocks; for (int i = T_OAK; i <= CACTUS; i++) OPQ[i] = blocks;
-        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[what(v)] && Shapes.SHUT[s]; FOP[v] = OPQ[what(v)] && s == 0; } solid = null;
+        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[what(v)] && Shapes.SHUT[s]; FOP[v] = OPQ[what(v)] && s == 0; } solid = full = null;
     }
 
     /** From now on one sees past this block, because something of another shape stands there. */
-    static void open(int id) { OPQ[id] = false; for (int s = 0; s < 256; s++) LOP[id | s << 8] = FOP[id | s << 8] = false; solid = null; }
+    static void open(int id) { OPQ[id] = false; for (int s = 0; s < 256; s++) LOP[id | s << 8] = FOP[id | s << 8] = false; solid = full = null; }
     private static volatile byte[] solid;
+    private static volatile byte[] full; /** FOP as bytes, for Rust. */ static byte[] full() { byte[] a = full; if (a == null) { a = new byte[65536]; for (int v = 0; v < 65536; v++) a[v] = (byte) (FOP[v] ? 1 : 0); full = a; } return a; }
     /** LOP as bytes, for Rust. */ static byte[] solid() { byte[] a = solid; if (a == null) { a = new byte[65536]; for (int v = 0; v < 65536; v++) a[v] = (byte) (LOP[v] ? 1 : 0); solid = a; } return a; }
     /** Slabs, stairs and slopes made of an opaque material still block light, so roofs keep rooms dark. */
     public static boolean lightOpaque(int v) { return OPQ[what(v)] && Shapes.SHUT[shape(v)]; }

@@ -1,7 +1,9 @@
 //! Systems of the game that used to be Java, called through src/hp/Core.java. Each one gives exactly the same result as
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
+mod cube;
 mod light;
+mod mesh_finish;
 mod noise;
 mod terrain;
 
@@ -13,7 +15,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    1
+    2
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -53,4 +55,27 @@ pub unsafe extern "C" fn hp_light(blocks: *const i16, solid: *const u8, fade: *c
         let t = Tables { solid: &*solid.cast(), fade: &*fade.cast(), warm: &*warmth.cast(), cool: &*coolness.cast() };
         light::light(&*blocks.cast(), &t, Light { sky: &mut *sky.cast(), warm: &mut *warm.cast(), cool: &mut *cool.cast(), top: &mut *top.cast(), low: &mut *low.cast() });
     }
+}
+
+/// Splits a mesh into what daylight reaches and the rest, and drops unused vertices. Counts: vertices and solid indices of the
+/// lit part, then of the dark one. False when the mesh is broken or too large.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_finish_plan(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *mut u32, counts: *mut u32) -> i32 {
+    let read = |p: *const u32, n: i32| unsafe { from_raw_parts(p, n as usize) };
+    let maps = unsafe { from_raw_parts_mut(maps, vn as usize / 7 * 2) };
+    let Some(k) = mesh_finish::plan(shallow != 0, read(v, vn), [read(s, sn), read(c, cn), read(w, wn)], maps) else { return 0 };
+    unsafe { from_raw_parts_mut(counts, 4) }.copy_from_slice(&k);
+    1
+}
+
+/// Writes both parts into arrays of exactly the planned sizes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_finish(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *const u32, counts: *const u32, day_v: *mut u32, day_i: *mut u32, deep_v: *mut u32, deep_i: *mut u32) -> i32 {
+    let read = |p: *const u32, n: i32| unsafe { from_raw_parts(p, n as usize) };
+    let k: [u32; 4] = read(counts, 4).try_into().unwrap();
+    let write = |p: *mut u32, n: usize| unsafe { from_raw_parts_mut(p, n) };
+    let groups = [read(s, sn), read(c, cn), read(w, wn)];
+    let vertices = [write(day_v, k[0] as usize * 7), write(deep_v, k[2] as usize * 7)];
+    let indices = [write(day_i, k[1] as usize + (cn + wn) as usize), write(deep_i, k[3] as usize)];
+    mesh_finish::emit(shallow != 0, read(v, vn), groups, read(maps, vn / 7 * 2), k, vertices, indices) as i32
 }

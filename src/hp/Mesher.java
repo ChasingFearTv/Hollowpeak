@@ -407,17 +407,19 @@ public final class Mesher extends MeshWriter {
         cur = o; double L = Math.sqrt(nx * nx + ny * ny + nz * nz); if (L < .5 || (h >>> 20 & 3) == 0) return; nx /= L; ny /= L; nz /= L; lightAt(x + .5 + nx * .8, y + .5 + ny * .8, z + .5 + nz * .8); double r1 = (h >>> 8 & 255) / 255.0, r2 = (h >>> 16 & 255) / 255.0;
         leaf(x + .5 + nx * .42 + (r1 - .5) * .5, y + .5 + ny * .42 + (r2 - .5) * .4, z + .5 + nz * .42 + (r2 - .5) * .5, nx + (r1 - .5) * .5, ny + .4, nz + (r2 - .5) * .5, r1, col, id == L_PINE ? X_NEEDLE : id == L_CHERRY ? X_BLOSSOM : X_LEAF, .95 + r2 * .35, ls, lw, lc, .95);
     }
+    /** By texture layer, how natural blocks may differ: 2 turned, 1 mirrored, 0 not at all. */ static final byte[] RULES = new byte[256]; static { for (int la = 0; la < 256; la++) RULES[la] = (byte) (TURNS[la] ? 2 : la == X_LOGTOP || la >= X_BARK_OAK && la <= X_BARK_ANCIENT || la >= X_P_OAK && la <= X_MARBLE || la == X_THATCH || la == X_PLASTER || la == X_WOOL || la == X_ROOF || la == X_COBBLE ? 0 : 1); }
     /** One whole block. seed 0 keeps the texture as it is; any other number turns and shades it a little, so natural blocks differ. */
     private void fullCube(int x, int y, int z, int i, int id, int[] F, int col, double em, int seed) {
         boolean glass = id == GLASS; Buf o = cur; if (glass) cur = ci;
+        if (Core.on) {
+            room(24); cur.need(36); gq.need(4); int k = Core.cube(i, id, seed, col, em, (CUBIC ? 1 : 0) | (shallow ? 2 : 0), v.n / 7, F, R, sky, warm, cool, v.a, vf, cur.a, cur.n, gq.a, gq.n);
+            v.n += (k & 255) * 28; cur.n += (k & 255) * 6; gq.n += k >> 8; cur = o; return;
+        }
         for (int f = 0; f < 6; f++) {
             int nb = R[i + N6[f]] & 0xffff; if (FOP[nb] && (CUBIC || KV[nb] != K_SMOOTH) || glass && nb == id) continue; int fi = i + N6[f], la = F[f == 2 ? 0 : f == 3 ? 2 : 1]; if (shallow && unlit(fi, f)) continue; int[] p = new int[4]; double[] aos = new double[4];
             // convex edges get a painted bevel: bits are u-, u+, v-, v+
             int edge = 0; for (int e = 0; e < 4; e++) { corner(f, e == 0 ? 0 : e == 1 ? 1 : .5, e == 2 ? 0 : e == 3 ? 1 : .5, co); int st = co[0] != .5 && f > 1 ? (co[0] > .5 ? H : -H) : co[1] != .5 && f != 2 && f != 3 ? (co[1] > .5 ? 1 : -1) : (co[2] > .5 ? RZ : -RZ); if (!FOP[R[i + st] & 0xffff]) edge |= 1 << e; }
-            int turn = 0; boolean flip = false; if (seed != 0) { int s = seed >>> f * 4; if (TURNS[la]) turn = s & 3; else flip = (s & 1) != 0 && la != X_LOGTOP
-                    && !(la >= X_BARK_OAK && la <= X_BARK_ANCIENT)
-                    && !(la >= X_P_OAK && la <= X_MARBLE)
-                    && la != X_THATCH && la != X_PLASTER && la != X_WOOL && la != X_ROOF && la != X_COBBLE; for (int k = 0; k < turn; k++) edge = (edge & 1) << 2 | (edge & 4) >> 1 | (edge & 2) << 2 | (edge & 8) >> 3; if (flip) edge = edge & 12 | (edge & 1) << 1 | (edge & 2) >> 1; edge |= (seed >>> 24 | 1) << 8; }
+            int turn = 0; boolean flip = false; if (seed != 0) { int s = seed >>> f * 4; if (TURNS[la]) turn = s & 3; else flip = (s & 1) != 0 && RULES[la] == 1; for (int k = 0; k < turn; k++) edge = (edge & 1) << 2 | (edge & 4) >> 1 | (edge & 2) << 2 | (edge & 8) >> 3; if (flip) edge = edge & 12 | (edge & 1) << 1 | (edge & 2) >> 1; edge |= (seed >>> 24 | 1) << 8; }
             for (int q = 0; q < 4; q++) {
                 double u = q == 1 || q == 2 ? 1 : 0, w = q > 1 ? 1 : 0; corner(f, u, w, co); int sx = co[0] > .5 ? H : -H, sy = co[1] > .5 ? 1 : -1, sz = co[2] > .5 ? RZ : -RZ, U = f < 2 ? sy : sx, Vv = f < 4 ? sz : sy; boolean o0 = LOP[R[fi] & 0xffff], o1 = LOP[R[fi + U] & 0xffff], o2 = LOP[R[fi + Vv] & 0xffff], o3 = o1 && o2 || LOP[R[fi + U + Vv] & 0xffff]; int s = 0, wa = 0, c = 0, n = 0;
                 if (!o0) { s += sky[fi]; wa += warm[fi]; c += cool[fi]; n++; } if (!o1) { s += sky[fi + U]; wa += warm[fi + U]; c += cool[fi + U]; n++; } if (!o2) { s += sky[fi + Vv]; wa += warm[fi + Vv]; c += cool[fi + Vv]; n++; } if (!o3) { s += sky[fi + U + Vv]; wa += warm[fi + U + Vv]; c += cool[fi + U + Vv]; n++; }
