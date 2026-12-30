@@ -22,7 +22,7 @@ final class Deepwell {
         for (int i = 0; i < 26; i++) {
             int x = (int) ((gx + .1 + .8 * r.next()) * CELL), z = (int) ((gz + .1 + .8 * r.next()) * CELL); double h = g.column(x + .5, z + .5, c).h; if (h < SEA + 5 || h > SEA + 150 || c.mm > .35 || c.edge < R + 14 || x * x + z * z < 200 * 200) continue; int bio = c.bio;
             if (g.nearSite(x, z, R + 46) || !g.standing(x, z, R + 60).isEmpty() || !g.summitsNear(x, z, 90).isEmpty() || !g.deepNear(x, z, R + 74).isEmpty()) continue; boolean near = false; for (double[] q : g.chasmsNear(x, z, R + 120)) near |= Math.hypot(q[0] - x, q[1] - z) < q[2] + R + 34; if (near) continue;
-            double lo = h, hi = h; for (int k = 0; k < 16; k++) for (double q = .5; q <= 1.05; q += .5) { double v = g.column(x + Math.cos(k * .3927) * R * q, z + Math.sin(k * .3927) * R * q, c).h; lo = Math.min(lo, v); hi = Math.max(hi, v); } if (lo < SEA + 3 || hi - lo > 26) continue;
+            double lo = h, hi = h; for (int k = 0; k < 16; k++) for (double q = .5; q <= 1.05; q += .5) { double v = g.column(x + StrictMath.cos(k * .3927) * R * q, z + StrictMath.sin(k * .3927) * R * q, c).h; lo = Math.min(lo, v); hi = Math.max(hi, v); } if (lo < SEA + 3 || hi - lo > 26) continue;
             // the arch stands where the land is driest and flattest
             for (int t = 0; t < 4; t++) { int[] d = way(t); double low = 1e9, high = -1e9; boolean wet = false; for (int k = R + 14; k <= 74; k += 6) for (int s = -5; s <= 5; s += 5) { double v = g.column(x + d[0] * k + d[1] * s, z + d[1] * k + d[0] * s, c).h; low = Math.min(low, v); high = Math.max(high, v); wet |= v < SEA + 2.5 || c.edge < 8; } if (wet || high - low > 16) continue; int[] e = {x + d[0] * 58, z + d[1] * 58}; if (!g.doorsNear(e[0], e[1], 40).isEmpty() || !g.standing(e[0], e[1], 44).isEmpty()) continue;
                 double score = (hi - lo) * .06 + (high - low) * .16 + i * .05 + r.next() * .3; if (score >= bs || built(g, x, z, R + 6) || built(g, e[0], e[1], 22)) continue; bs = score; Place.Site s = best = new Place.Site(); s.x = x; s.z = z; s.type = Place.Type.DEEPWELL; s.bio = bio; s.y = (int) Math.floor(Math.min(lo, h)) - DEEP; s.turns = t; s.key = Chunk.key(x, z); }
@@ -48,7 +48,7 @@ final class Deepwell {
 
     // ------------------------------------------------------------ the cavern
     /** Where a point lies between the middle (0) and the wall (1). */ private double out(double x, double z) { return len(x, z) / (R + n(x, 40, z, .07) * 3.4); }
-    private static double ceiling(double d) { return 12.5 + 13 * Math.sqrt(Math.max(0, 1 - Math.pow(d, 2.5))); }
+    private static double ceiling(double d) { return 12.5 + 13 * Math.sqrt(Math.max(0, 1 - StrictMath.pow(d, 2.5))); }
     /** The road from the balcony along the east wall down to the ledge: its height at a place, or -99. a: 90 at the balcony, 0 at its end. */
     private static double road(double x, double z) { double q = len(x, z), a = Math.toDegrees(Math.atan2(z, x)); if (q < 22 || q > 27.4 || a < 0 || a > 82) return -99; return LEDGE + (DOOR_Y - LEDGE) * Math.min(1, Math.max(0, (a - 4) / 72)); }
     private static final double CX = 0, CZ = -14, CR = 7.4;
@@ -68,7 +68,7 @@ final class Deepwell {
     }
     private static boolean edge(double x, double z) { double q = len(x, z); return q > 26 || q < 23; }
     private int ground(int x, int y, int z, int f) {
-        if (y < f - 1) return of(x, y, z, ROCK); if (f == 0) { double c = len(x - CX, z - CZ); /* one line of pale stone from the arch to the water, and a ring around the well */ if (Math.abs(x + (int) Math.round(Math.sin(z * .55) * 1.3)) < 1 && z > -6 && z < 17) return CREAM; if (c > 9.2 && c < 10.3) return CREAM; double q = n(x, 0, z, .11); return q > .28 && len(x, z) > 12 ? cube(MOSS) : h(x, z, 862) < .16 ? COBBLE : h(x, z, 862) < .24 ? cube(SLATE) : BR_SLATE; }
+        if (y < f - 1) return of(x, y, z, ROCK); if (f == 0) { double c = len(x - CX, z - CZ); /* one line of pale stone from the arch to the water, and a ring around the well */ if (Math.abs(x + (int) Math.round(StrictMath.sin(z * .55) * 1.3)) < 1 && z > -6 && z < 17) return CREAM; if (c > 9.2 && c < 10.3) return CREAM; double q = n(x, 0, z, .11); return q > .28 && len(x, z) > 12 ? cube(MOSS) : h(x, z, 862) < .16 ? COBBLE : h(x, z, 862) < .24 ? cube(SLATE) : BR_SLATE; }
         return h(x, z, 863) < .2 ? BR_MOSSY : n(x, 3, z, .15) > .22 ? cube(MOSS) : COBBLE;
     }
 

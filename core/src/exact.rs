@@ -324,6 +324,36 @@ pub fn atan(x: f64) -> f64 {
     if below { -z } else { z }
 }
 
+/// StrictMath.asin for numbers between -1 and 1, without both ends.
+pub fn asin(x: f64) -> f64 {
+    const P: [f64; 6] = [1.66666666666666657415e-01, -3.25565818622400915405e-01, 2.01212532134862925881e-01, -4.00555345006794114027e-02, 7.91534994289814532176e-04, 3.47933107596021167570e-05];
+    const Q: [f64; 4] = [-2.40339491173441421878e+00, 2.02094576023350569471e+00, -6.88283971605453293030e-01, 7.70381505559019352791e-02];
+    const HALF: f64 = 1.57079632679489655800e+00;
+    const HALF_LOW: f64 = 6.12323399573676603587e-17;
+    const QUARTER: f64 = 7.85398163397448278999e-01;
+    assert!(x.abs() < 1.);
+    let part = |t: f64| t * (P[0] + t * (P[1] + t * (P[2] + t * (P[3] + t * (P[4] + t * P[5]))))) / (1. + t * (Q[0] + t * (Q[1] + t * (Q[2] + t * Q[3]))));
+    let size = high(x) & 0x7fff_ffff;
+    if size < 0x3e40_0000 {
+        return x;
+    }
+    if size < 0x3fe0_0000 {
+        return x + x * part(x * x);
+    }
+    let t = (1. - x.abs()) * 0.5;
+    let r = part(t);
+    let s = t.sqrt();
+    let a = if size >= 0x3fef_3333 {
+        HALF - (2. * (s + s * r) - HALF_LOW)
+    } else {
+        let w = only_high(high(s));
+        let c = (t - w * w) / (s + w);
+        let p = 2. * s * r - (HALF_LOW - 2. * c);
+        QUARTER - (p - (QUARTER - 2. * w))
+    };
+    if x > 0. { a } else { -a }
+}
+
 /// Math.atan2 for finite numbers.
 pub fn atan2(y: f64, x: f64) -> f64 {
     use std::f64::consts::{FRAC_PI_2, PI};

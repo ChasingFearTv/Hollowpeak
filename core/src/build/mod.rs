@@ -7,4 +7,7 @@ pub mod ids;
 pub mod landmarks;
 pub mod plan;
 pub mod settle;
+pub mod sites;
 pub mod summit;
+pub mod town;
+pub mod ward;

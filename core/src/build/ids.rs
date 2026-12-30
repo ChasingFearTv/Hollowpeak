@@ -581,6 +581,82 @@ pub mod home {
     pub const WIDE: [i32; 30] = [198, 199, 200, 203, 206, 207, 209, 215, 217, 218, 219, 220, 222, 227, 228, 229, 230, 232, 233, 234, 235, 236, 237, 238, 239, 242, 243, 245, 249, 250];
 }
 
+/// Actor.Kind
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Hero,
+    Folk,
+    Sheep,
+    Boar,
+    Deer,
+    Hen,
+    Wolf,
+    Glob,
+    Gruk,
+    Boneling,
+    Golem,
+    Cow,
+    Pig,
+    Rabbit,
+    Gator,
+    Donkey,
+    Horse,
+    Camel,
+    Bear,
+    Cat,
+    Ogre,
+    Troll,
+    Bull,
+    Mimic,
+    Weaver,
+    Skitter,
+    Queen,
+    Wraith,
+    Gargoyle,
+    Dragon,
+    Hound,
+    Lynx,
+    Barrow,
+    Colossus,
+    Tollkeeper,
+    Lich,
+    Hag,
+    Sexton,
+    Gutter,
+    Wax,
+    Widow,
+    Salt,
+    Toad,
+    Basilisk,
+    Drake,
+    Manticore,
+    Hydra,
+    Moon,
+    Pal,
+}
+
+/// Dungeon.Type
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Den {
+    Den,
+    Crypt,
+    Fort,
+    Mine,
+    Temple,
+    Crystal,
+    Ice,
+    Forge,
+    Roots,
+    Tower,
+    Hive,
+    Bunker,
+}
+impl Den {
+    pub const LOOK: [&str; 12] = ["DEN", "CRYPT", "FORT", "MINE", "TEMPLE", "CRYSTAL", "ICE", "FORGE", "ROOTS", "TOWER", "HIVE", "BUNKER"];
+    /// Grown or dug, then the blocks of walls, floors and trim.
+    pub const MADE: [(bool, [i32; 3]); 12] = [(true, [3, 2, 0]), (false, [93, 118, 95]), (false, [90, 118, 85]), (true, [3, 2, 87]), (false, [92, 95, 96]), (true, [8, 8, 0]), (true, [10, 5, 0]), (false, [94, 118, 117]), (true, [9, 2, 0]), (false, [95, 81, 94]), (true, [29, 2, 0]), (false, [94, 90, 114])];
+}
+
 /// How many names there are to choose from.
 pub const NAMES: i32 = 60;
 pub const FIRST_NAMES: i32 = 44;

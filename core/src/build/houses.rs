@@ -231,7 +231,8 @@ pub fn dye(c: i32) -> i32 {
 pub struct Houses<'a> {
     f: &'a Facts,
     s: Style,
-    r: &'a mut Random,
+    /// Whoever draws houses goes on with the same numbers.
+    pub r: Random,
     dye_a: i32,
     dye_b: i32,
     wool: i32,
@@ -252,16 +253,14 @@ pub struct Houses<'a> {
 
 // ------------------------------------------------------------ roofs for others who draw
 pub fn cone(f: &Facts, b: &mut Blueprint, cx: i32, cz: i32, q: f64, y: i32, step: f64, id: i32, tip: i32) {
-    let mut r = Random::new(1);
-    let mut h = Houses::new(f, VALE, &mut r, 0, 0);
+    let mut h = Houses::new(f, VALE, Random::new(1), 0, 0);
     h.b = std::mem::take(b);
     h.cone(cx, cz, q, y, step, id, tip);
     *b = h.b;
 }
 /// Over x0, x1, z0, z1, with the roof, its edge and the wall below it.
 pub fn cover(f: &Facts, b: &mut Blueprint, form: Roof, [x0, x1, z0, z1]: [i32; 4], y: i32, roof: i32, trim: i32, wall: i32) {
-    let mut r = Random::new(x0 as i64 * 31 + z0 as i64);
-    let mut h = Houses::new(f, VALE, &mut r, 0, 0);
+    let mut h = Houses::new(f, VALE, Random::new(x0 as i64 * 31 + z0 as i64), 0, 0);
     h.b = std::mem::take(b);
     h.roof = roof;
     h.trim = trim;
@@ -281,7 +280,7 @@ fn wide(id: i32) -> bool {
 
 impl<'a> Houses<'a> {
     /// a and b are the colours of the state.
-    pub fn new(f: &'a Facts, s: Style, r: &'a mut Random, a: i32, b: i32) -> Houses<'a> {
+    pub fn new(f: &'a Facts, s: Style, r: Random, a: i32, b: i32) -> Houses<'a> {
         let (dye_a, dye_b) = (dye(a), dye(b));
         let wool = match dye_a {
             1 | 13 | 7 => WOOL_RED,
@@ -571,7 +570,7 @@ impl<'a> Houses<'a> {
             return;
         }
         let mid = (lo + hi) / 2;
-        let mut at = if hi - lo >= 10 { vec![mid - 3, mid + 3] } else { vec![mid] };
+        let at = if hi - lo >= 10 { vec![mid - 3, mid + 3] } else { vec![mid] };
         for &c in &at {
             self.dormer(along_x, c, y, e, 1, end);
             if self.r.yes() {
@@ -861,7 +860,7 @@ impl<'a> Houses<'a> {
             self.b.set(x0, y + 1, z1, LANTERN);
         }
     }
-    fn beds(&mut self, j: Job, x0: i32, x1: i32, z0: i32, n: i32) {
+    fn beds(&mut self, j: Job, x0: i32, _x1: i32, z0: i32, n: i32) {
         for i in 0..n {
             let z = z0 + i * 2;
             let x = x0;
@@ -953,7 +952,7 @@ impl<'a> Houses<'a> {
         }
         let z0 = -d + 1;
         let z1 = z0 + 4;
-        let mut k = [prop::LOGPILE, prop::LOGPILE, prop::BARREL, prop::CRATE, prop::HAY, prop::SACKS, prop::TROUGH];
+        let k = [prop::LOGPILE, prop::LOGPILE, prop::BARREL, prop::CRATE, prop::HAY, prop::SACKS, prop::TROUGH];
         for z in z0..=z1 {
             let e = z == z0 || z == z1;
             self.b.set(x1 + 1, 2, z, sh(if e { self.trim } else { self.roof }, S_SLOPE + 1));
@@ -986,7 +985,7 @@ impl<'a> Houses<'a> {
         let frame = self.s != DESERT && self.s != HILL;
         let shut = if self.r.index(3) == 0 { self.dye_b } else { self.dye_a };
         let mood = self.r.index(4);
-        let mut all = self.b.cells.clone();
+        let all = self.b.cells.clone();
         let mut low: Vec<_> = Vec::new();
         for c in &all {
             if c[1] == 0 && self.f.k(c[3] & 255) == K_CUBE && c[3] >> 8 & 127 == S_CUBE {
@@ -1101,9 +1100,9 @@ impl<'a> Houses<'a> {
     }
     /// The trade spills out beside the house.
     fn yard(&mut self, job: Job, x1: i32, d: i32) {
-        let x = x1 + 2;
+        let _x = x1 + 2;
         let z = -d / 2;
-        let mut l = match job {
+        let l = match job {
             Job::Carpenter => vec![prop::LOGPILE, prop::LOGPILE, prop::CRATE],
             Job::Fisher => vec![prop::FISHRACK, prop::FISHRACK, prop::BARREL],
             Job::Beekeeper => vec![prop::HIVE, prop::HIVE, prop::HIVE],
@@ -1148,7 +1147,7 @@ impl<'a> Houses<'a> {
             }
         }
     }
-    fn round(&mut self, job: Job, q: i32, f: Roof) -> House {
+    fn round(&mut self, job: Job, q: i32, _f: Roof) -> House {
         self.begin(job);
         let cz = -q - 1;
         self.disc(q, cz, -1, self.base, self.floor);
@@ -1158,7 +1157,7 @@ impl<'a> Houses<'a> {
         self.pane(-q, 1, cz, false);
         self.pane(q, 1, cz, false);
         self.pane(0, 1, cz - q, true);
-        let mut l = self.trade(job);
+        let l = self.trade(job);
         let k = q - 1;
         self.thing(l[0], 0, 0, cz - k, 3);
         self.p.work = Some([0, 0, cz - k + 1, 2]);
@@ -1411,7 +1410,7 @@ impl<'a> Houses<'a> {
         self.begin(Job::Innkeeper);
         let w: i32 = 13;
         let d: i32 = 11;
-        let x1: i32 = 6;
+        let _x1: i32 = 6;
         let f = self.s.shapes[0];
         self.shell(w, d, 2, f);
         // a bar across the back, tables in front
@@ -1815,7 +1814,7 @@ impl<'a> Houses<'a> {
     /// The seat of the village: elder, scribe and guards live here. Every region has its own kind.
     fn hall(&mut self) -> House {
         self.begin(Job::Elder);
-        let w: i32 = 15;
+        let _w: i32 = 15;
         let d: i32 = 17;
         let x1: i32 = 7;
         let h: i32 = 5;
@@ -2291,8 +2290,7 @@ mod tests {
             let (s, kind, arg, seed) = (l[0] as usize, l[1], l[2] as i32, l[3] as i32);
             let want = i64::from_be_bytes(l[4..].try_into().unwrap());
             let (a, b) = (seed.wrapping_mul(0x3f1d57) & 0xffffff, seed.wrapping_mul(0x91c2a3) & 0xffffff);
-            let mut r = Random::new(seed as i64 * 977 + arg as i64);
-            let mut w = Houses::new(f, styles[s], &mut r, a, b);
+            let mut w = Houses::new(f, styles[s], Random::new(seed as i64 * 977 + arg as i64), a, b);
             let mut h = 1469598103934665603i64;
             let mut mix = |v: i32| h = (h ^ v as i64).wrapping_mul(1099511628211);
             for _ in 0..2 {

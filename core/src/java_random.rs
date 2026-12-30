@@ -31,6 +31,16 @@ impl Random {
         let high = (self.bits(26) as i64) << 27;
         (high + self.bits(27) as i64) as f64 * (1. / (1u64 << 53) as f64)
     }
+    /// nextInt()
+    pub fn int(&mut self) -> i32 {
+        self.bits(32)
+    }
+    /// Collections.shuffle
+    pub fn shuffle<T>(&mut self, l: &mut [T]) {
+        for i in (2..=l.len()).rev() {
+            l.swap(i - 1, self.index(i as i32) as usize);
+        }
+    }
     /// nextBoolean()
     pub fn yes(&mut self) -> bool {
         self.bits(1) != 0

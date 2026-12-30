@@ -19,6 +19,12 @@ final class Ward {
     private static final int DIRS = 72; private record P(double x, double z, boolean gate) { }
     private final Town t; private final Gen.Feature f; private final Houses draw; private final Random r; private final Houses.Style s; private final double[] need = new double[DIRS]; private final double cx, cz; private ArrayList<P> line = new ArrayList<>(); private final HashSet<Long> cells = new HashSet<>();
 
+    /** One that build/ward.rs has planned. */
+    Ward(Town t, int level, Core.Numbers n) {
+        this.t = t; this.level = level; f = null; draw = null; r = null; s = t.site.style; cx = t.site.x + .5; cz = t.site.z + .5;
+        for (int k = n.i(); k > 0; k--) { Gate g = new Gate(); g.x = n.i(); g.y = n.i(); g.z = n.i(); g.side = n.i(); for (int i = n.i(); i > 0; i--) g.bars.add(n.i(4)); gates.add(g); } for (int k = n.i(); k > 0; k--) ring.add(n.d(3));
+    }
+    /** build/ward.rs does the same: change both. */
     Ward(Town t, Gen.Feature f, Houses draw, Random r, int level) { this.t = t; this.f = f; this.draw = draw; this.r = r; this.level = level; s = t.site.style; cx = t.site.x + .5; cz = t.site.z + .5; }
 
     // ------------------------------------------------------------ the line
@@ -32,8 +38,8 @@ final class Ward {
     boolean plan(List<ArrayList<double[]>> roads, List<double[]> ways, List<int[]> fields) {
         double m = level == 2 ? 7.5 : 5; for (Town.Lot l : t.lots) include(l.x0, l.z0, l.x1, l.z1, m); for (double[] p : ways) include(p[0], p[1], 5); ArrayList<int[]> in = new ArrayList<>(); int n = 8 + 2 * t.site.size; double a0 = r.nextDouble() * Math.PI * 2 / n;
         for (int go = 0; go < 9; go++) {
-            double[] R = new double[n]; double step = 2 * Math.PI / n; for (int i = 0; i < n; i++) { double a = a0 + i * step; for (int k = 0; k < DIRS; k++) { double w = Math.abs(turn(k * 2 * Math.PI / DIRS - a)); if (w < step * .75) R[i] = Math.max(R[i], need[k] / Math.cos(Math.min(w, step * .5)) * (w > step * .5 ? .96 : 1)); } }
-            for (int k = 0; k < 2; k++) for (int i = 0; i < n; i++) R[i] = Math.max(R[i], .80 * Math.max(R[(i + 1) % n], R[(i + n - 1) % n])); double max = t.site.radius + 27; ArrayList<P> v = new ArrayList<>(); for (int i = 0; i < n; i++) { double q = Math.min(R[i], max); v.add(new P(cx + Math.cos(a0 + i * step) * q, cz + Math.sin(a0 + i * step) * q, false)); }
+            double[] R = new double[n]; double step = 2 * Math.PI / n; for (int i = 0; i < n; i++) { double a = a0 + i * step; for (int k = 0; k < DIRS; k++) { double w = Math.abs(turn(k * 2 * Math.PI / DIRS - a)); if (w < step * .75) R[i] = Math.max(R[i], need[k] / StrictMath.cos(Math.min(w, step * .5)) * (w > step * .5 ? .96 : 1)); } }
+            for (int k = 0; k < 2; k++) for (int i = 0; i < n; i++) R[i] = Math.max(R[i], .80 * Math.max(R[(i + 1) % n], R[(i + n - 1) % n])); double max = t.site.radius + 27; ArrayList<P> v = new ArrayList<>(); for (int i = 0; i < n; i++) { double q = Math.min(R[i], max); v.add(new P(cx + StrictMath.cos(a0 + i * step) * q, cz + StrictMath.sin(a0 + i * step) * q, false)); }
             line = v; gates.clear(); int want = level == 0 && t.site.size == 0 ? 2 : 2 + t.site.size; for (var o : roads) if (gates.size() < want) { double[] e = o.get(o.size() - 1); gate(Math.atan2(e[1] - cz, e[0] - cx)); } for (int k = 0; k < 24 && gates.isEmpty(); k++) gate(k * .2618); if (gates.isEmpty()) return false;
             /* the line must not cut through a house; a field it would cut is taken in */
             boolean again = false; for (Town.Lot l : t.lots) if (hits(l.x0, l.z0, l.x1, l.z1, level == 2 ? 3 : 1.6)) { include(l.x0, l.z0, l.x1, l.z1, m + 3 + go * 2); again = true; } for (int[] q : fields) if (!in.contains(q) && hits(q[0], q[1], q[2], q[3], level == 2 ? 3 : 1.6)) { include(q[0], q[1], q[2], q[3], m); in.add(q); again = true; } else if (in.contains(q) && hits(q[0], q[1], q[2], q[3], 1.2)) { include(q[0], q[1], q[2], q[3], m + 3 + go * 2); again = true; }
@@ -45,12 +51,12 @@ final class Ward {
     /** Opens the line where a direction crosses it, if the ground there is good enough. */
     private void gate(double want) {
         for (double off : new double[]{0, .09, -.09, .18, -.18, .28, -.28}) {
-            double a = want + off, ux = Math.cos(a), uz = Math.sin(a), d = 0; for (int i = 0; i < line.size(); i++) { P p = line.get(i), q = line.get((i + 1) % line.size()); double ex = q.x - p.x, ez = q.z - p.z, det = ux * ez - uz * ex; if (Math.abs(det) < 1e-6) continue; double k = ((p.x - cx) * ez - (p.z - cz) * ex) / det, w = ((p.x - cx) * uz - (p.z - cz) * ux) / det; if (k > 0 && w >= 0 && w <= 1) { if (p.gate) d = -1; else if (d == 0) d = k; } } if (d <= 0) continue;
+            double a = want + off, ux = StrictMath.cos(a), uz = StrictMath.sin(a), d = 0; for (int i = 0; i < line.size(); i++) { P p = line.get(i), q = line.get((i + 1) % line.size()); double ex = q.x - p.x, ez = q.z - p.z, det = ux * ez - uz * ex; if (Math.abs(det) < 1e-6) continue; double k = ((p.x - cx) * ez - (p.z - cz) * ex) / det, w = ((p.x - cx) * uz - (p.z - cz) * ux) / det; if (k > 0 && w >= 0 && w <= 1) { if (p.gate) d = -1; else if (d == 0) d = k; } } if (d <= 0) continue;
             boolean near = false; for (Gate g : gates) near |= Math.abs(turn(Math.atan2(g.z + .5 - cz, g.x + .5 - cx) - a)) < .85; if (near) continue;
             int side = Math.abs(ux) > Math.abs(uz) ? ux > 0 ? 1 : 0 : uz > 0 ? 3 : 2, h = half(), x = (int) Math.floor(cx + ux * d), z = (int) Math.floor(cz + uz * d), px = side < 2 ? 0 : 1, pz = side < 2 ? 1 : 0; double lo = 1e9, hi = -1e9; boolean wet = false; for (int i = -1; i <= 1; i++) for (int k = -1; k <= 2; k++) { double[] q = t.at(x + px * i * h + D[side][0] * k * 3, z + pz * i * h + D[side][1] * k * 3); lo = Math.min(lo, q[0]); hi = Math.max(hi, q[0]); wet |= q[0] < SEA + 1.2 || q[1] < 4; } if (wet || hi - lo > (level == 2 ? 3.6 : 2.8)) continue;
             Gate g = new Gate(); g.x = x; g.z = z; g.side = side; g.y = (int) Math.floor((lo + hi) / 2 * .4 + t.h(x, z) * .6 - .5) + 1; gates.add(g);
             /* a straight piece across the road takes the place of the corners around it */
-            double R = d, w = Math.asin(Math.min(.95, (h + 5) / R)); ArrayList<P> v = new ArrayList<>(); double ax = x + .5 - px * h, az = z + .5 - pz * h, bx = x + .5 + px * h, bz = z + .5 + pz * h; boolean swap = turn(Math.atan2(az - cz, ax - cx) - Math.atan2(bz - cz, bx - cx)) > 0; if (swap) { double q = ax; ax = bx; bx = q; q = az; az = bz; bz = q; }
+            double R = d, w = StrictMath.asin(Math.min(.95, (h + 5) / R)); ArrayList<P> v = new ArrayList<>(); double ax = x + .5 - px * h, az = z + .5 - pz * h, bx = x + .5 + px * h, bz = z + .5 + pz * h; boolean swap = turn(Math.atan2(az - cz, ax - cx) - Math.atan2(bz - cz, bx - cx)) > 0; if (swap) { double q = ax; ax = bx; bx = q; q = az; az = bz; bz = q; }
             for (P p : line) if (p.gate || isEnd(p) || Math.abs(turn(Math.atan2(p.z - cz, p.x - cx) - a)) > w) v.add(p); v.add(new P(ax, az, true)); v.add(new P(bx, bz, false)); ends.add(new double[]{bx, bz}); v.sort((p, q) -> Double.compare(turn(Math.atan2(p.z - cz, p.x - cx)), turn(Math.atan2(q.z - cz, q.x - cx)))); line = v; return;
         }
     }

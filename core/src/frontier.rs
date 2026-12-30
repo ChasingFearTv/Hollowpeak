@@ -62,7 +62,7 @@ impl World {
                 }
             }
         }
-        self.roads(x, z, |r| {
+        self.roads(m, x, z, |r| {
             if r.len < 1. {
                 return false;
             }
@@ -74,18 +74,18 @@ impl World {
     }
 
     /// Shows every road around a place until one says yes.
-    fn roads(&self, x: i32, z: i32, mut hit: impl FnMut(&Road) -> bool) -> bool {
+    fn roads(&self, m: &mut Walker, x: i32, z: i32, mut hit: impl FnMut(&Road) -> bool) -> bool {
         let (a, b, wilds) = (x.div_euclid(STEP), z.div_euclid(STEP), self.style.wilds);
         let back = if wilds { 2 } else { 1 };
         for i in a - back..=a + 1 {
             for j in b - back..=b + 1 {
-                let Some(from) = self.site((i, j)) else { continue };
+                let Some(from) = self.site(m, (i, j)) else { continue };
                 for d in 0..3 {
                     let to = if d == 2 {
                         let angle = from.seed as f64 * 0.013;
                         Some((from.x + (sin(angle) * 245.) as i32, from.z + (cos(angle) * 245.) as i32))
                     } else {
-                        let next = |far: i32| self.site(if d == 0 { (i + far, j) } else { (i, j + far) });
+                        let mut next = |far: i32| self.site(m, if d == 0 { (i + far, j) } else { (i, j + far) });
                         // past a cell without a town
                         next(1).or_else(|| if wilds { next(2) } else { None }).map(|s| (s.x, s.z))
                     };
@@ -100,9 +100,9 @@ impl World {
         false
     }
 
-    pub fn frontier(&self, t: &Rules, c: &mut Chunk) {
+    pub fn frontier(&self, m: &mut Walker, t: &Rules, c: &mut Chunk) {
         let (x0, z0) = (c.cx * 32, c.cz * 32);
-        self.roads(x0, z0, |r| {
+        self.roads(m, x0, z0, |r| {
             trail(c, r);
             false
         });

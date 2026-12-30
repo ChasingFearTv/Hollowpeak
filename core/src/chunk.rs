@@ -141,7 +141,7 @@ impl Chunk {
         self.rock(w, rules, mh, &chasms);
         self.ores(w, mh);
         if w.style.frontier {
-            w.frontier(rules, self);
+            w.frontier(m, rules, self);
         }
         self.falls = w.falls(m, x0, z0);
         self.falls.extend(self.isles.iter().filter_map(|s| s.fall(x0, z0)));

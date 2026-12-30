@@ -1,7 +1,8 @@
 //! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
-use crate::ask::{Ask, Site};
+use crate::ask::Ask;
 use crate::build::facts::Facts;
 use crate::build::plan::{Gen, Plan};
+use crate::build::sites::{Den, Site};
 use crate::craters::Crater;
 use crate::drainage;
 use crate::ecology;
@@ -113,7 +114,9 @@ pub struct World {
     /// Trees that could stand in a cell, and those that do.
     pub candidates: Table<Arc<[Tree]>>,
     pub trees: Table<Arc<[Tree]>>,
-    pub sites: Table<Option<Site>>,
+    pub sites: Table<Option<Arc<Site>>>,
+    /// Dungeons by kind and cell, see World::den.
+    pub dens: Table<Option<Arc<Den>>>,
     /// By kind and cell. Whoever asks first works it out, the others wait for it.
     pub plans: Table<Arc<OnceLock<Option<Arc<Plan>>>>>,
     pub facts: Facts,
@@ -148,6 +151,7 @@ impl World {
             candidates: Table::new(),
             trees: Table::new(),
             sites: Table::new(),
+            dens: Table::new(),
             plans: Table::new(),
             facts,
             java,
@@ -176,6 +180,7 @@ impl World {
                 let mut g = Gen::new(self, m);
                 match t {
                     1..=3 => g.landmark(t, k),
+                    0 => g.town(k),
                     7 => g.summit(k),
                     _ => None,
                 }

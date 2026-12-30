@@ -5,6 +5,7 @@ use super::facts::Facts;
 use super::ids::*;
 use super::settle;
 use super::summit::Summit;
+use super::town::Town;
 use crate::exact::hypot;
 use crate::grove::round;
 use crate::land::clamp;
@@ -63,6 +64,7 @@ impl Vol {
 pub enum About {
     Landmark,
     Summit(Summit),
+    Town(Town),
 }
 
 pub struct Plan {
@@ -120,8 +122,10 @@ impl Plan {
         let v = self.vol.as_ref();
         put(v.map_or(0, |_| 1), &mut v.map_or([0; 6], |v| [v.x0, v.y0, v.z0, v.w, v.h, v.d]).into_iter());
         o[3] = self.clear;
-        if let About::Summit(s) = &self.about {
-            s.numbers(&mut o);
+        match &self.about {
+            About::Landmark => (),
+            About::Summit(s) => s.numbers(&mut o),
+            About::Town(t) => t.numbers(&mut o),
         }
         o
     }
@@ -143,6 +147,12 @@ impl Plan {
         }
         self.paint.insert((x, z), [y, soil, v, up]);
         self.grow(x, z);
+    }
+    /// Nothing may grow between these corners.
+    pub fn busy(&mut self, x0: i32, z0: i32, x1: i32, z1: i32) {
+        for z in z0 >> 1..=z1 >> 1 {
+            self.busy.extend((x0 >> 1..=x1 >> 1).map(|x| (x, z)));
+        }
     }
 }
 

@@ -125,7 +125,7 @@ impl World {
             y -= 1;
         }
         let (fx, fz) = (x as f64, z as f64);
-        if cave(self, &o, px, y as f64 - 0.5, pz) < 2.5 || self.in_pool(m, fx, fz) || self.crater_near(m, fx, fz, 1.).is_some() || self.by_chasm(m, x, z) || self.door(fx, fz, 17.) || !ecology && self.taken(x, z) {
+        if cave(self, &o, px, y as f64 - 0.5, pz) < 2.5 || self.in_pool(m, fx, fz) || self.crater_near(m, fx, fz, 1.).is_some() || self.by_chasm(m, x, z) || self.door(m, fx, fz, 17.) || !ecology && self.taken(x, z) {
             return None;
         }
         let r = n.hash(x, z, 17);
@@ -206,7 +206,7 @@ impl World {
         }
         let near = |q: &Tree| (q.x - x).abs() + (q.z - z).abs() < if stone { 5 } else { 3 };
         let (fx, fz) = (x as f64, z as f64);
-        if cave(self, &o, fx + 0.5, h - 1.5, fz + 0.5) < 2.5 || !ecology && so_far.iter().any(near) || self.by_chasm(m, x, z) || self.door(fx, fz, 17.) || !ecology && self.taken(x, z) {
+        if cave(self, &o, fx + 0.5, h - 1.5, fz + 0.5) < 2.5 || !ecology && so_far.iter().any(near) || self.by_chasm(m, x, z) || self.door(m, fx, fz, 17.) || !ecology && self.taken(x, z) {
             return None;
         }
         let kind = match (stone, ecology) {

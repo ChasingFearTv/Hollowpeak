@@ -61,6 +61,8 @@ pub struct Style {
     pub ruins: f64,
     pub giants: f64,
     pub spires: f64,
+    /// How many places are tried for a town.
+    pub villages: i32,
 }
 
 impl Style {
@@ -71,7 +73,7 @@ impl Style {
         let (shape, rest) = rest.split_at(rows * 5);
         let (id, rest) = rest.split_at(rows);
         let (woods, rest) = rest.split_at(31 * 4);
-        assert!(rest.len() == 5 && rows >= 25);
+        assert!(rest.len() == 6 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
@@ -94,6 +96,7 @@ impl Style {
             ruins: rest[2],
             giants: rest[3],
             spires: rest[4],
+            villages: rest[5] as i32,
         }
     }
 }
