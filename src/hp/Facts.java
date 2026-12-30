@@ -22,7 +22,7 @@ public final class Facts {
     /** Name of a voxel in the world, never null. */
     public static String name(int v) {
         if (Den.is(v & 255)) return Den.of(v).name;
-        int id = v & 255; String s = NAMES.get(id); if (s != null) return s; return Items.DEF[id] != null ? Items.DEF[id].name() : "Something odd";
+        int id = what(v); String s = NAMES.get(id); if (s != null) return s; return Items.DEF[id] != null ? Items.DEF[id].name() : "Something odd";
     }
 
     // ------------------------------------------------------------ tools
@@ -45,10 +45,10 @@ public final class Facts {
     private static final Map<Integer, String> GIVES = new HashMap<>(); private static final Map<Integer, int[]> GIVEN = new HashMap<>();
     /** Everything that can fall out of a voxel. */
     public static int[] given(int v) {
-        return GIVEN.computeIfAbsent(v & 0x80ff, k -> { Random r = new Random(5); TreeSet<Integer> s = new TreeSet<>(); for (int i = 0; i < 60; i++) { int[][] d = Items.drops(v, r, 0); if (d != null) for (int[] q : d) if (q[1] > 0 && q[0] > 0) s.add(q[0]); } return s.stream().mapToInt(i -> i).toArray(); });
+        return GIVEN.computeIfAbsent(lib(v) ? what(v) : v & 0x80ff, k -> { Random r = new Random(5); TreeSet<Integer> s = new TreeSet<>(); for (int i = 0; i < 60; i++) { int[][] d = Items.drops(v, r, 0); if (d != null) for (int[] q : d) if (q[1] > 0 && q[0] > 0) s.add(q[0]); } return s.stream().mapToInt(i -> i).toArray(); });
     }
     public static String gives(int v) {
-        return GIVES.computeIfAbsent(v & 0x80ff, k -> { StringBuilder b = new StringBuilder(); for (int i : given(v)) { if (Items.DEF[i] == null) continue; if (b.length() > 0) b.append(", "); b.append(Items.DEF[i].name()); } return b.toString(); });
+        return GIVES.computeIfAbsent(lib(v) ? what(v) : v & 0x80ff, k -> { StringBuilder b = new StringBuilder(); for (int i : given(v)) { if (Items.DEF[i] == null) continue; if (b.length() > 0) b.append(", "); b.append(Items.DEF[i].name()); } return b.toString(); });
     }
 
     // ------------------------------------------------------------ where it is found
@@ -84,7 +84,7 @@ public final class Facts {
         return switch (id) {
             case Items.RAW_COPPER, Items.RAW_IRON, Items.RAW_GOLD, Items.RAW_EMBER, Items.RAW_FROST, Items.RAW_MOON, Items.RAW_SKY, Items.RAW_STAR, Items.COALS -> 2; case Items.COPPER_BAR, Items.IRON_BAR, Items.GOLD_BAR, Items.EMBER_BAR, Items.FROST_BAR, Items.MOON_BAR, Items.SKY_BAR, Items.STAR_BAR, Items.NIGHTSHARD, Items.RUBY_GEM, Items.SAPPHIRE_GEM, Items.DIAMOND_GEM, Items.LUMINITE_GEM, Items.AMBER_GEM, Items.PESO -> 3;
             case Items.BONES, Items.HIDE, Items.FEATHER, Items.JELLY, Items.FANG, Items.ANTLER, Items.CORE, WOOL, Items.OGREBONE, Items.SINEW, Items.MIMICWOOD, Items.SILK, Items.VENOMFANG, Items.CHITIN, Items.WRAITHCLOTH, Items.DRAGONSCALE, Items.DRAGONTOOTH, Items.DRAGONHEART, Items.MINOHORN, Items.LIVINGSTONE, Items.SHADEHEART, Items.WINTERHEART, Items.CINDERHEART -> 5; case GRASS, DIRT, STONE, SAND, SNOW, REDROCK, CLAY, SLATE, MOSS, ICE, SKYSTONE, CRYSTAL_CYAN, CRYSTAL_PINK -> 1; case ANCIENTWOOD, CAPFLESH, STEMFLESH, CACTUS, LOG_OAK, LOG_BIRCH, LOG_PINE, LOG_PALM, LOG_CHERRY, Items.FIBER -> 4;
-            case BENCH, FURNACE, CHEST, BED, SHELF, DOOR, LADDER, TORCH, LANTERN, LAMP -> 8; default -> id < 256 ? KIND[id] == K_PLANT ? 4 : Props.is(id) ? 8 : 7 : Spell.of(id) != null ? -1 : 9;
+            case BENCH, FURNACE, CHEST, BED, SHELF, DOOR, LADDER, TORCH, LANTERN, LAMP -> 8; default -> block(id) ? KIND[id] == K_PLANT ? 4 : Props.is(id) ? 8 : 7 : Spell.of(id) != null ? -1 : 9;
         };
     }
     private static int[] all; public static int[] all() { if (all == null) { ArrayList<Integer> l = new ArrayList<>(); for (int g = 1; g < GROUPS.length; g++) for (int i = 1; i < Items.COUNT; i++) if (Items.DEF[i] != null && !Items.DEF[i].name().isEmpty() && group(i) == g) l.add(i); all = l.stream().mapToInt(i -> i).toArray(); } return all; }

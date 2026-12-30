@@ -1,5 +1,5 @@
 // Marks 4^3 bricks: bit 0 anything solid, bit 1 smooth ground in or next to it
 layout(local_size_x = 8, local_size_y = 4, local_size_z = 4) in; layout(binding = 13) uniform usampler3D uVox; layout(binding = 14) uniform sampler3D uDen; layout(r8ui, binding = 0) uniform writeonly uimage3D iB; uniform ivec2 uAt;
-layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[256]; };
+layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[384]; };
 void main() { ivec3 g = ivec3(gl_GlobalInvocationID); if (g.x > 127 || g.y > 9 || g.z > 9) return; ivec3 b = ivec3(g.x, (g.yz + uAt) & 63), o = b * 4; uint r = 0u; for (int z = 0; z < 4; z++) for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { uint v = texelFetch(uVox, o + ivec3(x, y, z), 0).r, t = pal[v & 255u].x >> 24 & 7u; if (t > 1u || t == 1u && (v & 0x8000u) != 0u) r |= 1u; }
     for (int z = -1; z < 5 && (r & 2u) == 0u; z++) for (int y = -1; y < 5; y++) for (int x = -1; x < 5; x++) { ivec3 q = o + ivec3(x, y, z); if (q.x < 0 || q.x > 511) continue; if (texelFetch(uDen, q & ivec3(511, 255, 255), 0).r > 0.) { r |= 2u; break; } } imageStore(iB, b, uvec4(r)); }

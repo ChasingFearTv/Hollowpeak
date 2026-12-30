@@ -76,7 +76,33 @@ public final class WorldUpgradeCheck {
         if(original!=LegacyTerrainCheck.checksum(probe)) throw new AssertionError("Terrain changed after reload");
         enter(g,w);
         if (Log.errors!=0) throw new AssertionError("Errors after reload");
+        library(g,w,folder,generation);
         System.out.println("Round trip passed, frontier="+frontier+", edited chunks="+edits.size());
+    }
+
+    private static int number(Path folder) throws IOException {
+        try(var in=new DataInputStream(new GZIPInputStream(Files.newInputStream(folder.resolve("player.dat"))))) { return in.readInt(); }
+    }
+
+    /** An older world with a block of the material library in it, or an item, gets a number that older versions refuse, until the last of them is gone. */
+    private static void library(Game g,Window w,Path folder,Gen.Generation generation) throws Exception {
+        boolean wilds=generation==Gen.Generation.WILDS;
+        int before=number(folder), marked=wilds ? 0x48505036 : 0x48505037;
+        if(before!=(wilds ? 0x48505036 : generation==Gen.Generation.ECOLOGY ? 0x48505035 : 0x48505034)) throw new AssertionError("Marked without cause");
+        int x=(int)Math.floor(g.player.a.m.x), y=(int)Math.floor(g.player.a.m.y)+4, z=(int)Math.floor(g.player.a.m.z), old=g.world.get(x,y,z), v=Blocks.form(Blocks.LIB0+57,Blocks.S_STAIR+3), density=g.world.raw(x,y,z);
+        g.world.set(x,y,z,v,0);
+        g.save();
+        if(number(folder)!=marked) throw new AssertionError("A library block did not mark the save");
+        g.open(folder.getFileName().toString(),0,false,false);
+        enter(g,w);
+        if(Log.errors!=0 || g.world.shared.generation!=generation || g.world.get(x,y,z)!=v) throw new AssertionError("Library block or generator lost");
+        g.world.set(x,y,z,old,density);
+        g.player.bag.s[30]=new Items.Stack(Blocks.LIB0+99,3);
+        g.save();
+        if(number(folder)!=marked) throw new AssertionError("A library item did not mark the save");
+        g.player.bag.s[30]=null;
+        g.save();
+        if(number(folder)!=before) throw new AssertionError("The mark stayed without cause");
     }
 
     public static void main(String[] args) throws Exception {

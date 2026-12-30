@@ -283,18 +283,29 @@ final class Surfaces {
     // RG = signed tangent normal XY, B = perceptual roughness, A = emission mask.
     // Keep this array at 256 even with 1K overrides. The height channel stays at full resolution.
     static final int RES=256;
-    static int upload(byte[][] baked,byte[][][] overrides,int levels,int[] looks) {
+    /** near: size of the array, RES or twice as much; more: how many materials of the library follow, with maps of their own. */
+    static int upload(byte[][] baked,byte[][][] overrides,int levels,int[] looks,int near,int more) {
         int layers=overrides.length;
-        int id=Gpu.tex3(GL_TEXTURE_2D_ARRAY,GL_RGBA8,RES,RES,layers,9,GL_LINEAR,GL_REPEAT);
+        int id=Gpu.tex3(GL_TEXTURE_2D_ARRAY,GL_RGBA8,near,near,layers+more,1+Integer.numberOfTrailingZeros(near),GL_LINEAR,GL_REPEAT);
         byte[][] maps=new byte[layers][];
         IntStream.range(0,layers).parallel().forEach(l -> {
             byte[] rgba=overrides[l]!=null ? overrides[l][Integer.numberOfTrailingZeros(Art.N/RES)] : baked[l*levels+1];
             maps[l]=map(l,rgba,looks[l]);
+            for(int s=RES;s<near;s*=2) maps[l]=Textures.twice(maps[l]);
         });
-        ByteBuffer b=ByteBuffer.allocateDirect(RES*RES*4);
+        ByteBuffer b=ByteBuffer.allocateDirect(near*near*4);
         for(int l=0;l<layers;l++) {
             b.clear(); b.put(maps[l]).flip();
-            glTextureSubImage3D(id,0,0,0,l,RES,RES,1,GL_RGBA,GL_UNSIGNED_BYTE,b);
+            glTextureSubImage3D(id,0,0,0,l,near,near,1,GL_RGBA,GL_UNSIGNED_BYTE,b);
+        }
+        for(int from=0;from<more;from+=16) {
+            int o=from;
+            byte[][] some=new byte[Math.min(16,more-o)][];
+            IntStream.range(0,some.length).parallel().forEach(k -> some[k]=Library.surface(o+k,near));
+            for(int k=0;k<some.length;k++) {
+                b.clear(); b.put(some[k]).flip();
+                glTextureSubImage3D(id,0,0,0,layers+o+k,near,near,1,GL_RGBA,GL_UNSIGNED_BYTE,b);
+            }
         }
         glGenerateTextureMipmap(id);
         glTextureParameterf(id,GL_TEXTURE_MAX_ANISOTROPY,4);

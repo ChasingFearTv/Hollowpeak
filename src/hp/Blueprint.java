@@ -18,12 +18,12 @@ public final class Blueprint {
     boolean has(int x, int y, int z) { return find(key(x, y, z)) >= 0; }
     int get(int x, int y, int z) { int i = find(key(x, y, z)); return i < 0 ? 0 : cells.get(i)[3]; }
     Blueprint fill(int x0, int y0, int z0, int x1, int y1, int z1, int v) { for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) set(x, y, z, v); return this; }
-    static int sh(int id, int shape) { return id | shape << 8 | (id < 30 ? PLACED : 0); }
+    static int sh(int id, int shape) { return id >= LIB0 ? form(id, shape) : lib(id) ? form(what(id), shape) : id | shape << 8 | (id < 30 ? PLACED : 0); }
 
     private static final int[] RD = {2, 3, 1, 0}, RS_ = {2, 3, 1, 0};
     /** Rotates a voxel's facing by quarter turns; matches the (x, z) -> (-z, x) turn used for positions. */
     public static int rotV(int v, int turns) {
-        int id = v & 255, s = v >> 8 & 127, hi = v & PLACED;
+        if (lib(v)) { int s = shape(v); if (s < S_STAIR) return v; for (int t = 0; t < (turns & 3); t++) s = S_STAIR + RD[s - S_STAIR]; return form(what(v), s); } int id = v & 255, s = v >> 8 & 127, hi = v & PLACED;
         for (int t = 0; t < (turns & 3); t++) {
             if (id == DOOR || id == LADDER || Props.is(id)) s = s & ~3 | RS_[s & 3]; else if (s >= S_CORNER && s < S_COUNT) s = s < S_VALLEY ? S_CORNER + (s - S_CORNER + 1 & 3) : S_VALLEY + (s - S_VALLEY + 1 & 3);
             else if (s >= S_STAIR && s < S_STAIR + 4) s = S_STAIR + RD[s - S_STAIR]; else if (s >= S_SLOPE && s < S_SLOPE + 4) s = S_SLOPE + RD[s - S_SLOPE];

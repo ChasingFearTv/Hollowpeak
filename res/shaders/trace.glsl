@@ -1,11 +1,15 @@
 // Voxel ray tracing over a 256 x 512 x 256 window that wraps around the camera. Positions are relative to the camera's block (rel + uCamF).
 // Palette: x = rgb | type << 24 (0 air, 1 smooth ground, 2 block, 3 leaves, 4 light source) | ground texture layer << 27, y = emitted rgb | level << 24
-layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[256]; };
+layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[384]; };
+/* Blocks 79, 252 and 253 carry the material library, see Blocks.what and Blocks.shape. */
+bool isLib(uint v) { uint i = v & 255u; return i == 79u || i == 252u || i == 253u; }
+uint pid(uint v) { return isLib(v) ? 256u + (v >> 8 & 127u) : v & 255u; }
+uint form(uint v) { uint i = v & 255u, h = v >> 15 & 1u; return i == 79u ? h : i == 252u ? 3u + h : i == 253u ? 5u + h : v >> 8 & 127u; }
 layout(std430, binding = 6) readonly buffer LightCells { uint lightCell[]; }; // 32^3 cells of 8 blocks: count, then up to 15 light numbers
 layout(std430, binding = 7) readonly buffer LightList { ivec4 lightPos[]; };  // block xyz, rgb | level << 24
 struct Hit { bool hit; float t; vec3 n; uint id; };
 uint voxAt(ivec3 c) { return (c.y < 0 || c.y > 511) ? 0u : texelFetch(uVox, c.yxz & WRAP.yxz, 0).r; }
-uint vtype(uint v) { uint t = pal[v & 255u].x >> 24 & 7u; return t == 1u && (v & 0x8000u) != 0u ? 2u : t; }
+uint vtype(uint v) { uint t = pal[pid(v)].x >> 24 & 7u; return t == 1u && (v & 0x8000u) != 0u ? 2u : t; }
 float denAt(vec3 p) { return texture(uDen, (p + vec3(uCamI.xyz & WRAP)).yxz / VOL).r; }
 vec4 litAt(vec3 p) { vec4 l = texture(uLit, (p + vec3(uCamI.xyz & WRAP)).yxz / VOL); return vec4(l.rgb / max(l.a, .08), l.a); }
 float hitShape(uint s, vec3 lo, vec3 o, vec3 d, float t0, float t1, inout vec3 n) { // partial blocks; returns entry distance or -1
@@ -19,7 +23,7 @@ Hit trace(vec3 o, vec3 d, float tmax, int steps, float rnd) {
         vec3 p = o + d * (t + 1e-3); if (t > tmax || p.y + cy >= 512. || p.y + cy < 0.) break; ivec3 c = ivec3(floor(p)) + uCamI.xyz; uint occ = texelFetch(uBrick, (c.yxz & WRAP.yxz) >> 2, 0).r;
         if (occ == 0u) { vec3 e = (vec3(((c >> 2) << 2) - uCamI.xyz) + max(sg, 0.) * 4. - o) * id; float te = min(e.x, min(e.y, e.z)); n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-3); continue; }
         vec3 lo = vec3(c - uCamI.xyz), e = (lo + max(sg, 0.) - o) * id; float te = min(e.x, min(e.y, e.z)); uint v = voxAt(c), ty = vtype(v);
-        if (ty == 2u) { vec3 m = n; float q = hitShape(v >> 8 & 127u, lo, o, d, t, te, m); if (q >= 0.) { h.hit = true; h.t = q; h.n = m; h.id = v; return h; } }
+        if (ty == 2u) { vec3 m = n; float q = hitShape(form(v), lo, o, d, t, te, m); if (q >= 0.) { h.hit = true; h.t = q; h.n = m; h.id = v; return h; } }
         else if (ty == 4u) { float q = dot(lo + .5 - o, d); vec3 w = o + d * q - lo - .5; if (dot(w, w) < .09 || (pal[v & 255u].y >> 24) == 14u && (v & 255u) == 31u) { h.hit = true; h.t = max(t, q - .2); h.n = -d; h.id = v; return h; } }
         else if (ty == 3u && fract(rnd + float(i) * .618034) < .5) { h.hit = true; h.t = mix(t, te, .5); h.n = normalize(n - d * .5); h.id = v; return h; }
         if ((occ & 2u) != 0u) {
@@ -33,8 +37,8 @@ Hit trace(vec3 o, vec3 d, float tmax, int steps, float rnd) {
         n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-4);
     } return h;
 }
-vec3 voxCol(uint v) { return lin(unpackUnorm4x8(pal[v & 255u].x).rgb); }
-vec3 voxGlow(uint v) { uint e = pal[v & 255u].y; float l = float(e >> 24) / 15.; return lin(unpackUnorm4x8(e).rgb) * l * l; }
+vec3 voxCol(uint v) { return lin(unpackUnorm4x8(pal[pid(v)].x).rgb); }
+vec3 voxGlow(uint v) { uint e = pal[pid(v)].y; float l = float(e >> 24) / 15.; return lin(unpackUnorm4x8(e).rgb) * l * l; }
 // Light leaving a surface a ray has hit: sun with a shadow-map test, flood-filled light as the next bounce, and glow.
 vec3 hitLight(vec3 hp, vec3 n, uint id, float noise) {
     vec3 rel = hp - uCamF.xyz + n * .3, a = voxCol(id); vec4 l = litAt(hp + n * .6); float nl = max(dot(n, uSun.xyz), 0.); vec3 s = nl > 0. ? uSunCol.rgb * nl * shadowAt(rel, n, .6, noise) : vec3(0);

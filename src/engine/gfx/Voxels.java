@@ -10,9 +10,9 @@ public final class Voxels {
     public Voxels() {
         vox = Gpu.tex3(GL_TEXTURE_3D, GL_R16UI, H, 256, 256, 1, GL_NEAREST, GL_REPEAT); den = Gpu.tex3(GL_TEXTURE_3D, GL_R8_SNORM, H, 256, 256, 1, GL_LINEAR, GL_REPEAT); lit = Gpu.tex3(GL_TEXTURE_3D, GL_RGBA4, H, 256, 256, 1, GL_LINEAR, GL_REPEAT); brick = Gpu.tex3(GL_TEXTURE_3D, GL_R8UI, H / 4, 64, 64, 1, GL_NEAREST, GL_REPEAT);
         glTextureParameteri(den, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTextureParameteri(lit, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glClearTexImage(vox, 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, (ByteBuffer) null); glClearTexImage(den, 0, GL_RED, GL_BYTE, ByteBuffer.allocateDirect(4).put(0, (byte) -127)); glClearTexImage(lit, 0, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).putShort(0, (short) 0xf00f)); glClearTexImage(brick, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        pal = Gpu.buffer(2048); cells = Gpu.local(cellData.length * 4L); glClearNamedBufferData(cells, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, (ByteBuffer) null); lights = Gpu.local(16 * 8192); Arrays.fill(slot, Long.MIN_VALUE); brickP = Gpu.prog("", "brick.comp");
+        pal = Gpu.buffer(3072); cells = Gpu.local(cellData.length * 4L); glClearNamedBufferData(cells, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, (ByteBuffer) null); lights = Gpu.local(16 * 8192); Arrays.fill(slot, Long.MIN_VALUE); brickP = Gpu.prog("", "brick.comp");
     }
-    /** Two ints per voxel id: rgb | type << 24, then emitted rgb | level << 24 (see trace.glsl). */
+    /** Two ints per voxel id, then for every library material (see pid in trace.glsl): rgb | type << 24, then emitted rgb | level << 24 (see trace.glsl). */
     public void palette(int[] p) { glNamedBufferSubData(pal, 0, p); }
     static int at(int cx, int cz) { return (cx & N - 1) + (cz & N - 1) * N; }
     public boolean has(int cx, int cz) { return slot[at(cx, cz)] == ((long) cx << 32 | cz & 0xffffffffL); }

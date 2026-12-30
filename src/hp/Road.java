@@ -113,7 +113,7 @@ public final class Road {
     }
     private void steal(Mob m) {
         Walk w = m.road; Bag b = g.player.bag; int peso = b.count(Items.PESO); Items.Stack got = null; if (peso >= 8 && m.rnd.nextInt(3) > 0) got = new Items.Stack(Items.PESO, Math.max(4, Math.min(peso / 3, 150)));
-        else { List<Integer> l = new ArrayList<>(); for (int i = 9; i < 36; i++) if (b.s[i] != null && b.s[i].tool == null && b.s[i].id >= 256) l.add(i); if (!l.isEmpty()) { Items.Stack s = b.s[l.get(m.rnd.nextInt(l.size()))]; got = new Items.Stack(s.id, Math.min(s.n, 6)); } else if (peso > 0) got = new Items.Stack(Items.PESO, Math.min(peso, 10)); }
+        else { List<Integer> l = new ArrayList<>(); for (int i = 9; i < 36; i++) if (b.s[i] != null && b.s[i].tool == null && !Blocks.block(b.s[i].id)) l.add(i); if (!l.isEmpty()) { Items.Stack s = b.s[l.get(m.rnd.nextInt(l.size()))]; got = new Items.Stack(s.id, Math.min(s.n, 6)); } else if (peso > 0) got = new Items.Stack(Items.PESO, Math.min(peso, 10)); }
         w.leaving = true; m.act(Gesture.POINT); if (got == null) { m.feel(Face.Feel.WORRY, 4); g.toast(m.name + " had a hand in your bag, and found nothing worth the trouble"); return; }
         b.take(got.id, got.n); w.loot.add(got); m.outlaw = true; g.sound.ui("click", .8, .6); g.shake(.2); g.hud.word("Thief!"); g.toast(m.name + " took " + got.n + " " + got.name() + ". One good hit, and they will let go of it"); g.player.a.feel(Face.Feel.ANGRY, 3);
     }

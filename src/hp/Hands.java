@@ -14,7 +14,7 @@ final class Hands {
     /** Call after the camera has moved. */
     void update(double dt) {
         Actor a = a(); Rig r = a.model.rig; if (pose == null || pose.rig != r) pose = new Pose(r); pose.like(a.pose); Camera c = g.cam; age += dt; Items.Stack h = p.held(); int id = h == null ? 0 : h.id; if(a.tool!=lastTool) ads=0; if (a.tool != lastTool || h != null && h.tool == null && id != lastId || h == null && lastId != 0) { f.draw(); } lastTool = a.tool; lastId = id;
-        FirstPerson.Hold k = g.build.on || boat() ? FirstPerson.Hold.EMPTY : a.tool != null ? FirstPerson.Hold.WEAPON : h == null || h.tool != null ? FirstPerson.Hold.EMPTY : id < 256 && solid(id) ? FirstPerson.Hold.BLOCK : FirstPerson.Hold.ITEM; double[] ch = f.update(dt, a.f, k, Actor.wrap(lastYaw - c.yaw), c.pitch - lastPitch, p.sprinting); lastYaw = c.yaw; lastPitch = c.pitch;
+        FirstPerson.Hold k = g.build.on || boat() ? FirstPerson.Hold.EMPTY : a.tool != null ? FirstPerson.Hold.WEAPON : h == null || h.tool != null ? FirstPerson.Hold.EMPTY : Blocks.block(id) && solid(id) ? FirstPerson.Hold.BLOCK : FirstPerson.Hold.ITEM; double[] ch = f.update(dt, a.f, k, Actor.wrap(lastYaw - c.yaw), c.pitch - lastPitch, p.sprinting); lastYaw = c.yaw; lastPitch = c.pitch;
         boolean staff=a.tool!=null && a.tool.type==Items.Type.STAFF;
         if(id==Items.BOW && !g.build.on && !p.climbing) {
             ch=ch.clone();
@@ -70,7 +70,7 @@ final class Hands {
             double[] o=grip(0),axis=Q.mul(view(),Q.axis(0,0,1,.29-.13*p.drawTime));
             Bow.held(g,p,o[0],o[1],o[2],axis,S*.80,hurt,gone);
         }
-        else if (h != null && h.tool == null) { double[] o = grip(0), w = turn(0); boolean block = h.id < 256 && solid(h.id); double[] up = Q.rot(w, 0, block ? .125 : .082, block ? .03 : h.id < 256 ? .11 : .075); double z = block ? .19 : h.id < 256 ? .30 : .165; g.gear.draw(block && p.shape != 0 && Build.building(h.id) ? g.gear.form(h.id, p.shape) : g.gear.of(h), o[0] + up[0] * S, o[1] + up[1] * S, o[2] + up[2] * S, block ? Q.mul(q, Q.euler(-.12, .62, 0)) : h.id==Items.JELLY?Q.mul(view(),Q.euler(.3,0,0)):Q.mul(w, Q.euler(-.35, 0, 0)), z * S, 0, -1); }
+        else if (h != null && h.tool == null) { double[] o = grip(0), w = turn(0); boolean block = Blocks.block(h.id) && solid(h.id); double[] up = Q.rot(w, 0, block ? .125 : .082, block ? .03 : Blocks.block(h.id) ? .11 : .075); double z = block ? .19 : Blocks.block(h.id) ? .30 : .165; g.gear.draw(block && p.shape != 0 && Build.building(h.id) ? g.gear.form(h.id, p.shape) : g.gear.of(h), o[0] + up[0] * S, o[1] + up[1] * S, o[2] + up[2] * S, block ? Q.mul(q, Q.euler(-.12, .62, 0)) : h.id==Items.JELLY?Q.mul(view(),Q.euler(.3,0,0)):Q.mul(w, Q.euler(-.35, 0, 0)), z * S, 0, -1); }
     }
     /** Light around precious weapons. */
     private void gleam(Items.Tool t) { int rq = t.rarity.ordinal(); if (rq == 0) return; Weapon.Kind k = a().f.weapon.kind; double[] s = hand(0), d = Q.rot(turn(0), 0, 0, 1); double pu = .85 + .15 * Math.sin(age * 2.6), len = k.to * a().f.weapon.reach; for (int i = 0; i < 5; i++) { double u = (.18 + i * .2) * len; g.fx.flash(s[0] + d[0] * u, s[1] + d[1] * u, s[2] + d[2] * u, (.12 + len * .10 + rq * .025) * pu, (6 + rq * 9) << 24 | t.rarity.color, 1 + rq * .7); } }

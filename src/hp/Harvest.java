@@ -33,7 +33,7 @@ public final class Harvest {
     /** Breaks a voxel the way a tool would. items is false when the tool is too weak to get anything out of it. */
     public void breakAt(int x, int y, int z, Items.Tool t, boolean items) {
         if (g.world.id(x, y, z) == CHEST && Fiend.trap(g, x, y, z)) return;
-        World w = g.world; int v = w.get(x, y, z), id = v & 255; if (id == AIR || id == WATER || id == LAVA || id == BEDROCK) return;
+        World w = g.world; int v = w.get(x, y, z), id = what(v); if (id == AIR || id == WATER || id == LAVA || id == BEDROCK) return;
         int luck = t != null && t.gem == 5 ? 1 : 0; twice = t != null && Growth.ore(id) > 0 && (v & PLACED) == 0 && g.rnd.nextDouble() < Charm.PROSPECT.part(t.charm(Charm.PROSPECT)); boolean smelt = t != null && t.gem == 2; w.begin();
         if (KIND[id] == K_TRUNK && id != CACTUS && (v & PLACED) == 0) fell(x, y, z, luck); else {
             if (Openings.storage(v)) g.spill(x,y,z);
@@ -113,7 +113,7 @@ public final class Harvest {
     }
     /** Places one voxel; the ground right below is levelled so nothing floats or sinks in. Returns false when the spot is taken. */
     public boolean place(int x, int y, int z, int v, boolean check) {
-        World w = g.world; int old = w.get(x, y, z), k = KIND[old & 255]; if (y < 1 || y >= H - 1 || !(k == K_AIR || k == K_FLUID || k == K_PLANT || k == K_LEAF) || check && blocked(x, y, z, v)) return false; int id = v & 255, below = w.get(x, y - 1, z); w.begin();
+        World w = g.world; int old = w.get(x, y, z), k = KIND[old & 255]; if (y < 1 || y >= H - 1 || !(k == K_AIR || k == K_FLUID || k == K_PLANT || k == K_LEAF) || check && blocked(x, y, z, v)) return false; int id = what(v), below = w.get(x, y - 1, z); w.begin();
         if (KIND[id] == K_SMOOTH && (v & PLACED) == 0) w.set(x, y, z, v, 70); else { if (KIND[id] == K_CUBE || KIND[id] == K_SMOOTH) settle(x, y, z); below = w.get(x, y - 1, z); if (smooth(below)) w.set(x, y - 1, z, below, 60); w.set(x, y, z, v, smooth(below) ? -60 : 0); } w.end(); if (id == SAPLING) saplings.add(new double[]{x, y, z, 150 + g.rnd.nextInt(120)}); return true;
     }
     /** Closes the gap under a single block on uneven ground: soil comes up to meet it. */

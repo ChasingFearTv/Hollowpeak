@@ -32,7 +32,7 @@ public final class Mesher extends MeshWriter {
         for (int c = 0; c < RS * RS; c++) {
             int b = c * H, y = H - 1; while (y >= 0 && R[b + y] == 0) y--; top[c] = y; Arrays.fill(sky, b + y + 1, b + H, (byte) 15); int L = 15;
             while (y >= 0) { int t = R[b + y] & 0xffff; if (LOP[t]) break; L -= ATT[t & 255]; if (L <= 0) break; sky[b + y] = (byte) L; y--; } low[c] = y + 1; for (int q = y, lim = SEA + 14; q > lim; ) { while (q > lim && LOP[R[b + q] & 0xffff]) q--; int e = q; while (q > lim - 40 && q > 0 && !LOP[R[b + q] & 0xffff]) q--; if (e - q >= 26) for (int k = q + 1; k <= e; k++) if (sky[b + k] < 11) sky[b + k] = 11; } /* open air under a floating isle gets light from the sides */
-            for (int k = top[c]; k >= 0; k--) { int t = R[b + k] & 255; if (t > 15 && (EMW[t] | EMC[t]) != 0) { if (en == em.length) em = Arrays.copyOf(em, en * 2); em[en++] = b + k; } }
+            for (int k = top[c]; k >= 0; k--) { int t = R[b + k] & 255; if (t > 15 && (t == LIB || t == LIB_X || t == LIB_Z)) t = what(R[b + k]); if (t > 15 && (EMW[t] | EMC[t]) != 0) { if (en == em.length) em = Arrays.copyOf(em, en * 2); em[en++] = b + k; } }
         }
         int qt = 0;
         for (int z = 0; z < RS; z++) for (int x = 0; x < RS; x++) {
@@ -40,8 +40,8 @@ public final class Mesher extends MeshWriter {
             for (int y = low[c]; y <= t; y++) { int i = b + y, L = sky[i] - 1; if (L < 1) continue; if ((x > 0 && sky[i - H] < L && !LOP[R[i - H] & 0xffff]) || (x < RS - 1 && sky[i + H] < L && !LOP[R[i + H] & 0xffff]) || (z > 0 && sky[i - RZ] < L && !LOP[R[i - RZ] & 0xffff]) || (z < RS - 1 && sky[i + RZ] < L && !LOP[R[i + RZ] & 0xffff])) { push(qt); Q[qt++] = i; } }
         }
         spread(sky, qt);
-        qt = 0; for (int k = 0; k < en; k++) { int e = EMW[R[em[k]] & 255]; if (e > 0) { warm[em[k]] = (byte) e; push(qt); Q[qt++] = em[k]; } } if (qt > 0) spread(warm, qt);
-        qt = 0; for (int k = 0; k < en; k++) { int e = EMC[R[em[k]] & 255]; if (e > 0) { cool[em[k]] = (byte) e; push(qt); Q[qt++] = em[k]; } } if (qt > 0) spread(cool, qt);
+        qt = 0; for (int k = 0; k < en; k++) { int e = EMW[what(R[em[k]])]; if (e > 0) { warm[em[k]] = (byte) e; push(qt); Q[qt++] = em[k]; } } if (qt > 0) spread(warm, qt);
+        qt = 0; for (int k = 0; k < en; k++) { int e = EMC[what(R[em[k]])]; if (e > 0) { cool[em[k]] = (byte) e; push(qt); Q[qt++] = em[k]; } } if (qt > 0) spread(cool, qt);
     }
     /** Averages light of the open voxels around a point (chunk-local block coordinates). */
     @Override protected void lightAt(double x, double y, double z) {
@@ -330,6 +330,7 @@ public final class Mesher extends MeshWriter {
         else { int s = m & 3; double e = .07; Buf o = cur; cur = ci; int[] q = new int[4]; for (int k = 0; k < 4; k++) { double u = k == 1 || k == 2 ? 1 : 0, w = k > 1 ? 1 : 0, px = s == 0 ? e : s == 1 ? 1 - e : u, pz = s == 2 ? e : s == 3 ? 1 - e : u; q[k] = V(x + px, y + w, z + pz, s == 0 ? 1 : s == 1 ? -1 : 0, 0, s == 2 ? 1 : s == 3 ? -1 : 0, F_CUT, WHITE, 0, X_LADDER, 0, ls, lw, lc, 1, u, 1 - w); } quad(q[0], q[1], q[2], q[3]); cur = o; }
     }
     private void cube(int x, int y, int z, int i, int vx, int id) {
+        if (id == LIB || id == LIB_X || id == LIB_Z) { int[] F = FACE[what(vx)]; int s = shape(vx); if (s == S_CUBE) { fullCube(x, y, z, i, id, F, WHITE, 0, 0); return; } int skip = 0; for (int f = 0; f < 6; f++) if (FOP[R[i + N6[f]] & 0xffff]) skip |= 1 << f; parts(x, y, z, s, F, WHITE, F_BLOCK, 0, skip); return; }
         int[] F = FACE[id]; if (F == null || Furniture.OWN[id] && (id!=GLASS || Openings.window(vx))) return; int col = hex(F[3]), s = vx >> 8 & 127; double em = GLOW[id]; if (id == GRASS) { tintAt(P + x, P + z); col = rgb(tr, tg, tb); }
         if (id == BENCH) { lightAt(x+.5,y+.72,z+.5); prop(x,y,z,0,Props.at(BENCH,3)); return; }
         if (id == BED || id == CHEST) { float[] b = boxes(vx)[0]; box(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5], F, col, F_BLOCK, 0, 0, true); return; }
@@ -337,8 +338,11 @@ public final class Mesher extends MeshWriter {
         Buf o = cur; if (id == GLASS) cur = ci; int fl = id == GLASS ? F_CUT : F_BLOCK, skip = 0; for (int f = 0; f < 6; f++) if (FOP[R[i + N6[f]] & 0xffff]) skip |= 1 << f;
         if (s >= S_SLOPE && s < S_SLOPE + 4) slope(x, y, z, s - S_SLOPE, F, col, fl, em, skip); else if (s >= S_SLOPE_TOP && s < S_END) shaped(x, y, z, s, F, col, fl, em, skip); else if (s >= S_CORNER && s < S_COUNT) hip(x, y, z, (s - S_CORNER) & 3, s >= S_VALLEY, F, col, fl, em, skip);
         else if (s == S_FENCE) { box(x, y, z, .38, 0, .38, .62, 1, .62, F, col, fl, em, skip & 12, true); int[] fd = {0, 1, 4, 5}; for (int d : fd) { int n = R[i + N6[d]] & 0xffff; if (!((n >> 8 & 127) == S_FENCE && KV[n] == K_CUBE) && !FOP[n]) continue; for (double h : new double[]{.35, .72}) box(x, y, z, d == 0 ? .62 : d == 1 ? 0 : .44, h, d == 4 ? .62 : d == 5 ? 0 : .44, d == 0 ? 1 : d == 1 ? .38 : .56, h + .14, d == 4 ? 1 : d == 5 ? .38 : .56, F, col, fl, em, d == 0 ? 3 : d == 1 ? 3 : 48, true); } }
-        else for (float[] b : SHAPES[s < S_COUNT ? s : 0]) { int sk = 0; for (int f = 0; f < 6; f++) if ((skip >> f & 1) != 0 && (f == 0 ? b[3] == 1 : f == 1 ? b[0] == 0 : f == 2 ? b[4] == 1 : f == 3 ? b[1] == 0 : f == 4 ? b[5] == 1 : b[2] == 0)) sk |= 1 << f; box(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5], F, col, fl, em, sk, true); }
+        else parts(x, y, z, s, F, col, fl, em, skip);
         cur = o;
+    }
+    private void parts(int x, int y, int z, int s, int[] F, int col, int fl, double em, int skip) {
+        for (float[] b : SHAPES[s < S_COUNT ? s : 0]) { int sk = 0; for (int f = 0; f < 6; f++) if ((skip >> f & 1) != 0 && (f == 0 ? b[3] == 1 : f == 1 ? b[0] == 0 : f == 2 ? b[4] == 1 : f == 3 ? b[1] == 0 : f == 4 ? b[5] == 1 : b[2] == 0)) sk |= 1 << f; box(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5], F, col, fl, em, sk, true); }
     }
     /** Anything from Shapes: its faces one after another, without those that lie against a whole block. */
     private void shaped(int x, int y, int z, int s, int[] F, int col, int fl, double em, int skip) {
@@ -365,7 +369,7 @@ public final class Mesher extends MeshWriter {
     /** A number of its own for every block of the world, never 0. */
     private static int seed(int x, int y, int z) { int h = x * 0x2c1b3c6d ^ y * 0x297a2d39 ^ z * 0x5f356495; h = (h ^ h >>> 15) * 0x2c1b3c6d; h = (h ^ h >>> 12) * 0x297a2d39; return h ^ h >>> 15 | 1; }
     /** Materials without an up or down: every block shows its texture turned another way. */
-    static final boolean[] TURNS = new boolean[128]; static { for (int l : new int[]{X_DIRT, X_STONE, X_SAND, X_SNOW, X_CLAY, X_SLATE, X_MOSS, X_ICE, X_SKYSTONE, X_ORE, X_DEEPORE, X_PATH, X_CAP, X_BEDROCK, X_TURF_TOP, X_LEAFB, X_NEEDLEB, X_BLOSSOMB}) TURNS[l] = true; }
+    static final boolean[] TURNS = new boolean[256]; static { for (int l : new int[]{X_DIRT, X_STONE, X_SAND, X_SNOW, X_CLAY, X_SLATE, X_MOSS, X_ICE, X_SKYSTONE, X_ORE, X_DEEPORE, X_PATH, X_CAP, X_BEDROCK, X_TURF_TOP, X_LEAFB, X_NEEDLEB, X_BLOSSOMB}) TURNS[l] = true; }
     /** A block of natural ground. Tops of turf are remembered, because grass grows there. */
     private void natural(int x, int y, int z, int i, int id, int wx, int wz) {
         if (FOP[R[i + 1] & 0xffff] && FOP[R[i - 1] & 0xffff] && FOP[R[i + H] & 0xffff] && FOP[R[i - H] & 0xffff] && FOP[R[i + RZ] & 0xffff] && FOP[R[i - RZ] & 0xffff]) return;

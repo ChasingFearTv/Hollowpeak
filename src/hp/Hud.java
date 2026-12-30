@@ -178,7 +178,7 @@ public final class Hud {
                 seenNote = m.tame != null ? (m.tame.stay ? "Waits here for you" : "Your " + Tame.kind(m).toLowerCase()) : m.slumber > 0 ? "Fast asleep" : m instanceof Pet ? "Your companion" : folk ? (m.years > 0 ? m.job().title + ", " + m.years + " years old" : m.job().title) : Facts.mood(m, p.crouch);
             } else if (now instanceof Decor.Thing d) { seenName = d.s.name(); seenIcon = d.s.tool != null || d.s.wear != null ? 0 : d.s.id; seenMark = 0; seenNote = "Decoration";
             } else {
-                int v = (Integer) now, id = v & 255; seenName = Facts.name(v) + (Build.building(id) && Blocks.KIND[id] == Blocks.K_CUBE && (v >> 8 & 127) != 0 ? shapeLabel(v) : ""); int[] got = Facts.given(v); seenIcon = Items.DEF[id] != null ? id : got.length > 0 ? got[0] : 0; seenMark = g.creative ? 0 : Facts.suits(id, t) + 1; String gives = got.length > 0 && got[0] != id ? Facts.gives(v) : ""; seenNote = g.creative ? gives : Facts.brief(id) + (gives.isEmpty() || gives.length() > 34 ? "" : "   gives " + gives);
+                int v = (Integer) now, id = Blocks.what(v); seenName = Facts.name(v) + (Build.building(id) && Blocks.KIND[id] == Blocks.K_CUBE && Blocks.shape(v) != 0 ? shapeLabel(v) : ""); int[] got = Facts.given(v); seenIcon = Items.DEF[id] != null ? id : got.length > 0 ? got[0] : 0; seenMark = g.creative ? 0 : Facts.suits(id, t) + 1; String gives = got.length > 0 && got[0] != id ? Facts.gives(v) : ""; seenNote = g.creative ? gives : Facts.brief(id) + (gives.isEmpty() || gives.length() > 34 ? "" : "   gives " + gives);
             }
         }
         if (seenT <= 0 || seenName == null) return; float w = Math.max(u.width(seenName, 19, 0), u.width(seenNote, 15, 0) + (seenMark > 0 ? 18 : 0)) + (seenIcon > 0 ? 66 : 32), x = cx - w / 2, y = 26, a = u.alpha; u.alpha = a * (float) Math.min(1, seenT * 5); u.panel(x, y, w, 50, 12, INK, 0x60d9b468, 1.2f); float tx = x + 16;
@@ -200,7 +200,7 @@ public final class Hud {
     }
     /** Potions at work, each with the time it still lasts. */
     static String shapeLabel(int v) {
-        String name=Shapes.name(v>>8&127);
+        String name=Shapes.name(Blocks.shape(v));
         return name==null ? "" : ", "+name.toLowerCase(java.util.Locale.ROOT);
     }
     private void effects(float x, float y, Lore l) {

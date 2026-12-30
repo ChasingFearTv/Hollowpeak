@@ -58,7 +58,7 @@ final class Art {
         if (mean != null) { double[] m = Pictures.mean(a); for (int i = 0; i < a.p.length; i++) { int c = a.p[i], r = c & 0xff000000; for (int j = 0; j < 3; j++) r |= (int) Math.min(255, (c >> 16 - j * 8 & 255) / Math.max(8, m[j]) * mean[j]) << 16 - j * 8; a.p[i] = r; } } return bytes(a, null);
     }
     /** How the new layers behave: like the ones they stand for, but nothing is painted over them. */
-    static void looks(int[] k) { for (int l = 0; l < 128; l++) if (px[l] != null) k[l] = k[from[l]] & 0xffff & ~(Renderer.EDGE_TINT | Renderer.FULL_TINT); for (int l = 0; l < 128; l++) { int g = (k[l] >>> 24) - 1; if (g > 0 && land[g] != null && l != X_BEDROCK) k[128 + l] = tone[g]; } }
+    static void looks(int[] k) { for (int l = 0; l < 128; l++) if (px[l] != null) k[l] = k[from[l]] & 0xffff & ~(Renderer.EDGE_TINT | Renderer.FULL_TINT); for (int l = 0; l < 128; l++) { int g = (k[l] >>> 24) - 1; if (g > 0 && land[g] != null && l != X_BEDROCK) k[256 + l] = tone[g]; } }
     /** Whether a layer has holes. */ static boolean holes(int l) { int s = l >= LAYERS ? from[l] : l; return s >= X_GLASS && s != X_DOOR_LO && s != X_DOOR_HI && s < X_PATH; }
 
     // ------------------------------------------------------------------ pictures of items

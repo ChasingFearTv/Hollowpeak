@@ -2,6 +2,7 @@ package hp;
 import java.util.*;
 /** Looks into parts of the game that are not open to the outside. A line starts with + when it holds. */
 public final class Tested {
+    public static void textures(Game g) { Textures.resize(g.R); } public static int pixels() { return Textures.size; }
     public static void deep(Place p, int part, Game g) { System.out.printf("        den models %d of %d, %d people near%n", Den.count(), Den.values().length, g.mobs.stream().filter(m -> m.lizard >= 0).count()); }
     /** How badly the skin of a creature is pulled in its present pose: the share of its surface edges that are more than twice as long as at rest, in parts per thousand, the bone where most of them are, and how far its bones turned since last time (degrees). */
     static final Map<Mob, double[][]> LAST = new HashMap<>(); public static double[] pull(Mob m, String[] where) {

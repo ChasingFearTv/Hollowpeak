@@ -42,6 +42,7 @@ final class Settings {
         int[] f = {60, 90, 120, 165}; int fi = 1; for (int i = 0; i < 4; i++) if (f[i] == q.targetFps) fi = i; q.targetFps = f[m.choice("Hold frame rate", new String[]{"60", "90", "120", "165"}, fi, a, r, cw)]; r += st;
         q.dynamic = m.toggle("Adapt resolution", q.dynamic, a, r, cw); r += st; int[] sc = {58, 67, 77, 87, 100}; int si = 4; for (int i = 0; i < 5; i++) if (sc[i] == q.renderScale) si = i; q.renderScale = sc[m.choice("Render scale", new String[]{"58%", "67%", "77%", "87%", "100%"}, si, a, r, cw)]; r += st;
         q.grassDistance = m.slider("Grass reaches", q.grassDistance, 30, 175, "%.0f m", a, r, cw); r += st; q.grassDensity = m.slider("Grass thickness", q.grassDensity, .2f, 1, "%.2f", a, r, cw); r += st; q.shadowDistance = m.slider("Shadows reach", q.shadowDistance, 80, 520, "%.0f m", a, r, cw); r += st;
+        int px = m.choice("Block textures", new String[]{"Auto (" + (q.preset == 0 ? 512 : 1024) + ")", "256", "512", "1024"}, Math.clamp(q.blockTextures, 0, 3), a, r, cw); if (px != q.blockTextures) { q.blockTextures = px; Textures.resize(g.R); } r += st;
         String auto = "Auto (" + (1 << (q.presetMaterialTier() - 1)) + "K)";
         q.materialQuality = m.choice("Model materials", new String[]{auto, "1K", "2K", "4K"},
             Math.clamp(q.materialQuality, 0, 3), a, r, cw);

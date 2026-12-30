@@ -33,7 +33,7 @@ public final class Bag {
         l.sort(java.util.Comparator.<Items.Stack>comparingInt(Bag::group).thenComparingInt(q -> q.tool != null ? q.tool.type.ordinal() : q.wear != null ? q.wear.slot.ordinal() : q.id).thenComparingInt(q -> -Rarity.of(q).ordinal()).thenComparingInt(q -> -q.n));
         for (int i = 0; i < l.size(); i++) s[from + i] = l.get(i); changes++;
     }
-    private static int group(Items.Stack q) { return q.tool != null ? 0 : q.wear != null ? 1 : q.id == Items.PESO ? 2 : Spell.of(q.id) != null ? 3 : Brew.of(q.id) != null || q.id == Items.TONIC ? 4 : Items.FOOD[q.id] != null ? 5 : q.id >= 256 ? 6 : 7; }
+    private static int group(Items.Stack q) { return q.tool != null ? 0 : q.wear != null ? 1 : q.id == Items.PESO ? 2 : Spell.of(q.id) != null ? 3 : Brew.of(q.id) != null || q.id == Items.TONIC ? 4 : Items.FOOD[q.id] != null ? 5 : !Blocks.block(q.id) ? 6 : 7; }
     public boolean room(Items.Stack in) { if(wallet && in.id==Items.PESO) return true; for (Items.Stack q : s) if (q == null || q.same(in) && q.n < q.max()) return true; return false; }
     /** How many items satisfy a recipe entry (an item, or a group such as any planks). */
     public int count(int want) { int n = want==Items.PESO?purse:0; for (Items.Stack q : s) if (q != null && q.tool == null && Items.fits(want, q.id)) n += q.n; for (Bag b : near) n += b.count(want); return n; }
@@ -45,7 +45,9 @@ public final class Bag {
 
     static void wear(DataOutput o, Wear w) throws IOException { o.writeByte(w.slot.ordinal()); o.writeByte(w.made); o.writeByte(w.rarity.ordinal()); o.writeByte(w.boon.ordinal()); o.writeInt(w.used); o.writeInt(w.dye); o.writeUTF(Charm.pack(w.name, w.charms)); }
     static Wear wear(DataInput i) throws IOException { Wear w = new Wear(Wear.Slot.values()[i.readByte()], i.readByte(), Rarity.at(i.readByte()), Wear.Boon.at(i.readByte())); w.used = i.readInt(); w.dye = i.readInt(); w.name = Charm.unpack(i.readUTF(), w.charms); return w; }
+    /** Something of the material library has been written since this was last cleared, see Game.store. */ static boolean library;
     static void write(DataOutput o, Items.Stack q) throws IOException {
+        if (q != null && q.id >= Blocks.LIB0) library = true;
         o.writeShort(q == null ? 0 : q.id); if (q == null) return; o.writeInt(q.n);
         if (q.tool != null) { Items.Tool t = q.tool; o.writeUTF(t.type.name()); o.writeByte(t.head); o.writeByte(t.handle); o.writeByte(t.gem); o.writeByte(t.rarity.ordinal()); o.writeByte(t.power.ordinal()); o.writeByte(t.power2.ordinal()); o.writeInt(t.used); o.writeByte(t.weapon.style); o.writeShort(t.weapon.gun == null ? 0 : t.weapon.gun.loaded); o.writeUTF(Charm.pack(t.name, t.charms)); } else if (q.wear != null) wear(o, q.wear);
     }

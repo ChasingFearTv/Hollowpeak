@@ -45,18 +45,29 @@ public final class Blocks {
         /** More shapes, see Shapes. Families of four: tall or solid side +x -x +z -z. */ S_SLOPE_TOP = 27, S_SIDE = 31, S_LEDGE = 35, S_LEDGE_TOP = 39, S_BOARD = 43, S_RAMP = 47, S_RAMP_HIGH = 51, S_ARCH = 55, /** In a corner: +x+z, -x+z, -x-z, +x-z. */ S_OUTER = 59, S_OUTER_TOP = 63, S_INNER = 67, S_INNER_TOP = 71, S_QUARTER = 75, S_BIT = 79, S_BIT_TOP = 83, S_WEDGE = 87,
         S_BOARD_FLOOR = 91, S_BOARD_TOP = 92, /** Upright, along x, along z. */ S_POLE = 93, S_ROUND = 96, /** Across x, across z. */ S_FRAME = 99, S_LATTICE = 101, S_LOW = 103, S_POINT = 105, S_DOME = 106, S_BALL = 107, S_END = 108, S_COUNT = 27;
 
+    // the material library: three block numbers, bits 8 to 14 say which material, the highest bit which of two forms
+    public static final int LIB = 79, LIB_X = 252, LIB_Z = 253, /** Its materials as items and in the tables below. */ LIB0 = 512, LIBS = 128, IDS = LIB0 + LIBS;
+    /** Is this voxel made of a material of the library? */ public static boolean lib(int v) { int i = v & 255; return i == LIB || i == LIB_X || i == LIB_Z; }
+    /** The block or material a voxel is made of: its item, and its place in the tables. */ public static int what(int v) { return lib(v) ? LIB0 + (v >> 8 & 127) : v & 255; }
+    /** Does this number stand for a block, and not for a thing in the bag? */ public static boolean block(int id) { return id < 256 || id >= LIB0 && id < IDS; }
+    /** The voxel of a library material in a shape. It exists as a block, a slab and stairs; whatever else is asked for becomes the nearest of them. */
+    public static int form(int id, int s) {
+        int m = id - LIB0 << 8, d = s >= S_STAIR && s < S_SLOPE + 4 ? s - S_STAIR & 3 : s >= S_STAIR_TOP && s < S_CORNER ? s - S_STAIR_TOP : -1;
+        return d >= 0 ? (d < 2 ? LIB_X : LIB_Z) | m | ((d & 1) != 0 ? PLACED : 0) : LIB | m | (s == S_SLAB || s == S_SLAB_TOP ? PLACED : 0);
+    }
+
     // kinds
     public static final int PLACED = 0x8000;
     public static final byte K_AIR = 0, K_SMOOTH = 1, K_FLUID = 2, K_TRUNK = 3, K_LEAF = 4, K_PLANT = 5, K_CUBE = 6, K_FIX = 7;
-    public static final byte[] KIND = new byte[256];
-    public static final boolean[] SOLID = new boolean[256]; // collides
-    public static final boolean[] OPQ = new boolean[256];   // full cube hides neighbours and blocks light
-    public static final byte[] ATT = new byte[256], EMW = new byte[256], EMC = new byte[256];
-    public static final int[][] FACE = new int[256][];      // {top, side, bottom, rgb tint}
-    public static final int[][] MAT = new int[256][];       // average colour, used by far terrain, the map and particles
-    public static final float[][] CRYSTAL = new float[256][]; // crystal rgb + glow
+    public static final byte[] KIND = new byte[IDS];
+    public static final boolean[] SOLID = new boolean[IDS]; // collides
+    public static final boolean[] OPQ = new boolean[IDS];   // full cube hides neighbours and blocks light
+    public static final byte[] ATT = new byte[IDS], EMW = new byte[IDS], EMC = new byte[IDS];
+    public static final int[][] FACE = new int[IDS][];      // {top, side, bottom, rgb tint}
+    public static final int[][] MAT = new int[IDS][];       // average colour, used by far terrain, the map and particles
+    public static final float[][] CRYSTAL = new float[IDS][]; // crystal rgb + glow
     public static final int[] LEAFC = new int[256];
-    public static final float[] GLOW = new float[256];
+    public static final float[] GLOW = new float[IDS];
 
     static void range(int a, int b, int k, boolean solid, boolean opq) { for (int i = a; i <= b; i++) { KIND[i] = (byte) k; SOLID[i] = solid; OPQ[i] = opq; } }
     static void face(int id, int t, int s, int b, int tint, int avg) { FACE[id] = new int[]{t, s, b, tint}; MAT[id] = new int[]{avg >> 16 & 255, avg >> 8 & 255, avg & 255}; }
@@ -66,7 +77,7 @@ public final class Blocks {
         range(1, 29, K_SMOOTH, true, true); range(30, 31, K_FLUID, false, false); ATT[WATER] = 1;
         range(32, 38, K_TRUNK, true, false); range(HOARD, HOARD, K_SMOOTH, true, true); range(40, 49, K_LEAF, false, false); for (int i = 40; i < 50; i++) ATT[i] = 1;
         range(50, 74, K_PLANT, false, false); range(75, 76, K_FIX, false, false); range(77, 78, K_FIX, true, false); SOLID[LADDER] = false;
-        range(80, 119, K_CUBE, true, true); range(NIGHTGLASS, PESO_DEEP, K_SMOOTH, true, true); OPQ[GLASS] = OPQ[BENCH] = OPQ[BED] = OPQ[CHEST] = false;
+        range(80, 119, K_CUBE, true, true); range(NIGHTGLASS, PESO_DEEP, K_SMOOTH, true, true); range(LIB, LIB, K_CUBE, true, true); range(LIB_X, LIB_Z, K_CUBE, true, true); range(LIB0, IDS - 1, K_CUBE, true, true); OPQ[GLASS] = OPQ[BENCH] = OPQ[BED] = OPQ[CHEST] = false;
         range(Props.FIRST, Props.LAST, K_FIX, true, false); range(Props.WHEAT, Props.CROPS, K_PLANT, false, false); for (int i = Props.FIRST; i <= Props.LAST; i++) face(i, X_P_OAK, 0x9a7048); for (int i : new int[]{Props.ANVIL, Props.CAULDRON, Props.LAMPPOST, Props.BRAZIER, Props.CHAIN, Props.BARS, Props.SPIKES}) face(i, X_METAL, 0x6a6e7c); for (int i : new int[]{Props.ALTAR, Props.COFFIN, Props.STATUE, Props.THRONE}) face(i, X_MARBLE, 0xb8b4bc);
         range(Props.FIRST2, Props.LAST2, K_FIX, true, false); for (int i = Props.FIRST2; i <= Props.LAST2; i++) face(i, X_P_OAK, i == Props.IVY ? 0x5a9c46 : i == Props.REEDWALL ? 0xd8b45c : 0x7a5a40); EMW[Props.WALL_LAMP] = 14; for (Home.Piece h : Home.ALL) { range(h.id(), h.id(), K_FIX, true, false); face(h.id(), X_P_OAK, h.vale() ? 0xa87c4c : 0x5a4a4a); EMW[h.id()] = (byte) h.light(); } face(PATH, X_PATH, X_DIRT, X_DIRT, 0xffffff, 0xb89a72); face(TILTH, X_TILTH, X_DIRT, X_DIRT, 0xffffff, 0x6e4c34); for (int i : new int[]{Den.PLAIN, Den.BRIGHT, Den.CLOTH, Den.MORE}) { range(i, i, K_FIX, true, false); face(i, X_P_OAK, i == Den.CLOTH ? 0x8a5a3a : 0x4a4a54); } EMW[Den.BRIGHT] = 12; EMW[Props.LAMPPOST] = 15; EMW[Props.BRAZIER] = 15; EMW[Props.CANDLES] = 13; EMW[Props.CAULDRON] = 6; EMC[Props.ALTAR] = 11;
         EMW[LAVA] = 14; EMW[TORCH] = 14; EMW[LANTERN] = 15; EMW[AMBER] = 5; EMW[RUBY] = 4; EMW[GLOWFRUIT] = 13;
@@ -105,24 +116,24 @@ public final class Blocks {
 
     /** Property tables indexed by the whole voxel (& 0xffff), for the hot meshing loops. */
     public static final boolean[] LOP = new boolean[65536], FOP = new boolean[65536]; public static final byte[] KV = new byte[65536];
-    static { for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:v >> 8 & 127; LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; KV[v] = (byte) (KIND[id] == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : KIND[id]); } }
+    static { for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; KV[v] = (byte) (KIND[id] == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : KIND[id]); } }
 
     /** Is natural ground made of blocks? Otherwise it is one smooth surface. Change it with look(). */
     public static boolean CUBIC;
     /** Chooses how natural ground and trees look and feel. Everything meshed before has to be built again. */
     public static void look(boolean blocks) {
         CUBIC = blocks; for (int i = T_OAK; i <= CACTUS; i++) OPQ[i] = blocks;
-        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:v >> 8 & 127; LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; }
+        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; }
     }
 
     /** From now on one sees past this block, because something of another shape stands there. */
     static void open(int id) { OPQ[id] = false; for (int s = 0; s < 256; s++) LOP[id | s << 8] = FOP[id | s << 8] = false; }
     /** Slabs, stairs and slopes made of an opaque material still block light, so roofs keep rooms dark. */
-    public static boolean lightOpaque(int v) { int s = v >> 8 & 127; return OPQ[v & 255] && Shapes.SHUT[s]; }
-    public static boolean fullOpaque(int v) { return OPQ[v & 255] && (v >> 8 & 127) == 0; }
+    public static boolean lightOpaque(int v) { return OPQ[v & 255] && Shapes.SHUT[shape(v)]; }
+    public static boolean fullOpaque(int v) { return OPQ[v & 255] && shape(v) == 0; }
     public static int kind(int v) { int k = KIND[v & 255]; return k == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : k; }
     public static boolean smooth(int v) { return KIND[v & 255] == K_SMOOTH && (v & PLACED) == 0; }
-    public static int shape(int v) { return v >> 8 & 127; }
+    public static int shape(int v) { int i = v & 255; return i == LIB ? (v & PLACED) != 0 ? S_SLAB : S_CUBE : i == LIB_X || i == LIB_Z ? S_STAIR + (i == LIB_X ? 0 : 2) + ((v & PLACED) != 0 ? 1 : 0) : v >> 8 & 127; }
     /** Smooth ground surface weights: grass, rock, soft (sand, snow, soil), bark. */
     public static final float[][] SURF = new float[256][];
     static {
@@ -152,7 +163,7 @@ public final class Blocks {
     }
     /** Collision boxes for a voxel, in block-local coordinates. */
     public static float[][] boxes(int v) {
-        int id = v & 255; if (!SOLID[id] || !CUBIC && smooth(v)) return NONE; int s = v >> 8 & 127;
+        int id = v & 255; if (!SOLID[id] || !CUBIC && smooth(v)) return NONE; int s = shape(v); if (lib(v)) return SHAPES[s];
         if (KIND[id] == K_TRUNK) return CUBIC ? FULL : TRUNKB;
         if (id == GLASS && s >= 122) return DOORB[new int[]{2,3,1,0}[Openings.facing(s,0)]];
         if (id == DOOR) { int d = s & 3; if ((s & 4) != 0) d ^= 2; return DOORB[d]; }

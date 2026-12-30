@@ -23,6 +23,9 @@ public final class Quality {
         int tier = materialQuality >= 1 && materialQuality <= 3 ? materialQuality : presetMaterialTier();
         return 512 << tier;
     }
+    /** Pixels along one block: 0 follows the preset, then 256, 512 and 1024. */
+    public int blockTextures;
+    public int blockSize() { return blockTextures >= 1 && blockTextures <= 3 ? 128 << blockTextures : preset == 0 ? 512 : 1024; }
     public void rt(int p) {
         rtPreset = p; rtLight = p > 0; rtShadows = p > 1; rtReflections = p > 1; rtRays = new int[]{0, 1, 1, 2, 4}[p]; rtSteps = new int[]{0, 40, 56, 72, 110}[p]; rtFilter = new int[]{0, 3, 3, 4, 4}[p]; rtRange = new float[]{0, 60, 85, 105, 120}[p]; rtBounce = 1.1f;
     }
