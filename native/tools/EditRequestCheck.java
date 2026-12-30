@@ -67,6 +67,6 @@ public final class EditRequestCheck {
             check(java.util.Arrays.equals(cells,base));check(java.util.Arrays.equals(density,baseDensity));
         }
         System.out.println("PASS: 240 complete overlay snapshots, "+overlayEdits+" edits, exact pristine cache restoration");
-        System.out.println("PASS: 200 reusable HPL8 requests, "+entries+" edits, 203 malformed cases");
+        System.out.println("PASS: 200 reusable HPL9 requests, "+entries+" edits, 203 malformed cases");
     }
 }

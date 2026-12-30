@@ -3,7 +3,7 @@ package hp;
 import java.io.*;
 import java.util.Arrays;
 
-/** HPL8 edit payload; one owner, no references escape the request. */
+/** HPL9 edit payload; one owner, no references escape the request. */
 final class EditRequest {
     private static final int RETAIN_WORDS = 8192;
     private final int[][] data = new int[9][];

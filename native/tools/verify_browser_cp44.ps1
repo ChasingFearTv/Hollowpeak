@@ -161,7 +161,7 @@ try {
     }
     $bridgeScript=if($FullPrepare){Join-Path $root 'native/prepare.ps1'}else{Join-Path $root 'native/bridge.ps1'}
     if((Invoke-Captured 'prepare-bridge' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$bridgeScript)) -ne 0){throw 'Preparation or bridge build failed'}
-    Write-Host 'PASS: Rust FFM and Java HPL8 adapter build'
+    Write-Host 'PASS: Rust FFM and Java HPL9 adapter build'
     $cp='native/target/bridge;out;out-test;lib/*'
     Invoke-CheckGroup 'ground batch FFM' {
         if((Invoke-Captured 'ground-batch-java-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/GroundChunkCheck.java')) -ne 0){throw 'Ground batch FFM fixture compilation failed'}
@@ -238,7 +238,7 @@ try {
     Invoke-CheckGroup 'edit overlay' {
         if((Invoke-Captured 'edit-request-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/EditRequestCheck.java')) -ne 0){throw 'Edit request test compilation failed'}
         if((Invoke-Captured 'edit-request-check' 'java' @('-cp',$cp,'hp.EditRequestCheck')) -ne 0){throw 'Edit request reuse regression failed'}
-        Write-Host 'PASS: CP30/37 reusable HPL8 request parser and pristine overlay restoration'
+        Write-Host 'PASS: CP30/37 reusable HPL9 request parser and pristine overlay restoration'
     }
     $compare=Join-Path $root 'native/tools/compare_worker.ps1'
     foreach($mode in 'cubic','smooth'){

@@ -1,11 +1,12 @@
-//! HPL8 transport codec. No scheduler, process or GPU ownership.
-//! The original wire layout is unchanged.
+//! HPL9 transport codec. No scheduler, process or GPU ownership.
+//! HPL9 is HPL8 with a request number before every request and reply, so that
+//! replies may arrive in any order. The chunk and mesh payload is unchanged.
 use crate::{collision::CollisionTable, ray::RayRules, world::{Chunk, Key}};
 use glam::Vec3;
 use std::{collections::HashMap, io::{self, Read, ErrorKind::InvalidData}, time::Instant};
 
 pub struct Mesh {
-    // HPL8 sends daylight/cutout, water, then underground-only geometry.
+    // The wire sends daylight/cutout, water, then underground-only geometry.
     // Preserve the daylight range through the combined upload.
     pub shadow_indices: u32,
     pub water: u32,
@@ -20,7 +21,8 @@ pub(crate) struct Packet {
     pub(crate) chunk: Chunk,
     pub(crate) mesh: Mesh,
     pub(crate) received: Option<Instant>,
-    pub(crate) request_buffer: Vec<u8>,
+    /// Number of the request this answers.
+    pub(crate) id: u32,
 }
 fn number(r: &mut impl Read) -> io::Result<u32> {
     let mut b = [0; 4];
@@ -36,7 +38,7 @@ pub(crate) fn words(r: &mut impl Read, stride: usize) -> io::Result<Vec<u32>> {
     data.try_reserve_exact(n).map_err(io::Error::other)?;
     data.resize(n, 0u32);
     r.read_exact(bytemuck::cast_slice_mut(&mut data))?;
-    // HPL8 word payloads are little-endian, irrespective of host endian.
+    // Word payloads are little-endian, irrespective of host endian.
     #[cfg(target_endian = "big")]
     for word in &mut data {
         *word = u32::from_le(*word);
@@ -71,6 +73,13 @@ pub(crate) fn merge_deep_before_water(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Ve
     // Rotate only when both spans exist; the common no-deep path does no copy.
     i[dry..].rotate_left(water);
     Ok(())
+}
+/// One complete numbered reply.
+pub(crate) fn receive_reply(r: &mut impl Read, data: &mut Vec<u8>) -> io::Result<Packet> {
+    let id = number(r)?;
+    let mut packet = receive(r, data)?;
+    packet.id = id;
+    Ok(packet)
 }
 pub(crate) fn receive(r: &mut impl Read, data: &mut Vec<u8>) -> io::Result<Packet> {
     let n = number(r)? as usize;
@@ -124,7 +133,7 @@ pub(crate) fn receive(r: &mut impl Read, data: &mut Vec<u8>) -> io::Result<Packe
     Ok(Packet {
         chunk,
         received: None,
-        request_buffer: Vec::new(),
+        id: 0,
         mesh: Mesh {
             shadow_indices,
             water,
@@ -146,7 +155,7 @@ pub(crate) struct WorkerHello {
 pub(crate) fn handshake(r: &mut impl Read, seed: i32) -> io::Result<WorkerHello> {
     let mut magic = [0; 4];
     r.read_exact(&mut magic)?;
-    if magic != *b"HPL8" { return Err(InvalidData.into()); }
+    if magic != *b"HPL9" { return Err(InvalidData.into()); }
     let x = f32::from_bits(number(r)?);
     let z = f32::from_bits(number(r)?);
     let mut solid_ids = [0; 256];

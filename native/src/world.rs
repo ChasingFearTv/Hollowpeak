@@ -161,7 +161,7 @@ impl World {
     pub fn solid(&self, p: IVec3) -> bool {
         !self.chunks.contains_key(&key(p)) || self.solid_ids[self.get(p) as usize] != 0
     }
-    // HPL8 includes conservative full boxes for natural ground. With the
+    // The wire includes conservative full boxes for natural ground. With the
     // smooth solver available, omit just those boxes; cubic and placed blocks
     // keep their original collision definitions. HPF1 fixtures keep fallback.
     fn motion_boxes(&self, v: u16) -> &[collision::Box6] {

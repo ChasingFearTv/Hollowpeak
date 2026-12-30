@@ -1,5 +1,28 @@
 # Hollowpeak: current handoff — CP47
 
+## Policy update, 2026-12-29: read first
+
+[BETA_POLICY.md](BETA_POLICY.md) supersedes every instruction here and in ROADMAP.md, PARITY.md and TEAM_WORKFLOW.md to preserve old worlds, old saves or bit-exact Java terrain. Gameplay parity and safe handling of player files still apply. World saves now carry versions: see [SAVE_VERSIONS.md](SAVE_VERSIONS.md).
+
+### Save versions: status and evidence
+
+Local work on `feature/native-foundation`, based on CP47 `b8e8ebc7`. Not published. Run on Windows 11, RTX 4070 Ti, JDK 25, Rust 1.101.0.
+
+- **CP47 baseline:** the first `-FullPrepare` run failed only its two actor-pack checks, because two LFS fixtures in `native/tools` had not been downloaded. Both passed on unchanged source after `git lfs checkout native/tools`. Everything else passed in that run.
+- **With save versions:** the complete gate passed, with 99 ordinary and 37 live tests, strict Clippy, chunk comparisons and Vulkan smokes.
+- **Release executable:** refused newer terrain, newer save format and damaged headers without changing the files. It kept a CP47 world and a new world open for 12 seconds. The CP47 executable refused a new world without changing it.
+- **Not done:** interactive play, clicking through the launcher message, benchmarks. No performance change is claimed.
+
+### Parallel loading: status and evidence
+
+Also local and unpublished. See [PARALLEL_LOADING.md](PARALLEL_LOADING.md) for the design and [PERFORMANCE.md](PERFORMANCE.md#parallel-loading) for timings.
+
+- **Complete gate passed:** 99 ordinary and 38 live tests, strict Clippy, chunk comparisons and Vulkan smokes. Start it with `powershell.exe`. From PowerShell 7 the chunk comparisons fail because `Get-FileHash` is not found.
+- **Same output:** the 7-chunk comparison at seed -123 is byte-identical to a recording made with CP47. Over 441 chunks, 2 to 8 lanes matched one lane at seed 5, and 8 lanes matched at seeds 1337 (41 town chunks) and 67.
+- **Not done:** interactive play, and any PC with fewer cores or less memory.
+
+Next: plan towns and dungeons ahead of time (they still take up to 1 s, see [PERFORMANCE.md](PERFORMANCE.md)), and a check that fails when terrain changes without a `GENERATION` raise.
+
 ## Start here (for the next human or coding AI)
 
 This branch is the experimental native engine, not the original playable `main`. Read this file, then [ROADMAP.md](ROADMAP.md), [PARITY.md](PARITY.md), [RIVER_FINALIZATION.md](RIVER_FINALIZATION.md), [GAMEPLAY_PARITY_CP47.md](GAMEPLAY_PARITY_CP47.md), [GP04_PROGRESSION_CONTRACT.md](GP04_PROGRESSION_CONTRACT.md), [ASSET_PIPELINE.md](ASSET_PIPELINE.md), [DYNAMIC_STRUCTURES.md](DYNAMIC_STRUCTURES.md), and relevant actual source. Root AGENTS.md points to native/HANDOFF.md, which leads here. Other handoffs retain historical details; this file supersedes their old status and next steps. No ChatGPT project archives are required once the branch is checked out.

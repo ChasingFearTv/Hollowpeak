@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1 or PowerShell 7. Compare the complete HPL8 stream including edits and mesh order.
+# Windows PowerShell 5.1 or PowerShell 7. Compare the complete HPL9 stream including edits and mesh order.
 param([int]$Seed=5,[switch]$Cubic,[switch]$NativeBase,[switch]$CheckColumnGround,[switch]$CheckScalarColumns,[switch]$CheckScalarDrainage,[string]$Bridge='native/target/bridge',[switch]$CheckScalarRiverFinish)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
@@ -27,7 +27,9 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGro
         $copy=$proc.StandardOutput.BaseStream.CopyToAsync($out)
         $pipe=[IO.BinaryWriter]::new($proc.StandardInput.BaseStream)
         # Original, modified center plus neighbour halo, empty snapshot restores original, negative coordinates.
+        $id=0
         foreach($request in @(@(65,58,0),@(65,58,1),@(65,58,0),@(66,58,0),@(-4,-5,0),@(150,-122,0),@(-310,262,0))){
+            Write-Number $pipe $id;$id++
             Write-Number $pipe $request[0]
             Write-Number $pipe $request[1]
             for($k=0;$k -lt 9;$k++){
@@ -51,10 +53,10 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGro
         if($proc){if(!$proc.HasExited){$proc.Kill()};$proc.Dispose()}
     }
     # Blocks.look uses an exact lowercase "false" test. Check the actual
-    # negotiated mode in HPL8 independently of command-line formatting.
+    # negotiated mode in HPL9 independently of command-line formatting.
     $reader=[IO.BinaryReader]::new([IO.File]::OpenRead($path))
     try{
-        if([Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)) -ne 'HPL8'){throw 'Unexpected protocol'}
+        if([Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)) -ne 'HPL9'){throw 'Unexpected protocol'}
         $reader.BaseStream.Position=12+256
         $groups=[Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
         for($g=0;$g -lt $groups;$g++){
@@ -69,16 +71,18 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGro
         # packet sections without allocating their payloads.
         $reader.BaseStream.Position+=512
         function Skip-Bytes([long]$n){
-            if($n -lt 0 -or $n -gt ($reader.BaseStream.Length-$reader.BaseStream.Position)){throw 'Truncated HPL8 packet'}
+            if($n -lt 0 -or $n -gt ($reader.BaseStream.Length-$reader.BaseStream.Position)){throw 'Truncated HPL9 packet'}
             $reader.BaseStream.Position+=$n
         }
         function Skip-Words {
             $n=[Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
-            if($n -lt 0 -or $n -gt 16777216){throw 'Invalid HPL8 word count'}
+            if($n -lt 0 -or $n -gt 16777216){throw 'Invalid HPL9 word count'}
             Skip-Bytes (4L*$n)
         }
         $hashes=@()
         for($packet=0;$packet -lt 7;$packet++){
+            # One lane answers in order. The number is not part of the packet.
+            if([Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32()) -ne $packet){throw 'Unexpected reply number'}
             $begin=$reader.BaseStream.Position
             $n=[Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
             if($n -lt 0 -or $n -gt 4194304){throw 'Invalid chunk length'}
@@ -104,7 +108,7 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGro
                 }finally{$sha.Dispose()}
             }
         }
-        if($reader.BaseStream.Position -ne $reader.BaseStream.Length){throw 'Trailing HPL8 bytes'}
+        if($reader.BaseStream.Position -ne $reader.BaseStream.Length){throw 'Trailing HPL9 bytes'}
         if($hashes.Count -ne 2 -or $hashes[0] -ne $hashes[1]){throw "$name cached edit restoration differs from original packet"}
         Write-Host "PASS $name complete snapshot restoration"
 
@@ -116,7 +120,7 @@ function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGro
 $java=Measure-Worker 'java' "out;$Bridge;out-test;lib/*" $true
 $check=Measure-Worker 'verify' "$Bridge;out;out-test;lib/*" $true
 $rust=Measure-Worker 'production' "$Bridge;out;out-test;lib/*" $false
-if($java -ne $check -or $java -ne $rust){throw 'HPL8 output differs'}
+if($java -ne $check -or $java -ne $rust){throw 'HPL9 output differs'}
 if($CheckColumnGround){
     $column=Measure-Worker 'column-ground' "$Bridge;out;out-test;lib/*" $false $true
     if($java -ne $column){throw 'Compact per-column ground output differs from original and batch'}

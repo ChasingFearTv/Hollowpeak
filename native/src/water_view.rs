@@ -1,4 +1,4 @@
-//! Shared fallback medium query for camera, movement and breath. HPL8 carries
+//! Shared fallback medium query for camera, movement and breath. The wire carries
 //! voxel IDs but not exact natural surface heights; use Space.medium's 0.88
 //! fallback until the producer supplies column water levels.
 pub(crate) fn submerged(water: bool, above_water: bool, fraction: f32) -> bool {

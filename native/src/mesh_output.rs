@@ -1,4 +1,4 @@
-//! Final HPL8 mesh material/depth resolution and furniture instance emission.
+//! Final mesh material/depth resolution and furniture instance emission.
 //! Pure Rust, no JVM or GPU ownership. The Java bridge supplies canonical tables.
 const H: usize = 512;
 pub(crate) const CELLS: usize = 32 * 32 * H;

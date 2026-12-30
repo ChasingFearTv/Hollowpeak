@@ -417,7 +417,7 @@ $cacheDecl='final ConcurrentHashMap<Long, float[]> heights = new ConcurrentHashM
 $cacheDecl2='final ConcurrentHashMap<Long, List<Seg>> rivers = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, Seg[]> tiles = new ConcurrentHashMap<>();'
 if(!$rivers.Contains($cacheDecl) -or !$rivers.Contains($cacheDecl2)){throw 'Review original drainage cache declarations'}
 $rivers=$rivers.Replace($cacheDecl,'final Map<Long,float[]> heights=DrainageCache.bounded(256); final Map<Long,Edge> edges=DrainageCache.bounded(32768);')
-$rivers=$rivers.Replace($cacheDecl2,'final Map<Long,List<Seg>> rivers=DrainageCache.bounded(1024); final Map<Long,Seg[]> tiles=DrainageCache.bounded(512);')
+$rivers=$rivers.Replace($cacheDecl2,'final Map<Long,List<Seg>> rivers=DrainageCache.bounded(1024); final java.util.concurrent.ConcurrentHashMap<Long,java.util.concurrent.FutureTask<List<Seg>>> tracing=new java.util.concurrent.ConcurrentHashMap<>(); final Map<Long,Seg[]> tiles=DrainageCache.bounded(512);')
 $next='private Edge next(int i, int j) {'
 if(!$rivers.Contains($next)){throw 'Review original priority-flood entry point'}
 $rivers=$rivers.Replace($next,'private int[] drainageWords;
@@ -569,7 +569,7 @@ $rivers=$rivers.Replace('private final Gen gen;','private final RiverSegments se
 $riverTrace='D.rivers.computeIfAbsent(key, k -> trace(gx, gz))'
 $riverScan='for (Seg s : river(i, j)) { double r = s.w; if (Math.max(s.x0, s.x1) + r < x0 || Math.min(s.x0, s.x1) - r > x1 || Math.max(s.z0, s.z1) + r < z0 || Math.min(s.z0, s.z1) - r > z1) continue; all.add(s); }'
 if(!$rivers.Contains($riverTrace) -or !$rivers.Contains($riverScan)){throw 'Review river index anchors'}
-$rivers=$rivers.Replace($riverTrace,'D.rivers.computeIfAbsent(key, k -> new RiverIndex(trace(gx, gz)))')
+$rivers=$rivers.Replace($riverTrace,'DrainageCache.once(D.rivers, D.tracing, key, () -> new RiverIndex(trace(gx, gz)))')
 $rivers=$rivers.Replace($riverScan,'RiverIndex.append(river(i,j),all,x0,z0,x1,z1);')
 # CP45: isolate original lake/level finalization before trace publication.
 $finishStart='            for (double[] k : lakes) {'

@@ -1,6 +1,6 @@
 pub use crate::chunk_wire::Mesh;
 #[cfg(test)]
-use std::{sync::mpsc, time::Duration};
+use std::{collections::HashSet, sync::mpsc, time::Duration};
 use crate::chunk_wire::{WorkerHello, encode_request};
 use crate::java_worker::{JavaWorker, WORKER_TIMEOUT};
 use crate::graphics::{DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS};
@@ -14,18 +14,18 @@ use crate::{
 };
 use glam::{IVec3, Vec3};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     io,
     time::Instant,
 };
 
 #[derive(Default)]
 struct StreamTelemetry {
-    started: Option<Instant>,
     worker: crate::profile::Samples,
     serialize: crate::profile::Samples,
     ready_wait: crate::profile::Samples,
     upload: crate::profile::Samples,
+    edit: crate::profile::Samples,
     accepted: u64,
     discarded: u64,
 }
@@ -36,6 +36,7 @@ impl StreamTelemetry {
         text.push_str(&self.worker.report("Worker round trip (generation + pipe + decode)"));
         text.push_str(&self.ready_wait.report("Ready packet wait for main thread"));
         text.push_str(&self.upload.report("Chunk GPU upload / CPU publish"));
+        text.push_str(&self.edit.report("Block edit until its chunk is rebuilt"));
         text
     }
 }
@@ -48,13 +49,33 @@ pub(crate) trait MeshSink {
 pub(crate) fn in_radius(key: Key, center: Key, radius: i32) -> bool {
     key.x.abs_diff(center.x).max(key.y.abs_diff(center.y)) <= radius as u32
 }
-pub struct Stream {
-    request_buffer: Vec<u8>,
-    worker: JavaWorker,
-    pending: Option<Key>,
-    deadline: Option<Instant>,
+/// Lanes that may load chunks. One more is kept for chunks the player changed,
+/// so an edit never waits for a slow piece of new terrain. Leaves processor
+/// time for the game itself, and more lanes brought little when measured.
+fn load_lanes() -> usize {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    (threads / 2).saturating_sub(1).clamp(1, 4)
+}
+const EDIT_LANES: usize = 1;
+/// Main thread time to spend on finished chunks in a frame, past the first.
+const PUBLISH_BUDGET: std::time::Duration = std::time::Duration::from_millis(2);
+/// A request the worker has not answered yet.
+struct Flight {
+    id: u32,
+    key: Key,
+    sent: Instant,
+    /// Rebuilds a resident chunk after an edit, rather than loading a new one.
+    edit: bool,
+    /// Edited since it was sent, so the reply must be thrown away.
     stale: bool,
-    dirty: HashSet<Key>,
+}
+pub struct Stream {
+    worker: JavaWorker,
+    lanes: usize,
+    flights: Vec<Flight>,
+    next_id: u32,
+    /// Resident chunks to rebuild, with the time of their first unseen edit.
+    dirty: HashMap<Key, Instant>,
     settled_center: Option<Key>,
     resident_center: Option<Key>,
     radius: i32,
@@ -74,15 +95,15 @@ impl Stream {
     }
     fn start_backend(seed: i32, bench: bool, log: Journal, verify: bool, native_base: bool, smooth: bool) -> io::Result<(Self, World)> {
         let profiling = std::env::args().any(|a| a == "--profile" || a == "--bench");
-        let (worker, WorkerHello { start, solid_ids, collision, ray_rules }) = JavaWorker::start(seed, bench, verify, native_base, smooth, profiling)?;
+        let lanes = load_lanes() + EDIT_LANES;
+        let (worker, WorkerHello { start, solid_ids, collision, ray_rules }) = JavaWorker::start(seed, bench, verify, native_base, smooth, profiling, lanes)?;
         Ok((
             Self {
-                request_buffer: Vec::new(),
                 worker,
-                pending: None,
-                deadline: None,
-                stale: false,
-                dirty: HashSet::new(),
+                lanes,
+                flights: Vec::new(),
+                next_id: 0,
+                dirty: HashMap::new(),
                 settled_center: None,
                 resident_center: None,
                 radius: DEFAULT_RADIUS,
@@ -106,18 +127,16 @@ impl Stream {
         self.telemetry.as_ref().map_or_else(String::new, StreamTelemetry::report)
     }
     fn request(&mut self, k: Key) -> io::Result<()> {
-        if self.pending.is_some() { return Err(io::Error::other("Generator already has a pending request")); }
-        let serialize_start = self.telemetry.as_ref().map(|_| Instant::now());
-        let mut msg = std::mem::take(&mut self.request_buffer);
+        if self.flights.len() >= self.lanes { return Err(io::Error::other("Every generator lane is busy")); }
+        let start = Instant::now();
+        let mut msg = self.worker.buffer();
         encode_request(k, &self.log.edits, &mut msg)?;
-        let now = Instant::now();
-        self.worker.send(msg)?;
-        self.pending = Some(k);
-        self.deadline = Some(now + WORKER_TIMEOUT);
-        if let Some(t) = &mut self.telemetry {
-            t.started = Some(now);
-            if let Some(start) = serialize_start { t.serialize.add(now.saturating_duration_since(start)); }
-        }
+        let sent = Instant::now();
+        let id = self.next_id;
+        self.worker.send(id, msg)?;
+        self.next_id = id.wrapping_add(1);
+        self.flights.push(Flight { id, key: k, sent, edit: self.dirty.contains_key(&k), stale: false });
+        if let Some(t) = &mut self.telemetry { t.serialize.add(sent.saturating_duration_since(start)); }
         Ok(())
     }
     pub fn edit(&mut self, w: &mut World, p: IVec3, id: u16) -> io::Result<()> {
@@ -181,8 +200,8 @@ impl Stream {
         }
     }
     fn invalidate(&mut self, w: &World, k: Key) {
-        if w.chunks.contains_key(&k) { self.dirty.insert(k); }
-        if self.pending == Some(k) { self.stale = true; }
+        if w.chunks.contains_key(&k) { self.dirty.entry(k).or_insert_with(Instant::now); }
+        for flight in &mut self.flights { flight.stale |= flight.key == k; }
     }
     /// A policy change invalidates both cached residency and settled state.
     /// Pending responses are still drained and tested against the new radius.
@@ -196,7 +215,7 @@ impl Stream {
     }
     pub fn pump(&mut self, w: &mut World, g: &mut impl MeshSink, eye: Vec3, wait: bool) -> io::Result<bool> {
         let center = key(eye.floor().as_ivec3());
-        if self.pending.is_none() && self.settled_center == Some(center) {
+        if self.flights.is_empty() && self.settled_center == Some(center) {
             return Ok(true);
         }
         self.settled_center = None;
@@ -207,51 +226,64 @@ impl Stream {
         // Retain scans only run when the player actually crosses a chunk boundary.
         if self.resident_center != Some(center) {
             w.chunks.retain(|&k, _| near(k));
-            self.dirty.retain(|&k| near(k));
+            self.dirty.retain(|&k, _| near(k));
             g.retain_chunks(center, radius);
             self.resident_center = Some(center);
         }
-        if let Some(k) = self.pending {
-            let remaining = self.deadline.ok_or_else(|| io::Error::other("Missing generator deadline"))?.saturating_duration_since(Instant::now());
-            let packet = if wait {
+        let start = Instant::now();
+        let mut wait = wait;
+        while let Some(sent) = self.flights.iter().map(|f| f.sent).min() {
+            let remaining = (sent + WORKER_TIMEOUT).saturating_duration_since(Instant::now());
+            let packet = if std::mem::take(&mut wait) {
                 self.worker.wait(remaining)?
             } else {
                 match self.worker.poll()? {
                     Some(packet) => packet,
                     None if remaining.is_zero() => return Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
-                    None => return Ok(false),
+                    None => break,
                 }
             };
-            self.pending = None;
-            self.deadline = None;
-            self.request_buffer = packet.request_buffer;
-            let accepted = near(k) && !self.stale;
+            let at = self.flights.iter().position(|f| f.id == packet.id)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Generator answered an unknown request"))?;
+            let flight = self.flights.swap_remove(at);
+            let k = flight.key;
+            let accepted = near(k) && !flight.stale;
             if let Some(t) = &mut self.telemetry {
-                if let (Some(start), Some(received)) = (t.started.take(), packet.received) {
-                    t.worker.add(received.saturating_duration_since(start));
+                if let Some(received) = packet.received {
+                    t.worker.add(received.saturating_duration_since(flight.sent));
                     t.ready_wait.add(Instant::now().saturating_duration_since(received));
                 }
                 if !accepted { t.discarded = t.discarded.saturating_add(1); }
             }
             if accepted {
-                let upload_start = self.telemetry.as_ref().map(|_| Instant::now());
+                let upload_start = Instant::now();
                 g.publish_mesh(k, &packet.mesh);
                 w.chunks.insert(k, packet.chunk);
-                self.dirty.remove(&k);
-                if let (Some(t), Some(start)) = (&mut self.telemetry, upload_start) {
-                    t.upload.add(start.elapsed());
+                let edited = self.dirty.remove(&k);
+                if let Some(t) = &mut self.telemetry {
+                    t.upload.add(upload_start.elapsed());
+                    if let Some(edited) = edited { t.edit.add(edited.elapsed()); }
                     t.accepted = t.accepted.saturating_add(1);
                 }
             }
-            self.stale = false;
+            if start.elapsed() >= PUBLISH_BUDGET { break; }
         }
-        if let Some(k) = next_request(center, radius, |k| w.chunks.contains_key(&k), |k| self.dirty.contains(&k)) {
+        while self.flights.len() < self.lanes {
+            // A stale request does not count: its chunk may be asked for again
+            // at once, and the number tells the two replies apart.
+            let busy = |k: Key| self.flights.iter().any(|f| f.key == k && !f.stale);
+            let changed = |k: Key| self.dirty.contains_key(&k) && !busy(k);
+            let loading = self.flights.iter().filter(|f| !f.edit).count();
+            let next = if loading + EDIT_LANES < self.lanes {
+                next_request(center, radius, |k| w.chunks.contains_key(&k) || busy(k), changed)
+            } else {
+                next_request(center, radius, |_| true, changed)
+            };
+            let Some(k) = next else { break };
             self.request(k)?;
-            Ok(false)
-        } else {
-            self.settled_center = Some(center);
-            Ok(true)
         }
+        if self.flights.is_empty() { self.settled_center = Some(center); }
+        Ok(self.flights.is_empty())
     }
 }
 // A cell in a 32x32 chunk reaches its own chunk and the neighbor on
@@ -333,7 +365,7 @@ fn live_reference() {
     let k = key(world.start.floor().as_ivec3());
     s.request(k).unwrap();
     let packet = s.worker.wait(WORKER_TIMEOUT).unwrap();
-    s.pending = None;
+    s.flights.clear();
     let expected = &fixture.chunks[&Key::splat(3)];
     assert_same_slice(&packet.chunk.cells, &expected.cells, "forest blocks", 5, k);
     assert_same_slice(&packet.chunk.density, &expected.density, "forest density", 5, k);
@@ -345,7 +377,7 @@ fn live_reference() {
     s.request(k).unwrap();
     let changed = s.worker.wait(WORKER_TIMEOUT).unwrap();
     assert_eq!(changed.chunk.cells[crate::world::index(p)], 80);
-    // Exercise the actual HPL8 material/shape metadata, not merely the synthetic
+    // Exercise the actual wire material/shape metadata, not merely the synthetic
     // ray fixture. All edits here are in-memory on a disposable reference world.
     let slab = IVec3::new(k.x*32+12, 490, k.y*32+12);
     assert!(world.edit(slab, 80 | (1 << 8)));
@@ -360,7 +392,7 @@ fn live_reference() {
     s.edit_plan(&mut world,&plan,None).unwrap();
     let (plan,open)=crate::doors::toggle(&world,q).unwrap();assert!(open);
     s.edit_plan(&mut world,&plan,None).unwrap();
-    s.pending=None;
+    s.flights.clear();
     s.request(k).unwrap();
     let packet=s.worker.wait(WORKER_TIMEOUT).unwrap();
     assert_eq!(packet.chunk.cells[crate::world::index(p)],77|0x0400);
@@ -411,7 +443,7 @@ fn worker_mesh_indices_are_local() {
 
 #[test]
 fn worker_handshake_and_deadline() {
-    let mut bytes = b"HPL8".to_vec();
+    let mut bytes = b"HPL9".to_vec();
     bytes.extend(1.5f32.to_bits().to_be_bytes());
     bytes.extend((-20.0f32).to_bits().to_be_bytes());
     bytes.extend([1u8; 256]);
@@ -421,7 +453,7 @@ fn worker_handshake_and_deadline() {
     assert!(handshake(&mut &bytes[..20], 5).is_err());
     assert!(handshake(&mut &bytes[..bytes.len()-1], 5).is_err());
     let mut old = bytes.clone();
-    old[3] = b'7';
+    old[3] = b'8';
     assert!(handshake(&mut &old[..], 5).is_err());
     bytes[12] = 2;
     assert!(handshake(&mut &bytes[..], 5).is_err());
@@ -468,8 +500,7 @@ fn live_smooth_mode_uses_density_and_canonical_mesh() {
         let neighbor=k+Key::new(x,z);
         s.request(neighbor).unwrap();
         let packet=s.worker.wait(WORKER_TIMEOUT).unwrap();
-        s.pending=None;
-        s.deadline=None;
+        s.flights.clear();
         if neighbor==k { assert!(!packet.mesh.v.is_empty()); }
         w.chunks.insert(neighbor,packet.chunk);
     } }
@@ -508,7 +539,7 @@ fn packet_preserves_daylight_shadow_range() {
         dst.extend((words.len() as u32).to_be_bytes());
         for &word in words { dst.extend(word.to_le_bytes()); }
     }
-    // HPL8's empty chunk: unlit, one RLE run for blocks and one for density.
+    // The wire's empty chunk: unlit, one RLE run for blocks and one for density.
     let chunk = [0u8, 128, 128, 32, 0, 0, 128, 128, 32, 128];
     for (day, water, dark) in [(true,true,true),(false,false,true),(false,true,true),(true,false,false),(false,false,false)] {
         let mut bytes = (chunk.len() as u32).to_be_bytes().to_vec();
@@ -588,9 +619,9 @@ fn headless_residency_edit_and_inflight_shrink() {
     assert_eq!(sink.keys,world.chunks.keys().copied().collect::<HashSet<_>>());
     stream.set_radius(3);
     assert!(!stream.pump(&mut world,&mut sink,eye,false).unwrap());
-    assert!(stream.pending.is_some_and(|k| !in_radius(k,center,2)));
+    assert!(!stream.flights.is_empty() && stream.flights.iter().all(|f| !in_radius(f.key,center,2)));
     stream.set_radius(2);
-    assert!(stream.pump(&mut world,&mut sink,eye,true).unwrap());
+    while !stream.pump(&mut world,&mut sink,eye,true).unwrap() {}
     assert_eq!(sink.keys.len(),25);
     assert_eq!(sink.uploads,25);
     let p=IVec3::new(center.x*32+16,490,center.y*32+16);
@@ -602,12 +633,12 @@ fn headless_residency_edit_and_inflight_shrink() {
     assert_eq!(world.word(p),Some(80));
     assert!(sink.uploads>25);
     assert_eq!(sink.keys,world.chunks.keys().copied().collect::<HashSet<_>>());
-    assert!(stream.request_buffer.capacity() >= 44);
+    assert!(stream.worker.buffer().capacity() >= 44);
     // Closing a world during generation must terminate and join the pipe
     // thread rather than leaving it detached until a later request.
     stream.set_radius(3);
     assert!(!stream.pump(&mut world,&mut sink,eye,false).unwrap());
-    assert!(stream.pending.is_some());
+    assert_eq!(stream.flights.len(),stream.lanes-EDIT_LANES);
     drop(stream);
 }
 
@@ -635,4 +666,56 @@ fn request_buffer_reuse_is_bounded() {
     assert_eq!(buffer.capacity(), capacity);
     assert_eq!(buffer.as_ptr(), address);
     assert_eq!(recycle_request(Vec::with_capacity(REQUEST_RETAIN_BYTES + 1)).capacity(), 0);
+}
+
+/// Everything a reply carries must be the same however many lanes built it.
+#[test]
+#[ignore = "requires prepared generator bridge and game assets"]
+fn live_lanes_build_identical_chunks() {
+    let edits = |k: Key| {
+        // Overlapping edits in neighbouring requests: none may leak into another.
+        let mut all = HashMap::new();
+        for z in -1..=1 { for x in -1..=1 {
+            let q = k + Key::new(x, z);
+            if (q.x + q.y) & 1 == 0 { all.insert(q, HashMap::from([(512 * 5 + 200, 80u16), (512 * 1000 + 180, 0)])); }
+        } }
+        all
+    };
+    for (seed, center) in [(5, Key::new(65, 58)), (-123, Key::new(-4, -5))] {
+        let keys: Vec<Key> = (-3..=3).flat_map(|z| (-3..=3).map(move |x| center + Key::new(x, z))).collect();
+        let build = |lanes: usize| {
+            let (worker, _) = JavaWorker::start(seed, false, false, false, false, false, lanes).unwrap();
+            // Two passes: untouched, then with edits over the shared chunks.
+            let mut replies: Vec<Option<crate::chunk_wire::Packet>> = (0..keys.len() * 2).map(|_| None).collect();
+            let (mut sent, mut done) = (0, 0);
+            while done < replies.len() {
+                while sent < replies.len() && sent - done < lanes {
+                    let k = keys[sent % keys.len()];
+                    let mut msg = Vec::new();
+                    encode_request(k, &if sent % 3 == 1 { edits(k) } else { HashMap::new() }, &mut msg).unwrap();
+                    worker.send(sent as u32, msg).unwrap();
+                    sent += 1;
+                }
+                let packet = worker.wait(WORKER_TIMEOUT).unwrap();
+                let id = packet.id as usize;
+                assert!(replies[id].replace(packet).is_none());
+                done += 1;
+            }
+            replies
+        };
+        let (single, many) = (build(1), build(8));
+        for (n, (a, b)) in many.iter().zip(&single).enumerate() {
+            let (a, b, k) = (a.as_ref().unwrap(), b.as_ref().unwrap(), keys[n % keys.len()]);
+            assert_same_slice(&a.chunk.cells, &b.chunk.cells, "blocks", seed, k);
+            assert_same_slice(&a.chunk.density, &b.chunk.density, "density", seed, k);
+            assert_same_slice(&a.chunk.bio, &b.chunk.bio, "biome", seed, k);
+            assert_eq!(a.chunk.farm, b.chunk.farm);
+            assert_same_slice(&a.mesh.v, &b.mesh.v, "vertices", seed, k);
+            assert_same_slice(&a.mesh.i, &b.mesh.i, "indices", seed, k);
+            assert_same_slice(&a.mesh.grass, &b.mesh.grass, "grass", seed, k);
+            assert_same_slice(&a.mesh.leaves, &b.mesh.leaves, "leaves", seed, k);
+            assert_same_slice(&a.mesh.furniture, &b.mesh.furniture, "furniture", seed, k);
+            assert_eq!((a.mesh.water, a.mesh.shadow_indices), (b.mesh.water, b.mesh.shadow_indices));
+        }
+    }
 }

@@ -4,9 +4,15 @@ import engine.gfx.MeshData;
 import java.io.*;
 import java.nio.*;
 import java.util.*;
+import java.util.concurrent.*;
 import static hp.Blocks.*;
 
-/** Transitional generator worker. stdout is exclusively the HPL8 binary stream. */
+/**
+ * Transitional generator worker. stdout is exclusively the HPL9 binary stream.
+ * One instance is one lane: it owns every scratch buffer and serves one request
+ * at a time. Lanes share only the generator's thread-safe caches and pristine,
+ * read-only chunks, as the threads of the original World do.
+ */
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
     static final boolean NATIVE_LAND=Boolean.getBoolean("hp.nativeLand");
@@ -14,21 +20,42 @@ public final class Live {
     static final boolean GROUND_BATCH=!Boolean.getBoolean("hp.columnGround");
     static final boolean COLUMN_BATCH=!Boolean.getBoolean("hp.scalarColumns");
     static final boolean NATIVE_DRAINAGE=COLUMN_BATCH&&!Boolean.getBoolean("hp.scalarDrainage");
+    /** Pristine chunks. Nobody may write to one after its task has finished. */
+    static final class Chunks {
+        // Radius 5 needs 13 x 13 with the border; the rest helps on the way back.
+        private static final int LIMIT=196;
+        private final Map<Long,FutureTask<Chunk>> map=new LinkedHashMap<>(256,.75f,true) {
+            protected boolean removeEldestEntry(Map.Entry<Long,FutureTask<Chunk>> e){return size()>LIMIT;}
+        };
+        synchronized FutureTask<Chunk> task(int x,int z,Gen gen){
+            return map.computeIfAbsent(Chunk.key(x,z),key->new FutureTask<>(()->{
+                Chunk v=new Chunk(x,z); gen.generate(v); return v;
+            }));
+        }
+    }
+    /** Whole replies are assembled here, so lanes never interleave on the pipe. */
+    static final class Reply extends ByteArrayOutputStream {
+        private static final int RETAIN=16<<20;
+        Reply(){super(1<<20);}
+        synchronized void send(DataOutputStream pipe,int id) throws IOException {
+            synchronized(pipe){pipe.writeInt(id);pipe.write(buf,0,count);pipe.flush();}
+            if(buf.length>RETAIN)buf=new byte[1<<20];
+            reset();
+        }
+    }
     final Gen gen;
     final Mesher mesher;
-    final Map<Long,Chunk> cache=new LinkedHashMap<>(128,.75f,true) {
-        protected boolean removeEldestEntry(Map.Entry<Long,Chunk> e){return size()>100;}
-    };
-    final DataInputStream in=new DataInputStream(new BufferedInputStream(System.in));
-    final DataOutputStream out=new DataOutputStream(new BufferedOutputStream(System.out,262144));
+    final Chunks chunks;
+    final Reply reply=new Reply();
+    final DataOutputStream out=new DataOutputStream(reply);
     final byte[] scratch=new byte[262144];
     final IntBuffer words=ByteBuffer.wrap(scratch).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
 
-    Live(int seed) {
-
-        System.setOut(System.err);
-        gen=new Gen(new Gen.Shared(seed));
+    Live(int seed) { this(new Gen.Shared(seed),new Chunks()); }
+    Live(Gen.Shared shared,Chunks chunks) {
+        gen=new Gen(shared);
         mesher=new Mesher(gen);
+        this.chunks=chunks;
     }
     void write(int[] a) throws IOException {
         out.writeInt(a.length);
@@ -136,65 +163,109 @@ public final class Live {
         return result;
     }
     final EditRequest edits = new EditRequest();
-    void run(boolean reference) throws IOException {
-        furniture();
-        Kernels.refreshBlockTables();
-        materials();
-        output=new Kernels.Output();
+    /** A private copy to put edits on. Other lanes may be reading the original. */
+    static Chunk copy(Chunk from){
+        Chunk c=new Chunk(from.cx,from.cz);
+        System.arraycopy(from.t(),0,c.T,0,VOX);System.arraycopy(from.d(),0,c.D,0,VOX);
+        System.arraycopy(from.tint,0,c.tint,0,c.tint.length);System.arraycopy(from.bio,0,c.bio,0,c.bio.length);
+        System.arraycopy(from.map,0,c.map,0,c.map.length);System.arraycopy(from.level,0,c.level,0,c.level.length);
+        System.arraycopy(from.flowX,0,c.flowX,0,c.flowX.length);System.arraycopy(from.flowZ,0,c.flowZ,0,c.flowZ.length);
+        System.arraycopy(from.foam,0,c.foam,0,c.foam.length);
+        c.state=from.state;c.npcs=from.npcs;c.lights=from.lights;c.falls=from.falls;
+        return c;
+    }
+    private void hello(DataOutputStream pipe,boolean reference) throws IOException {
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
-        out.writeBytes("HPL8");
-        out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
-        for(boolean solid:SOLID)out.writeBoolean(solid);
+        pipe.writeBytes("HPL9");
+        pipe.writeFloat((float)sp[0]); pipe.writeFloat((float)sp[1]);
+        for(boolean solid:SOLID)pipe.writeBoolean(solid);
         // Preserve the native controller's conservative natural terrain collision
         // until the original density-aware Mover is fully ported and qualified.
-        CollisionTables.write(out,v->smooth(v)&&SOLID[v&255]?FULL:boxes(v));
+        CollisionTables.write(pipe,v->smooth(v)&&SOLID[v&255]?FULL:boxes(v));
         // Ray metadata is independent of the conservative movement boxes.
         // Preserve original Space.ray plant and fixture selection policy.
-        out.writeBoolean(CUBIC);
-        out.write(KIND);
+        pipe.writeBoolean(CUBIC);
+        pipe.write(KIND);
         for(int id=0;id<256;id++){
             int k=KIND[id];
             int fallback=k==K_LEAF||id==LADDER?1:k==K_PLANT?
                 (id==TALLGRASS||id==BERRY||id>=Props.WHEAT&&id<=Props.CROPS?2:3):
                 id==TORCH||id==LANTERN||Props.is(id)?4:0;
-            out.writeByte(fallback);
+            pipe.writeByte(fallback);
         }
-        out.flush();
-        Chunk[] area=new Chunk[9];
-        while(true){
-            int cx;
-            try{cx=in.readInt();}catch(EOFException end){return;}
-            int cz=in.readInt();
-            // Drain the entire request before generation can request a lattice.
-            edits.read(in, VOX);
-            try {
-                for(int k=0;k<9;k++){
-                    int x=cx+k%3-1,z=cz+k/3-1;
-                    area[k]=cache.computeIfAbsent(Chunk.key(x,z),key->{
-                        Chunk v=new Chunk(x,z); gen.generate(v); return v;
-                    });
-                }
-                // Apply only after all nine pristine chunks have been generated.
-                // A complete request is authoritative; omitted edits must not
-                // leak from a prior cached response.
-                for(int k=0;k<9;k++) edits.apply(k,area[k].t(),area[k].d());
-                MeshData m=mesher.mesh(area);
-                resolve(m,area);
-                writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
-                write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
-                out.writeBoolean(m.deep!=null);
-                if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
-                write(instances(area,m.light));
-                out.flush();
-            } finally {
-                for(int k=0;k<9;k++) if(area[k]!=null) edits.restore(k,area[k].t(),area[k].d());
-                edits.releaseLarge();
-                Arrays.fill(area,null);
+        pipe.flush();
+    }
+    private final Chunk[] area=new Chunk[9];
+    /** Builds the reply to the request held in edits. */
+    void build(int cx,int cz) throws Exception {
+        var tasks=new ArrayList<FutureTask<Chunk>>(9);
+        try {
+            // Generate whatever nobody has started yet before waiting for others.
+            for(int k=0;k<9;k++){
+                var task=chunks.task(cx+k%3-1,cz+k/3-1,gen);
+                tasks.add(task);
+                task.run();
             }
+            // A complete request is authoritative; omitted edits must not leak
+            // from a prior reply, and edits must not reach the shared chunks.
+            for(int k=0;k<9;k++){
+                Chunk pristine=tasks.get(k).get();
+                area[k]=edits.length(k)==0?pristine:copy(pristine);
+                if(edits.length(k)!=0)edits.apply(k,area[k].t(),area[k].d());
+            }
+            MeshData m=mesher.mesh(area);
+            resolve(m,area);
+            writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
+            write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
+            out.writeBoolean(m.deep!=null);
+            if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
+            write(instances(area,m.light));
+            out.flush();
+        } finally {
+            for(int k=0;k<9;k++) if(area[k]!=null && edits.length(k)!=0) edits.restore(k,area[k].t(),area[k].d());
+            edits.releaseLarge();
+            Arrays.fill(area,null);
         }
     }
-    public static void main(String[] args) throws IOException {
-        new Live(Integer.parseInt(args[0])).run(Boolean.parseBoolean(args[1]));
+    /** Serves requests until the pipe closes. Replies carry the request's number and may arrive in any order. */
+    static void run(int seed,boolean reference,int count) throws Exception {
+        var in=new DataInputStream(new BufferedInputStream(System.in));
+        var pipe=new DataOutputStream(new BufferedOutputStream(System.out,262144));
+        System.setOut(System.err);
+        var shared=new Gen.Shared(seed);
+        var chunks=new Chunks();
+        var lanes=new ArrayList<Live>();
+        for(int i=0;i<count;i++)lanes.add(new Live(shared,chunks));
+        var first=lanes.getFirst();
+        first.furniture();
+        Kernels.refreshBlockTables();
+        first.materials();
+        for(Live lane:lanes){System.arraycopy(first.mapping,0,lane.mapping,0,lane.mapping.length);lane.output=new Kernels.Output();}
+        first.hello(pipe,reference);
+        var idle=new ArrayBlockingQueue<Live>(count,true,lanes);
+        var pool=Executors.newFixedThreadPool(count,task->{
+            Thread t=new Thread(task,"chunk-lane");t.setDaemon(true);return t;
+        });
+        while(true){
+            int id;
+            try{id=in.readInt();}catch(EOFException end){break;}
+            int cx=in.readInt(),cz=in.readInt();
+            Live lane=idle.take();
+            lane.edits.read(in,VOX);
+            pool.execute(()->{
+                try{lane.build(cx,cz);lane.reply.send(pipe,id);idle.add(lane);}
+                catch(Throwable t){
+                    // The client treats a closed pipe as fatal. Never hide a lane.
+                    t.printStackTrace();
+                    Runtime.getRuntime().halt(1);
+                }
+            });
+        }
+        for(int i=0;i<count;i++)idle.take();
+    }
+    public static void main(String[] args) throws Exception {
+        int count=Integer.getInteger("hp.lanes",1);
+        if(count<1||count>16)throw new IllegalArgumentException("hp.lanes must be 1 to 16");
+        run(Integer.parseInt(args[0]),Boolean.parseBoolean(args[1]),count);
     }
 }
-

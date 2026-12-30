@@ -2,6 +2,8 @@
 
 Goal: a genuinely native, high-performance fantasy sandbox RPG replacement preserving original gameplay, procedural world identity, art and content. Rust 2024 simulation/client, wgpu Vulkan/WGSL renderer; Java reference stays for deterministic verification and asset preparation even after the runtime worker is removed. Do not confuse isolated Rust kernels with full runtime independence.
 
+> **Policy update, 2026-12-29:** [BETA_POLICY.md](BETA_POLICY.md) no longer requires old saves or bit-exact Java terrain. Where P1 below asks for exact Java equality, the native producer needs only to be deterministic, tested and good. Raise the numbers in [SAVE_VERSIONS.md](SAVE_VERSIONS.md) when output changes.
+
 ## P0 — qualify integrated CP47 before more changes
 
 Run the exact full Windows gate; fix failures with complete feedback, preserve CP44c fallback, perform disposable-world manual acceptance in CURRENT_HANDOFF.md. Record actual commit and evidence. Do not enlarge the pending batch until qualification. The Git commit created by package publishing attests the gate, not visual or performance acceptance.
@@ -9,7 +11,7 @@ Run the exact full Windows gate; fix failures with complete feedback, preserve C
 ## P1 — complete native world producer (engine)
 
 - `RiverPath.java`, `RiverTileAssembly.java`, `RiverTraceFinish.java` isolate ordered stages; Rust ports are still missing. Use canonical Rivers.java and the new Java suites as oracles. Preserve IEEE bit behavior, Java hypot/float narrowing, tie/order and HashMap endpoint iteration, lake/tributary/waterfall ownership, bounded cache lifecycle and fallback. Add raw fixtures and independently verify full chunks before enabling by default.
-- Integrate existing Rust `terrain_base`, `column_grid`, `drainage`, `springs`, `ground_chunk`, `river_profile`, `river_segments`, `mesh_*`, `water_emit` and remaining Java site/island/feature/geometry orchestration into an independent producer. Identify the smallest next stage by inspecting actual bridge.ps1 and Gen/Mesher/Rivers. Preserve HPL8 and deterministic output across cubic/smooth/native-base; avoid redesigning wire or save format without coordinated need.
+- Integrate existing Rust `terrain_base`, `column_grid`, `drainage`, `springs`, `ground_chunk`, `river_profile`, `river_segments`, `mesh_*`, `water_emit` and remaining Java site/island/feature/geometry orchestration into an independent producer. Identify the smallest next stage by inspecting actual bridge.ps1 and Gen/Mesher/Rivers. Preserve HPL9 and deterministic output across cubic/smooth/native-base; avoid redesigning wire or save format without coordinated need.
 - Acceptance: complete reference chunk/mesh/lighting/edits equality across seeds and negative coordinates, native-base opt-in until qualified; demonstrate native runtime works with Java worker unavailable, not just faster FFM calls.
 
 ## P1 — gameplay parity (can run in parallel with pure engine work)
@@ -20,7 +22,7 @@ Run the exact full Windows gate; fix failures with complete feedback, preserve C
 
 ## P2 — streaming, persistence and frame pacing
 
-- Profile first. `stream.rs`, `java_worker.rs`, `working_set.rs`, `journal.rs`, `gpu.rs`, `profile.rs`: move from single-flight to bounded parallel generation jobs, immutable request snapshots, cancellation/generation epochs, prioritized work, bounded ready/upload budgets, no duplicate stale edits. GPU ownership and resource lifetimes explicit. Test eviction, edit races, rapid travel, cancellation and memory bounds.
+- Profile first. `stream.rs`, `java_worker.rs`, `working_set.rs`, `journal.rs`, `gpu.rs`, `profile.rs`: bounded parallel generation is done, see [PARALLEL_LOADING.md](PARALLEL_LOADING.md). Next, plan towns and dungeons before the player reaches them. GPU ownership and resource lifetimes explicit. Test eviction, edit races, rapid travel, cancellation and memory bounds.
 - Asynchronous crash-safe persistence: one ordered writer, bounded backpressure, durable acknowledgements, atomic transaction ordering, recovery/compaction, fail-stop on ambiguous I/O. Never trade away durability to report faster frames.
 - Match render distance, quality, seed/scene, resolution and gameplay load; measure native fps and tail latencies, CPU/GPU timing and memory. Benchmark cold/warm generation and real traversal separately. No performance targets invented from synthetic workloads.
 
