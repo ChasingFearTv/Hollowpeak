@@ -55,11 +55,12 @@ final class Frontier {
     }
     private static boolean roads(Gen g,Chunk c,Gen.Col[] cols,int X,int Z,int radius) {
         int step=g.spacing(),a=Math.floorDiv(X,step),b=Math.floorDiv(Z,step);
-        for(int i=a-1;i<=a+1;i++) for(int j=b-1;j<=b+1;j++) {
+        for(int i=a-(g.S.wilds?2:1);i<=a+1;i++) for(int j=b-(g.S.wilds?2:1);j<=b+1;j++) {
             Town.Site from=g.site(i,j);
             if(from==null) continue;
             for(int d=0;d<3;d++) {
                 Town.Site to=d==2?null:g.site(i+(d==0?1:0),j+(d==1?1:0));
+                if(d<2 && to==null && g.S.wilds) to=g.site(i+(d==0?2:0),j+(d==1?2:0)); // past a cell without a town
                 if(d<2 && to==null) continue;
                 double angle=from.seed*.013;
                 int x=to==null?from.x+(int)(Math.sin(angle)*245):to.x;

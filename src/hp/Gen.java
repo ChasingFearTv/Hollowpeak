@@ -43,6 +43,7 @@ public final class Gen {
 
     /** World data shared by every generator thread. */
     int spacing() { return S.frontier?570:900; }
+    /** How far the ground of a town may reach beyond the cell its middle lies in. */ int townReach() { return S.wilds ? 215 : 120; }
     /** One immutable generation per world. All terrain, feature and LOD caches belong to it. */
     public enum Generation { CLASSIC, FRONTIER, ECOLOGY, WILDS }
     public static final class Shared {
@@ -351,7 +352,7 @@ public final class Gen {
     List<Feature> featuresNear(double x, double z, double rad, boolean deep) { if(S.bare) return new ArrayList<>();
         ArrayList<Feature> out = null;
         if (deep) for (Dungeon.Site s : deepNear(x, z, rad + Dungeon.REACH)) { Feature f = deepFeature(s); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } }
-        for (int t = 0; t < 11; t = t == 3 ? 7 : t + 1) { int C = t==0?spacing():FC[t]; double q = rad + (t == 10 ? Deepwell.FAR : t == 0 ? 120 : t >= 8 ? 36 : t == 7 ? 26 : 20); for (int i = (int) Math.floor((x - q) / C); i <= Math.floor((x + q) / C); i++) for (int j = (int) Math.floor((z - q) / C); j <= Math.floor((z + q) / C); j++) { if (t == 0) { Town.Site s = site(i, j); if (s == null || Math.hypot(Math.max(0, Math.abs(s.x - x) - rad), Math.max(0, Math.abs(s.z - z) - rad)) > s.radius + 34) continue; } Feature f = feature(t, i, j); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } } }
+        for (int t = 0; t < 11; t = t == 3 ? 7 : t + 1) { int C = t==0?spacing():FC[t]; double q = rad + (t == 10 ? Deepwell.FAR : t == 0 ? townReach() : t >= 8 ? 36 : t == 7 ? 26 : 20); for (int i = (int) Math.floor((x - q) / C); i <= Math.floor((x + q) / C); i++) for (int j = (int) Math.floor((z - q) / C); j <= Math.floor((z + q) / C); j++) { if (t == 0) { Town.Site s = site(i, j); if (s == null || Math.hypot(Math.max(0, Math.abs(s.x - x) - rad), Math.max(0, Math.abs(s.z - z) - rad)) > s.radius + 34) continue; } Feature f = feature(t, i, j); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } } }
         return out == null ? List.of() : out;
     }
     /** Plans a landmark once, however many threads ask for it at the same time. */
@@ -398,9 +399,9 @@ public final class Gen {
     private Feature deepFeature(Dungeon.Site s) { return feature(s.cell[0], s.cell[1], s.cell[2]); }
     /** The full plan of a dungeon; the first call works it out. */ public Dungeon dungeon(Dungeon.Site s) { Feature f = deepFeature(s); return f == null ? null : f.dungeon; }
     /** The village of a grid cell, or null. Quick: only the place and the name are worked out. */
-    public Town.Site site(int gx, int gz) { long k = Chunk.key(gx, gz); Object o = S.sites.get(k); if (o == null) { Town.Site s = Town.find(new Gen(S, true), gx, gz); S.sites.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Town.Site) o; }
+    public Town.Site site(int gx, int gz) { long k = Chunk.key(gx, gz); Object o = S.sites.get(k); if (o == null) { Town.Site s = Town.place(new Gen(S, true), gx, gz); S.sites.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Town.Site) o; }
     /** The village around a place, or null. */
-    public Town townAt(double x, double z, double margin) { for (int i = (int) Math.floor((x - 120) / spacing()); i <= Math.floor((x + 120) / spacing()); i++) for (int j = (int) Math.floor((z - 120) / spacing()); j <= Math.floor((z + 120) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) { Feature f = feature(0, i, j); if (f != null) return f.town; } } return null; }
+    public Town townAt(double x, double z, double margin) { for (int i = (int) Math.floor((x - townReach()) / spacing()); i <= Math.floor((x + townReach()) / spacing()); i++) for (int j = (int) Math.floor((z - townReach()) / spacing()); j <= Math.floor((z + townReach()) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) { Feature f = feature(0, i, j); if (f != null) return f.town; } } return null; }
     /** Buildings that stand alone in the land, within rad. */
     public List<Place> placesNear(double x, double z, double rad) { return placesNear(8, x, z, rad); }
     /** Homes of great creatures within rad. */ public List<Place> lairsNear(double x, double z, double rad) { return placesNear(9, x, z, rad); }
@@ -410,7 +411,7 @@ public final class Gen {
     private List<Place> placesNear(int t, double x, double z, double rad) { ArrayList<Place> l = new ArrayList<>(2); int C = t==0?spacing():FC[t]; for (int i = (int) Math.floor((x - rad) / C); i <= Math.floor((x + rad) / C); i++) for (int j = (int) Math.floor((z - rad) / C); j <= Math.floor((z + rad) / C); j++) { Feature f = feature(t, i, j); if (f != null && Math.hypot(f.x - x, f.z - z) < rad) l.add(f.place); } return l; }
     /** Summits with something on top, by their place, within rad. */
     public List<Summit> summitsNear(double x, double z, double rad) { ArrayList<Summit> l = new ArrayList<>(2); int C = FC[7]; for (int i = (int) Math.floor((x - rad) / C); i <= Math.floor((x + rad) / C); i++) for (int j = (int) Math.floor((z - rad) / C); j <= Math.floor((z + rad) / C); j++) { Feature f = feature(7, i, j); if (f != null && Math.hypot(f.x - x, f.z - z) < rad) l.add(f.summit); } return l; }
-    boolean nearSite(double x, double z, double margin) { for (int i = (int) Math.floor((x - 130) / spacing()); i <= Math.floor((x + 130) / spacing()); i++) for (int j = (int) Math.floor((z - 130) / spacing()); j <= Math.floor((z + 130) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) return true; } return false; }
+    boolean nearSite(double x, double z, double margin) { for (int i = (int) Math.floor((x - townReach() - 10) / spacing()); i <= Math.floor((x + townReach() + 10) / spacing()); i++) for (int j = (int) Math.floor((z - townReach() - 10) / spacing()); j <= Math.floor((z + townReach() + 10) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) return true; } return false; }
 
     private Feature buildFeature(int t, int gx, int gz) {
         if (t == 0) { Town.Site q = site(gx, gz); if (q == null) return null; Feature f = new Feature(); new Town(this, q, f); return f; }
