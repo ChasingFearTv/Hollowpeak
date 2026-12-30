@@ -135,7 +135,7 @@ public final class Dungeon {
             walk(face); int x0 = s.x - 14, x1 = s.x + 14, z0 = s.z - 14, z1 = s.z + 14, y0 = top; for (Room q : rooms) { x0 = Math.min(x0, q.x - q.hx - 4); x1 = Math.max(x1, q.x + q.hx + 4); z0 = Math.min(z0, q.z - q.hz - 4); z1 = Math.max(z1, q.z + q.hz + 4); y0 = Math.min(y0, q.y); }
             vol = new Vol(x0, y0 - 5, z0, x1, top + (type.wild ? 13 : site.deep ? 11 : 0), z1); if (type.wild) dig(face); else raise(f, face);
         } f.vol = vol;
-        for (Room q : rooms) { furnish(q); if (!type.wild) age(q); } people(f, face); hollow = null; reach = null; int R = Math.max(12, Math.max(Math.max(s.x - vol.x0, vol.x0 + vol.w - s.x), Math.max(s.z - vol.z0, vol.z0 + vol.d - s.z)));
+        for (Room q : rooms) { furnish(q); if (!type.wild) age(q); } people(f, face); if (g.S.wilds && !type.wild) Dressing.dress(g, this, vol); hollow = null; reach = null; int R = Math.max(12, Math.max(Math.max(s.x - vol.x0, vol.x0 + vol.w - s.x), Math.max(s.z - vol.z0, vol.z0 + vol.d - s.z)));
         f.grow(s.x - R, s.z - R); f.grow(s.x + R, s.z + R);
     }
     private static final int[] DX = {-1, 1, 0, 0}, DZ = {0, 0, -1, 1};

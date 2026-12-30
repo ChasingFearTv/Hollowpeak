@@ -433,7 +433,7 @@ public final class Gen {
         return null;
     }
     void stamp(Feature f, Blueprint b, int x, int y, int z, int turns) {
-        b = b.rotated(turns); HashMap<Long, Integer> low = new HashMap<>(); HashSet<Long> foot = new HashSet<>();
+        b = b.rotated(turns); if (S.wilds) Dressing.dress(this, f, b, x, z); HashMap<Long, Integer> low = new HashMap<>(); HashSet<Long> foot = new HashSet<>();
         for (int[] c : b.cells) { f.add(x + c[0], y + c[1], z + c[2], c[3], 0); if (c[3] != AIR && !Props.hangs(c[3] & 255) && KIND[c[3] & 255] != K_PLANT) low.merge(Settle.key(x + c[0], z + c[2]), c[1], Math::min); }
         for (var e : low.entrySet()) if (e.getValue() <= 0) foot.add(e.getKey()); f.foot.addAll(foot);
         for (long k : foot) {
