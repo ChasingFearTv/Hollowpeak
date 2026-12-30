@@ -123,6 +123,13 @@ public final class Dungeon {
     }
 
     // ------------------------------------------------------------ the plan
+    /** The same dungeon as Rust planned it: Dungeon.numbers in build/dungeon.rs. */
+    Dungeon(Gen g, Site s, Gen.Feature f, Core.Numbers n) {
+        owner = f; this.g = g; site = s; type = s.type; r = null; f.dungeon = this; vol = f.vol; top = s.y + 1; story(n.i(4)); heart = n.place(); book = n.place(); vault = n.place(); door = n.place();
+        for (int k = n.i(); k > 0; k--) { Room q = new Room(n.i(), n.i(), null); q.x = n.i(); q.z = n.i(); q.y = n.i(); q.hx = n.i(); q.hz = n.i(); q.h = n.i(); q.use = Use.values()[n.i()]; for (int i = 0; i < 4; i++) q.doors[i] = n.i(); rooms.add(q); }
+        for (int k = n.i(); k > 0; k--) { Dweller w = new Dweller(); w.x = n.d(); w.y = n.d(); w.z = n.d(); w.kind = Actor.Kind.values()[n.i()]; w.breed = Breed.values()[n.i()]; w.role = n.i(); w.id = n.i(); w.out = n.i() != 0; w.might = n.d(); w.name = w.role == WARDEN ? title() + " Warden" : w.role == BOSS ? keeper() : null; dwellers.add(w); }
+        for (int k = n.i(); k > 0; k--) { Lock o = new Lock(); o.need = n.i(); o.word = new String[]{"The bars to the deepest hall rise", "The vault opens", "The way to the top is open"}[n.i()]; for (int i = n.i(); i > 0; i--) o.bars.add(n.i(4)); locks.add(o); }
+    }
     // Preserve identity while this site is in play, even if its weak cache entry ages out.
     private final Gen.Feature owner;
     Dungeon(Gen g, Site s, Gen.Feature f) {
@@ -130,7 +137,7 @@ public final class Dungeon {
         this.g = g; site = s; type = s.type; r = new Rng(s.seed * 31 + 7); f.x = s.x; f.y = s.y; f.z = s.z; f.keepClear = s.deep ? 0 : 17; f.dungeon = this; top = s.y + 1;
         breed = switch (type) { case CRYPT -> Breed.GRAVE; case FORGE -> Breed.EMBER; case ICE -> Breed.FROST; case ROOTS -> Breed.MOSS; case CRYSTAL -> Breed.CRYSTAL; case TEMPLE -> Breed.TIDE; case TOWER -> Breed.STAR; default -> Breed.PLAIN; };
         int face = r.next(4); if (s.town != null) { double dx = s.town.x - s.x, dz = s.town.z - s.z; face = Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 0 : 1 : dz < 0 ? 2 : 3; } /* the way out looks at the town: 0 -x, 1 +x, 2 -z, 3 +z */
-        if (s.deep) face = widest(); story(); door = new int[]{s.x + DX[face] * 9, top, s.z + DZ[face] * 9};
+        if (s.deep) face = widest(); story(r.next(Mob.NAMES.length), r.next(3), 60 + r.next(700), r.next(8)); door = new int[]{s.x + DX[face] * 9, top, s.z + DZ[face] * 9};
         if (type == Type.TOWER) { vol = new Vol(s.x - 9, top - 4, s.z - 9, s.x + 9, top + 66, s.z + 9); tower(f, face); }
         else {
             walk(face); int x0 = s.x - 14, x1 = s.x + 14, z0 = s.z - 14, z1 = s.z + 14, y0 = top; for (Room q : rooms) { x0 = Math.min(x0, q.x - q.hx - 4); x1 = Math.max(x1, q.x + q.hx + 4); z0 = Math.min(z0, q.z - q.hz - 4); z1 = Math.max(z1, q.z + q.hz + 4); y0 = Math.min(y0, q.y); }
@@ -420,13 +427,11 @@ public final class Dungeon {
         w.x = q.x + .5; w.y = q.y; w.z = q.z + 1.5; w.id = role == WARDEN ? 0 : role == BOSS ? 1 : dwellers.size() + 1; dwellers.add(w);
     }
     private String title() { return switch (type) { case DEN -> "Den"; case CRYPT -> "Crypt"; case FORT -> "Gate"; case MINE -> "Shaft"; case TEMPLE -> "Temple"; case CRYSTAL -> "Crystal"; case ICE -> "Frost"; case FORGE -> "Forge"; case ROOTS -> "Root"; case TOWER -> "Spire"; case HIVE -> "Hive"; case BUNKER -> "Shelter"; }; }
-    private String keeper; public String keeper() {
-        if (keeper == null) { String[] l = switch (type) { case DEN -> new String[]{"Old Greypelt", "Mother Longtooth", "Lame Moonhowl"}; case CRYPT -> new String[]{"Sir Marrow", "Lady Ossary", "The Unburied Judge"}; case FORT -> new String[]{"Chief Brakka", "Gurn Ironbelly", "Ugga Wallbreaker"}; case MINE -> new String[]{"Foreman Grubb", "Dig-Boss Mokka", "Old Lampjaw"}; case TEMPLE -> new String[]{"The Drowned Reader", "Brother Silt", "The Ninth Priest"}; case CRYSTAL -> new String[]{"The Singing Colossus", "Facet", "The Slow Heart"}; case ICE -> new String[]{"The Winter Warden", "Rimebeard", "The Pale Steward"}; case FORGE -> new String[]{"Cinderheart", "The Last Bellows", "Anvilfather"}; case ROOTS -> new String[]{"Rootmaw", "The Green Hunger", "Mossmother"}; case TOWER -> new String[]{"The Last Stargazer", "Magister Umbra", "The Night Clerk"}; case HIVE -> new String[]{"Mother Amber", "The Ninth Queen", "Old Thousandfold"}; case BUNKER -> new String[]{"The Night Shift", "Doorman Twelve", "The Caretaker"}; }; keeper = l[r.next(l.length)]; } return keeper;
-    }
-
+    private String keeper; public String keeper() { return keeper; }
+    private static String[] keepers(Type type) { return switch (type) { case DEN -> new String[]{"Old Greypelt", "Mother Longtooth", "Lame Moonhowl"}; case CRYPT -> new String[]{"Sir Marrow", "Lady Ossary", "The Unburied Judge"}; case FORT -> new String[]{"Chief Brakka", "Gurn Ironbelly", "Ugga Wallbreaker"}; case MINE -> new String[]{"Foreman Grubb", "Dig-Boss Mokka", "Old Lampjaw"}; case TEMPLE -> new String[]{"The Drowned Reader", "Brother Silt", "The Ninth Priest"}; case CRYSTAL -> new String[]{"The Singing Colossus", "Facet", "The Slow Heart"}; case ICE -> new String[]{"The Winter Warden", "Rimebeard", "The Pale Steward"}; case FORGE -> new String[]{"Cinderheart", "The Last Bellows", "Anvilfather"}; case ROOTS -> new String[]{"Rootmaw", "The Green Hunger", "Mossmother"}; case TOWER -> new String[]{"The Last Stargazer", "Magister Umbra", "The Night Clerk"}; case HIVE -> new String[]{"Mother Amber", "The Ninth Queen", "Old Thousandfold"}; case BUNKER -> new String[]{"The Night Shift", "Doorman Twelve", "The Caretaker"}; }; }
     // ------------------------------------------------------------ the past
-    private void story() {
-        String who = Mob.NAMES[r.next(Mob.NAMES.length)], where = site.town != null ? site.town.name : g.S.planet.region(site.x, site.z, 1), boss = keeper(); int years = 60 + r.next(700); relic = new String[]{"silver bell", "wedding crown", "blue lantern", "book of names", "ivory comb", "first spade", "golden scales", "little flute"}[r.next(8)]; String few = site.town != null ? "the people of " + where : "travellers";
+    private void story(int... q) {
+        String who = Mob.NAMES[q[0]], where = site.town != null ? site.town.name : g.S.planet.region(site.x, site.z, 1), boss = keeper = keepers(type)[q[1]]; int years = q[2]; relic = new String[]{"silver bell", "wedding crown", "blue lantern", "book of names", "ivory comb", "first spade", "golden scales", "little flute"}[q[3]]; String few = site.town != null ? "the people of " + where : "travellers";
         String[] p = switch (type) {
             case DEN -> new String[]{"Shepherd " + who + "'s notes: The wolves had these caves long before " + where + " had a name. They took deer and left our sheep alone.", "Then the deer were hunted thin. " + boss + " leads a pack that is only bones and hunger. They come at night because there is nothing else to eat.", "I think they would stay away if somebody fed them. Fresh raw meat on the old bone heap, enough for all of them."};
             case CRYPT -> new String[]{"Here " + who + " laid the fallen of " + where + " to rest, " + years + " years ago, each with a name and a light.", "Robbers broke in and took the " + relic + " from the altar. That night the dead got up to look for it. " + boss + " has not lain down since.", "They do not hate the living. They search. Lay the " + relic + " back on the altar and they will sleep."};

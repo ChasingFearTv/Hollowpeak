@@ -176,11 +176,13 @@ impl World {
     pub fn plan(&self, m: &mut Walker, t: i32, k: Cell) -> Option<Arc<Plan>> {
         let key = (k.0 * 16 + t, k.1);
         let once = self.plans.get(key).unwrap_or_else(|| self.plans.put(key, Arc::default(), 32 * 256));
+        let den = if let 4..=6 = t { self.den(m, t - 4, k) } else { None };
         let mut make = || {
             let mut g = Gen::new(self, m);
             match t {
                 1..=3 => g.landmark(t, k),
                 0 => g.town(k),
+                4..=6 => den.clone().map(|s| g.dungeon(s)),
                 7 => g.summit(k),
                 8 => g.place(k),
                 9 => g.lair_place(k),

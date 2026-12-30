@@ -1,6 +1,7 @@
 //! A finished plan: everything a building, a town or a dungeon changes in the land. Gen.Feature and Dungeon.Vol.
 use super::blueprint::Blueprint;
 use super::dressing::{self, Look};
+use super::dungeon::Dungeon;
 use super::facts::Facts;
 use super::ids::*;
 use super::place::Place;
@@ -67,6 +68,7 @@ pub enum About {
     Summit(Summit),
     Town(Town),
     Place(Place),
+    Dungeon(Dungeon),
 }
 
 pub struct Plan {
@@ -129,6 +131,7 @@ impl Plan {
             About::Summit(s) => s.numbers(&mut o),
             About::Town(t) => t.numbers(&mut o),
             About::Place(t) => t.numbers(&mut o),
+            About::Dungeon(t) => t.numbers(&mut o),
         }
         o
     }

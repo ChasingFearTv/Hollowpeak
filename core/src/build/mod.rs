@@ -2,6 +2,7 @@
 pub mod blueprint;
 pub mod deepwell;
 pub mod dressing;
+pub mod dungeon;
 pub mod facts;
 pub mod forsaken;
 pub mod houses;
