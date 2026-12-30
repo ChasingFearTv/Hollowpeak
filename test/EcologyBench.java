@@ -22,7 +22,7 @@ public final class EcologyBench {
     }
 
     public static void main(String[] args) {
-        Gen[] gen={new Gen(new Gen.Shared(1337,Lands.WILD,Gen.Generation.FRONTIER)),new Gen(new Gen.Shared(1337))};
+        Gen[] gen={new Gen(new Gen.Shared(1337,Lands.WILD,Gen.Generation.ECOLOGY)),new Gen(new Gen.Shared(1337))};
         long[][] sample=new long[2][COUNT*SCENES.length];
         for(int j=0;j<SCENES.length;j++) {
             int cx=(SCENES[j][0]>>5)-WIDTH/2,cz=(SCENES[j][1]>>5)-WIDTH/2;

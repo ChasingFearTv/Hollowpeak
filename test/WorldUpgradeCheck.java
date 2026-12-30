@@ -55,7 +55,7 @@ public final class WorldUpgradeCheck {
         var items=inventory(g);
         var lands=g.lands;
         var generation=g.world.shared.generation;
-        var expected=version==0x48505035 ? Gen.Generation.ECOLOGY :
+        var expected=version==0x48505036 ? Gen.Generation.WILDS : version==0x48505035 ? Gen.Generation.ECOLOGY :
             Files.exists(folder.resolve("frontier.v1")) ? Gen.Generation.FRONTIER : Gen.Generation.CLASSIC;
         if(generation!=expected) throw new AssertionError("Wrong generator "+generation);
         var probe=new Chunk(-7,3);
@@ -106,12 +106,12 @@ public final class WorldUpgradeCheck {
             var g=new Game(win,q,home,false);
             try {
                 for(int i=1;i<=total;i++) roundTrip(g,win,worlds.resolve("test-"+i));
-                g.open("ecology",-62819,Lands.CRYSTAL,false,false);
-                if(g.world.shared.generation!=Gen.Generation.ECOLOGY) throw new AssertionError("New world version");
+                g.open("wilds",-62819,Lands.CRYSTAL,false,false);
+                if(g.world.shared.generation!=Gen.Generation.WILDS) throw new AssertionError("New world version");
                 enter(g,win);
                 g.save();
-                roundTrip(g,win,worlds.resolve("ecology"));
-                System.out.println(total+" existing worlds and one ecology world saved and reopened");
+                roundTrip(g,win,worlds.resolve("wilds"));
+                System.out.println(total+" existing worlds and one new world saved and reopened");
             } finally {
                 g.close();
                 g.sound.close();

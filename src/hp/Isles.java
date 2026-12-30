@@ -65,7 +65,7 @@ public final class Isles {
                 t.t=cold ? "pine" : Ecology.of(s.bio).pick(p);
                 if(t.t==null || t.t.equals("giant") || t.t.equals("willow")) t.t=Ecology.of(13).pick(p);
                 if(q>.8 || s.kind==RUIN && Math.hypot(x-s.x,z-s.z)<14) continue;
-                Grove.size(t,13,.5+.45*q,N,0);
+                Grove.size(t,13,.5+.45*q,N,0,g.S.wilds);
                 t.snowy=cold;
             }
             s.trees.add(t);

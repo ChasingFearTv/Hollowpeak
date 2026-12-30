@@ -59,7 +59,7 @@ public final class EcologyCheck {
         for(String species:List.of("oak","cherry","giant","pine","birch","joak","jungle","willow","palm","acacia","autumn"))
             for(int seed=1;seed<=60;seed++) {
                 var t=new Gen.Tree(); t.seed=seed; t.x=-seed; t.y=140; t.t=species;
-                Grove.size(t,seed%31,seed/60.,noise,1);
+                Grove.size(t,seed%31,seed/60.,noise,1,seed%2==0);
                 Set<Integer> wood=new HashSet<>();
                 Gen.growTree(t,(x,y,z,v)-> {
                     if(Math.max(Math.abs(x-t.x),Math.abs(z-t.z))>t.reach) throw new AssertionError("reach "+species);

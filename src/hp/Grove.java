@@ -7,12 +7,17 @@ import hp.Noise.Rng;
 
 /** World-space trees. All random draws are independent of the receiving chunk's clip rectangle. */
 final class Grove {
-    static void size(Tree t,int biome,double exposure,Noise n,int slot) {
+    static void size(Tree t,int biome,double exposure,Noise n,int slot,boolean wilds) {
         t.slot=slot;
         t.rank=n.hash(t.x,t.z,6810+slot)+(slot<10 ? 1 : 0);
         if(slot>=10) { t.reach=slot<12 ? 10 : 4; return; }
         double age=.61+.66*n.hash(t.x,t.z,6771);
         if(biome==7 || biome==29 || biome==20) age*=.78;
+        if(wilds) {
+            t.pack=Ecology.pack(biome);
+            // stands differ in age, and young trees grow up between the old ones
+            age*=n.hash(t.x,t.z,6773)<.2 ? .62 : .93+.13*n.n2(t.x*.011+40,t.z*.011);
+        }
         age*=1-.34*exposure;
         int normal=switch(t.t) {
             case "giant" -> 28;
@@ -33,7 +38,8 @@ final class Grove {
         t.crown=switch(t.t) {
             case "giant" -> 8;
             case "jungle" -> 6;
-            case "birch","pine","palm" -> 2.2;
+            case "pine" -> wilds ? 2.9 : 2.2;
+            case "birch","palm" -> 2.2;
             case "acacia","willow" -> 4.5;
             default -> 3.8;
         } * (.63+.37*age);
@@ -49,7 +55,7 @@ final class Grove {
         if(q.rank<t.rank) return false;
         if(q.rank==t.rank && (q.x>t.x || q.x==t.x && (q.z>t.z || q.z==t.z && q.slot>=t.slot))) return false;
         int x=q.x-t.x,z=q.z-t.z;
-        double spacing=Math.min(11,Math.max(3,(q.crown+t.crown)*.66));
+        double spacing=Math.min(11,Math.max(3,q.crown*q.pack+t.crown*t.pack));
         if(q.slot>=10 && q.slot<12 || t.slot>=10 && t.slot<12) spacing=Math.max(5,spacing);
         return x*x+z*z<spacing*spacing;
     }

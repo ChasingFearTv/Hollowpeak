@@ -48,8 +48,33 @@ final class Ecology {
     };
     static Profile of(int id) { return HABITATS[id]; }
 
+    /** Woods of the WILDS generator by biome: chance of a tree at each of the ten places in a 16 m cell,
+     * how strongly groves and clearings alternate (0 even, 1 open land with groves), and how closely crowns stand. */
+    private static final double[][] WOODS = new double[31][];
+    static {
+        double[][] rows = {{0,.20,1,.62},{1,1,.26,.44},{2,1,.36,.45},{3,.8,.66,.5},{5,.105,1,.66},{6,1,.1,.38},{7,.05,1,.66},{8,1,.18,.40},
+            {14,.55,.7,.54},{15,.045,1,.66},{16,.92,.4,.5},{18,.62,.72,.6},{19,.3,1,.62},{20,.6,.8,.52},{21,.17,1,.62},{22,.52,.86,.54},{23,.3,1,.56},
+            {24,.66,.74,.52},{26,.62,.72,.52},{27,1,.2,.42},{28,.11,1,.62},{29,.17,1,.6}};
+        for(double[] r:rows) WOODS[(int)r[0]]=new double[]{r[1],r[2],r[3]};
+    }
+    static double pack(int bio) { return WOODS[bio]==null ? .66 : WOODS[bio][2]; }
+
+    /** Hollows of Glassroot Basin: above .3 lies a pool, the ring from .08 to .3 is its raised rim, where the crystals stand. */
+    static double hollow(Noise n,double x,double z) { return .86*n.n2(x*.0118+311,z*.0118-87)+.10*n.n2(x*.047-19,z*.047+140); }
+    static double basin(Noise n,double x,double z,double h,double share) {
+        double k=hollow(n,x,z), rim=ss(.04,.16,k)*(1-ss(.18,.32,k));
+        h+=share*rim*2.6;
+        return lerp(h,Math.min(h,SEA-2.1),share*ss(.22,.56,k));
+    }
+    /** Frostveil's steps: level benches with short risers. A third of the country keeps its natural slope, so there is always a way up. */
+    static double benches(Noise n,double x,double z,double h,double share) {
+        double warp=2.4*n.n2(x*.0105+64,z*.0105-31), u=(h-SEA+warp)/7, floor=Math.floor(u);
+        double step=SEA-warp+7*(floor+ss(.80,1,u-floor));
+        return lerp(h,step,share*ss(-.30,.05,n.n2(x*.0061-140,z*.0061+52)));
+    }
+
     // Reuse Gen's continuous regional pigment and forest fields. Never call column() from land().
-    static void climate(Gen.Col o,double field,double pigment,double localTrees,double blendedTrees) {
+    static void climate(Gen.Col o,double field,double pigment,double localTrees,double blendedTrees,double abundance,boolean wilds) {
         o.bank=0;
         o.patch = pigment * 9;
         o.exposure = clamp(.18 + .46*o.mm + (o.h-SEA-25)/230 + .32*field - .19*o.Hu,0,1);
@@ -58,15 +83,22 @@ final class Ecology {
         double grove = ss(-.43,.34,field+.21*o.patch);
         o.tree = clamp((.62*localTrees+.38*blendedTrees)*(.055+1.58*grove)
                       * (1-.72*o.exposure),0,.97);
+        double[] wood=wilds ? WOODS[o.surfaceBio] : null;
+        if(wood!=null) {
+            double open=1.9*ss(-.30,.48,field+.17*o.patch);
+            o.tree=clamp((.84*wood[0]*abundance+.16*blendedTrees)*lerp(1,open,wood[1])*(1-.34*o.exposure),0,1);
+        }
         if(o.mm>.25) o.tree=lerp(o.tree,.28*grove*(1-o.exposure),ss(.25,.45,o.mm));
         o.tree *= 1-ss(SEA+86+35*o.T,SEA+158+35*o.T,o.h);
     }
 
     /** Post-hydrology only. A nearby deeply incised river does not irrigate the cliff above it. */
-    static void banks(Gen.Col o) {
+    static void banks(Gen.Col o,boolean wilds) {
         double fresh = o.near>0 ? (1-ss(0,12,o.edge))*(1-ss(1,8,o.h-o.near)) : 0;
         double sea = o.land<.98 ? 1-ss(SEA,SEA+4,o.h) : 0;
         o.bank = Math.max(fresh,sea);
+        // the pools of the marsh and of Glassroot lie at sea level far inland
+        if(wilds && o.land>=.98 && (o.surfaceBio==24 || o.surfaceBio==Gen.MARSH)) o.bank=Math.max(o.bank,1-ss(SEA+.6,SEA+3.4,o.h));
         o.moisture = lerp(o.moisture,1,o.bank);
         if(sea>.4 && o.mm<.2) {
             o.habitat=of(10);
@@ -75,8 +107,12 @@ final class Ecology {
         if(o.wl>=0 || o.edge<1.6 || o.h<SEA+1.1 || o.scar>.5) o.tree=0;
     }
 
-    static String species(Gen.Col o,double r) {
+    static String species(Gen.Col o,double r,boolean wilds) {
         int b=o.surfaceBio;
+        if(wilds && o.mm<=.32) {
+            if(b==24 && r>.965) return "giant";
+            if(b==2 && r>.80 && r<.90) return "oak";
+        }
         if(o.mm>.32) return "pine";
         if(o.T>.25 && o.bank>.37 && (o.habitat==of(10)||b==4||b==30||b==6)) return "palm";
         if(o.bank>.42 && o.T>-.28 && o.T<.46 && r<.55) return "willow";
@@ -101,7 +137,7 @@ final class Ecology {
         };
     }
 
-    static double snow(Gen.Col o,double y,double grain) {
+    static double snow(Gen.Col o,double y,double grain,boolean wilds) {
         if(o.scar>.5 || y<SEA+1 || o.wl>=0) return 0;
         // Altitude snowline, then cold climate benches and scoured gaps between drifts.
         double high=ss(SEA+146+o.T*60,SEA+193+o.T*60,y-grain*10);
@@ -110,28 +146,34 @@ final class Ecology {
         double winter=ss(.52,.79,-o.T+.04*o.moisture);
         if(o.surfaceBio==24 || o.surfaceBio==21) winter*=.16;
         if(o.surfaceBio==29 || o.surfaceBio==7) winter=Math.max(.81,winter);
-        if(o.surfaceBio==8) winter=Math.max(.35,winter*.73);
+        if(o.surfaceBio==8) {
+            if(wilds) return Math.max(high,clamp(.37+.26*ss(.55,.95,-o.T)+.24*grain+.26*o.patch-.26*o.exposure,0,1));
+            winter=Math.max(.35,winter*.73);
+        }
         return Math.max(high,clamp(winter+.26*grain+.21*o.patch-.26*o.exposure,0,1));
     }
 
-    static int surface(Gen.Col o,double ny,double y,double grain) {
+    static int surface(Gen.Col o,double ny,double y,double grain,boolean wilds) {
         int bio=o.surfaceBio;
         double fleck=grain+.48*o.patch;
         int rock=o.habitat.stone;
         if(o.scar>.5) return grain>.1 ? SLATE : STONE;
         if(ny<.53+.07*grain) {
-            if(ny>.43 && snow(o,y,grain)>.84) return SNOW;
+            if(ny>.43 && snow(o,y,grain,wilds)>.84) return SNOW;
             if(o.mm>.28) return fleck>.01 ? SLATE : STONE;
             if(rock==REDROCK && fleck<-.28) return bio==25 ? SLATE : CLAY;
             return rock;
         }
+        // bare slate shows on the risers between Frostveil's snowy benches
+        if(wilds && bio==29 && ny<.85+.05*grain && y>SEA+2) return fleck>.42 ? STONE : SLATE;
+        if(wilds && bio==24 && y<SEA-.45) return fleck>.12 ? CLAY : SLATE;
         if(o.edge<1.25 || o.wl>=0) {
             if(o.foam>.26 || o.fx*o.fx+o.fz*o.fz>1.5 || o.mm>.26) return rock;
             return fleck+(o.moisture-.6)*.6>.31 ? CLAY : SAND;
         }
         if(y<SEA-.45) return bio==Gen.MARSH ? fleck>.0 ? CLAY : DIRT : fleck>.43 ? CLAY : SAND;
         if(o.land<.98 && y<SEA+1.7) return ny<.76 ? STONE : SAND;
-        if(snow(o,y,grain)>.52) return SNOW;
+        if(snow(o,y,grain,wilds)>.52) return SNOW;
         if(o.mm>.38 && ny<.78+.15*o.exposure) return fleck<0 ? STONE : SLATE;
         if(o.bank>.49 && o.moisture>.7 && fleck>.18) return bio==Gen.MARSH ? CLAY : MOSS;
         return switch(bio) {

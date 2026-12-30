@@ -32,33 +32,34 @@ public final class Gen {
         {1,5,1,.38,0},{16,12,5,.66,.64},{4,6,2,.4,.04},{9,7,2,.55,.17},
         {13,8,2,.45,.37},{19,9,2,.5,.7},{6,4,1,.28,.08}};
     /** Leaf colour seen from far away. */
-    static int leaf(Col o) { if(o.habitat!=null) return Ecology.leaf(Ecology.species(o,.4)); return o.mm > .3 ? L_PINE : switch (o.surfaceBio) { case 2 -> L_AUTUMN; case 3 -> L_CHERRY; case 7, 8, MOOR -> L_PINE; case 5 -> L_ACACIA; case 6 -> L_JUNGLE; case MARSH -> L_WILLOW; case ELDER -> L_ELDER; default -> L_OAK; }; }
+    static int leaf(Col o) { if(o.habitat!=null) return Ecology.leaf(Ecology.species(o,.4,false)); return o.mm > .3 ? L_PINE : switch (o.surfaceBio) { case 2 -> L_AUTUMN; case 3 -> L_CHERRY; case 7, 8, MOOR -> L_PINE; case 5 -> L_ACACIA; case 6 -> L_JUNGLE; case MARSH -> L_WILLOW; case ELDER -> L_ELDER; default -> L_OAK; }; }
 
     public static final class Col { /** Water level (-1 = dry), level above a fall, distance to the water's edge, current in m/s, white water 0 to 1, then level and half width of the nearest fresh water. */ public double near, ww, scar, wl = -1, fall, edge = 99, fx, fz, foam; public double h, mm, T, Hu, V, wd, land, river, A, s, sx, sz, tree, r, g, b; public int bio, surfaceBio; boolean hollow;
         Ecology.Profile habitat; double moisture, patch, bank, exposure; }
     public static final class Tree { int x, y, z, seed; String t; boolean snowy;
         int height, reach, lean, slot;
-        double rank, crown; }
+        double rank, crown, pack=.66; }
     interface Put { void put(int x, int y, int z, int v); /** Adds rounded ground material; d is its density, positive inside. */ default void dens(int x, int y, int z, int v, double d) { if (d > 0) put(x, y, z, v); } }
 
     /** World data shared by every generator thread. */
     int spacing() { return S.frontier?570:900; }
     /** One immutable generation per world. All terrain, feature and LOD caches belong to it. */
-    public enum Generation { CLASSIC, FRONTIER, ECOLOGY }
+    public enum Generation { CLASSIC, FRONTIER, ECOLOGY, WILDS }
     public static final class Shared {
         public final Generation generation;
-        final boolean frontier, ecology;
+        final boolean frontier, ecology, wilds; /** For surveys of the land alone: no towns, sites or dungeons are planned. */ boolean bare;
         final Noise n; final ConcurrentHashMap<Long, Object> chasms = new ConcurrentHashMap<>(), isles = new ConcurrentHashMap<>(), feats = new ConcurrentHashMap<>(), sites = new ConcurrentHashMap<>(), deeps = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, double[]> craters = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, List<Tree>> trees = new ConcurrentHashMap<>(), candidates = new ConcurrentHashMap<>();
         // A town or dungeon can own megabytes of cells. Keep a small working set and
         // let abandoned plans go after long journeys. Actors keep their live plan alive.
         private final Feature[] recent=new Feature[128];
         private int cursor;
         synchronized void remember(Feature plan) { recent[cursor++ & (recent.length-1)]=plan; }
-        final Rivers.Data rivers = new Rivers.Data(); public final int seed; /** The kind of world, see Lands. */ public final Lands style; public final Planet planet; /** Chunks somebody had changed before there were lairs, which keep away from them. */ Set<Long> old = Set.of(); /** The same from before the lizard folk came. */ Set<Long> older = Set.of(); public Shared(int seed) { this(seed, Lands.WILD); } public Shared(int seed, Lands style) { this(seed,style,Generation.ECOLOGY); }
+        final Rivers.Data rivers = new Rivers.Data(); public final int seed; /** The kind of world, see Lands. */ public final Lands style; public final Planet planet; /** Chunks somebody had changed before there were lairs, which keep away from them. */ Set<Long> old = Set.of(); /** The same from before the lizard folk came. */ Set<Long> older = Set.of(); public Shared(int seed) { this(seed, Lands.WILD); } public Shared(int seed, Lands style) { this(seed,style,Generation.WILDS); }
         public Shared(int seed,Lands style,Generation generation) {
             this.generation=Objects.requireNonNull(generation);
             frontier=generation!=Generation.CLASSIC;
-            ecology=generation==Generation.ECOLOGY;
+            wilds=generation==Generation.WILDS;
+            ecology=wilds || generation==Generation.ECOLOGY;
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n); }
     }
     private static final Object NONE_ = new Object();
@@ -69,7 +70,7 @@ public final class Gen {
 
     // ------------------------------------------------------------ climate and height
     /** The finished land at a point, with rivers and lakes worked in. */
-    public Col column(double x, double z, Col o) { land(x, z, o); if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o); return o; }
+    public Col column(double x, double z, Col o) { land(x, z, o); if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o,S.wilds); return o; }
     static void dry(Col o) { o.scar = 0; o.wl = -1; o.edge = 99; o.fall = o.fx = o.fz = o.foam = o.near = o.ww = 0; }
     /** A mountain ridge with a slightly rounded crest. */ private static double crest(double n, double round) { return 1 - Math.sqrt(n * n + round) + Math.sqrt(round) * .5; }
     /** The land as it would be without any fresh water. */
@@ -112,6 +113,11 @@ public final class Gen {
         if (wd > .02) { double du = 1 - Math.abs(N.n2(wx * .014, wz * .009)), q = N.n2(wx * .0055 + 70, wz * .0055); h += (du * du * 9 * dune + (ss(.02, .09, q) * 24 + ss(.24, .30, q) * 20 + ss(.42, .47, q) * 14) * wb) * land; }
         double river = 0; h = lerp(c > -.1 ? SEA - 7 : SEA - 7 - 22 * ss(-.1, -.6, c) - 30 * ss(-.5, -1.3, c) + (5 * N.n2(x * .006, z * .006 + 33) + 2 * N.n2(x * .03, z * .03)) * ss(-.1, -.5, c), h, land);
         if (marsh > .25) { double low = SEA + 1.1 + 2.7 * N.n2(x * .021 + 61, z * .021) + 1.3 * N.n2(x * .057, z * .057 - 44); h = lerp(h, Math.min(h, low), ss(.25, .65, marsh) * land * (1 - foot) * .92); } /* wetland: pools between low banks */
+        if(S.wilds) {
+            double glass=w[19]/sw, frost=w[24]/sw, level=land*(1-foot)*(1-mm);
+            if(glass>.28) h=Ecology.basin(N,x,z,h,ss(.28,.68,glass)*level);
+            if(frost>.28) h=Ecology.benches(N,x,z,h,ss(.28,.62,frost)*land*(1-mm));
+        }
         if (h > 440) h = 440 + (h - 440) * .30;
         double al = mm * .7; r = lerp(r, 112, al); g = lerp(g, 156, al); b = lerp(b, 80, al);
         double pt = N.n2(x * .021, z * .021) * .07 + N.n2(x * .006 + 9, z * .006) * .08; r *= 1 + pt * 1.2; g *= 1 + pt * .5; b *= 1 - pt;
@@ -119,7 +125,7 @@ public final class Gen {
         double field=N.n2(x * .013 + 88, z * .013);
         if(S.ecology) {
             int row=o.surfaceBio<9 ? o.surfaceBio : o.surfaceBio-5;
-            Ecology.climate(o,field,pt,BIO[row][6]*L.trees,tr);
+            Ecology.climate(o,field,pt,BIO[row][6]*L.trees,tr,L.trees,S.wilds);
         } else {
             o.habitat=null;
             o.tree = tr * ss(-.35, .3, field) * 1.25;
@@ -163,7 +169,7 @@ public final class Gen {
     /** Here and there the chambers under the land run together into one great system. */ double halls(double x, double z) { return .11 * ss(.12, .45, N.n2(x * .0031 + 90, z * .0031 - 40)); }
 
     /** How deep in the snow a place lies, for land seen from afar: 0 forty metres below the snow line or lower, one half at the line, 1 far above it or in lands that are always white. */
-    double white(Col o, double y, double x, double z) { if(S.ecology) return Ecology.snow(o,y,N.n2(x*.09,z*.09)); if (o.scar > .5 || y < SEA + 2 || o.surfaceBio == 4 || o.surfaceBio == BADLANDS && y < SEA + 172 + o.T * 62) return 0; if (o.surfaceBio == 7 || o.surfaceBio==29) return 1; return Noise.clamp(.5 + (y - (SEA + 172 + o.T * 62 + N.n2(x * .09, z * .09) * 12)) / 80, 0, 1); }
+    double white(Col o, double y, double x, double z) { if(S.ecology) return Ecology.snow(o,y,N.n2(x*.09,z*.09),S.wilds); if (o.scar > .5 || y < SEA + 2 || o.surfaceBio == 4 || o.surfaceBio == BADLANDS && y < SEA + 172 + o.T * 62) return 0; if (o.surfaceBio == 7 || o.surfaceBio==29) return 1; return Noise.clamp(.5 + (y - (SEA + 172 + o.T * 62 + N.n2(x * .09, z * .09) * 12)) / 80, 0, 1); }
     boolean seaIce(Col o,double x,double z) {
         if(!S.ecology) return o.T<-.62 && o.bio==7;
         if(o.T>-.49 || o.wl>=0) return false;
@@ -176,7 +182,7 @@ public final class Gen {
     }
     int cover(Col o, double ny, double y, double x, double z) {
         double nn = N.n2(x * .09, z * .09), snow = SEA + 172 + o.T * 62 + nn * 12;
-        if(S.ecology) return Ecology.surface(o,ny,y,nn);
+        if(S.ecology) return Ecology.surface(o,ny,y,nn,S.wilds);
         if (o.scar > .5) return nn > .1 ? SLATE : STONE; if (ny < .56 + nn * .06) return (y > snow && ny > .4) ? SNOW : (o.wd + nn * .10 + N.n2(x * .021 + 40, z * .021) * .16 > .3 ? REDROCK : STONE);
         if (o.edge < .8 && y > SEA - .5) return o.foam > .5 || o.mm > .15 ? STONE : nn > .3 ? CLAY : nn < -.3 && o.wd < .2 ? STONE : SAND;
         if (y < SEA - 1) return o.surfaceBio == MARSH ? nn > .1 ? CLAY : DIRT : nn > .35 ? CLAY : SAND; if (y < SEA + 1.6 && (o.land < .98 || o.wd > .2)) return SAND; if (o.surfaceBio == 4) return SAND; if (o.surfaceBio == BADLANDS) { double q = N.n2(x * .019 + 7, z * .019); return q > .16 ? REDROCK : q > -.10 ? SAND : GRASS; } if (y > snow) return SNOW; if ((o.surfaceBio == ELDER || o.surfaceBio == GLADE) && o.mm < .45 && N.n2(x * .05, z * .05 + 9) > .30) return MOSS; if(o.surfaceBio==25 && nn>-.12) return REDROCK; if(o.surfaceBio==30 && nn>.03) return SAND; if(o.surfaceBio==29) return SNOW; if (o.surfaceBio == MOOR && nn > .34) return STONE;
@@ -212,7 +218,9 @@ public final class Gen {
         var cache=S.ecology ? S.candidates : S.trees;
         long key = Chunk.key(cx, cz); List<Tree> out = cache.get(key); if (out != null) return out;
         out = new ArrayList<>(6); int X0 = cx * 16, Z0 = cz * 16;
-        next: for (int k = 0; k < 10; k++) {
+        // Cells that are already wooded get up to eight more places, numbered below zero.
+        next: for (int turn = 0; turn < (S.wilds ? 18 : 10); turn++) {
+            if (turn == 10 && out.size() < 4) break; int k = turn < 10 ? turn : 9 - turn;
             int x = X0 + (int) (N.hash(cx, cz, 300 + k) * 16), z = Z0 + (int) (N.hash(cx, cz, 330 + k) * 16); column(S.ecology?x+.5:x, S.ecology?z+.5:z, tC); double h = tC.h; if (h < SEA + 1.1 || tC.edge < 1.6) continue;
             double roll = N.hash(cx, cz, 360 + k), prob = tC.tree; boolean beach = h < SEA + 2.6 && tC.land < .98; if (!S.ecology && tC.mm > .25) prob = h > SEA + 180 ? 0 : (tC.wd < .3 ? .34 : .07) * (1 - ss(SEA + 100, SEA + 180, h)); if (!S.ecology && beach) prob = tC.T > -.1 ? .16 : 0; if (roll > prob) continue;
             double s = Math.hypot(column(x + 2, z, tC2).h - h, column(x, z + 2, tC2).h - h) / 2; if (s > .75) continue; if(!S.ecology) for (Tree q : out) if (Math.abs(q.x - x) + Math.abs(q.z - z) < (q.t.equals("giant") || q.t.equals("shroom") ? 8 : 4)) continue next;
@@ -221,10 +229,10 @@ public final class Gen {
             if (!doorsNear(x, z, 17).isEmpty()) continue;
             if(!S.ecology) for (Feature f : featuresNear(x, z, 26, false)) if (f.taken(x, z)) continue next;
             double r = N.hash(x, z, 17); Tree t = new Tree(); t.x = x; t.y = y; t.z = z; t.seed = (int) (r * 1e6) + k;
-            t.t = S.ecology ? Ecology.species(tC,r) : beach ? "palm" : tC.mm > .25 && tC.wd < .3 ? "pine" : switch (tC.surfaceBio) { case 0 -> r < .7 ? "oak" : "birch"; case 1 -> r < .62 ? "oak" : "birch"; case 2 -> r < .85 ? "autumn" : "birch"; case 3 -> r < .78 ? "cherry" : "birch"; case 4 -> "cactus"; case 5 -> "acacia"; case 6 -> r < .3 ? "jungle" : r < .8 ? "joak" : "palm"; case MARSH -> r < .82 ? "willow" : "birch"; case ELDER -> r < .52 ? "giant" : r < .8 ? "joak" : "oak"; case BADLANDS -> r < .6 ? "cactus" : "acacia"; case GLADE -> r < .8 ? "shroom" : "birch"; case FIELDS -> r < .5 ? "birch" : r < .85 ? "oak" : "cherry"; default -> "pine"; };
+            t.t = S.ecology ? Ecology.species(tC,r,S.wilds) : beach ? "palm" : tC.mm > .25 && tC.wd < .3 ? "pine" : switch (tC.surfaceBio) { case 0 -> r < .7 ? "oak" : "birch"; case 1 -> r < .62 ? "oak" : "birch"; case 2 -> r < .85 ? "autumn" : "birch"; case 3 -> r < .78 ? "cherry" : "birch"; case 4 -> "cactus"; case 5 -> "acacia"; case 6 -> r < .3 ? "jungle" : r < .8 ? "joak" : "palm"; case MARSH -> r < .82 ? "willow" : "birch"; case ELDER -> r < .52 ? "giant" : r < .8 ? "joak" : "oak"; case BADLANDS -> r < .6 ? "cactus" : "acacia"; case GLADE -> r < .8 ? "shroom" : "birch"; case FIELDS -> r < .5 ? "birch" : r < .85 ? "oak" : "cherry"; default -> "pine"; };
             t.snowy=snowTree(tC,x,z);
             if(S.ecology) {
-                Grove.size(t,tC.surfaceBio,tC.exposure,N,k);
+                Grove.size(t,tC.surfaceBio,tC.exposure,N,k,S.wilds);
                 if(reserved(t)) continue;
             }
             out.add(t);
@@ -240,6 +248,7 @@ public final class Gen {
                 case 28,30 -> .038;
                 default -> prob;
             };
+            if(S.wilds && !stone && prob>0) prob+=.5*tC.tree*Math.max(0,.8-tC.tree); // scrub along the edges of the woods
             if (roll > prob) continue; double s = Math.hypot(column(x + 2, z, tC2).h - h, column(x, z + 2, tC2).h - h) / 2; if (s > .6) continue;
             boolean bad = caveD(tC, x + .5, h - 1.5, z + .5) < 2.5; if(!S.ecology) for (Tree q : out) if (Math.abs(q.x - x) + Math.abs(q.z - z) < (stone ? 5 : 3)) bad = true; for (double[] c : chasmsNear(x, z, 20)) if (Math.hypot(c[0] - x, c[1] - z) < c[2] + 6) bad = true; if (bad) continue; if (!doorsNear(x, z, 17).isEmpty()) continue;
             if(!S.ecology) for (Feature f : featuresNear(x, z, 26, false)) if (f.taken(x, z)) bad = true;
@@ -247,7 +256,7 @@ public final class Gen {
             Tree t = new Tree(); t.x = x; t.y = (int) Math.floor(h - .5); t.z = z; t.seed = (int) (N.hash(x, z, 23) * 1e6) + k; t.t = stone ? tC.wd > .3 ? "redrock" : tC.bio == ELDER || tC.bio == MARSH ? "mossrock" : "rock" : switch (tC.bio) { case 2 -> "bush_autumn"; case 3 -> "bush_cherry"; case 5, BADLANDS -> "bush_acacia"; case 6, ELDER -> "bush_jungle"; case MARSH -> "bush_willow"; default -> "bush_oak"; };
             if(S.ecology) {
                 if(stone) t.t=tC.habitat.stone()==REDROCK ? "redrock" : tC.moisture>.62 ? "mossrock" : "rock";
-                else t.t=switch(Ecology.leaf(Ecology.species(tC,.38))) {
+                else t.t=switch(Ecology.leaf(Ecology.species(tC,.38,S.wilds))) {
                     case L_CHERRY -> "bush_cherry";
                     case L_AUTUMN -> "bush_autumn";
                     case L_WILLOW -> "bush_willow";
@@ -255,7 +264,7 @@ public final class Gen {
                     case L_ACACIA -> "bush_acacia";
                     default -> "bush_oak";
                 };
-                Grove.size(t,tC.surfaceBio,tC.exposure,N,10+k);
+                Grove.size(t,tC.surfaceBio,tC.exposure,N,10+k,S.wilds);
                 if(reserved(t) || isles.inPool(x,z) || craters.near(x,z,t.reach)!=null) continue;
             }
             out.add(t);
@@ -339,7 +348,7 @@ public final class Gen {
     int groundY(double x, double z) { return (int) Math.floor(column(x, z, cC).h - .5); }
 
     /** Nothing big stands here. */ boolean clear(double x, double z, double rad) { return featuresNear(x, z, rad, false).isEmpty() && doorsNear(x, z, rad + 20).isEmpty(); }
-    List<Feature> featuresNear(double x, double z, double rad, boolean deep) {
+    List<Feature> featuresNear(double x, double z, double rad, boolean deep) { if(S.bare) return new ArrayList<>();
         ArrayList<Feature> out = null;
         if (deep) for (Dungeon.Site s : deepNear(x, z, rad + Dungeon.REACH)) { Feature f = deepFeature(s); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } }
         for (int t = 0; t < 11; t = t == 3 ? 7 : t + 1) { int C = t==0?spacing():FC[t]; double q = rad + (t == 10 ? Deepwell.FAR : t == 0 ? 120 : t >= 8 ? 36 : t == 7 ? 26 : 20); for (int i = (int) Math.floor((x - q) / C); i <= Math.floor((x + q) / C); i++) for (int j = (int) Math.floor((z - q) / C); j <= Math.floor((z + q) / C); j++) { if (t == 0) { Town.Site s = site(i, j); if (s == null || Math.hypot(Math.max(0, Math.abs(s.x - x) - rad), Math.max(0, Math.abs(s.z - z) - rad)) > s.radius + 34) continue; } Feature f = feature(t, i, j); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } } }

@@ -7,8 +7,17 @@ New worlds use the ecology generator. To compare the same seed with a previous r
 | HPP2 through HPP4 | No frontier.v1 | Classic |
 | HPP2 through HPP4 | frontier.v1 present | Frontier |
 | HPP5 | Version travels with the seed | Ecology |
+| HPP6 | Version travels with the seed | Wilds (unreleased) |
 
 Player saves are atomically replaced. Both legacy variants continue writing HPP4 with their original marker rules. The terrain file carries a second copy of the seed. An unknown header or mismatched seed must stop loading before the game can autosave over the original. Keep the generator choice immutable for the lifetime of the shared world, including its map and distant tiles. If another change would alter existing seed output, assign another generator version first.
+
+## Wilds
+
+New worlds use `WILDS`. Terrain of released worlds does not change; `LegacyTerrainCheck` compares 90 stored chunks of Classic, Frontier and Ecology.
+
+- `Ecology.WOODS` sets density, clearings and crown spacing of each wooded region. `hp.BiomeSurvey` measures the canopy the generator really grows against the wanted range and fails when a region leaves it. Run it after every change to trees.
+- Glassroot Basin has hollows with pools at sea level, raised rims and crystal ribs only along those rims. Frostveil Steps has level snow benches with risers, a third of it on natural slopes so that there is always a way up. Both shapes are in `Ecology.basin` and `Ecology.benches`, before rivers.
+- Tree places numbered below zero hold young trees and edge scrub between the old ones.
 
 ## Adding a habitat
 
@@ -28,6 +37,7 @@ bash build.sh
 T=420 bash run-test.sh hp.LegacyTerrainCheck
 T=420 bash run-test.sh hp.EcologyCheck
 T=420 bash run-test.sh hp.EcologyBench
+T=420 bash run-test.sh hp.BiomeSurvey
 T=420 bash run-test.sh hp.RiverTest 1337
 T=420 bash run-test.sh hp.IsleTest 1337
 T=420 bash run-test.sh hp.TownTest 1337 8

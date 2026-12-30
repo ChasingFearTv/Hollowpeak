@@ -36,6 +36,10 @@ final class Frontier {
     }
 
     private static boolean planned(Gen g,int x,int z,int bio) {
+        if(g.S.wilds && bio==24) { // crystal ribs follow the rims of the pools
+            double k=Ecology.hollow(g.N,x,z);
+            return k>.04 && k<.26 && g.N.hash(x,z,7123)<.5;
+        }
         return bio>=20 && g.N.hash(x,z,7123)<(bio==20?.67:bio==23?.20:bio==27?.10:.24);
     }
 
