@@ -12,12 +12,12 @@ public class TownTest {
         int seed = a.length > 0 ? Integer.parseInt(a[0]) : 1337, want = a.length > 1 ? Integer.parseInt(a[1]) : 14; int only = Integer.getInteger("style", -1), bad = Arrays.stream(Lands.values()).filter(l -> only < 0 || l.ordinal() == only).parallel().mapToInt(l -> world(seed, l, want)).sum(); System.out.println(bad + " villages incomplete"); System.exit(bad > 0 ? 1 : 0);
     }
 
-    /** Marks the lair of a town as read or as beaten. */ public static void flags(Game g, Town.Site q, boolean read) { Dungeon.Site s = g.world.gen().deep(0, Math.floorDiv(q.x, Gen.FC[0]), Math.floorDiv(q.z, Gen.FC[0])); g.delve.deed(s).flags |= read ? Delve.READ : Delve.WON; }
+    /** Marks the lair of a town as read or as beaten. */ public static void flags(Game g, Town.Site q, boolean read) { Dungeon.Site s = g.world.gen().deep(0, Math.floorDiv(q.x, g.world.main.spacing()), Math.floorDiv(q.z, g.world.main.spacing())); g.delve.deed(s).flags |= read ? Delve.READ : Delve.WON; }
     /** A leaf is found, or a place is put right in peace. */ public static void leaf(Game g, boolean peace) { if (peace) g.leaves.peace(); else g.leaves.leaf(); }
 
     /** Tries the way from every bed of a loaded village to the place of work and to the square: {found, tried}. */
     public static int[] ways(Game g, Town.Site q) {
-        Gen.Feature f = g.world.main.feature(0, Math.floorDiv(q.x, Gen.FC[0]), Math.floorDiv(q.z, Gen.FC[0])); double[] square = f.town.spots.get(0); int bad = 0, n = 0; long t0 = System.nanoTime(), cells = 0;
+        Gen.Feature f = g.world.main.feature(0, Math.floorDiv(q.x, g.world.main.spacing()), Math.floorDiv(q.z, g.world.main.spacing())); double[] square = f.town.spots.get(0); int bad = 0, n = 0; long t0 = System.nanoTime(), cells = 0;
         for (int[] p : f.npcs) {
             double[] bed = {p[0] + .5, p[1], p[2] + .5}, work = p[4] < 0 ? null : new double[]{p[3] + .5, p[4], p[5] + .5};
             for (double[] to : new double[][]{work, square}) {
@@ -65,7 +65,7 @@ public class TownTest {
         int[] walls = new int[4], used = new int[256], in = new int[256]; int gates = 0, guards = 0; EnumMap<Job, Integer> jobs = new EnumMap<>(Job.class); TreeMap<String, Integer> kinds = new TreeMap<>(); StringBuilder out = new StringBuilder(); int n = 0;
         for (Town.Site s : l) {
             long t = System.nanoTime(); Town v = g.townAt(s.x, s.z, 5); worst = Math.max(worst, (System.nanoTime() - t) / 1e6); EnumSet<Job> has = EnumSet.noneOf(Job.class); for (Town.Lot q : v.lots) { houses++; has.add(q.p.job); }
-            Gen.Feature f = g.feature(0, Math.floorDiv(s.x, Gen.FC[0]), Math.floorDiv(s.z, Gen.FC[0])); for (int[] p : f.npcs) { folk++; jobs.merge(Job.of(p[7]), 1, Integer::sum); } kinds.merge(s.style.town() + " " + s.size, 1, Integer::sum); boolean[] here = new boolean[256]; for (int[] c : f.cells) { used[c[3] & 255]++; here[c[3] & 255] = true; } for (int[] c : f.paint.values()) for (int e = 4; e < 6; e++) { used[c[e] & 255]++; here[c[e] & 255] = true; } for (int e = 0; e < 256; e++) if (here[e]) in[e]++;
+            Gen.Feature f = g.feature(0, Math.floorDiv(s.x, g.spacing()), Math.floorDiv(s.z, g.spacing())); for (int[] p : f.npcs) { folk++; jobs.merge(Job.of(p[7]), 1, Integer::sum); } kinds.merge(s.style.town() + " " + s.size, 1, Integer::sum); boolean[] here = new boolean[256]; for (int[] c : f.cells) { used[c[3] & 255]++; here[c[3] & 255] = true; } for (int[] c : f.paint.values()) for (int e = 4; e < 6; e++) { used[c[e] & 255]++; here[c[e] & 255] = true; } for (int e = 0; e < 256; e++) if (here[e]) in[e]++;
             if (n++ < 4) out.append(String.format("    %s (%s, size %d, biome %d, %d buildings, %d people) at %d %d%n", s.name, s.style.town(), s.size, s.bio, v.lots.size() - 1, f.npcs.size(), s.x, s.z));
             if (v.ward == null || v.ward.gates.isEmpty()) { bad++; walls[3]++; out.append(String.format("    NO WALL: %s, %s size %d at %d %d%n", s.name, s.style.town(), s.size, s.x, s.z)); } else { walls[v.ward.level]++; gates += v.ward.gates.size(); for (Town.Lot q : v.lots) if (q.p.beds.size() > 0 && !inside(v, q)) { bad++; out.append(String.format("    OUTSIDE THE WALL: %s of %s at %d %d%n", q.p.b.name, s.name, q.x, q.z)); } }
             if (s.size == 2 && !has.contains(Job.RULER)) { bad++; out.append(String.format("    NO MANOR: %s, %s at %d %d%n", s.name, s.style.town(), s.x, s.z)); } if (v.mixed) kinds.merge("mixed", 1, Integer::sum); for (int[] p : f.npcs) if (p[8] >> 20 > 0) kinds.merge("lizards", 1, Integer::sum);

@@ -7,7 +7,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows-4682B4?style=for-the-badge)
 ![Engine](https://img.shields.io/badge/Engine-Custom-8B4513?style=for-the-badge)
 
-![Hollowpeak](docs/pictures/castle.png)
+![Block terrain beside a lake in Hollowpeak](docs/pictures/block-terrain-lake.png)
 
 **[Download](https://github.com/ChasingFearTv/Hollowpeak/releases) · [Discover](#the-world-of-hollowpeak) · [Contribute](#community--contributions) · [Report an Issue](https://github.com/ChasingFearTv/Hollowpeak/issues)**
 
@@ -29,7 +29,7 @@ Hollowpeak is about the freedom to create your own adventure.
 
 ## The World of Hollowpeak
 
-![The world](docs/pictures/map_land.png)
+![Smooth terrain beside a lake in Hollowpeak](docs/pictures/smooth-lakeshore.png)
 
 Beyond the horizon lies a world filled with natural beauty, forgotten history, and unexpected encounters.
 
@@ -45,6 +45,8 @@ Every newly generated world offers its own landscapes, settlements, wilderness, 
 - A world that changes in atmosphere as day becomes night.
 
 ### Places of Wonder
+
+![Snow at the gates of Willowcrown Castle](docs/pictures/willowcrown.jpg)
 
 Among the many locations waiting to be discovered are:
 
@@ -62,6 +64,8 @@ Travel through peaceful landscapes, discover remnants of ancient civilizations, 
 ---
 
 ## Master the Art of Combat
+
+![Crossed twin daggers in a first-person guard stance](docs/pictures/twin-daggers.jpg)
 
 Combat in Hollowpeak is built around movement, weapon mastery, timing, and individual fighting styles.
 
@@ -149,7 +153,7 @@ Not every creature needs to become an enemy. Taming, animal companions, and hors
 
 ## Build Something of Your Own
 
-![Building and architecture](docs/pictures/place_castle1.png)
+![Farmhouse and windmill beside the wheat fields at Moon Mill](docs/pictures/moon-mill.jpg)
 
 The world is not merely a place to explore. It is also a place to create.
 
@@ -174,7 +178,7 @@ Your imagination determines what the landscape becomes.
 
 ## Beneath the Surface
 
-![Cavern exploration](docs/pictures/cave_hud.png)
+![Torchlight on a crystal terrace with the current hearts, achievement and hotbar display](docs/pictures/cave-exploration.jpg)
 
 Not every wonder exists beneath the open sky.
 
@@ -190,7 +194,7 @@ The deeper you venture, the more there is to discover.
 
 ## A World with Atmosphere
 
-![Environmental lighting](docs/pictures/lamps.png)
+![Lanterns lighting a village square at dusk](docs/pictures/lantern-square.jpg)
 
 Hollowpeak places an emphasis on atmosphere and the feeling of inhabiting a fantasy world.
 
@@ -231,21 +235,19 @@ For those interested in the technology behind the game, additional information i
 
 ## Gallery
 
-### Kingdoms and Architecture
+Captured in Hollowpeak.
 
-![Architecture](docs/pictures/place_castle1.png)
+### Market at sunset
 
-### Landscapes and Exploration
+![Sunset over a village market](docs/pictures/market-sunset.jpg)
 
-![Landscapes](docs/pictures/map_land.png)
+### Workshop materials
 
-### Light and Atmosphere
+![Wooden chair, banded barrel and forged anvil with the 4K material setting](docs/pictures/workshop.jpg)
 
-![Lighting](docs/pictures/lamps.png)
+### Smooth terrain
 
-### Underground Adventures
-
-![Underground](docs/pictures/cave_hud.png)
+![Smooth meadow and lakeshore in Hollowpeak](docs/pictures/smooth-meadow.png)
 
 ---
 
@@ -270,7 +272,31 @@ Install Git LFS and run `git lfs pull` in your clone before building. The game n
 
 See the [update notes](docs/UPDATE.md) for startup troubleshooting, villager dialogue and the achievements journal.
 
+### Checking older worlds before a release
+
+After building on Windows, run these from Git Bash with JDK 25 configured as described in [AGENTS.md](AGENTS.md).
+
+```bash
+bash run-test.sh hp.LauncherCheck
+bash run-test.sh hp.InstallerCheck
+T=900 bash run-test.sh hp.WorldUpgradeCheck "$HOME/Saved Games/Hollowpeak/worlds"
+```
+
+The last command needs a graphics device and at least one existing save. It opens temporary copies, plays a few frames, saves and reopens each world, and checks inventory, chests, progression, position and terrain edits. It leaves the original saves in place. Keep test saves and logs out of Git.
+
+### Publishing a Windows update
+
+Players with the launcher can choose **Check for Update**, then **Update**. No GitHub account is required. For a first install or an older build without the button, extract the Windows ZIP from the [latest public release](https://github.com/ChasingFearTv/Hollowpeak/releases/latest) and run `Hollowpeak.exe`.
+
+Ready team PRs merge after Windows checks. Use a draft or the `hold` label to wait for review. Game changes on main trigger [Publish Windows](.github/workflows/publish.yml). It increments the last public patch number or uses a higher version requested in `res/version.txt`. The packaged version is written into the ZIP. The workflow checks the archive and verifies the GitHub upload before publishing. Run it manually on main with **dry_run** to test packaging without releasing. See [team instructions](AGENTS.md#finish-the-update) for recovery.
+
 ## Community & Contributions
+
+**Working on Hollowpeak with others?** Start with the [team workflow](AGENTS.md). Use a separate branch for each task, reserve shared models and audio with Git LFS, and use the [pull request checklist](.github/pull_request_template.md).
+
+If your AI editor does not load project instructions automatically, give it the repository root and this prompt.
+
+> Read AGENTS.md before editing. Check my branch, local changes, open pull requests and relevant LFS locks. Tell me which files you plan to change and flag possible conflicts.
 
 Hollowpeak began as a personal passion project inspired by the possibilities of creating an entire fantasy world from the ground up.
 

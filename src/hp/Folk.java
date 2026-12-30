@@ -129,6 +129,6 @@ public final class Folk {
     }
 
     // ------------------------------------------------------------ doors
-    private void openDoor(int i) { if (i >= route.way.size() || door != null) return; double[] q = route.way.get(i); int x = (int) Math.floor(q[0]), y = (int) Math.floor(q[1] + .3), z = (int) Math.floor(q[2]), v = g.world.get(x, y, z); if ((v & 255) != DOOR || (v >> 8 & 4) != 0 || Math.hypot(q[0] - m.m.x, q[2] - m.m.z) > 1.5) return; g.harvest.door(x, y, z); door = new int[]{x, y, z}; doorT = 1.6; }
+    private void openDoor(int i) { if (i >= route.way.size() || door != null) return; double[] q = route.way.get(i); int x = (int) Math.floor(q[0]), y = (int) Math.floor(q[1] + .3), z = (int) Math.floor(q[2]), v = g.world.get(x, y, z); if ((v & 255) != DOOR || (v >> 8 & 4) != 0 || Math.hypot(q[0] - m.m.x, q[2] - m.m.z) > 1.5) return; if (!g.harvest.door(x, y, z)) return; door = new int[]{x, y, z}; doorT = 1.6; }
     private void shutDoor(double dt) { if (door == null) return; doorT -= dt; double x = door[0] + .5, z = door[2] + .5; if (doorT > 0 || Math.hypot(x - m.m.x, z - m.m.z) < 1.1) return; int v = g.world.get(door[0], door[1], door[2]); if ((v & 255) == DOOR && (v >> 8 & 4) != 0) { for (Mob o : g.mobs) if (Math.hypot(o.m.x - x, o.m.z - z) < .95) return; if (Math.hypot(g.player.a.m.x - x, g.player.a.m.z - z) < 1.3) return; g.harvest.door(door[0], door[1], door[2]); } door = null; }
 }

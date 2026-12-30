@@ -17,6 +17,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        if (args.length==3 && args[0].equals("--finish-update")) {
+            Installer.finish(args);
+            return;
+        }
         var argsList=java.util.Arrays.asList(args);
         boolean check=args.length>1 && args[0].equals("--check");
         boolean preview=args.length>1 && args[0].equals("--startup-check");
@@ -59,6 +63,10 @@ public final class Main {
                     w.poll();
                     boot.step(96,"Drawing the first frame");
                     g.frame(1.0/60); w.swap();
+                    if (!hidden) {
+                        Installer.afterRestart();
+                        boot.awaitPlay();
+                    }
                     w.reveal(q.fullscreen);
                     w.poll();
                     g.frame(1.0/60); w.swap();

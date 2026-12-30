@@ -16,6 +16,13 @@ public final class Quality {
         preset = p; viewChunks = new int[]{7, 10, 12, 16}[p]; farTiles = new int[]{3, 4, 5, 5}[p]; horizon = new int[]{1, 2, 3, 4}[p]; shadowSize = new int[]{1024, 2048, 2048, 3072}[p]; shadowDistance = new float[]{120, 220, 420, 520}[p]; grassDistance = new float[]{48, 80, 125, 175}[p]; grassDensity = new float[]{.45f, .7f, 1, 1}[p]; foliageDistance = new float[]{.6f, .8f, 1, 1.5f}[p];
         cloudSteps = new int[]{20, 32, 48, 72}[p]; ao = p > 0; shafts = true; bloom = true; outlines = true;
     }
+    /** Zero follows the preset, 1..3 select a specific material resolution. */
+    public int materialQuality;
+    public int presetMaterialTier() { return Math.clamp(preset, 1, 3); }
+    public int materialSize() {
+        int tier = materialQuality >= 1 && materialQuality <= 3 ? materialQuality : presetMaterialTier();
+        return 512 << tier;
+    }
     public void rt(int p) {
         rtPreset = p; rtLight = p > 0; rtShadows = p > 1; rtReflections = p > 1; rtRays = new int[]{0, 1, 1, 2, 4}[p]; rtSteps = new int[]{0, 40, 56, 72, 110}[p]; rtFilter = new int[]{0, 3, 3, 4, 4}[p]; rtRange = new float[]{0, 60, 85, 105, 120}[p]; rtBounce = 1.1f;
     }

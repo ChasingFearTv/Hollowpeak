@@ -71,6 +71,7 @@ final class Startup implements AutoCloseable {
 
     static void configure(Quality q,int preset,boolean safe) {
         q.preset(preset);
+        if (safe) q.materialQuality = 0;
         q.rt(preset==2 ? 2 : 0);
         q.fullscreen=preset==2;
         q.dynamic=true;
@@ -89,8 +90,106 @@ final class Startup implements AutoCloseable {
         Log.info((safe?"Safe mode":fresh?"Automatic":"Saved")+" preset "+q.preset+" / scale "+q.renderScale+"% / RT "+q.rtPreset+" / fullscreen "+q.fullscreen);
     }
 
+    private volatile boolean playRequested;
+
+    // The hidden game has rendered its first frame. Keep pumping native events
+    // while Swing handles the launcher and any optional GitHub request.
+    void awaitPlay() throws Exception {
+        SwingUtilities.invokeAndWait(()->{
+            timer.stop();
+            Banner banner=(Banner)frame.getContentPane();
+            banner.ready(()->playRequested=true);
+            frame.getRootPane().setDefaultButton(banner.play);
+            banner.play.requestFocusInWindow();
+        });
+        while (!playRequested) org.lwjgl.glfw.GLFW.glfwWaitEventsTimeout(.05);
+    }
+
+    private static JButton button(String title,boolean primary) {
+        var button=new JButton(title) {
+            @Override protected void paintComponent(Graphics raw) {
+                var g=(Graphics2D)raw.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                var model=getModel();
+                boolean hot=isEnabled() && model.isRollover();
+                int w=getWidth()-1,h=getHeight()-1;
+                int top=primary ? (hot?0x309384:0x237369) : (hot?0x375868:0x244251);
+                g.setPaint(new GradientPaint(0,0,new Color(top),0,h,new Color(primary?0x123f40:0x122735)));
+                if (model.isPressed()) g.setColor(new Color(0x102831));
+                g.fillRoundRect(0,0,w,h,12,12);
+                g.setColor(new Color(primary?0x63e5cb:0xd3ac67));
+                g.drawRoundRect(0,0,w,h,12,12);
+                if (hasFocus()) g.drawRoundRect(3,3,w-6,h-6,9,9);
+                g.dispose();
+                super.paintComponent(raw);
+            }
+        };
+        button.setFont(new Font("Segoe UI",Font.BOLD,15));
+        button.setForeground(new Color(0xffedc9));
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+
     final class Banner extends JPanel {
+        JButton play,updates;
+        JLabel status;
+        private Updates.Package update;
+
         Banner(){setPreferredSize(new Dimension(512,214));}
+
+        void ready(Runnable start) {
+            setLayout(null);
+            String version=Updates.installed();
+            play=button("PLAY GAME",true);
+            updates=button("Check for Update",false);
+            status=new JLabel("Version "+version,SwingConstants.CENTER);
+            status.setForeground(new Color(0xc6dae0));
+            status.setFont(new Font("Segoe UI",Font.PLAIN,14));
+            play.setBounds(30,116,219,45);
+            updates.setBounds(263,116,219,45);
+            status.setBounds(15,167,482,30);
+            play.addActionListener(e->start.run());
+            updates.addActionListener(e->{
+                Updates.Package release=update;
+                updates.setEnabled(false);
+                if (release!=null) play.setEnabled(false);
+                status.setText(release==null ? "Checking GitHub for updates…" : "Preparing update…");
+                Thread.startVirtualThread(()->{
+                    Updates.Result result=release==null ? Updates.check(version) : install(release);
+                    SwingUtilities.invokeLater(()->{
+                        if (!playRequested) showResult(result);
+                    });
+                });
+            });
+            add(play); add(updates); add(status);
+            revalidate();
+            repaint();
+        }
+
+        void showResult(Updates.Result result) {
+            update=result.update();
+            status.setText(result.message());
+            updates.setText(update==null?"Check for Update":"Update");
+            updates.setEnabled(true);
+            play.setEnabled(true);
+        }
+
+        private Updates.Result install(Updates.Package release) {
+            try {
+                if (!release.automatic() || !Installer.packaged(Installer.home())) {
+                    Desktop.getDesktop().browse(release.page());
+                    return new Updates.Result("Open the Windows ZIP on GitHub to update manually.",release);
+                }
+                Installer.start(release,message->SwingUtilities.invokeLater(()->status.setText(message)));
+                System.exit(0); // the helper waits for this process to release the installed files
+            } catch (java.io.IOException | RuntimeException e) {
+                Log.info("Update failed: "+e.getClass().getSimpleName());
+            }
+            return new Updates.Result("Update failed. Your current game is unchanged.",release);
+        }
         @Override protected void paintComponent(Graphics raw){
             var g=(Graphics2D)raw.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -109,6 +208,7 @@ final class Startup implements AutoCloseable {
             String name="Hollowpeak";
             g.setColor(new Color(0xffedc9));
             g.drawString(name,(w-g.getFontMetrics().stringWidth(name))/2,74);
+            if (play!=null) { g.dispose(); return; }
             g.setFont(new Font("Segoe UI",Font.PLAIN,16));
             g.drawString(stage,30,127);
             String secs=elapsed()/1000+" s";

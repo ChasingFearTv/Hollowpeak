@@ -42,7 +42,9 @@ final class Settings {
         int[] f = {60, 90, 120, 165}; int fi = 1; for (int i = 0; i < 4; i++) if (f[i] == q.targetFps) fi = i; q.targetFps = f[m.choice("Hold frame rate", new String[]{"60", "90", "120", "165"}, fi, a, r, cw)]; r += st;
         q.dynamic = m.toggle("Adapt resolution", q.dynamic, a, r, cw); r += st; int[] sc = {58, 67, 77, 87, 100}; int si = 4; for (int i = 0; i < 5; i++) if (sc[i] == q.renderScale) si = i; q.renderScale = sc[m.choice("Render scale", new String[]{"58%", "67%", "77%", "87%", "100%"}, si, a, r, cw)]; r += st;
         q.grassDistance = m.slider("Grass reaches", q.grassDistance, 30, 175, "%.0f m", a, r, cw); r += st; q.grassDensity = m.slider("Grass thickness", q.grassDensity, .2f, 1, "%.2f", a, r, cw); r += st; q.shadowDistance = m.slider("Shadows reach", q.shadowDistance, 80, 520, "%.0f m", a, r, cw); r += st;
-        r += 8; u.wrap("Enable Adapt resolution to let the game lower render scale when it falls below your target frame rate.", a, r + 22, cw, 16, DIM, 0);
+        String auto = "Auto (" + (1 << (q.presetMaterialTier() - 1)) + "K)";
+        q.materialQuality = m.choice("Model materials", new String[]{auto, "1K", "2K", "4K"},
+            Math.clamp(q.materialQuality, 0, 3), a, r, cw);
         r = R; boolean fs = m.toggle("Full screen", q.fullscreen, b, r, cw); if (fs != q.fullscreen) { q.fullscreen = fs; g.win.fullscreen(fs); } r += st; boolean vs = m.toggle("Vertical sync", q.vsync, b, r, cw); if (vs != q.vsync) { q.vsync = vs; g.win.vsync(vs); } r += st;
         q.fov = m.slider("Field of view", q.fov, 50, 95, "%.0f", b, r, cw); r += st; q.sharpen = m.slider("Sharpness", q.sharpen, 0, 1, "%.2f", b, r, cw); r += st; q.outlines = m.toggle("Drawn outlines", q.outlines, b, r, cw); r += st; q.ao = m.toggle("Contact shadows", q.ao, b, r, cw); r += st; q.bloom = m.toggle("Glow", q.bloom, b, r, cw); r += st; q.shafts = m.toggle("Sun rays", q.shafts, b, r, cw); r += st;
         q.brightness = m.slider("Brightness", q.brightness, .7f, 1.5f, "%.2f", b, r, cw); r += st; q.saturation = m.slider("Colour", q.saturation, .4f, 1.6f, "%.2f", b, r, cw);

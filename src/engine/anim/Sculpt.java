@@ -227,6 +227,17 @@ public final class Sculpt {
     private boolean under(int[] bi, double[] bw, int part) { for (int k = 0; k < 4; k++) if (bw[k] > .05 && rig.get(bi[k]).part == part) return true; return false; }
     private int emit(Vert a, int part) { if (a.at[part] >= 0) return a.at[part]; int i = raw(a.x, a.y, a.z, a.nx, a.ny, a.nz, a.col, a.glow, a.bones, a.weights, part, 0, a.tint | a.zone << 2, a.mat, 0, 0, 0); if (a.second != 0) v[i * 9 + 8] = a.second; a.at[part] = i; return i; }
     private int raw(double x, double y, double z, double nx, double ny, double nz, int col, double glow, int bones, int weights, int part, int cap, int tint, int mat, int layer, double tu, double tv) { if ((nv + 1) * 9 > v.length) v = Arrays.copyOf(v, v.length * 2); int o = nv * 9; v[o] = Float.floatToRawIntBits((float) x); v[o + 1] = Float.floatToRawIntBits((float) y); v[o + 2] = Float.floatToRawIntBits((float) z); v[o + 3] = oct(nx, ny, nz); v[o + 4] = col >> 16 & 255 | col & 0xff00 | (col & 255) << 16 | (int) (Math.min(1, glow) * 255) << 24; v[o + 5] = bones; v[o + 6] = weights; v[o + 7] = part | cap << 5 | tint << 10 | mat << 16 | layer << 24; v[o + 8] = (int) (tu * 16384) & 0xffff | ((int) (tv * 16384) & 0xffff) << 16; return nv++; }
+    /** Inverse transpose for a shaft whose x,y scale is k(z). Keep the artist's split normals. */
+    public static int taperNormal(int packed, double x, double y, double k, double slope) {
+        double a=(short)packed/32767., c=(short)(packed>>>16)/32767.;
+        double b=1-Math.abs(a)-Math.abs(c);
+        if(b<0) {
+            double old=a;
+            a=Math.copySign(1-Math.abs(c),a);
+            c=Math.copySign(1-Math.abs(old),c);
+        }
+        return oct(a,b,k*c-slope*(a*x+b*y));
+    }
     static int oct(double x, double y, double z) { double s = Math.abs(x) + Math.abs(y) + Math.abs(z); if (s < 1e-9) { y = 1; s = 1; } x /= s; z /= s; if (y < 0) { double ox = (1 - Math.abs(z)) * (x >= 0 ? 1 : -1); z = (1 - Math.abs(x)) * (z >= 0 ? 1 : -1); x = ox; } return (int) Math.round(x * 32767) & 0xffff | ((int) Math.round(z * 32767) & 0xffff) << 16; }
     private void idx(int a, int b, int c) { if (ni + 3 > ix.length) ix = Arrays.copyOf(ix, ix.length * 2); ix[ni++] = a; ix[ni++] = b; ix[ni++] = c; }
     private void tri(Vert a, Vert b, Vert c) { int p = a.part == b.part || a.part == c.part ? a.part : b.part; idx(emit(a, p), emit(b, p), emit(c, p)); }

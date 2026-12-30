@@ -47,7 +47,10 @@ public final class Summit {
     private static double step(Gen g, double[] p, double s, double h, Gen.Col c) { double bx = p[0], bz = p[1], b = h; for (int i = 0; i < 8; i++) { double x = p[0] + Math.cos(i * .7854) * s, z = p[1] + Math.sin(i * .7854) * s, v = g.column(x, z, c).h; if (v > b + 1e-6) { b = v; bx = x; bz = z; } } p[0] = bx; p[1] = bz; return b; }
 
     // ------------------------------------------------------------ the plan
+    // Preserve identity while this site is in play, even if its weak cache entry ages out.
+    private final Gen.Feature owner;
     Summit(Gen g, Site s, Gen.Feature f) {
+        owner=f;
         this.g = g; site = s; r = new Rng(s.seed * 17 + 3); top = s.y + 1; R0 = s.type == Type.LAIR ? 13 : 12; int R = R0 + 11; f.x = s.x; f.y = s.y; f.z = s.z; f.keepClear = R0 + 4; f.summit = this;
         vol = f.vol = new Dungeon.Vol(s.x - R, top - 22, s.z - R, s.x + R, top + 26, s.z + R); f.grow(s.x - R, s.z - R); f.grow(s.x + R, s.z + R); shape(R);
         switch (s.type) { case LAIR -> lair(); case FORGE -> forge(); case SAGE -> sage(); }

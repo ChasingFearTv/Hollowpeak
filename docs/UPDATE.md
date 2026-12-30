@@ -1,9 +1,17 @@
 # Hollowpeak update
 
+## Doorways
+
+You can open or close either half of a door while standing in the doorway. If the panel needs a little room, your character steps aside. If there is no space, the door stays in place and shows “Door blocked”.
+
 ## Villagers and achievements
 
 * Open **Journal > Achievements** to see all 24 milestones, their goals and base XP. Felling your first tree earns 15 XP, breeding a foal earns 80 XP and defeating a dragon earns 200 XP. Each milestone pays once per world. Previously completed goals stay unlocked. Creative mode and characters at the level cap can unlock achievements without earning more XP.
 * Villagers have six different temperaments and two new regional voices with 40 recorded lines between them. Listen for changes as you make friends, turn up wounded or wear out your welcome. Other conversations use written replies.
+
+## Launcher
+
+After loading, select **PLAY GAME** or press Enter to start. **Check for Update** contacts GitHub only when you ask. If a newer Windows ZIP is available, the button changes to **Update**. Select it to download, verify and restart the game. If GitHub provides no checksum, the launcher opens the release page for a manual download. You can play offline.
 
 ## Windows startup fix
 

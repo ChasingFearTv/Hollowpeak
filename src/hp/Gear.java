@@ -4,9 +4,8 @@ import engine.anim.*; import engine.gfx.*; import java.util.*;
 
 /** Looks of everything held, dropped or shown as an icon. Weapons lie along +z with the grip at the origin and the edge towards -y. */
 public final class Gear {
-    public static final class Look { public double dx, dy, dz; public Bodies.Mesh mesh; /** Simpler, for the distance; only models of somebody else have it. */ Bodies.Mesh far; public float cx, cy, cz, size; /** Second hand's copy for paired weapons. */ public boolean pair; public double muzzleY, muzzleZ; /** It is a model from art/models. */ boolean own; /** Where the chain of a flail hangs. */ double ringZ; /** Colours of clothing. */ int a = 0xffffff, b = 0xffffff, c; /** Light of its rarity, see Bodies.aura. */ int aura; private static final java.util.Map<Bodies.Mesh, Double> THICK = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        /** Half as wide as the handle where a hand closes around it: the mesh cut open at z = 0. Worked out before the mesh leaves for the graphics card. */
-        public double thick() { Double known = THICK.get(mesh); if (known != null) return known; if (mesh.v == null) return .0105; double x0 = 9, x1 = -9, y0 = 9, y1 = -9; int[] v = mesh.v, t = mesh.i; for (int i = 0; i < t.length; i += 3) for (int e = 0; e < 3; e++) { int a = t[i + e] * Bodies.VERT, b = t[i + (e + 1) % 3] * Bodies.VERT; double p = Float.intBitsToFloat(v[a + 2]), q = Float.intBitsToFloat(v[b + 2]); if (p > 0 == q > 0) continue; double k = p / (p - q), x = Float.intBitsToFloat(v[a]) * (1 - k) + Float.intBitsToFloat(v[b]) * k, y = Float.intBitsToFloat(v[a + 1]) * (1 - k) + Float.intBitsToFloat(v[b + 1]) * k; if (x * x + y * y > .13 * .13) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } double r = x1 < x0 ? .0105 : Math.max(.007, Math.min(.085, (x1 - x0 + y1 - y0) / 4)); THICK.put(mesh, r); return r; }
+    public static final class Look { String modelName; public double dx, dy, dz; public Bodies.Mesh mesh; /** Simpler, for the distance; only models of somebody else have it. */ Bodies.Mesh far; public float cx, cy, cz, size; /** Second hand's copy for paired weapons. */ public boolean pair; public double muzzleY, muzzleZ; /** It is a model from art/models. */ boolean own; /** Where the chain of a flail hangs. */ double ringZ; /** Colours of clothing. */ int a = 0xffffff, b = 0xffffff, c; /** Light of its rarity, see Bodies.aura. */ int aura; double radius=Pose.THIN;
+        public double thick() { return radius; }
     }
     private final HashMap<String, Look> made = new HashMap<>(); private final Renderer R; private final HashMap<String, Integer> icons = new HashMap<>(); public Gear(Renderer r) { R = r; prepare(r); Den.prepare(this); Furniture.prepare(this); }
     private static Renderer done; /** Loads the painted parts and everybody's models; has to come before the first creature is shaped. */ public static void prepare(Renderer r) { if (done == r) return; done = r; Relief.load(Gpu.res.resolve("gear")); Relief.upload(r); }
@@ -21,37 +20,36 @@ public final class Gear {
     Look den(Den q) { if (!Models.has(q.name)) return null; Shape s = new Shape(); double[] b = Models.box(q.name); double w = q.w > 0 ? q.w : b[3] - b[0], d = q.d > 0 ? q.d : b[5] - b[2], z = q.how == 1 ? -.5 + d / 2 : 0; s.paint(CLOTH, 0x808080).box(0, q.h / 2, z, w / 2, q.h / 2, d / 2); return own(finish(s), Models.How.FACING, q.name); }
     /** A model that is laid nowhere: it keeps the size and the origin of its file. What its picture marks as cloth takes a dye. */
     Look kit(String name) { Shape s = new Shape(); double[] b = Models.box(name); s.paint(CLOTH, 0x808080).box((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, (b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2); Look l = finish(s); Models.Made m = Models.fit(name, l.mesh, Models.How.FACING, 900); if (m == null || m.far() == null) return null; for (Bodies.Mesh q : m.near() == m.far() ? new Bodies.Mesh[]{m.near()} : new Bodies.Mesh[]{m.near(), m.far()}) for (int i = 7; i < q.v.length; i += Bodies.VERT) q.v[i] |= 1 << 10; l.own = true; l.mesh = m.near(); l.far = m.far(); l.a = l.b = 0xffffff; return l; }
-    private Look own(Look l, Models.How how, String... names) { if (l == null) return null; for (String n : names) if (Models.has(n)) { Models.Made m = own.computeIfAbsent(n, k -> Models.fit(k, l.mesh, how)); if (m == null) return l; l.own = true; float[] b = m.box(); l.mesh = m.near(); l.far = m.far(); l.a = l.b = 0xffffff; l.cx = (b[0] + b[3]) / 2; l.cy = (b[1] + b[4]) / 2; l.cz = (b[2] + b[5]) / 2; l.dx = b[3] - b[0]; l.dy = b[4] - b[1]; l.dz = b[5] - b[2]; l.size = (float) Math.max(l.dx, Math.max(l.dy, l.dz)); return l; } return l; }
+    private Look own(Look l, Models.How how, String... names) { if (l == null) return null; for (String n : names) if (Models.has(n)) { Models.Made m = own.computeIfAbsent(n, k -> Models.fit(k, l.mesh, how)); if (m == null) return l; l.own = true; l.modelName = n; float[] b = m.box(); l.mesh = m.near(); l.far = m.far(); l.a = l.b = 0xffffff; l.cx = (b[0] + b[3]) / 2; l.cy = (b[1] + b[4]) / 2; l.cz = (b[2] + b[5]) / 2; l.dx = b[3] - b[0]; l.dy = b[4] - b[1]; l.dz = b[5] - b[2]; l.size = (float) Math.max(l.dx, Math.max(l.dy, l.dz)); return l; } return l; }
     /** What a weapon's model may be called. */ private static String[] called(Items.Tool t) { String h = Items.HEADS[t.head].name(); return t.type == Items.Type.FLAIL ? new String[0] : Arms.special(t.head) ? new String[]{t.name, h + t.type.label} : t.type == Items.Type.SWORD && h.equals("Nightglass") ? new String[]{t.name, h + t.type.label, "Dusk Falchion", t.type.label} : new String[]{t.name, h + t.type.label, t.type.label}; }
-    // Models fitted to different metals may share both meshes. Shape each handle
-    // exactly once, before upload, then let the fingers measure the finished grip.
-    private final Set<Bodies.Mesh> fittedHandles=Collections.newSetFromMap(new WeakHashMap<>());
-    private void handle(Look l,Items.Type type) {
-        if(type.gun() || !fittedHandles.add(l.mesh)) return;
-        double r=l.thick(), scale=Math.min(1,.0135/r);
-        if(scale>=1) return;
-        double span=switch(type) {
-            case RAPIER,SWORD,DAGGERS -> .055;
-            case HALBERD,SCYTHE,SPEAR,STAFF -> .31;
-            case GREATSWORD -> .115;
-            case PICK, AXE, SHOVEL -> .165;
-            default -> .115;
-        };
-        narrow(l.mesh,scale,span);
-        if(l.far!=null && fittedHandles.add(l.far))narrow(l.far,scale,span);
-        Look.THICK.remove(l.mesh);
+    // All metals using one GLB share the same fitted pair. Use one stable
+    // reference pose so the first item equipped cannot change the grip.
+    private final Map<String,Look> tools = new HashMap<>();
+    public Look tool(Items.Tool t) {
+        return made.computeIfAbsent(t.key(), k -> {
+            Look l=weapon(t);
+            for(String name:called(t)) if(Models.has(name)) {
+                Look fitted=tools.computeIfAbsent(t.type+":"+Pictures.key(name), id -> {
+                    Look ref=weapon(new Items.Tool(t.type,3,2,0));
+                    own(ref,t.type.gun()?Models.How.GUN:Models.How.HELD,name);
+                    if(!ref.own) return null;
+                    Grips.fit(ref,t.type);
+                    return ref;
+                });
+                if(fitted==null) continue;
+                l.mesh=fitted.mesh; l.far=fitted.far; l.own=true; l.modelName=name;
+                l.radius=fitted.radius; l.muzzleY=fitted.muzzleY; l.muzzleZ=fitted.muzzleZ;
+                l.cx=fitted.cx; l.cy=fitted.cy; l.cz=fitted.cz;
+                l.dx=fitted.dx; l.dy=fitted.dy; l.dz=fitted.dz; l.size=fitted.size;
+                l.a=Arms.metal(t.head); l.b=0xffffff;
+                break;
+            }
+            if(!l.own) Grips.fit(l,t.type);
+            l.aura=t.rarity.aura();
+            return l;
+        });
     }
-    private static void narrow(Bodies.Mesh mesh,double scale,double span) {
-        int[] v=mesh.v;
-        if(v==null)return;
-        for(int i=0;i<v.length;i+=Bodies.VERT) {
-            double x=Float.intBitsToFloat(v[i]),y=Float.intBitsToFloat(v[i+1]),z=Math.abs(Float.intBitsToFloat(v[i+2]));
-            double t=Math.min(1,Math.max(0,(z-span)/(.047+span*1.14)));
-            double k=scale+(1-scale)*t*t*(3-2*t);
-            v[i]=Float.floatToIntBits((float)(x*k));v[i+1]=Float.floatToIntBits((float)(y*k));
-        }
-    }
-    public Look tool(Items.Tool t) { return made.computeIfAbsent(t.key(), k -> { Look l = weapon(t); Bodies.Mesh before = l.mesh; l = own(l, t.type == Items.Type.PISTOL || t.type == Items.Type.RIFLE || t.type == Items.Type.SCATTER ? Models.How.GUN : Models.How.HELD, called(t)); /* its metal takes the colour of what it was forged from */ if (l.mesh != before) l.a = Arms.metal(t.head); l.aura = t.rarity.aura(); handle(l,t.type); l.thick(); return l; }); } public Look of(Items.Stack s) { return s.id == Items.PESO ? peso(Peso.step(s.n)) : s.tool != null ? tool(s.tool) : s.wear != null ? wear(s.wear) : item(s.id); }
+    public Look of(Items.Stack s) { return s.id == Items.PESO ? peso(Peso.step(s.n)) : s.tool != null ? tool(s.tool) : s.wear != null ? wear(s.wear) : item(s.id); }
     /** Clothing and armor as a thing on its own, in the pose it was sculpted in; null while it is still being made. */
     private Look wear(Wear w) { if (w.slot == Wear.Slot.SHIELD) return shield(w); Look l = made.get(w.key()); if (l != null) return l; Cast.Model m = cast.wearable(0, w); if (m == null) return null; l = new Look(); l.mesh = m.near; float[] b = m.bounds(); l.cx = (b[0] + b[3]) / 2; l.cy = (b[1] + b[4]) / 2; l.cz = (b[2] + b[5]) / 2; l.dx = b[3] - b[0]; l.dy = b[4] - b[1]; l.dz = b[5] - b[2]; l.size = (float) Math.max(l.dx, Math.max(l.dy, l.dz)); l.a = w.color(); l.b = w.trim(); l.c = w.glow(); l.aura = w.rarity.aura(); made.put(w.key(), l); return l; } /** Where clothing models come from. */ public Cast cast;
     /** A pesoGem of one of the five colours. */ private Look peso(int step) { return made.computeIfAbsent("peso" + step, k -> { Shape s = new Shape(); money(s, step); Look l = finish(s); l.aura = Rarity.at(step).aura(); return l; }); }
