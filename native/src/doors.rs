@@ -51,6 +51,17 @@ pub(crate) fn removal(w: &World, p: IVec3) -> Option<Plan> {
     }
     Some(Plan::one(p, 0))
 }
+/// Reject a door action if any newly occupied panel intersects a living body.
+/// The upstream Java version can slide one occupant aside; the native safety
+/// subset deliberately refuses instead of moving an actor without qualification.
+pub(crate) fn panel_clear(w: &World, plan: &Plan, bodies: impl IntoIterator<Item=(glam::DVec3, glam::DVec3)>) -> bool {
+    let Some(table) = &w.collision else { return false; };
+    for (lo, hi) in bodies {
+        if !lo.is_finite() || !hi.is_finite() || !lo.cmplt(hi).all() { return false; }
+        if plan.edits().iter().any(|&(p,v)| crate::collision::intersects(p, table.boxes(v), lo, hi)) { return false; }
+    }
+    true
+}
 pub(crate) fn toggle(w: &World, p: IVec3) -> Option<(Plan, bool)> {
     let word = w.word(p)?;
     if word as u8 != DOOR || !w.can_edit(p) { return None; }
@@ -102,6 +113,24 @@ mod tests {
             apply(&mut w,plan);
             assert_eq!(w.word(p),Some(row[3]));assert_eq!(w.word(q),Some(row[4]));
         }
+    }
+    #[test]
+    fn new_panel_rejects_occupants_in_either_half() {
+        use glam::DVec3;
+        let mut w=world(); let p=IVec3::new(-1,120,-32); let q=p+IVec3::Y;
+        let panel=[[0.,0.,0.,1.,1.,0.16]];
+        let data=crate::collision::fixture(&[&[],&panel], |v| u16::from(v as u8==DOOR && v & OPEN != 0));
+        w.collision=Some(crate::collision::CollisionTable::read(&mut &data[..]).unwrap());
+        w.edit(p,77); w.edit(q,77|UPPER);
+        let (plan,_)=toggle(&w,p).unwrap();
+        let origin=p.as_dvec3();
+        for y in [0.1,1.1] {
+            let lo=origin+DVec3::new(0.3,y,0.05);
+            assert!(!panel_clear(&w,&plan,[(lo,lo+DVec3::splat(0.1))]));
+        }
+        let lo=origin+DVec3::new(0.3,0.1,0.5);
+        assert!(panel_clear(&w,&plan,[(lo,lo+DVec3::splat(0.1))]));
+        assert_eq!(w.word(p),Some(77)); assert_eq!(w.word(q),Some(77|UPPER));
     }
     #[test]
     fn refuses_partial_placement_and_preserves_unrelated_neighbors() {

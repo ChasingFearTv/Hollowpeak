@@ -1,6 +1,8 @@
 mod actor_pack;
 mod audio;
 mod bag;
+mod box_sweep;
+mod motion_scene;
 mod cloud_extent;
 mod clouds;
 mod capture;
@@ -12,6 +14,8 @@ mod fauna;
 mod felling;
 mod flow;
 mod garden;
+mod harvest;
+mod home;
 mod trees;
 mod furniture;
 mod gpu;
@@ -660,13 +664,20 @@ fn main() {
                                 if let Some((p, _)) = target
                                     && world.get(p) == doors::DOOR
                                 {
-                                    if let Err(e) = s.toggle_door(&mut world, &mut stream, p) {
-                                        eprintln!("Cannot save door: {e}"); el.exit();
+                                    if let Some((plan, open)) = doors::toggle(&world, p) {
+                                        if doors::panel_clear(&world, &plan, std::iter::once(player::Player::body(player.eye)).chain(fauna.living_bounds())) {
+                                            if let Err(e) = s.commit_door(&mut world, &mut stream, &plan, open) {
+                                                eprintln!("Cannot save door: {e}"); el.exit();
+                                            }
+                                        } else {
+                                            s.message = "Door blocked".into();
+                                            s.notice = 3.;
+                                        }
                                     }
                                     return;
                                 }
                                 if let Some((p, _)) = target
-                                    && world.get(p) == 111
+                                    && home::bed(world.get(p))
                                 {
                                     if fauna.danger(player.eye) {
                                         s.message = "Not while enemies are near".into();
@@ -721,8 +732,12 @@ fn main() {
                         if button == MouseButton::Right && creative.survival.is_none()
                             && let Some((plan, _)) = doors::toggle(&world, hit)
                         {
-                            if let Err(e) = stream.edit_plan(&mut world, &plan, None) {
-                                eprintln!("Cannot save door: {e}"); el.exit();
+                            if doors::panel_clear(&world, &plan, std::iter::once(player::Player::body(player.eye)).chain(fauna.living_bounds())) {
+                                if let Err(e) = stream.edit_plan(&mut world, &plan, None) {
+                                    eprintln!("Cannot save door: {e}"); el.exit();
+                                }
+                            } else {
+                                window.set_title("Hollowpeak | Door blocked");
                             }
                             return;
                         }
@@ -731,6 +746,13 @@ fn main() {
                             if let Some(tree)=felling::Tree::plan(&world,hit)
                                 && let Err(e)=stream.edit_cells(&mut world,&tree.edits,None) {
                                 eprintln!("Cannot save tree removal: {e}"); el.exit();
+                            }
+                            return;
+                        }
+                        if button == MouseButton::Left && creative.survival.is_none() {
+                            if let Some(plan) = harvest::removal(&world, hit)
+                                && let Err(e) = stream.edit_cells(&mut world, &plan.edits, None) {
+                                eprintln!("Cannot save removal: {e}"); el.exit();
                             }
                             return;
                         }

@@ -1,3 +1,49 @@
+# Hollowpeak CP29 — native mesh output and furniture placement
+
+Published baseline CP26 `9a4b3bcf5dca4f5e7df10f5e663d20dbdf626b71` remains the latest owner-qualified checkpoint. CP27–29 are cumulative source candidates; no new Windows feedback supplied. CP29 ports the transitional `Live.resolve` final material remapping, smooth-ground material selection, water depth (48-cell cap), leaf layer remapping and `Live.instances` furniture placement/orientation/lift/light output to pure Rust (`mesh_output.rs`). Both are called by the Java bridge via checked FFM extents; no copied nine-chunk voxel arrays and no retained Java pointers. The instance buffer is reusable, grows to the exact required count, and retries instead of truncating. Canonical tables are built from the original Java registrations after furniture registration and material loading. Only the currently exported furniture model IDs are affected; this is not a full furniture renderer or shared PBR integration. The original Java routines remain independent comparison oracles; verification returns original outputs after exact word comparisons. HPL8 wire format, original Java source under src/, assets, saves, dynamic-structure direction and dependencies unchanged.
+
+Local validation: CP28 manifest verified, 12 extracted Java oracle scripts executed successfully (11 existing + new synthetic output fixture: 2 vertices, 1 leaf, 3 ordered instances, all 16 facing patterns). FFI descriptor argument counts and pointer/scalar types checked statically. Three standalone Rust tests and a real-table Java/Rust integration check (4,800 packed vertices, 144 leaf cards, >1,024 furniture instances, reuse/empty output) are added to the cumulative Windows gate, not executed here. No Rust/Cargo, JDK25, Windows PowerShell, full assets or GPU available. No measured performance improvement or full Java independence claimed. This removes two remaining Java-side postprocessing algorithms, not Java orchestration or all non-cube face emission.
+
+Apply/validate CP29 before another broad source pass. Upload `native/target/browser-cp29/feedback.zip`; optional `VALIDATE.cmd -Benchmark` measures traversal. Installer accepts known CP26/27/28 file hashes and refuses unrelated edits. Publish only after successful validation and review. Remaining critical work: complete native world orchestration and remaining mesh emission, original gameplay/visual parity, integrate upstream shared PBR, then profile equivalent workloads. Preserve moving-assembly design in `native/DYNAMIC_STRUCTURES.md`. Do not mistake a kernel port for full runtime migration.
+
+---
+
+# Hollowpeak CP28 — collision query foundation and dynamic construction direction
+
+Current published baseline remains CP26 `9a4b3bcf5dca4f5e7df10f5e663d20dbdf626b71`. CP27 and CP28 are cumulative source-only candidates, not owner-validated builds. No CP27 feedback supplied. Preserve CP27 gameplay and remesh improvements below.
+
+CP28 changes: `MotionScene` separates character movement queries from the concrete voxel grid using static dispatch; production World delegates to existing exact static queries. Player movement, creature clearance/grounding and hero gait use the seam. `box_sweep.rs` factors the old axis-contact calculation into a reusable kernel with early exit on zero motion. The existing collision rules, world storage, worker protocol and save format are unchanged. Reject invalid creature ray bounds/reach. New Rust tests cover fractional box contacts, order independence, invalid actor ray input and real player movement against a non-grid analytic platform and wall. These tests have not been compiled here. No actual moving platform, rotating collider, rigid body solver, joint or assembly persistence is implemented.
+
+Long-term requirement: support player-built moving houses, ships, vehicles, airships, elevators and machines without making static terrain rigid bodies. Read `native/DYNAMIC_STRUCTURES.md` for the concrete architecture, current limitations and acceptance gates. Current static world addressing, contact identity, rendering, persistence and f32 coordinates still need work for that feature. Do not implement a speculative full physics engine before original parity. Preserve modular simulation and performance; evaluate a mature solver with evidence.
+
+Local evidence: all 11 extracted Java oracle scripts reproduced; independent Python model checks passed 180,000 old/new axis-contact comparisons, 30,000 ordering checks and 30,000 translation checks. These are not Rust execution or live physics tests. No Rust/Cargo, Windows PowerShell, full assets or GPU in this environment. No measured speedup claimed. Apply/validate CP28 on Windows and upload `native/target/browser-cp28/feedback.zip`. Installer accepts known CP26 and CP27 hashes, refuses unknown changes, preserves backups. Publish only after successful validation and review; no main merge or force-push. Coordinate collaborator changes.
+
+Next: qualify CP27/28 together, then complete native world orchestration and mesh emission, original gameplay and graphics, upstream shared PBR integration and matched-workload profiling. Maintain dynamic-structure compatibility direction while finishing the actual game.
+
+---
+## Previous checkpoint history (CP27)
+
+# Hollowpeak CP27 — gameplay integration and remesh batching
+
+Baseline: published CP26 `9a4b3bcf5dca4f5e7df10f5e663d20dbdf626b71` on `experimental/renderer-optimization`. Owner log confirms publication and remote verification; main untouched. CP26 owner log directly shows 71 ordinary tests, release compilation and byte-identical cubic/smooth comparisons. Successful publishing receipt indicates the gate returned success; full final live/Clippy/GPU logs were not supplied. CP27 is a new source-only candidate; no CP27 Rust compilation or GPU acceptance yet.
+
+## Implemented in CP27
+- Original `Harvest.above` support classification (all 256 IDs), cactus-column and supported-object removal plans, shared Creative/Survival path. Native direct-to-inventory rewards and RNG rollback if any reward cannot fit; one existing durable multi-cell record. Preserve hanging props and special plants. Existing native tree-felling path remains separate; loose drops, full support cascade after felling and exact original tool/perk behavior remain open. Above a paired door, use its topmost cell intentionally.
+- Seven original Home furniture aliases: three cookstoves use the native furnace, two beds use the existing sleep/respawn path, two mirrors/vanities open appearance settings. Existing storage export remains in use. No claim of complete Home parity, seating, daily rewards, magic, animations or full menus.
+- Door safety subset of upstream main 1.0.2: reject a toggle when the proposed collision panel overlaps the player or a living creature, including either half. Unlike upstream, do not slide an occupant aside yet; no unsafe movement or journal mutation on refusal. Original toggle encoding, paired transaction and sounds retained.
+- Batch world-edit remesh invalidation by four quadrant bits per touched chunk. Same +/-16-cell halo as prior code, including diagonals and negative coordinates; avoid repeated dirty/residency checks for large trees or cascades. No measured FPS gain yet. Water wake also covers ordinary multi-cell removals; tree felling behavior retained.
+- No new dependencies, save formats, worker protocols or original Java/asset changes. CP27 requires published CP26 history; installer refuses unknown file changes, backs up and rolls back ordinary failures. Cumulative source snapshot includes previous reference-only fixtures; only Update.json paths install/publish.
+
+## Validation and continuation
+Eleven extracted Java reference suites reproduced under local JDK21, including 256 support classifications. Source-derived Home role fixture covers all 256 IDs (54 Home registrations). Independent Python models verify 16,384 single-cell and 1,000 randomized multi-cell halo comparisons, plus support and role tables. New Rust tests cover support planning, occupied doors, halo union, Home roles and live rewards/reopen/furniture interaction. They require Windows Rust/Cargo and prepared assets. No actual CP27 compilation, strict Clippy, PowerShell or GPU validation in browser.
+
+Extract outside repo, close game/Codex, back up saves. Run APPLY.cmd then VALIDATE.cmd; upload native/target/browser-cp27/feedback.zip. Run PUBLISH.cmd only after success and review; it commits allowlisted files and pushes only the experimental branch with explicit confirmation, never main or force-push. If remote has advanced, coordinate integration; do not overwrite collaborator work. For feature branches use native/Validate.cmd. Use disposable worlds for interactive acceptance. Existing native save downgrade restrictions still apply.
+
+
+Current priorities: see AI_HANDOFF.md.
+
+---
+
 # Current entry point: CP26
 
 Read README.md, TEAM_WORKFLOW.md, HANDOFF.md, PARITY.md, FOUNDATION_REVIEW.md, ASSET_PIPELINE.md and GRAPHICS_SETTINGS.md. Run `native\Validate.cmd` (add `-FullPrepare` on a fresh checkout, `-Benchmark` for performance). Fix actual failures without weakening checks. Qualify CP24–26 before more broad changes. Then prioritize integrated Java independence and original gameplay/graphics parity, upstream 1.0.2 shared materials and door collision, and measured performance. CP26 adds stream-stage profiling to `native\Play.cmd -Profile`; use it to identify worker, queue or upload stalls. Keep native-base experimental for existing saves. Coordinate feature branches; do not push or merge without approval. No non-draft PR until the team explicitly authorizes release. Update current handoff and validation evidence at each milestone.

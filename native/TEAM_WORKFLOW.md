@@ -1,3 +1,11 @@
+# CP29 collaboration update
+
+CP26 is published. CP27 and CP29 are source candidates. Validate before publishing. See DYNAMIC_STRUCTURES.md for future movable player-built structures.
+
+# CP27 current collaboration note
+
+CP26 is published at `9a4b3bc`. Coordinate new native feature branches from the remote experimental tip; CP27 installer requires CP26 ancestry and refuses unknown changes. Do not overwrite or force-push collaborator work. See AI_HANDOFF.md.
+
 # Team workflow — experimental native engine
 
 The original `main` remains the playable reference. The native migration lives on `experimental/renderer-optimization`. The owner may publish that branch after validation; no automatic merge, force-push, release or ready-to-merge PR. Upstream main 1.0.2 has automated workflows that may merge/publish eligible PRs; keep any integration PR draft until explicitly approved.

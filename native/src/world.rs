@@ -274,18 +274,13 @@ impl World {
             let local_lo = lo - p;
             let local_hi = hi - p;
             for b in boxes {
-                if !(0..3).filter(|&a| a != axis).all(|a| local_hi[a] > f64::from(b[a]) && local_lo[a] < f64::from(b[a+3])) { continue; }
-                let min = f64::from(b[axis]);
-                let max = f64::from(b[axis+3]);
-                if local_hi[axis] > min && local_lo[axis] < max {
-                    allowed = 0.;
-                    return true;
-                }
-                if delta > 0. && local_hi[axis] <= min {
-                    allowed = allowed.min((min - local_hi[axis]).max(0.));
-                } else if delta < 0. && local_lo[axis] >= max {
-                    allowed = allowed.max((max - local_lo[axis]).min(0.));
-                }
+                allowed = crate::box_sweep::limit(
+                    local_lo.to_array(), local_hi.to_array(),
+                    [f64::from(b[0]), f64::from(b[1]), f64::from(b[2])],
+                    [f64::from(b[3]), f64::from(b[4]), f64::from(b[5])],
+                    axis, delta, allowed,
+                );
+                if allowed == 0. { return true; }
             }
             allowed == 0.
         });

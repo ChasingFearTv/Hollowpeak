@@ -1,4 +1,6 @@
-use crate::world::{World, key};
+use crate::{motion_scene::MotionScene, world::World};
+#[cfg(test)]
+use crate::world::key;
 use glam::{DVec3, IVec3, Vec3};
 
 pub struct Player {
@@ -45,25 +47,25 @@ impl Player {
         let (lo, hi) = Self::bounds(self.eye);
         p.cmpge(lo).all() && p.cmple(hi).all()
     }
-    fn body(eye: Vec3) -> (glam::DVec3, glam::DVec3) {
+    pub(crate) fn body(eye: Vec3) -> (glam::DVec3, glam::DVec3) {
         let eye = eye.as_dvec3();
         (eye - glam::DVec3::new(0.29, 1.6999, 0.29), eye + glam::DVec3::new(0.29, 0.18, 0.29))
     }
-    fn boxes_blocked(w: &World, eye: Vec3) -> bool {
+    fn boxes_blocked(w: &impl MotionScene, eye: Vec3) -> bool {
         let (lo, hi) = Self::body(eye);
         w.body_blocked(lo, hi)
     }
-    fn blocked(w: &World, eye: Vec3) -> bool {
+    fn blocked(w: &impl MotionScene, eye: Vec3) -> bool {
         Self::boxes_blocked(w,eye) || !w.smooth_body_clear(eye.as_dvec3()-DVec3::Y*1.7,0.29,1.88)
     }
-    fn smooth_ground(w: &World, eye: Vec3) -> bool {
+    fn smooth_ground(w: &impl MotionScene, eye: Vec3) -> bool {
         w.smooth_contact(eye.as_dvec3()-DVec3::Y*(1.7-0.29+0.012),0.29)
             .is_some_and(|g| g.normal[1]>0.52)
     }
     // Port the original Mover's three-sphere density response, preserving
     // the native controller's body size and swept discrete-shape motion.
     // Keep all work bounded and reject corrections through hard boxes.
-    fn resolve_smooth(&mut self, w: &World, was_ground: bool, before: Vec3) {
+    fn resolve_smooth(&mut self, w: &impl MotionScene, was_ground: bool, before: Vec3) {
         let mut grounded = false;
         for _ in 0..3 {
             let mut any = false;
@@ -130,7 +132,7 @@ impl Player {
             self.velocity=Vec3::ZERO;
         }
     }
-    fn move_axis(w: &World, eye: Vec3, axis: usize, delta: f32) -> (Vec3, bool) {
+    fn move_axis(w: &impl MotionScene, eye: Vec3, axis: usize, delta: f32) -> (Vec3, bool) {
         let (lo, hi) = Self::body(eye);
         let allowed = w.sweep_body(lo, hi, axis, f64::from(delta));
         let hit = (allowed - f64::from(delta)).abs() > 1e-9;
@@ -149,7 +151,7 @@ impl Player {
     }
     // Original Mover's .62 m step-up allowance, with swept clearance above,
     // across and down to the actual supporting surface.
-    fn step_up(w: &World, eye: Vec3, next: Vec3) -> Option<Vec3> {
+    fn step_up(w: &impl MotionScene, eye: Vec3, next: Vec3) -> Option<Vec3> {
         let delta = next - eye;
         for lift in [0.13, 0.255, 0.38, 0.505, 0.62, 1.02] {
             if lift>0.62 {
@@ -166,7 +168,7 @@ impl Player {
         }
         None
     }
-    fn follow_terraces(&mut self,w:&World,was_ground:bool) {
+    fn follow_terraces(&mut self,w:&impl MotionScene,was_ground:bool) {
         if !was_ground || self.speed>0. || self.speed<= -4. || Self::blocked(w,self.eye-Vec3::Y*0.01) {return;}
         let (lower,hit)=Self::move_axis(w,self.eye,1,-1.02);
         let gap=self.eye.y-lower.y;
@@ -181,7 +183,7 @@ impl Player {
     pub fn spawn(w: &World) -> std::io::Result<Self> {
         let mut player = Self::new(w.start);
         if !player.eye.is_finite() || !(1. ..=511.).contains(&player.eye.y)
-            || !w.chunks.contains_key(&key(player.eye.floor().as_ivec3())) {
+            || !w.loaded_at(player.eye) {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "Spawn outside loaded world"));
         }
         while Self::blocked(w, player.eye) && player.eye.y < 510. {
@@ -192,14 +194,14 @@ impl Player {
         }
         Ok(player)
     }
-    pub fn toggle(&mut self, w: &World) {
+    pub fn toggle(&mut self, w: &impl MotionScene) {
         if !self.fly || !Self::blocked(w, self.eye) {
             self.fly = !self.fly;
             self.velocity = Vec3::ZERO;
             self.speed = 0.
         }
     }
-    pub fn advance(&mut self, w: &World, input: Vec3, dt: f32) {
+    pub fn advance(&mut self, w: &impl MotionScene, input: Vec3, dt: f32) {
         self.impact = 0.;
         if !input.is_finite() || !dt.is_finite() || dt <= 0. || !self.eye.is_finite() { return; }
         const STEP: f32 = 1. / 120.;
@@ -208,7 +210,7 @@ impl Player {
             self.remaining -= STEP;
             if self.fly {
                 let next = self.eye + input.normalize_or_zero() * STEP * 8.;
-                if w.chunks.contains_key(&key(next.floor().as_ivec3())) {
+                if w.loaded_at(next) {
                     self.eye = next;
                     self.eye.y = self.eye.y.clamp(1., 511.)
                 }
@@ -217,7 +219,7 @@ impl Player {
             // Mover.medium samples relative to the feet. Player.move uses hysteresis at the surface.
             let mut wet = 0.;
             for (h, weight) in [(0.15, 0.3), (1.70 * 0.55, 0.4), (1.70 * 0.85, 0.3)] {
-                if w.get((self.eye - Vec3::Y * (1.7 - h)).floor().as_ivec3()) == 30 {
+                if w.water_at((self.eye - Vec3::Y * (1.7 - h)).floor().as_ivec3()) {
                     wet += weight;
                 }
             }
@@ -469,5 +471,53 @@ mod shape_tests {
         assert!(w.body_blocked(glam::DVec3::new(8.4, 2.1, 3.4), glam::DVec3::new(8.6, 2.7, 3.6)));
         assert!(w.body_blocked(glam::DVec3::new(31.8, 2., 2.), glam::DVec3::new(32.1, 3., 3.)));
         assert!(!w.body_blocked(glam::DVec3::new(31.0, 2., 2.), glam::DVec3::new(31.9, 3., 3.)));
+    }
+}
+
+#[cfg(test)]
+mod scene_tests {
+    use super::*;
+    use crate::{box_sweep, smooth_contact::Contact};
+
+    // An analytic platform and wall, deliberately not aligned to voxel cells.
+    // This exercises the real controller without allocating a chunk or a GPU.
+    struct BoxScene {
+        boxes: [(DVec3, DVec3); 2],
+    }
+    impl MotionScene for BoxScene {
+        fn body_blocked(&self, lo: DVec3, hi: DVec3) -> bool {
+            self.boxes.iter().any(|&(a,b)| lo.cmplt(b).all() && hi.cmpgt(a).all())
+        }
+        fn sweep_body(&self, lo: DVec3, hi: DVec3, axis: usize, delta: f64) -> f64 {
+            self.boxes.iter().fold(delta, |allowed, &(a,b)| {
+                box_sweep::limit(lo.to_array(),hi.to_array(),a.to_array(),b.to_array(),axis,delta,allowed)
+            })
+        }
+        fn smooth_body_clear(&self, _: DVec3, _: f64, _: f64) -> bool { true }
+        fn smooth_contact(&self, _: DVec3, _: f64) -> Option<Contact> { None }
+        fn has_smooth_terrain(&self) -> bool { false }
+        fn terraced(&self, _: DVec3, _: DVec3) -> bool { false }
+        fn loaded_at(&self, _: Vec3) -> bool { true }
+        fn water_at(&self, _: IVec3) -> bool { false }
+        fn floor_surface(&self, _: Vec3, _: i32) -> Option<Vec3> { None }
+        fn solid_at(&self, p: DVec3) -> bool {
+            self.boxes.iter().any(|&(a,b)| p.cmpge(a).all() && p.cmple(b).all())
+        }
+    }
+    #[test]
+    fn controller_lands_and_stops_in_non_voxel_scene() {
+        let scene = BoxScene { boxes: [
+            (DVec3::new(10.,1.125,10.), DVec3::new(20.,2.375,20.)),
+            (DVec3::new(14.125,2.375,10.), DVec3::new(14.25,8.,20.)),
+        ] };
+        let mut p = Player::new(Vec3::new(12.,8.,12.));
+        for _ in 0..240 { p.advance(&scene, Vec3::ZERO, 0.01); }
+        assert!((p.eye.y - 4.075).abs() < 0.002);
+        for _ in 0..120 { p.advance(&scene, Vec3::X, 0.01); }
+        assert!((p.eye.x - (14.125-0.29)).abs() < 0.002);
+        assert!(!Player::blocked(&scene, p.eye));
+        let before = p.eye.y;
+        p.advance(&scene, Vec3::Y, 0.04);
+        assert!(p.eye.y > before);
     }
 }

@@ -439,4 +439,62 @@ final class Kernels {
         void finishVerify(){if(count[0]>=0&&verified!=count[0])throw new AssertionError("surface vertex count mismatch");}
     }
 
+    // CP29: final mesh and instance output. The independent Java reference
+    // remains in Live, and verification compares every output word.
+    static final class Output {
+        private static final MethodHandle resolve=bind("resolve_output",
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,
+            ADDRESS,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS,ADDRESS,ADDRESS);
+        private static final MethodHandle instances=bind("instance_output",
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,
+            ADDRESS,ADDRESS,ADDRESS,ADDRESS,ADDRESS,JAVA_INT,JAVA_INT,ADDRESS,JAVA_INT,ADDRESS);
+        private final byte[] ground=new byte[256],flags=new byte[65536];
+        private final float[] tops=new float[256];
+        private final int[] turns=new int[4],status=new int[1];
+        private int[] buffer=new int[64*6];
+        Output(){
+            for(int id=0;id<256;id++){ground[id]=(byte)Grounds.of(id);tops[id]=(float)Props.top(id);}
+            for(int k=0;k<4;k++)turns[k]=Props.turns(k);
+            for(int word=0;word<65536;word++){
+                int id=word&255;
+                if(!Furniture.OWN[id] || id==Blocks.GLASS&&!Openings.window(word) || id==Blocks.DOOR&&(word>>8&8)!=0)continue;
+                flags[word]=(byte)(1|(Props.is(id)?2:0)|(Blocks.KIND[id]==Blocks.K_FIX?4:0)|(id==Props.TABLE?8:0)|(id==Blocks.LANTERN?16:0));
+            }
+        }
+        private static MemorySegment[] area(Chunk[] chunks){
+            if(chunks.length!=9)throw new AssertionError("output area extent");
+            MemorySegment[] a=new MemorySegment[9];
+            for(int k=0;k<9;k++){
+                short[] cells=chunks[k].t();
+                if(cells.length!=Blocks.VOX)throw new AssertionError("output chunk extent");
+                a[k]=MemorySegment.ofArray(cells);
+            }
+            return a;
+        }
+        void resolve(Chunk[] chunks,int[] v,int[] l,byte[] mapping){
+            if(v.length%7!=0||l.length%5!=0||mapping.length!=144)throw new AssertionError("output mesh extent");
+            if(v.length==0&&l.length==0)return;
+            MemorySegment[] a=area(chunks);
+            try{resolve.invokeExact(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],
+                MemorySegment.ofArray(v),v.length,MemorySegment.ofArray(l),l.length,MemorySegment.ofArray(mapping),MemorySegment.ofArray(ground),MemorySegment.ofArray(status));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+            if(status[0]!=1)throw new AssertionError("invalid mesh output material or coordinate");
+        }
+        private int fill(MemorySegment[] a,short[] light,int x,int z){
+            try{instances.invokeExact(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],
+                MemorySegment.ofArray(light),MemorySegment.ofArray(flags),MemorySegment.ofArray(meshFull),MemorySegment.ofArray(tops),MemorySegment.ofArray(turns),
+                x,z,MemorySegment.ofArray(buffer),buffer.length,MemorySegment.ofArray(status));}
+            catch(Throwable t){throw new IllegalStateException(t);}
+            if(status[0]<0||status[0]>Blocks.VOX)throw new AssertionError("instance count");
+            return status[0]*6;
+        }
+        int[] instances(Chunk[] chunks,short[] light){
+            if(light.length!=Blocks.VOX)throw new AssertionError("instance light extent");
+            MemorySegment[] a=area(chunks);
+            int x=chunks[4].cx*32,z=chunks[4].cz*32;
+            int n=fill(a,light,x,z);
+            if(n>buffer.length){buffer=new int[n];if(fill(a,light,x,z)!=n)throw new AssertionError("instance count changed");}
+            return Arrays.copyOf(buffer,n);
+        }
+    }
 }

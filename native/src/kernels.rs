@@ -395,3 +395,31 @@ unsafe extern "C" fn grow_tree(kind:i32,seed:i32,x:i32,y:i32,z:i32,output:*mut i
     }
     unsafe { *length=if len>buf.len()||len==0{-1}else{len as i32}; }
 }
+
+mod mesh_output;
+// Java pins the nine distinct chunk arrays, canonical tables and output arrays.
+// No JVM-owned pointer is retained after either call. Empty mesh arrays are
+// handled without constructing a slice from a possibly null pointer.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn resolve_output(
+    a0:*const u16,a1:*const u16,a2:*const u16,a3:*const u16,a4:*const u16,a5:*const u16,a6:*const u16,a7:*const u16,a8:*const u16,
+    v:*mut u32,nv:i32,l:*mut u32,nl:i32,mapping:*const u8,ground:*const u8,status:*mut i32,
+) {
+    unsafe {
+        let area=[a0,a1,a2,a3,a4,a5,a6,a7,a8].map(|p|std::slice::from_raw_parts(p,mesh_output::CELLS));
+        let v=if nv==0 {&mut []}else{std::slice::from_raw_parts_mut(v,nv as usize)};
+        let l=if nl==0 {&mut []}else{std::slice::from_raw_parts_mut(l,nl as usize)};
+        *status=i32::from(mesh_output::resolve(&area,v,l,&*mapping.cast::<[u8;144]>(),&*ground.cast::<[u8;256]>()));
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn instance_output(
+    a0:*const u16,a1:*const u16,a2:*const u16,a3:*const u16,a4:*const u16,a5:*const u16,a6:*const u16,a7:*const u16,a8:*const u16,
+    light:*const u16,flags:*const u8,full:*const u8,tops:*const f32,turns:*const u32,x:i32,z:i32,out:*mut u32,cap:i32,count:*mut i32,
+) {
+    unsafe {
+        let area=[a0,a1,a2,a3,a4,a5,a6,a7,a8].map(|p|std::slice::from_raw_parts(p,mesh_output::CELLS));
+        *count=mesh_output::instances(&area,std::slice::from_raw_parts(light,mesh_output::CELLS),std::slice::from_raw_parts(flags,65536),
+            std::slice::from_raw_parts(full,65536),&*tops.cast::<[f32;256]>(),&*turns.cast::<[u32;4]>(),[x,z],std::slice::from_raw_parts_mut(out,cap as usize)) as i32;
+    }
+}

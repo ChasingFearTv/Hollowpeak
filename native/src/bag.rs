@@ -384,6 +384,18 @@ impl Rules {
         *rng=trial;
         Some(next)
     }
+    pub(crate) fn support_rewards(&self, bag: &Bag, words: &[u16], cactus_yields: bool, rng: &mut u64) -> Option<Bag> {
+        let mut next = *bag;
+        let mut trial = *rng;
+        for &v in words {
+            if v as u8 == 38 && !cactus_yields { continue; }
+            for &stack in self.blocks[v as u8 as usize].drops[(v >> 15) as usize].roll(&mut trial) {
+                if !self.add(&mut next, stack) { return None; }
+            }
+        }
+        *rng = trial;
+        Some(next)
+    }
     pub fn harvest(&self, bag: &Bag, v: u16, slot: usize, wet: bool, rng: &mut u64) -> Option<Bag> {
         let mut next = *bag;
         let mut trial_rng = *rng;

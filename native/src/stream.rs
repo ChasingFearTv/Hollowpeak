@@ -369,9 +369,31 @@ impl Stream {
         }
         // Durable success is the only point at which geometry and invalidation
         // become visible. No request can observe half the pair.
-        let wake=edits.len()<=2 && edits.iter().all(|&(p,id)|
+        let wake=edits.iter().all(|&(p,id)|
             id==0 && w.word(p).is_some_and(|v|!crate::felling::natural(v)));
-        for &(p, word) in edits { self.publish_edit(w, p, word); }
+        if let [(p, word)] = edits {
+            self.publish_edit(w, *p, *word);
+        } else {
+            // A large tree or support collapse can touch thousands of cells but
+            // only a few chunk halos. Publish all cells before invalidation.
+            let mut quadrants = HashMap::new();
+            for &(p, word) in edits {
+                let changed = w.edit(p, word);
+                debug_assert!(changed, "preflighted edit must publish");
+                let quadrant = ((p.x & 16) != 0) as u8 | (((p.z & 16) != 0) as u8) << 1;
+                *quadrants.entry(key(p)).or_insert(0u8) |= 1 << quadrant;
+            }
+            self.settled_center = None;
+            for (k, mask) in quadrants {
+                for dz in -1..=1 {
+                    for dx in -1..=1 {
+                        if halo_intersects(mask, dx, dz) {
+                            self.invalidate(w, k + Key::new(dx, dz));
+                        }
+                    }
+                }
+            }
+        }
         if wake {for &(p,_) in edits{self.flow.wake(w,p);}}
         Ok(())
     }
@@ -381,15 +403,13 @@ impl Stream {
         // Mesher samples a 16-cell halo, including diagonal light propagation.
         for z in (p.z - 16) >> 5..=(p.z + 16) >> 5 {
             for x in (p.x - 16) >> 5..=(p.x + 16) >> 5 {
-                let k = Key::new(x, z);
-                if w.chunks.contains_key(&k) {
-                    self.dirty.insert(k);
-                }
-                if self.pending == Some(k) {
-                    self.stale = true
-                }
+                self.invalidate(w, Key::new(x, z));
             }
         }
+    }
+    fn invalidate(&mut self, w: &World, k: Key) {
+        if w.chunks.contains_key(&k) { self.dirty.insert(k); }
+        if self.pending == Some(k) { self.stale = true; }
     }
     /// A policy change invalidates both cached residency and settled state.
     /// Pending responses are still drained and tested against the new radius.
@@ -458,6 +478,38 @@ impl Stream {
         } else {
             self.settled_center = Some(center);
             Ok(true)
+        }
+    }
+}
+// A cell in a 32x32 chunk reaches its own chunk and the neighbor on
+// its side of each 16-cell midpoint. The four quadrant bits encode the
+// exact union of the old per-cell +/-16 halo, including diagonals.
+fn halo_intersects(mask: u8, dx: i32, dz: i32) -> bool {
+    let x = match dx { -1 => 0b0101, 0 => 0b1111, 1 => 0b1010, _ => 0 };
+    let z = match dz { -1 => 0b0011, 0 => 0b1111, 1 => 0b1100, _ => 0 };
+    mask & x & z != 0
+}
+#[test]
+fn batched_halo_matches_per_cell_invalidation() {
+    for base in [Key::ZERO, Key::new(-3, 2)] {
+        for mask in 1..16u8 {
+            let mut old = HashSet::new();
+            for z in 0..32 {
+                for x in 0..32 {
+                    let q = ((x >= 16) as u8) | (((z >= 16) as u8) << 1);
+                    if mask & (1 << q) == 0 { continue; }
+                    let px = base.x * 32 + x;
+                    let pz = base.y * 32 + z;
+                    for cz in (pz-16)>>5..=(pz+16)>>5 {
+                        for cx in (px-16)>>5..=(px+16)>>5 { old.insert(Key::new(cx,cz)); }
+                    }
+                }
+            }
+            let mut new = HashSet::new();
+            for dz in -1..=1 { for dx in -1..=1 {
+                if halo_intersects(mask,dx,dz) { new.insert(base+Key::new(dx,dz)); }
+            }}
+            assert_eq!(old,new);
         }
     }
 }

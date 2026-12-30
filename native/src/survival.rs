@@ -200,12 +200,19 @@ impl Survival {
         Ok(())
     }
     fn clear_storage_for(&self, plan: &crate::doors::Plan) -> bool {
-        plan.edits().iter().all(|(p, _)| self.containers.get(p).is_none_or(|c| !c.occupied() && c.burn == 0.))
+        self.clear_storage_cells(plan.edits())
     }
+    fn clear_storage_cells(&self, edits: &[crate::journal::Edit]) -> bool {
+        edits.iter().all(|(p, _)| self.containers.get(p).is_none_or(|c| !c.occupied() && c.burn == 0.))
+    }
+    #[cfg(test)]
     pub(crate) fn toggle_door(&mut self, w: &mut World, stream: &mut Stream, p: IVec3) -> io::Result<bool> {
         let Some((plan, open)) = crate::doors::toggle(w, p) else { return Ok(false); };
-        if !self.clear_storage_for(&plan) { return Ok(false); }
-        stream.edit_plan(w, &plan, Some((self.encode(), self.worn)))?;
+        self.commit_door(w, stream, &plan, open)
+    }
+    pub(crate) fn commit_door(&mut self, w: &mut World, stream: &mut Stream, plan: &crate::doors::Plan, open: bool) -> io::Result<bool> {
+        if !self.clear_storage_for(plan) { return Ok(false); }
+        stream.edit_plan(w, plan, Some((self.encode(), self.worn)))?;
         for &(q, _) in plan.edits() {
             self.containers.remove(&q);
             self.ovens.remove(&q);
@@ -534,9 +541,9 @@ impl Survival {
             }
             if self.progress >= 1. {
                 let v = w.chunks[&key(p)].cells[index(p)];
-                let Some(plan) = crate::doors::removal(w,p) else { return self.save(s); };
+                let Some(plan) = crate::harvest::removal(w,p) else { return self.save(s); };
                 // Check all cells before spending durability or drawing loot.
-                if !self.clear_storage_for(&plan) {
+                if !self.clear_storage_cells(&plan.edits) {
                     self.message = "Empty storage and let fuel burn out first".into();
                     self.progress = 0.001;
                     return self.save(s);
@@ -550,21 +557,27 @@ impl Survival {
                     };
                     Some(tree)
                 }else{None};
+                if tree.as_ref().is_some_and(|t| !self.clear_storage_cells(&t.edits)) {
+                    self.message = "Empty storage and let fuel burn out first".into();
+                    self.progress = 0.001;
+                    return self.save(s);
+                }
                 let next=match &tree{
                     Some(t)=>self.rules.fell(&self.bag,v,slot,wet,&mut self.rng,t),
-                    None=>self.rules.harvest(&self.bag,v,slot,wet,&mut self.rng),
+                    None=>self.rules.harvest(&self.bag,v,slot,wet,&mut self.rng)
+                        .and_then(|bag| self.rules.support_rewards(&bag, &plan.rewards, yields, &mut self.rng)),
                 };
                 if let Some(next) = next {
                     let before = self.bag;
                     let block_id = w.get(p);
                     self.bag = next;
-                    let edits=tree.as_ref().map_or(plan.edits(),|t|t.edits.as_slice());
+                    let edits=tree.as_ref().map_or(plan.edits.as_slice(),|t|t.edits.as_slice());
                     if let Err(e) = s.edit_cells(w, edits, Some((self.encode(), self.worn))) {
                         self.bag = before;
                         self.rng = prior_rng;
                         return Err(e);
                     }
-                    for &(q, _) in plan.edits() {
+                    for &(q, _) in edits {
                         self.containers.remove(&q);
                         self.ovens.remove(&q);
                     }
@@ -572,6 +585,7 @@ impl Survival {
                     self.audio.emit(crate::audio::Cue::Dig(block_id), 0.75);
                     self.dirty = false;
                 } else {
+                    self.rng = prior_rng;
                     self.message = "Bag full".into();
                     self.mining = false
                 }
@@ -787,7 +801,13 @@ impl Survival {
             self.bench = true;
             return true;
         }
-        if let Some(&furnace) = self.rules.storage.get(&id) {
+        if crate::home::looks(id) {
+            self.cancel();
+            self.screen = 3;
+            return true;
+        }
+        let storage = if crate::home::cook(id) { Some(true) } else { self.rules.storage.get(&id).copied() };
+        if let Some(furnace) = storage {
             self.cancel();
             self.audio.sound("chest");
             self.opened = Some(p);
@@ -1460,4 +1480,58 @@ fn fell_save_reopen() {
     for &(q,_) in &tree.edits{assert_eq!(j.edits[&key(q)][&index(q)],0);}
     drop(j);
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires prepared rules, reference world and live bridge"]
+fn support_collapse_rewards_and_reopen() {
+    let mut game=Survival::new(9);
+    let mut w=World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let start=w.start.floor().as_ivec3();
+    let p=IVec3::new(start.x,490,start.z);
+    let q=p+IVec3::Y;
+    assert!(w.edit(p,80)); assert!(w.edit(q,75)); assert!(w.edit(q+IVec3::Y,0));
+    game.bag=[(0,0);36];
+    let plan=crate::harvest::removal(&w,p).unwrap();
+    assert_eq!(plan.edits,[(p,0),(q,0)]);
+    assert_eq!(plan.rewards,[75]);
+    let initial=game.encode();
+    let before=game.rng;
+    let bag=game.rules.harvest(&game.bag,80,0,false,&mut game.rng).unwrap();
+    game.bag=game.rules.support_rewards(&bag,&plan.rewards,true,&mut game.rng).unwrap();
+    assert!(game.bag.iter().any(|&(id,n)|id==75 && n>0));
+    let full=[(80,game.rules.items[80].max);36];
+    let mut rng=before;
+    assert!(game.rules.support_rewards(&full,&plan.rewards,true,&mut rng).is_none());
+    assert_eq!(rng,before);
+    let path=std::env::temp_dir().join(format!("hp-support-{}-{:?}.hps",std::process::id(),std::thread::current().id()));
+    let state=game.encode();
+    let journal=crate::journal::Journal::load(&path,9,Some(initial)).unwrap();
+    let (mut stream,_)=Stream::start(5,true,journal).unwrap();
+    stream.edit_cells(&mut w,&plan.edits,Some((state,game.worn))).unwrap();
+    assert_eq!(w.get(p),0); assert_eq!(w.get(q),0);
+    drop(stream);
+    let reopened=crate::journal::Journal::load(&path,9,Some(initial)).unwrap();
+    assert_eq!(reopened.state,Some(state));
+    assert_eq!(reopened.edits[&key(p)][&index(p)],0);
+    assert_eq!(reopened.edits[&key(q)][&index(q)],0);
+    drop(reopened);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn home_furniture_interactions() {
+    let mut game=Survival::new(5);
+    for (i,id) in [199,203,243].into_iter().enumerate() {
+        let p=IVec3::new(i as i32,120,0);
+        assert!(game.interact(p,id));
+        assert!(game.containers[&p].furnace);
+        assert_eq!(game.opened,Some(p));
+    }
+    for id in [211,248] {
+        assert!(game.interact(IVec3::ONE,id));
+        assert_eq!(game.screen,3);
+        assert!(game.opened.is_none());
+    }
 }

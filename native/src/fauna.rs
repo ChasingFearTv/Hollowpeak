@@ -2,7 +2,7 @@
 #[path = "fauna_render.rs"]
 mod render;
 pub use render::{ActorView, FaunaRenderer};
-use crate::world::{World, key};
+use crate::{motion_scene::MotionScene, world::{World, key}};
 use glam::{DVec3, IVec3, Vec3};
 const MAX: usize = 32;
 const ROWS: usize = 386;
@@ -76,10 +76,10 @@ fn bearing(r: &mut u64) -> Vec3 {
     let (x, z) = (random(r) * std::f32::consts::TAU).sin_cos();
     Vec3::new(x, 0., z)
 }
-fn ground(w: &World, p: Vec3, depth: i32) -> Option<Vec3> {
+fn ground(w: &impl MotionScene, p: Vec3, depth: i32) -> Option<Vec3> {
     w.floor_surface(p,depth)
 }
-fn free(w: &World, p: Vec3, k: &Kind) -> bool {
+fn free(w: &impl MotionScene, p: Vec3, k: &Kind) -> bool {
     let p=p.as_dvec3();
     let width=f64::from(k.w);
     let height=f64::from(k.h);
@@ -90,7 +90,8 @@ fn free(w: &World, p: Vec3, k: &Kind) -> bool {
 // Axis-parallel rays must not use 0/0 in the slab test. A ray starting
 // inside the box has entry 0, including exact boundary contacts.
 fn actor_entry(origin: Vec3, dir: Vec3, lo: Vec3, hi: Vec3, reach:f32)->Option<f32> {
-    if !origin.is_finite() || !dir.is_finite() || dir.length_squared()<1e-12 {return None;}
+    if !origin.is_finite() || !dir.is_finite() || !lo.is_finite() || !hi.is_finite()
+        || !lo.cmple(hi).all() || !reach.is_finite() || reach < 0. || dir.length_squared()<1e-12 {return None;}
     let (mut near,mut far)=(0f32,reach);
     for i in 0..3 {
         if dir[i].abs()<1e-8 {
@@ -109,6 +110,8 @@ fn actor_ray_parallel_and_inside() {
     assert_eq!(actor_entry(Vec3::new(0.,1.,1.),Vec3::X,Vec3::ONE,Vec3::splat(2.),4.),Some(1.));
     assert_eq!(actor_entry(Vec3::splat(1.5),Vec3::Y,Vec3::ONE,Vec3::splat(2.),4.),Some(0.));
     assert!(actor_entry(Vec3::ZERO,Vec3::Y,Vec3::ONE,Vec3::splat(2.),4.).is_none());
+    assert!(actor_entry(Vec3::ONE,Vec3::Y,Vec3::ONE,Vec3::splat(2.),f32::NAN).is_none());
+    assert!(actor_entry(Vec3::ONE,Vec3::Y,Vec3::splat(2.),Vec3::ONE,4.).is_none());
 }
 impl Animal {
     fn new(kind: usize, k: &Kind, p: Vec3) -> Self {
@@ -160,6 +163,14 @@ impl Fauna {
         self.swing = 0.;
         self.hero.attack = 10.;
         self.reset_interpolation();
+    }
+    pub(crate) fn living_bounds(&self) -> impl Iterator<Item=(DVec3,DVec3)> + '_ {
+        self.actors.iter().filter(|a| a.hp > 0.).map(|a| {
+            let k = &self.kinds[a.kind];
+            let p = a.p.as_dvec3();
+            let width = f64::from(k.w);
+            (p-DVec3::new(width,0.,width), p+DVec3::new(width,f64::from(k.h),width))
+        })
     }
     pub fn danger(&self, eye: Vec3) -> bool {
         self.actors
@@ -589,7 +600,7 @@ fn hunter(name: &str) -> bool {
 }
 
 impl Fauna {
-    pub fn hero(&mut self, w: &World, eye: Vec3, speed: f32, dt: f32, rig: u8) {
+    pub fn hero(&mut self, w: &impl MotionScene, eye: Vec3, speed: f32, dt: f32, rig: u8) {
         let h = &mut self.hero;
         let body = usize::from(rig % 2);
         h.previous_phase = h.phase;

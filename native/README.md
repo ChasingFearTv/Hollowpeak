@@ -1,4 +1,4 @@
-# Hollowpeak native development — CP26
+# Hollowpeak native development — CP29
 
 **Experimental, not a release or replacement for the Java game yet.** Rust + Vulkan through wgpu is the intended permanent runtime. The current client still requires Java for remaining generation/meshing and offline asset preparation.
 
@@ -16,7 +16,7 @@
 3. From the repository root run `native\Validate.cmd -FullPrepare` for a fresh checkout; subsequent source-only changes can use `native\Validate.cmd`. Use `-FullPrepare` again when original assets or exporters change. `-Benchmark` adds traversal tests. The gate uses disposable worlds, not your saves.
 4. Launch `native\Play.cmd`. Use `-Profile` to collect CPU and streaming timing. See [graphics controls](GRAPHICS_SETTINGS.md).
 
-The validation gate is Windows PowerShell 5.1 compatible in source; actual CP26 Windows execution remains pending. Logs: `native/target/browser-cp26/feedback.zip`. Generated builds, packs, logs and saves are ignored; never commit them.
+The validation gate is Windows PowerShell 5.1 compatible in source; actual CP29 Windows execution remains pending. Logs: `native/target/browser-cp29/feedback.zip`. Generated builds, packs, logs and saves are ignored; never commit them.
 
 ## Read next
 
@@ -27,4 +27,8 @@ The validation gate is Windows PowerShell 5.1 compatible in source; actual CP26 
 - [Asset pipeline](ASSET_PIPELINE.md): model and material contracts.
 - [Codex continuation](CODEX_NEXT.md): next implementation priorities.
 
-CP23 is the last owner-qualified checkpoint. CP24–26 require real compilation and GPU validation. Do not use old executables on extended native saves. Back up saves and use disposable worlds for acceptance. No measured CP26 performance gain or full parity claim.
+CP26 was published and its ordinary tests and complete chunk comparisons passed. CP29 requires real compilation and GPU validation. Do not use old executables on extended native saves. Back up saves and use disposable worlds for acceptance. No measured CP29 performance gain or full parity claim.
+
+Dynamic construction direction: see `DYNAMIC_STRUCTURES.md`. CP28 adds a character-motion query seam, not a rigid-body solver.
+
+CP29 moves final material/depth and furniture instance output into Rust; the worker remains Java-hosted.

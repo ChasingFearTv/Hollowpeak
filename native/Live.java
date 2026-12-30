@@ -57,7 +57,7 @@ public final class Live {
         }
     }
     // Resolve logical layers once per upload. Ground vertices carry their nearest solid material.
-    void resolve(MeshData m,Chunk[] area){
+    void resolveOriginal(MeshData m,Chunk[] area){
         for(int j=0;j<m.v.length;j+=7){
             int word=m.v[j+1],layer=word>>>24;
             if((word>>16&127)==0){
@@ -83,7 +83,7 @@ public final class Live {
             m.v[j+1]=(word&0xffffff)|(mapping[layer]<<24);
         }
         for(int j=2;j<m.l.length;j+=5)m.l[j]=(m.l[j]&0xffffff)|(mapping[m.l[j]>>>24]<<24);
-        if(m.deep!=null)resolve(m.deep,area);
+
     }
     void furniture() throws IOException {
         try {
@@ -93,7 +93,7 @@ public final class Live {
         } catch(ReflectiveOperationException e){throw new IOException(e);}
         for(int id:Furnish.IDS){Furniture.OWN[id]=true;Blocks.open(id);}
     }
-    int[] instances(Chunk[] area,short[] light){
+    int[] instancesOriginal(Chunk[] area,short[] light){
         int[] fixed=Furniture.find(area);
         if(fixed==null)return new int[0];
         int[] instances=new int[fixed.length/4*6];
@@ -112,10 +112,30 @@ public final class Live {
         }
         return instances;
     }
+    private Kernels.Output output;
+    void resolve(MeshData m,Chunk[] area){
+        if(VERIFY){
+            int[] v=m.v.clone(),l=m.l.clone();
+            output.resolve(area,v,l,mapping);
+            resolveOriginal(m,area);
+            if(!Arrays.equals(v,m.v)||!Arrays.equals(l,m.l))throw new AssertionError("mesh output resolution mismatch");
+        }else output.resolve(area,m.v,m.l,mapping);
+        if(m.deep!=null)resolve(m.deep,area);
+    }
+    int[] instances(Chunk[] area,short[] light){
+        int[] result=output.instances(area,light);
+        if(VERIFY){
+            int[] original=instancesOriginal(area,light);
+            if(!Arrays.equals(result,original))throw new AssertionError("furniture instance output mismatch");
+            return original;
+        }
+        return result;
+    }
     void run(boolean reference) throws IOException {
         furniture();
         Kernels.refreshBlockTables();
         materials();
+        output=new Kernels.Output();
         double[] sp=reference ? Export.forest(gen) : gen.findSpawn();
         out.writeBytes("HPL8");
         out.writeFloat((float)sp[0]); out.writeFloat((float)sp[1]);
