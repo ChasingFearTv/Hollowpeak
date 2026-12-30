@@ -38,9 +38,9 @@ public final class WorldUpgradeCheck {
     }
 
     private static void roundTrip(Game g, Window w,Path folder) throws Exception {
-        int seed;
+        int seed,version;
         try(var in=new DataInputStream(new GZIPInputStream(Files.newInputStream(folder.resolve("player.dat"))))) {
-            int version=in.readInt();
+            version=in.readInt();
             seed=in.readInt();
             System.out.println("Reading save format "+Integer.toHexString(version));
         }
@@ -54,16 +54,26 @@ public final class WorldUpgradeCheck {
         var done=Set.copyOf(g.done);
         var items=inventory(g);
         var lands=g.lands;
+        var generation=g.world.shared.generation;
+        var expected=version==0x48505035 ? Gen.Generation.ECOLOGY :
+            Files.exists(folder.resolve("frontier.v1")) ? Gen.Generation.FRONTIER : Gen.Generation.CLASSIC;
+        if(generation!=expected) throw new AssertionError("Wrong generator "+generation);
+        var probe=new Chunk(-7,3);
+        g.world.main.generate(probe);
+        long original=LegacyTerrainCheck.checksum(probe);
         boolean creative=g.creative, frontier=g.world.shared.frontier;
         int level=g.player.growth.level, day=g.day;
         double x=g.player.a.m.x, y=g.player.a.m.y, z=g.player.a.m.z;
         g.save();
         g.open(name,~seed,!creative,false);
         if (Log.errors!=0 || g.seed!=seed || g.lands!=lands || g.creative!=creative ||
-                g.world.shared.frontier!=frontier || g.day!=day || g.player.growth.level!=level ||
+                g.world.shared.generation!=generation || g.world.shared.frontier!=frontier || g.day!=day || g.player.growth.level!=level ||
                 x!=g.player.a.m.x || y!=g.player.a.m.y || z!=g.player.a.m.z ||
                 !g.done.equals(done) || !g.world.edits.equals(edits) || !Arrays.equals(items,inventory(g)))
             throw new AssertionError("World or character changed on reload");
+        probe=new Chunk(-7,3);
+        g.world.main.generate(probe);
+        if(original!=LegacyTerrainCheck.checksum(probe)) throw new AssertionError("Terrain changed after reload");
         enter(g,w);
         if (Log.errors!=0) throw new AssertionError("Errors after reload");
         System.out.println("Round trip passed, frontier="+frontier+", edited chunks="+edits.size());
@@ -96,7 +106,12 @@ public final class WorldUpgradeCheck {
             var g=new Game(win,q,home,false);
             try {
                 for(int i=1;i<=total;i++) roundTrip(g,win,worlds.resolve("test-"+i));
-                System.out.println(total+" worlds saved and reopened");
+                g.open("ecology",-62819,Lands.CRYSTAL,false,false);
+                if(g.world.shared.generation!=Gen.Generation.ECOLOGY) throw new AssertionError("New world version");
+                enter(g,win);
+                g.save();
+                roundTrip(g,win,worlds.resolve("ecology"));
+                System.out.println(total+" existing worlds and one ecology world saved and reopened");
             } finally {
                 g.close();
                 g.sound.close();

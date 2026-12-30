@@ -21,9 +21,9 @@ public final class Atlas {
 
     /** Map colour of a piece of land. */
     static int color(Gen q, Gen.Col o, double x, double z) {
-        double r = o.r, g = o.g, b = o.b; if (o.wl > 0) return 0x4a98c4; if (o.h < SEA) { double k = 1 - Math.min(.62, (SEA - o.h) * .0125); return (int) (64 * k) << 16 | (int) (146 * k) << 8 | (int) (182 * k); }
+        double r = o.r, g = o.g, b = o.b; if (o.wl > 0) return 0x4a98c4; if (o.h < SEA) { if(q.S.ecology && q.seaIce(o,x,z)) return 0xb2def0; double k = 1 - Math.min(.62, (SEA - o.h) * .0125); return (int) (64 * k) << 16 | (int) (146 * k) << 8 | (int) (182 * k); }
         double f = Math.min(.8, o.tree * 1.05) * (1 - o.mm); int c = LEAFC[Gen.leaf(o)]; r += ((c >> 16 & 255) * .8 - r) * f; g += ((c >> 8 & 255) * .8 - g) * f; b += ((c & 255) * .8 - b) * f; if (o.bio == 4) { r = 226; g = 200; b = 140; } if (o.bio == Gen.BADLANDS) { r = 196; g = 112; b = 72; } if (o.mm > .35) { double k = Math.min(1, (o.mm - .35) * 2.5) * .7; r += (138 - r) * k; g += (134 - g) * k; b += (128 - b) * k; }
-        if (o.h > SEA + 172 + o.T * 40 || o.T < -.62) { r = 236; g = 242; b = 248; } return (int) clamp(r, 0, 255) << 16 | (int) clamp(g, 0, 255) << 8 | (int) clamp(b, 0, 255);
+        if (q.S.ecology ? q.white(o,o.h,x,z)>.52 : o.h > SEA + 172 + o.T * 40 || o.T < -.62) { r = 236; g = 242; b = 248; } return (int) clamp(r, 0, 255) << 16 | (int) clamp(g, 0, 255) << 8 | (int) clamp(b, 0, 255);
     }
     static long cell(double x, double z) { return Chunk.key((int) Math.floor(x / KNOWN), (int) Math.floor(z / KNOWN)); }
 

@@ -121,7 +121,10 @@ public final class Dungeon {
     }
 
     // ------------------------------------------------------------ the plan
+    // Preserve identity while this site is in play, even if its weak cache entry ages out.
+    private final Gen.Feature owner;
     Dungeon(Gen g, Site s, Gen.Feature f) {
+        owner=f;
         this.g = g; site = s; type = s.type; r = new Rng(s.seed * 31 + 7); f.x = s.x; f.y = s.y; f.z = s.z; f.keepClear = s.deep ? 0 : 17; f.dungeon = this; top = s.y + 1;
         breed = switch (type) { case CRYPT -> Breed.GRAVE; case FORGE -> Breed.EMBER; case ICE -> Breed.FROST; case ROOTS -> Breed.MOSS; case CRYSTAL -> Breed.CRYSTAL; case TEMPLE -> Breed.TIDE; case TOWER -> Breed.STAR; default -> Breed.PLAIN; };
         int face = r.next(4); if (s.town != null) { double dx = s.town.x - s.x, dz = s.town.z - s.z; face = Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 0 : 1 : dz < 0 ? 2 : 3; } /* the way out looks at the town: 0 -x, 1 +x, 2 -z, 3 +z */
