@@ -1,19 +1,9 @@
 //! Original Mesher.fullCube. Packed values match MeshWriter.V with scale 1024.
 //! From ItzAngel90's native port of the game.
-const H: usize = 512;
-const RS: usize = 64;
-const REGION: usize = RS * RS * H;
-fn pack(v: [f64; 4]) -> u32 {
-    u32::from_le_bytes(v.map(|x| (x * 255. + 0.5) as u8))
-}
-/// Normals along an axis only, as MeshWriter.oct packs them.
-fn oct(n: [i32; 3]) -> u32 {
-    match n {
-        [0, 1, 0] => 0,
-        [0, -1, 0] => 32767 | 32767 << 16,
-        [x, _, z] => (x * 32767) as u32 & 65535 | ((z * 32767) as u32 & 65535) << 16,
-    }
-}
+use super::{
+    ground::{oct, pack},
+    mesh_stage::{H, REGION, RS},
+};
 const X: isize = H as isize;
 const Z: isize = X * RS as isize;
 const STEP: [isize; 6] = [X, -X, 1, -1, Z, -Z];
@@ -182,7 +172,7 @@ unsafe extern "C" fn mesh_cube(
         }
         let (edge, turn, flip) = texture(edge, seed, f, rules[layer]);
         let [a, b, c] = NORMAL[f];
-        let normal = oct(NORMAL[f]);
+        let normal = oct(a as f64, b as f64, c as f64);
         let mut ao = [0.; 4];
         for (q, occlusion) in ao.iter_mut().enumerate() {
             let p = corner(f, q);

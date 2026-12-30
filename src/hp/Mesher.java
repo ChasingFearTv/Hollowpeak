@@ -74,13 +74,21 @@ public final class Mesher extends MeshWriter {
             for (int z = 0; z < zn; z++) { int s = H * (x0 + CS * (z0 + z)), d = H * (dx + RS * (dz + z)); System.arraycopy(ck[k].t(), s, R, d, H * xn); System.arraycopy(ck[k].d(), s, RD, d, H * xn); }
         }
         light(); int X0 = me.cx * CS, Z0 = me.cz * CS, yMax = 0; for (int z = P - 1; z <= P + CS; z++) for (int x = P - 1; x <= P + CS; x++) yMax = Math.max(yMax, top[x + z * RS]); yMax = Math.min(yMax + 2, H - 2);
-        short[] lt = new short[VOX]; for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) { int r = H * (P + x + RS * (P + z)), o = H * (x + CS * z), t = Math.min(H - 1, top[P + x + RS * (P + z)] + 17); for (int y = 0; y <= t; y++) lt[o + y] = LOP[R[r + y] & 0xffff] ? 0 : (short) (sky[r + y] << 12 | warm[r + y] << 8 | cool[r + y] << 4 | 15); for (int y = t + 1; y < H; y++) lt[o + y] = (short) (0xf00f | warm[r + y] << 8 | cool[r + y] << 4); }
+        short[] lt = new short[VOX]; if (Core.on) Core.pack(R, sky, warm, cool, top, lt); else for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) { int r = H * (P + x + RS * (P + z)), o = H * (x + CS * z), t = Math.min(H - 1, top[P + x + RS * (P + z)] + 17); for (int y = 0; y <= t; y++) lt[o + y] = LOP[R[r + y] & 0xffff] ? 0 : (short) (sky[r + y] << 12 | warm[r + y] << 8 | cool[r + y] << 4 | 15); for (int y = t + 1; y < H; y++) lt[o + y] = (short) (0xf00f | warm[r + y] << 8 | cool[r + y] << 4); }
         if (CUBIC) { gq.n = 0; objects(X0, Z0, yMax); grass(me); } else { ground(yMax); grass(me); objects(X0, Z0, yMax); } for (int i = 0; i < me.falls.length; i += Chunk.FALL) fall(me.falls, i, X0, Z0); if (shallow) plugs();
         Noise.Rng rn = new Noise.Rng(me.cx * 73856093 ^ me.cz * 19349663); int[] a = l.a; // shuffled so distant chunks can draw any prefix
         for (int i = l.n / 5 - 1; i > 0; i--) { int j = rn.next(i + 1), p = i * 5, q = j * 5; for (int k = 0; k < 5; k++) { int t = a[p + k]; a[p + k] = a[q + k]; a[q + k] = t; } }
         MeshData out = finish(); out.light = lt; out.glass = anyGlass; out.wetGlass = wetGlass; return out;
     }
+    /** For Rust: cells and positions of the ground's corners, and the look of every kind of ground. */ private int[] cells; private double[] spots; private byte[] tint; private float[] looks; private final int[] made = new int[2];
+    private boolean quickGround(int yMax) {
+        if (cells == null) { cells = new int[1 << 16]; spots = new double[6 << 16]; tint = new byte[9 * 3 * CS * CS]; looks = new float[256 * 8]; }
+        int n = Core.surface(R, RD, yMax, ED, cells, spots); if (n < 0) return false; Arrays.fill(VI, -1); gq.n = 0; for (int k = 0; k < 9; k++) System.arraycopy(tints[k], 0, tint, k * 3 * CS * CS, 3 * CS * CS);
+        for (int t = 0; t < 256; t++) if (KV[t] == K_SMOOTH) { for (int j = 0; j < 3; j++) looks[t * 8 + j] = MAT[t][j]; System.arraycopy(SURF[t], 0, looks, t * 8 + 3, 4); looks[t * 8 + 7] = GLOW[t]; }
+        room(n); cur.need(n * 18); gq.need(n * 4); Core.ground(n, R, sky, warm, cool, tint, looks, ED, cells, spots, VI, v.a, vf, cur.a, gq.a, made); v.n = n * VERT; cur.n = made[0]; gq.n = made[1]; return true;
+    }
     private void ground(int yMax) {
+        if (Core.on && v.n == 0 && cur.n == 0 && quickGround(yMax)) return;
         for (int z = 0; z < W; z++) for (int x = 0; x < W; x++) { int s = H * (P - 1 + x + RS * (P - 1 + z)), d = H * (x + W * z); for (int y = 0; y <= yMax + 1; y++) { int t = R[s + y] & 0xffff, q = RD[s + y]; ED[d + y] = KV[t] == K_SMOOTH ? (q < 1 ? 1 : q) : FOP[t] ? 2 : (q > -1 ? -1 : q); } }
         Arrays.fill(VI, -1); float[] vc = new float[8]; int[] off = {0, H, W * H, W * H + H, 1, H + 1, W * H + 1, W * H + H + 1}, ro = {0, H, RZ, RZ + H, 1, H + 1, RZ + 1, RZ + H + 1};
         for (int cz = 0; cz < C; cz++) for (int cx = 0; cx < C; cx++) {

@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 2; private static MethodHandle noise, free, lattice, column, light, cube, plan, finish;
+    private static final int VERSION = 3; private static MethodHandle noise, free, lattice, column, light, cube, plan, finish, surface, ground, pack;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -22,6 +22,8 @@ final class Core {
             light = l.downcallHandle(lib.find("hp_light").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P, P, P), in);
             cube = l.downcallHandle(lib.find("mesh_cube").orElseThrow(), FunctionDescriptor.of(I, I, I, I, I, JAVA_DOUBLE, I, I, P, P, P, P, P, P, P, P, P, P, P, P, P), in);
             plan = l.downcallHandle(lib.find("hp_finish_plan").orElseThrow(), FunctionDescriptor.of(I, I, P, I, P, I, P, I, P, I, P, P), in); finish = l.downcallHandle(lib.find("hp_finish").orElseThrow(), FunctionDescriptor.of(I, I, P, I, P, I, P, I, P, I, P, P, P, P, P, P), in);
+            surface = l.downcallHandle(lib.find("hp_surface").orElseThrow(), FunctionDescriptor.of(I, P, P, P, P, I, P, P, P, I), in); pack = l.downcallHandle(lib.find("hp_pack_light").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P), in);
+            ground = l.downcallHandle(lib.find("mesh_ground").orElseThrow(), FunctionDescriptor.ofVoid(I, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P), in);
             engine.gfx.MeshWriter.finisher = Core::finish; on = true; return true;
         } catch (Throwable t) { engine.core.Log.error("the Rust library cannot be used: playing with Java", t); return false; }
     }
@@ -36,6 +38,19 @@ final class Core {
     /** col: height, overhang, steepness, roughness, heart of the mountain, halls. mode: 1 caves reach the open, 2 they keep away from it. chasms: three numbers each. */
     static void column(Noise n, double[][] lat, double[] col, double[] chasms, int count, int x, int z, int ny, int yG, int mode, int hold, double[] raw, byte[] open) {
         try { column.invokeExact(n.core(), of(lat[0]), of(lat[1]), of(lat[2]), of(lat[3]), of(col), of(chasms), count, x, z, ny, yG, mode, hold, of(raw), MemorySegment.ofArray(open)); } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(n); }
+    }
+    private static MemorySegment of(int[] a) { return MemorySegment.ofArray(a); }
+    private static MemorySegment of(byte[] a) { return MemorySegment.ofArray(a); }
+    /** The corners of smooth ground: cell and position with normal of each. Returns how many, or -1 if at is too short. Fills the density window ed. */
+    static int surface(short[] r, byte[] rd, int yMax, float[] ed, int[] ids, double[] at) {
+        try { return (int) surface.invokeExact(MemorySegment.ofArray(r), of(rd), of(Blocks.KV), of(Blocks.full()), yMax, MemorySegment.ofArray(ed), of(ids), MemorySegment.ofArray(at), ids.length); } catch (Throwable t) { throw bad(t); }
+    }
+    /** Turns those corners into vertices and faces at the start of the lists. size: indices, then corners that grow grass. */
+    static void ground(int n, short[] r, byte[] sky, byte[] warm, byte[] cool, byte[] tints, float[] mat, float[] ed, int[] ids, double[] at, int[] vi, int[] v, float[] vf, int[] index, int[] grass, int[] size) {
+        try { ground.invokeExact(n, MemorySegment.ofArray(r), of(Blocks.KV), of(Blocks.full()), of(Blocks.solid()), of(sky), of(warm), of(cool), of(tints), MemorySegment.ofArray(mat), MemorySegment.ofArray(ed), of(ids), MemorySegment.ofArray(at), of(vi), of(v), MemorySegment.ofArray(vf), of(index), of(grass), of(size)); } catch (Throwable t) { throw bad(t); }
+    }
+    static void pack(short[] r, byte[] sky, byte[] warm, byte[] cool, int[] top, short[] out) {
+        try { pack.invokeExact(MemorySegment.ofArray(r), of(Blocks.solid()), of(sky), of(warm), of(cool), of(top), MemorySegment.ofArray(out)); } catch (Throwable t) { throw bad(t); }
     }
     /** Faces of one whole block, written behind the vertices and indices there are. Returns the faces, and 256 * 4 if its top grows grass. flags: 1 blocks of ground hide others, 2 leave out what lies in the dark. */
     static int cube(int i, int id, int seed, int col, double em, int flags, int base, int[] layers, short[] r, byte[] sky, byte[] warm, byte[] cool, int[] v, float[] at, int[] index, int from, int[] grass, int patch) {

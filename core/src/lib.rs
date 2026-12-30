@@ -2,8 +2,10 @@
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
 mod cube;
+mod ground;
 mod light;
 mod mesh_finish;
+mod mesh_stage;
 mod noise;
 mod terrain;
 
@@ -15,7 +17,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    2
+    3
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -78,4 +80,23 @@ pub unsafe extern "C" fn hp_finish(shallow: i32, v: *const u32, vn: i32, s: *con
     let vertices = [write(day_v, k[0] as usize * 7), write(deep_v, k[2] as usize * 7)];
     let indices = [write(day_i, k[1] as usize + (cn + wn) as usize), write(deep_i, k[3] as usize)];
     mesh_finish::emit(shallow != 0, read(v, vn), groups, read(maps, vn / 7 * 2), k, vertices, indices) as i32
+}
+
+/// Where the smooth ground of a chunk has its corners: fills the density window, a cell and a position with normal for each
+/// corner. Returns how many, or -1 if there is no room for all.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_surface(r: *const u16, rd: *const i8, kind: *const u8, full: *const u8, ymax: i32, ed: *mut f32, ids: *mut i32, at: *mut f64, room: i32) -> i32 {
+    use mesh_stage::{REGION, WINDOW};
+    let (r, rd, kind, full) = unsafe { (from_raw_parts(r, REGION), from_raw_parts(rd, REGION), from_raw_parts(kind, 65536), from_raw_parts(full, 65536)) };
+    let (ed, ids, at) = unsafe { (from_raw_parts_mut(ed, WINDOW), from_raw_parts_mut(ids, room as usize), from_raw_parts_mut(at, room as usize * 6)) };
+    mesh_stage::density_window(r, rd, kind, full, ymax as usize, ed);
+    mesh_stage::surface_vertices(r, rd, kind, ed, ymax as usize, ids, at).map_or(-1, |n| n as i32)
+}
+
+/// The light of a chunk's own blocks, packed as the graphics card reads it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_pack_light(r: *const u16, solid: *const u8, sky: *const u8, warm: *const u8, cool: *const u8, top: *const i32, out: *mut u16) {
+    use mesh_stage::{LIGHT, REGION, RS};
+    let read = |p: *const u8, n: usize| unsafe { from_raw_parts(p, n) };
+    mesh_stage::packed_light(unsafe { from_raw_parts(r, REGION) }, read(solid, 65536), read(sky, REGION), read(warm, REGION), read(cool, REGION), unsafe { from_raw_parts(top, RS * RS) }, unsafe { from_raw_parts_mut(out, LIGHT) });
 }
