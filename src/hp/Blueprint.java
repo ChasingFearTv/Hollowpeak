@@ -18,7 +18,7 @@ public final class Blueprint {
     boolean has(int x, int y, int z) { return find(key(x, y, z)) >= 0; }
     int get(int x, int y, int z) { int i = find(key(x, y, z)); return i < 0 ? 0 : cells.get(i)[3]; }
     Blueprint fill(int x0, int y0, int z0, int x1, int y1, int z1, int v) { for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) set(x, y, z, v); return this; }
-    static int sh(int id, int shape) { return id >= LIB0 ? form(id, shape) : lib(id) ? form(what(id), shape) : id | shape << 8 | (id < 30 ? PLACED : 0); }
+    static int sh(int id, int shape) { return id >= LIB0 && id < IDS ? form(id, shape) : lib(id) ? form(what(id), shape) : id | shape << 8 | (id < 30 ? PLACED : 0); }
 
     private static final int[] RD = {2, 3, 1, 0}, RS_ = {2, 3, 1, 0};
     /** Rotates a voxel's facing by quarter turns; matches the (x, z) -> (-z, x) turn used for positions. */
