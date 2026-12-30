@@ -2,7 +2,8 @@
 //! From ItzAngel90's native port of the game.
 use super::{
     ground::{oct, pack},
-    mesh_stage::{H, REGION, RS},
+    mesh_stage::{H, RS},
+    writer::Writer,
 };
 const X: isize = H as isize;
 const Z: isize = X * RS as isize;
@@ -51,12 +52,12 @@ fn texture(mut edge: u32, seed: u32, f: usize, rule: u8) -> (u32, usize, bool) {
     }
     (edge | ((seed >> 24 | 1) << 8), turn, flip)
 }
-struct CubeRegion<'a> {
-    r: &'a [u16],
-    kind: &'a [u8],
-    full: &'a [u8],
-    op: &'a [u8],
-    light: [&'a [u8]; 3],
+pub struct CubeRegion<'a> {
+    pub r: &'a [u16],
+    pub kind: &'a [u8],
+    pub full: &'a [u8],
+    pub op: &'a [u8],
+    pub light: [&'a [u8]; 3],
 }
 impl CubeRegion<'_> {
     fn unlit(&self, i: usize, f: usize) -> bool {
@@ -101,61 +102,35 @@ impl CubeRegion<'_> {
         (pack([s[0] * scale, s[1] * scale, s[2] * scale, ao]), ao)
     }
 }
-// Callers reserve space for all six faces. Counts are returned in the low and high bytes.
-#[inline(always)]
-unsafe fn mesh_cube(
-    i: i32,
-    id: i32,
-    seed: u32,
-    col: u32,
-    em: f64,
-    flags: i32,
-    base: i32,
-    layers: *const i32,
-    rules: *const u8,
-    r: *const u16,
-    kind: *const u8,
-    full: *const u8,
-    op: *const u8,
-    sky: *const u8,
-    warm: *const u8,
-    cool: *const u8,
-    vertices: *mut u32,
-    coords: *mut f32,
-    indices: *mut i32,
-    grass: *mut i32,
-) -> i32 {
-    use std::slice::{from_raw_parts as read, from_raw_parts_mut as write};
-    let (region, layers, rules, verts, vf, tris, g) = unsafe {
-        (
-            CubeRegion {
-                r: read(r, REGION),
-                kind: read(kind, 65536),
-                full: read(full, 65536),
-                op: read(op, 65536),
-                light: [read(sky, REGION), read(warm, REGION), read(cool, REGION)],
-            },
-            read(layers, 3),
-            read(rules, 256),
-            write(vertices, 24 * 7),
-            write(coords, 24 * 6),
-            write(indices, 36),
-            write(grass, 4),
-        )
-    };
-    let i = i as usize;
+pub struct Cube {
+    pub id: usize,
+    /// 0 keeps the texture as it is; any other number turns and shades it a little, so natural blocks differ
+    pub seed: u32,
+    pub col: u32,
+    pub em: f64,
+    /// texture layers: top, side, bottom
+    pub layers: [u32; 3],
+    /// blocks of ground hide what is behind them
+    pub cubic: bool,
+    /// leave out what lies in the dark
+    pub shallow: bool,
+}
+/// One whole block. Tops of turf go to grass, because it grows there.
+pub fn cube(region: &CubeRegion, i: usize, c: &Cube, rules: &[u8], out: &mut Writer, grass: &mut Vec<u32>) {
+    let &Cube { id, seed, col, em, layers, cubic, shallow } = c;
+    let base = out.next();
     let x = (i / H % RS) as i32 - 16;
     let y = (i % H) as i32;
     let z = (i / H / RS) as i32 - 16;
     let glass = id == 99;
+    let list = usize::from(glass);
     let mut count = 0;
-    let mut patch = 0;
     for f in 0..6 {
         let fi = i.wrapping_add_signed(STEP[f]);
         let nb = region.r[fi] as usize;
-        if (region.full[nb] != 0 && (flags & 1 != 0 || region.kind[nb] != 1))
+        if (region.full[nb] != 0 && (cubic || region.kind[nb] != 1))
             || (glass && nb == 99)
-            || (flags & 2 != 0 && region.unlit(fi, f))
+            || (shallow && region.unlit(fi, f))
         {
             continue;
         }
@@ -181,8 +156,7 @@ unsafe fn mesh_cube(
             let (xx, yy, zz) = (x + p[0], y + p[1], z + p[2]);
             let t = (q + turn) & 3;
             let uv = u32::from((t == 1 || t == 2) != flip) << 14 | u32::from(t < 2) << 30;
-            let j = count * 4 + q;
-            verts[j * 7..j * 7 + 7].copy_from_slice(&[
+            out.v.extend_from_slice(&[
                 ((xx + 4) * 1024 | (yy * 120) << 16) as u32,
                 ((zz + 4) * 1024) as u32
                     | if glass { 6 << 16 } else { 1 << 16 }
@@ -193,9 +167,9 @@ unsafe fn mesh_cube(
                 normal,
                 uv,
             ]);
-            vf[j * 6..j * 6 + 6].copy_from_slice(&[xx, yy, zz, a, b, c].map(|v| v as f32));
+            out.vf.extend_from_slice(&[xx, yy, zz, a, b, c].map(|v| v as f32));
         }
-        let first = base + 4 * count as i32;
+        let first = base + 4 * count;
         if f == 2
             && id == 1
             && region.r[i] != 0x7f01
@@ -203,51 +177,10 @@ unsafe fn mesh_cube(
             && seed != 0
             && region.kind[nb] != 2
         {
-            g.copy_from_slice(&[first, first + 1, first + 2, first + 3]);
-            patch = 4;
+            grass.extend_from_slice(&[first, first + 1, first + 2, first + 3]);
         }
-        let rotate = i32::from(ao[0] + ao[2] < ao[1] + ao[3]);
-        tris[count * 6..count * 6 + 6]
-            .copy_from_slice(&[0, 1, 2, 0, 2, 3].map(|j| first + ((j + rotate) & 3)));
+        let rotate = u32::from(ao[0] + ao[2] < ao[1] + ao[3]);
+        out.lists[list].extend([0, 1, 2, 0, 2, 3].map(|j| first + ((j + rotate) & 3)));
         count += 1;
     }
-    count as i32 | patch << 8
-}
-
-/// Many blocks in one call, since a call for each costs more than the work. Ten numbers per block: place, id, seed, colour,
-/// glow as the two halves of a double (low first), the three texture layers, and one unused. Writes from vertex base and index
-/// from on. made: faces, then corners that grow grass.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn hp_cubes(
-    n: i32,
-    list: *const i32,
-    flags: i32,
-    base: i32,
-    rules: *const u8,
-    r: *const u16,
-    kind: *const u8,
-    full: *const u8,
-    op: *const u8,
-    sky: *const u8,
-    warm: *const u8,
-    cool: *const u8,
-    vertices: *mut u32,
-    coords: *mut f32,
-    indices: *mut i32,
-    grass: *mut i32,
-    made: *mut i32,
-) {
-    let (mut faces, mut patch) = (0usize, 0usize);
-    for q in unsafe { std::slice::from_raw_parts(list, n as usize * 10) }.chunks_exact(10) {
-        let em = f64::from_bits(q[4] as u32 as u64 | (q[5] as u32 as u64) << 32);
-        let k = unsafe {
-            mesh_cube(
-                q[0], q[1], q[2] as u32, q[3] as u32, em, flags, base + 4 * faces as i32, q[6..].as_ptr(), rules, r, kind, full, op, sky, warm, cool,
-                vertices.add(faces * 28), coords.add(faces * 24), indices.add(faces * 6), grass.add(patch),
-            )
-        };
-        faces += (k & 255) as usize;
-        patch += (k >> 8) as usize;
-    }
-    unsafe { std::slice::from_raw_parts_mut(made, 2) }.copy_from_slice(&[faces as i32, patch as i32]);
 }

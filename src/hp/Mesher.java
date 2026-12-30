@@ -12,8 +12,9 @@ public final class Mesher extends MeshWriter {
     static final int RS = 64, P = 16, RZ = RS * H, W = CS + 2, C = CS + 1; // region size, padding, z stride, density window, cells
     static final int TUFTS = 14;
     final Gen gen; final Noise N;
-    final short[] R = new short[RS * RS * H]; final byte[] RD = new byte[RS * RS * H], sky = new byte[RS * RS * H], warm = new byte[RS * RS * H], cool = new byte[RS * RS * H];
-    final int[] top = new int[RS * RS], low = new int[RS * RS]; int[] Q = new int[1 << 20]; final float[] ED = new float[W * W * H]; final int[] VI = new int[C * C * H]; byte[][] tints = new byte[9][]; /** Level of open water per column (0 = dry), its current and white water. */ final float[] LV = new float[RS * RS], FX = new float[RS * RS], FZ = new float[RS * RS], FO = new float[RS * RS];
+    short[] R; byte[] RD, sky, warm, cool; float[] ED; int[] VI; /** Builds the mesh in Rust. The arrays are only there when Java does it. */ private Core.Builder rust;
+    private void room() { if (R != null) return; int n = RS * RS * H; R = new short[n]; RD = new byte[n]; sky = new byte[n]; warm = new byte[n]; cool = new byte[n]; ED = new float[W * W * H]; VI = new int[C * C * H]; Q = new int[1 << 20]; }
+    final int[] top = new int[RS * RS], low = new int[RS * RS]; int[] Q; byte[][] tints = new byte[9][]; /** Level of open water per column (0 = dry), its current and white water. */ final float[] LV = new float[RS * RS], FX = new float[RS * RS], FZ = new float[RS * RS], FO = new float[RS * RS];
     public Mesher(Gen g) { gen = g; N = g.N; capLayer = X_LOGTOP; }
 
     // ------------------------------------------------------------ light
@@ -28,7 +29,6 @@ public final class Mesher extends MeshWriter {
         }
     }
     void light() {
-        if (Core.on) { Core.light(R, sky, warm, cool, top, low); return; }
         Arrays.fill(sky, (byte) 0); Arrays.fill(warm, (byte) 0); Arrays.fill(cool, (byte) 0); int[] em = new int[256]; int en = 0;
         for (int c = 0; c < RS * RS; c++) {
             int b = c * H, y = H - 1; while (y >= 0 && R[b + y] == 0) y--; top[c] = y; Arrays.fill(sky, b + y + 1, b + H, (byte) 15); int L = 15;
@@ -67,28 +67,21 @@ public final class Mesher extends MeshWriter {
     public MeshData mesh(Chunk[] ck) { return mesh(ck, true); }
     /** The mesh of ck[4]; the others are its neighbours. deep: with everything that lies in the dark, which only matters near the camera. */
     public MeshData mesh(Chunk[] ck, boolean deep) {
-        Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); waiting = 0; parts = true; anyGlass = wetGlass = 0; shallow = !deep;
+        if (Core.on) { if (rust == null) rust = new Core.Builder(); MeshData m = rust.mesh(ck, N, deep); if (m != null) return m; engine.core.Log.info("chunk " + ck[4].cx + " " + ck[4].cz + " is built with Java"); }
+        room(); Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); parts = true; anyGlass = wetGlass = 0; shallow = !deep;
         for (int k = 0; k < 9; k++) {
             int kx = k % 3, kz = k / 3, x0 = kx == 0 ? 16 : 0, xn = kx == 1 ? 32 : 16, z0 = kz == 0 ? 16 : 0, zn = kz == 1 ? 32 : 16, dx = kx == 0 ? 0 : kx == 1 ? 16 : 48, dz = kz == 0 ? 0 : kz == 1 ? 16 : 48; tints[k] = ck[k].tint;
             for (int z = 0; z < zn; z++) for (int x = 0; x < xn; x++) { int q = x0 + x + CS * (z0 + z), d = dx + x + RS * (dz + z); float lv = LV[d] = ck[k].surface(q); boolean f = lv > 0 && ck[k].level[q] > 0; FX[d] = f ? ck[k].flowX[q] / 32f : 0; FZ[d] = f ? ck[k].flowZ[q] / 32f : 0; FO[d] = f ? (ck[k].foam[q] & 255) / 255f : 0; }
             for (int z = 0; z < zn; z++) { int s = H * (x0 + CS * (z0 + z)), d = H * (dx + RS * (dz + z)); System.arraycopy(ck[k].t(), s, R, d, H * xn); System.arraycopy(ck[k].d(), s, RD, d, H * xn); }
         }
         light(); int X0 = me.cx * CS, Z0 = me.cz * CS, yMax = 0; for (int z = P - 1; z <= P + CS; z++) for (int x = P - 1; x <= P + CS; x++) yMax = Math.max(yMax, top[x + z * RS]); yMax = Math.min(yMax + 2, H - 2);
-        short[] lt = new short[VOX]; if (Core.on) Core.pack(R, sky, warm, cool, top, lt); else for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) { int r = H * (P + x + RS * (P + z)), o = H * (x + CS * z), t = Math.min(H - 1, top[P + x + RS * (P + z)] + 17); for (int y = 0; y <= t; y++) lt[o + y] = LOP[R[r + y] & 0xffff] ? 0 : (short) (sky[r + y] << 12 | warm[r + y] << 8 | cool[r + y] << 4 | 15); for (int y = t + 1; y < H; y++) lt[o + y] = (short) (0xf00f | warm[r + y] << 8 | cool[r + y] << 4); }
+        short[] lt = new short[VOX]; for (int z = 0; z < CS; z++) for (int x = 0; x < CS; x++) { int r = H * (P + x + RS * (P + z)), o = H * (x + CS * z), t = Math.min(H - 1, top[P + x + RS * (P + z)] + 17); for (int y = 0; y <= t; y++) lt[o + y] = LOP[R[r + y] & 0xffff] ? 0 : (short) (sky[r + y] << 12 | warm[r + y] << 8 | cool[r + y] << 4 | 15); for (int y = t + 1; y < H; y++) lt[o + y] = (short) (0xf00f | warm[r + y] << 8 | cool[r + y] << 4); }
         if (CUBIC) { gq.n = 0; objects(X0, Z0, yMax); grass(me); } else { ground(yMax); grass(me); objects(X0, Z0, yMax); } for (int i = 0; i < me.falls.length; i += Chunk.FALL) fall(me.falls, i, X0, Z0); if (shallow) plugs();
         Noise.Rng rn = new Noise.Rng(me.cx * 73856093 ^ me.cz * 19349663); int[] a = l.a; // shuffled so distant chunks can draw any prefix
         for (int i = l.n / 5 - 1; i > 0; i--) { int j = rn.next(i + 1), p = i * 5, q = j * 5; for (int k = 0; k < 5; k++) { int t = a[p + k]; a[p + k] = a[q + k]; a[q + k] = t; } }
         MeshData out = finish(); out.light = lt; out.glass = anyGlass; out.wetGlass = wetGlass; return out;
     }
-    /** For Rust: cells and positions of the ground's corners, and the look of every kind of ground. */ private int[] cells; private double[] spots; private byte[] tint; private float[] looks; private final int[] made = new int[2];
-    private boolean quickGround(int yMax) {
-        if (cells == null) { cells = new int[1 << 16]; spots = new double[6 << 16]; tint = new byte[9 * 3 * CS * CS]; looks = new float[256 * 8]; }
-        int n = Core.surface(R, RD, yMax, ED, cells, spots); if (n < 0) return false; Arrays.fill(VI, -1); gq.n = 0; for (int k = 0; k < 9; k++) System.arraycopy(tints[k], 0, tint, k * 3 * CS * CS, 3 * CS * CS);
-        for (int t = 0; t < 256; t++) if (KV[t] == K_SMOOTH) { for (int j = 0; j < 3; j++) looks[t * 8 + j] = MAT[t][j]; System.arraycopy(SURF[t], 0, looks, t * 8 + 3, 4); looks[t * 8 + 7] = GLOW[t]; }
-        room(n); cur.need(n * 18); gq.need(n * 4); Core.ground(n, R, sky, warm, cool, tint, looks, ED, cells, spots, VI, v.a, vf, cur.a, gq.a, made); v.n = n * VERT; cur.n = made[0]; gq.n = made[1]; return true;
-    }
     private void ground(int yMax) {
-        if (Core.on && v.n == 0 && cur.n == 0 && quickGround(yMax)) return;
         for (int z = 0; z < W; z++) for (int x = 0; x < W; x++) { int s = H * (P - 1 + x + RS * (P - 1 + z)), d = H * (x + W * z); for (int y = 0; y <= yMax + 1; y++) { int t = R[s + y] & 0xffff, q = RD[s + y]; ED[d + y] = KV[t] == K_SMOOTH ? (q < 1 ? 1 : q) : FOP[t] ? 2 : (q > -1 ? -1 : q); } }
         Arrays.fill(VI, -1); float[] vc = new float[8]; int[] off = {0, H, W * H, W * H + H, 1, H + 1, W * H + 1, W * H + H + 1}, ro = {0, H, RZ, RZ + H, 1, H + 1, RZ + 1, RZ + H + 1};
         for (int cz = 0; cz < C; cz++) for (int cx = 0; cx < C; cx++) {
@@ -190,7 +183,6 @@ public final class Mesher extends MeshWriter {
                 }
             }
         }
-        flush();
     }
     private void fluid(int x, int y, int z, int i, int vx, int k, int has) {
         for (int f = 1; f <= 2; f++) {
@@ -417,17 +409,9 @@ public final class Mesher extends MeshWriter {
         leaf(x + .5 + nx * .42 + (r1 - .5) * .5, y + .5 + ny * .42 + (r2 - .5) * .4, z + .5 + nz * .42 + (r2 - .5) * .5, nx + (r1 - .5) * .5, ny + .4, nz + (r2 - .5) * .5, r1, col, id == L_PINE ? X_NEEDLE : id == L_CHERRY ? X_BLOSSOM : X_LEAF, .95 + r2 * .35, ls, lw, lc, .95);
     }
     /** By texture layer, how natural blocks may differ: 2 turned, 1 mirrored, 0 not at all. */ static final byte[] RULES = new byte[256]; static { for (int la = 0; la < 256; la++) RULES[la] = (byte) (TURNS[la] ? 2 : la == X_LOGTOP || la >= X_BARK_OAK && la <= X_BARK_ANCIENT || la >= X_P_OAK && la <= X_MARBLE || la == X_THATCH || la == X_PLASTER || la == X_WOOL || la == X_ROOF || la == X_COBBLE ? 0 : 1); }
-    /** Whole blocks that Rust will write together. Anything else that writes a vertex has them written first, so the order stays. */ private static final int QUEUE = 256; private final int[] queue = new int[QUEUE * 10]; private int waiting;
-    @Override protected int next() { flush(); return super.next(); }
-    @Override protected int V(double x, double y, double z, double nx, double ny, double nz, int flag, int col, double em, int layer, int mat, double ls, double lw, double lc, double ao, double tu, double tv) { if (waiting > 0) flush(); return super.V(x, y, z, nx, ny, nz, flag, col, em, layer, mat, ls, lw, lc, ao, tu, tv); }
-    private void flush() {
-        int n = waiting; if (n == 0) return; waiting = 0; room(n * 24); si.need(n * 36); gq.need(n * 4); Core.cubes(n, queue, (CUBIC ? 1 : 0) | (shallow ? 2 : 0), v.n / VERT, R, sky, warm, cool, v.a, vf, si.a, si.n, gq.a, gq.n, made);
-        v.n += made[0] * 4 * VERT; si.n += made[0] * 6; gq.n += made[1];
-    }
     /** One whole block. seed 0 keeps the texture as it is; any other number turns and shades it a little, so natural blocks differ. */
     private void fullCube(int x, int y, int z, int i, int id, int[] F, int col, double em, int seed) {
         boolean glass = id == GLASS; Buf o = cur; if (glass) cur = ci;
-        if (Core.on && cur == si) { if (waiting == QUEUE) flush(); int k = waiting++ * 10; long e = Double.doubleToRawLongBits(em); queue[k] = i; queue[k + 1] = id; queue[k + 2] = seed; queue[k + 3] = col; queue[k + 4] = (int) e; queue[k + 5] = (int) (e >>> 32); queue[k + 6] = F[0]; queue[k + 7] = F[1]; queue[k + 8] = F[2]; return; }
         for (int f = 0; f < 6; f++) {
             int nb = R[i + N6[f]] & 0xffff; if (FOP[nb] && (CUBIC || KV[nb] != K_SMOOTH) || glass && nb == id) continue; int fi = i + N6[f], la = F[f == 2 ? 0 : f == 3 ? 2 : 1]; if (shallow && unlit(fi, f)) continue; int[] p = new int[4]; double[] aos = new double[4];
             // convex edges get a painted bevel: bits are u-, u+, v-, v+

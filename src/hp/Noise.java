@@ -24,7 +24,7 @@ public final class Noise {
     }
 
     private volatile java.lang.foreign.MemorySegment core;
-    /** The same tables in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.noise(this, p, gx, gy, g3); } return c; }
+    /** The same tables in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.noise(this, p, gx, gy, g3, mix); } return c; }
 
     public double hash(int a, int b, int c) {
         int h = a * 374761393 ^ b * 668265263 ^ c * 1274126177 ^ mix; h = (h ^ (h >>> 13)) * 1274126177; h ^= h >>> 16; h *= 0x85ebca6b; h ^= h >>> 13;

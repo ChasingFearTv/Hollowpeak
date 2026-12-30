@@ -30,7 +30,7 @@ pub struct Light<'a> {
 
 thread_local! { static ROOM: RefCell<(Vec<u32>, Vec<u32>)> = const { RefCell::new((Vec::new(), Vec::new())) }; }
 
-fn what(v: i16) -> usize {
+fn what(v: u16) -> usize {
     let id = (v & 255) as usize;
     if LIBRARY.contains(&id) { 512 + (v >> 8 & 127) as usize } else { id }
 }
@@ -62,8 +62,8 @@ fn spread(a: &mut [i8; N], queue: &mut Vec<u32>, solid: impl Fn(usize) -> bool) 
 }
 
 /// The highest block of a column. Empty air is passed 32 blocks at a time.
-fn highest(col: &[i16; H]) -> i32 {
-    for (k, part) in col.as_chunks::<32>().0.iter().enumerate().rev() {
+pub fn highest(col: &[u16]) -> i32 {
+    for (k, part) in col.chunks(32).enumerate().rev() {
         if part.iter().fold(0, |a, v| a | v) != 0 {
             return (k * 32 + part.iter().rposition(|v| *v != 0).unwrap()) as i32;
         }
@@ -71,25 +71,26 @@ fn highest(col: &[i16; H]) -> i32 {
     -1
 }
 
-pub fn light(blocks: &[i16; N], t: &Tables, out: Light) {
+/// Nothing but air lies at height lid and above, nor within 15 blocks under it. What is above is not looked at.
+pub fn light(blocks: &[u16; N], t: &Tables, lid: usize, out: Light) {
     ROOM.with_borrow_mut(|(queue, lamps)| {
         let Light { sky, warm, cool, top, low } = out;
-        let solid = |i: usize| t.solid[blocks[i & ALL] as u16 as usize] != 0;
-        sky.fill(0);
-        warm.fill(0);
-        cool.fill(0);
+        let solid = |i: usize| t.solid[blocks[i & ALL] as usize] != 0;
+        for a in [&mut *sky, &mut *warm, &mut *cool] {
+            a.chunks_exact_mut(H).for_each(|c| c[..lid].fill(0));
+        }
         queue.clear();
         lamps.clear();
         // blocks that may give light; natural ground, the first sixteen, never does
         let gives: [bool; 256] = std::array::from_fn(|i| i > 15 && (LIBRARY.contains(&i) || t.warm[i] | t.cool[i] != 0));
         for c in 0..RS * RS {
             let b = c * H;
-            let col: &[i16; H] = blocks[b..b + H].try_into().unwrap();
-            let shut = |y: i32| t.solid[col[y as usize & (H - 1)] as u16 as usize] != 0;
+            let col: &[u16; H] = blocks[b..b + H].try_into().unwrap();
+            let shut = |y: i32| t.solid[col[y as usize & (H - 1)] as usize] != 0;
             let light: &mut [i8; H] = (&mut sky[b..b + H]).try_into().unwrap();
-            let mut y = highest(col);
+            let mut y = highest(&col[..lid]);
             top[c] = y;
-            light[(y + 1) as usize..].fill(15);
+            light[(y + 1) as usize..lid].fill(15);
             let mut l = 15;
             while y >= 0 && !shut(y) {
                 l -= t.fade[(col[y as usize] & 255) as usize] as i32;

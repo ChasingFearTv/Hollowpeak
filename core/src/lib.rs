@@ -2,28 +2,37 @@
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
 mod cube;
+mod gen_rng;
 mod ground;
 mod light;
+mod mesh_detail;
 mod mesh_finish;
 mod mesh_stage;
+mod mesher;
 mod noise;
+mod rules;
 mod terrain;
+mod water_mesh;
+mod writer;
 
-use light::{Light, Tables};
+use mesher::Mesher;
 use noise::Noise;
+use rules::Rules;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr::null_mut;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 use terrain::{Column, LAT, Lattice};
 
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    4
+    5
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_noise(p: *const i32, gx: *const f64, gy: *const f64, g3: *const i32) -> *mut Noise {
-    let n = unsafe { Noise::new(from_raw_parts(p, 512), from_raw_parts(gx, 256), from_raw_parts(gy, 256), from_raw_parts(g3, 768)) };
+pub unsafe extern "C" fn hp_noise(p: *const i32, gx: *const f64, gy: *const f64, g3: *const i32, mix: i32) -> *mut Noise {
+    let n = unsafe { Noise::new(from_raw_parts(p, 512), from_raw_parts(gx, 256), from_raw_parts(gy, 256), from_raw_parts(g3, 768), mix) };
     Box::into_raw(Box::new(n))
 }
 
@@ -50,53 +59,80 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
     terrain::column(unsafe { &*n }, &lat, &col, chasms, x, z, ny as usize, yg as usize, raw, open);
 }
 
-/// Spreads daylight, warm and cool light through a chunk and what surrounds it.
+/// What blocks, shapes and furnishings look like: four tables of 65536 voxels, then numbers in the order of rules.rs.
+/// Null when they make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_light(blocks: *const i16, solid: *const u8, fade: *const i8, warmth: *const i8, coolness: *const i8, sky: *mut i8, warm: *mut i8, cool: *mut i8, top: *mut i32, low: *mut i32) {
+pub unsafe extern "C" fn hp_rules(voxels: *const u8, numbers: *const f64, n: i32) -> *mut Rules {
+    let (voxels, numbers) = unsafe { (from_raw_parts(voxels, 4 * rules::VOX), from_raw_parts(numbers, n as usize)) };
+    catch_unwind(|| Box::into_raw(Box::new(Rules::read(voxels, numbers)))).unwrap_or(null_mut())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_rules_free(r: *mut Rules) {
+    drop(unsafe { Box::from_raw(r) });
+}
+
+/// Builds meshes for one thread at a time. Lives until hp_mesher_free.
+#[unsafe(no_mangle)]
+pub extern "C" fn hp_mesher() -> *mut Mesher {
+    Box::into_raw(Box::new(Mesher::new()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_mesher_free(m: *mut Mesher) {
+    drop(unsafe { Box::from_raw(m) });
+}
+
+/// Looks how high one of the nine chunks is. After hp_mesh_start, and for all of them before hp_mesh_tile.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_mesh_cover(m: *mut Mesher, blocks: *const u16, level: *const i16) {
+    unsafe { (*m).cover(from_raw_parts(blocks, mesh_stage::LIGHT), from_raw_parts(level, 32 * 32)) }
+}
+
+/// Copies chunk k of the nine that a mesh is made from; 4 is the one in the middle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_mesh_tile(m: *mut Mesher, k: i32, blocks: *const u16, density: *const i8, tint: *const u8, level: *const i16, fx: *const i8, fz: *const i8, foam: *const u8) -> i32 {
+    const COLS: usize = 32 * 32;
     unsafe {
-        let t = Tables { solid: &*solid.cast(), fade: &*fade.cast(), warm: &*warmth.cast(), cool: &*coolness.cast() };
-        light::light(&*blocks.cast(), &t, Light { sky: &mut *sky.cast(), warm: &mut *warm.cast(), cool: &mut *cool.cast(), top: &mut *top.cast(), low: &mut *low.cast() });
+        let flow = [from_raw_parts(fx, COLS), from_raw_parts(fz, COLS)];
+        (*m).tile(k as usize, from_raw_parts(blocks, mesh_stage::LIGHT), from_raw_parts(density, mesh_stage::LIGHT), from_raw_parts(tint, COLS * 3), from_raw_parts(level, COLS), flow, from_raw_parts(foam, COLS)) as i32
     }
 }
 
-/// Splits a mesh into what daylight reaches and the rest, and drops unused vertices. Counts: vertices and solid indices of the
-/// lit part, then of the dark one. False when the mesh is broken or too large.
+/// The regions and waterfalls of the chunk in the middle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_finish_plan(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *mut u32, counts: *mut u32) -> i32 {
-    let read = |p: *const u32, n: i32| unsafe { from_raw_parts(p, n as usize) };
-    let maps = unsafe { from_raw_parts_mut(maps, vn as usize / 7 * 2) };
-    let Some(k) = mesh_finish::plan(shallow != 0, read(v, vn), [read(s, sn), read(c, cn), read(w, wn)], maps) else { return 0 };
-    unsafe { from_raw_parts_mut(counts, 4) }.copy_from_slice(&k);
-    1
+pub unsafe extern "C" fn hp_mesh_start(m: *mut Mesher, bio: *const u8, falls: *const f32, n: i32) {
+    unsafe { (*m).start(from_raw_parts(bio, 32 * 32), from_raw_parts(falls, n as usize)) }
 }
 
-/// Writes both parts into arrays of exactly the planned sizes.
+/// Builds the mesh and keeps it for hp_mesh_take. This is the long part and touches nothing of Java's, so it is called the
+/// ordinary way and other threads need not wait for it. 0 when it failed: Java then does the work itself.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_finish(shallow: i32, v: *const u32, vn: i32, s: *const u32, sn: i32, c: *const u32, cn: i32, w: *const u32, wn: i32, maps: *const u32, counts: *const u32, day_v: *mut u32, day_i: *mut u32, deep_v: *mut u32, deep_i: *mut u32) -> i32 {
-    let read = |p: *const u32, n: i32| unsafe { from_raw_parts(p, n as usize) };
-    let k: [u32; 4] = read(counts, 4).try_into().unwrap();
-    let write = |p: *mut u32, n: usize| unsafe { from_raw_parts_mut(p, n) };
-    let groups = [read(s, sn), read(c, cn), read(w, wn)];
-    let vertices = [write(day_v, k[0] as usize * 7), write(deep_v, k[2] as usize * 7)];
-    let indices = [write(day_i, k[1] as usize + (cn + wn) as usize), write(deep_i, k[3] as usize)];
-    mesh_finish::emit(shallow != 0, read(v, vn), groups, read(maps, vn / 7 * 2), k, vertices, indices) as i32
+pub unsafe extern "C" fn hp_mesh(m: *mut Mesher, rules: *const Rules, noise: *const Noise, cx: i32, cz: i32, cubic: i32, deep: i32) -> i32 {
+    let (m, rules, noise) = unsafe { (&mut *m, &*rules, &*noise) };
+    catch_unwind(AssertUnwindSafe(|| m.mesh(rules, noise, cx, cz, cubic != 0, deep != 0))).unwrap_or(false) as i32
 }
 
-/// Where the smooth ground of a chunk has its corners: fills the density window, a cell and a position with normal for each
-/// corner. Returns how many, or -1 if there is no room for all.
+/// Lengths of the six lists, then the ten counts of mesher.rs.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_surface(r: *const u16, rd: *const i8, kind: *const u8, full: *const u8, ymax: i32, ed: *mut f32, ids: *mut i32, at: *mut f64, room: i32) -> i32 {
-    use mesh_stage::{REGION, WINDOW};
-    let (r, rd, kind, full) = unsafe { (from_raw_parts(r, REGION), from_raw_parts(rd, REGION), from_raw_parts(kind, 65536), from_raw_parts(full, 65536)) };
-    let (ed, ids, at) = unsafe { (from_raw_parts_mut(ed, WINDOW), from_raw_parts_mut(ids, room as usize), from_raw_parts_mut(at, room as usize * 6)) };
-    mesh_stage::density_window(r, rd, kind, full, ymax as usize, ed);
-    mesh_stage::surface_vertices(r, rd, kind, ed, ymax as usize, ids, at).map_or(-1, |n| n as i32)
+pub unsafe extern "C" fn hp_mesh_sizes(m: *const Mesher, out: *mut i32) {
+    let d = unsafe { &(*m).done };
+    let out = unsafe { from_raw_parts_mut(out, 16) };
+    let lists = [&d.day[0], &d.day[1], &d.deep[0], &d.deep[1], &d.grass, &d.leaves];
+    out[..6].copy_from_slice(&lists.map(|l| l.len() as i32));
+    out[6..].copy_from_slice(&d.counts);
 }
 
-/// The light of a chunk's own blocks, packed as the graphics card reads it.
+/// Copies the finished lists into arrays of exactly those lengths, and the light of the chunk's own blocks.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_pack_light(r: *const u16, solid: *const u8, sky: *const u8, warm: *const u8, cool: *const u8, top: *const i32, out: *mut u16) {
-    use mesh_stage::{LIGHT, REGION, RS};
-    let read = |p: *const u8, n: usize| unsafe { from_raw_parts(p, n) };
-    mesh_stage::packed_light(unsafe { from_raw_parts(r, REGION) }, read(solid, 65536), read(sky, REGION), read(warm, REGION), read(cool, REGION), unsafe { from_raw_parts(top, RS * RS) }, unsafe { from_raw_parts_mut(out, LIGHT) });
+pub unsafe extern "C" fn hp_mesh_take(m: *const Mesher, day_v: *mut u32, day_i: *mut u32, deep_v: *mut u32, deep_i: *mut u32, grass: *mut u32, leaves: *mut u32, light: *mut u16) {
+    let d = unsafe { &(*m).done };
+    for (from, to) in [(&d.day[0], day_v), (&d.day[1], day_i), (&d.deep[0], deep_v), (&d.deep[1], deep_i), (&d.grass, grass), (&d.leaves, leaves)] {
+        unsafe { from_raw_parts_mut(to, from.len()) }.copy_from_slice(from);
+    }
+    let light = unsafe { from_raw_parts_mut(light, mesh_stage::LIGHT) };
+    for (to, from) in light.chunks_exact_mut(mesh_stage::H).zip(d.light.chunks_exact(d.lid)) {
+        to[..d.lid].copy_from_slice(from);
+        to[d.lid..].fill(mesh_stage::OPEN);
+    }
 }

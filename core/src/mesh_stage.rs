@@ -21,12 +21,14 @@ pub(super) fn density_window(r:&[u16],rd:&[i8],kind:&[u8],full:&[u8],ymax:usize,
         }
     }}
 }
-pub(super) fn packed_light(r:&[u16],opaque:&[u8],sky:&[u8],warm:&[u8],cool:&[u8],top:&[i32],out:&mut [u16]) {
+/// The chunk's own light as the graphics card reads it, up to height lid. Above it is OPEN.
+pub(super) const OPEN:u16=0xf00f;
+pub(super) fn packed_light(r:&[u16],opaque:&[u8],sky:&[u8],warm:&[u8],cool:&[u8],top:&[i32],lid:usize,out:&mut [u16]) {
     for z in 0..32 {for x in 0..32 {
-        let col=P+x+RS*(P+z);let src=H*col;let dst=H*(x+32*z);
-        let end=(top[col]+17).clamp(-1,511)+1;
+        let col=P+x+RS*(P+z);let src=H*col;let dst=lid*(x+32*z);
+        let end=((top[col]+17).clamp(-1,511)+1).min(lid as i32);
         for y in 0..end as usize {let i=src+y;out[dst+y]=if opaque[r[i] as usize]!=0{0}else{u16::from(sky[i])<<12|u16::from(warm[i])<<8|u16::from(cool[i])<<4|15};}
-        for y in end as usize..H {let i=src+y;out[dst+y]=0xf00f|u16::from(warm[i])<<8|u16::from(cool[i])<<4;}
+        for y in end as usize..lid {let i=src+y;out[dst+y]=OPEN|u16::from(warm[i])<<8|u16::from(cool[i])<<4;}
     }}
 }
 fn dn(r:&[u16],rd:&[i8],kind:&[u8],i:usize)->f64 {

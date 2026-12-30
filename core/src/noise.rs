@@ -8,6 +8,7 @@ pub struct Noise {
     p: [u8; 512],
     g2: [[f64; 2]; 256],
     g3: [[f64; 3]; 256],
+    mix: i32,
 }
 
 fn fl(v: f64) -> i32 {
@@ -22,8 +23,18 @@ pub fn ss(a: f64, b: f64, x: f64) -> f64 {
 }
 
 impl Noise {
-    pub fn new(p: &[i32], gx: &[f64], gy: &[f64], g3: &[i32]) -> Noise {
-        Noise { p: std::array::from_fn(|i| p[i] as u8), g2: std::array::from_fn(|i| [gx[i], gy[i]]), g3: std::array::from_fn(|i| std::array::from_fn(|k| g3[i * 3 + k] as f64)) }
+    pub fn new(p: &[i32], gx: &[f64], gy: &[f64], g3: &[i32], mix: i32) -> Noise {
+        Noise { p: std::array::from_fn(|i| p[i] as u8), g2: std::array::from_fn(|i| [gx[i], gy[i]]), g3: std::array::from_fn(|i| std::array::from_fn(|k| g3[i * 3 + k] as f64)), mix }
+    }
+
+    /// A number from 0 to 1 that belongs to a place.
+    pub fn hash(&self, a: i32, b: i32, c: i32) -> f64 {
+        let mut h = a.wrapping_mul(374761393) ^ b.wrapping_mul(668265263) ^ c.wrapping_mul(1274126177) ^ self.mix;
+        h = (h ^ ((h as u32) >> 13) as i32).wrapping_mul(1274126177);
+        h ^= ((h as u32) >> 16) as i32;
+        h = h.wrapping_mul(0x85ebca6bu32 as i32);
+        h ^= ((h as u32) >> 13) as i32;
+        h as u32 as f64 / 4294967296.
     }
 
     fn at(&self, i: usize) -> usize {

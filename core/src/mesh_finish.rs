@@ -5,7 +5,8 @@
 //! zero for unused vertices. Deep vertices follow first triangle encounter;
 //! daylight vertices retain original source order, even when shared with deep.
 const VERT: usize = 7;
-pub(crate) const MAX_WIRE_WORDS: usize = 16 * 1024 * 1024;
+/// Only keeps the counts within Java's numbers. The port allowed an eighth of this, which a chunk full of furniture exceeds.
+pub(crate) const MAX_WIRE_WORDS: usize = 128 * 1024 * 1024;
 
 fn is_lit(v: &[u32], tri: &[u32]) -> bool {
     tri.iter().any(|&i| v[i as usize * VERT + 4] & 255 != 0)
