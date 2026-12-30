@@ -23,5 +23,5 @@ Rules for changing this: never write to a chunk from `Chunks`, never share a `Ge
 
 - **Planning a town or dungeon still takes up to about 1 s.** It now holds up one lane, plus any lane that needs the same structure. The first chunk of a world also still takes about 1 s.
 - **The worker uses more memory.** See [PERFORMANCE.md](PERFORMANCE.md#parallel-loading). Its heap limit is still 2 GB.
-- Town and structure plans are never discarded, as in the original game. Memory in use grew from 0.7 to 0.95 GB over a 14 km flight.
+- Before the merge with `main`, town and structure plans were never discarded, and memory in use grew from 0.7 to 0.95 GB over a 14 km flight. `main` now drops old plans (`Gen.Shared.remember`). The flight has not been repeated since.
 - With nothing loading, an edited chunk appears slightly later than before (about 30 instead of 22 ms), because all affected chunks are rebuilt together. The whole edit finishes sooner.

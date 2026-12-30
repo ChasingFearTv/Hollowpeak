@@ -11,7 +11,7 @@ final class Kernels {
         try {
             MethodHandle abi=Linker.nativeLinker().downcallHandle(lib.find("kernel_abi").orElseThrow(),FunctionDescriptor.of(JAVA_INT));
             int actual=(int)abi.invokeExact();
-            if(actual!=43)throw new IllegalStateException("Expected native kernel ABI 43, got "+actual+". Rebuild the bridge.");
+            if(actual!=44)throw new IllegalStateException("Expected native kernel ABI 44, got "+actual+". Rebuild the bridge.");
         }catch(Throwable t){throw new IllegalStateException("Incompatible Hollowpeak kernel DLL. Rebuild the bridge.",t);}
     }
     static MethodHandle bind(String name,MemoryLayout... args){
@@ -255,19 +255,32 @@ final class Kernels {
     // exact biome IDs; normal save sessions keep the original backend for now.
     static final MethodHandle baseLand=bind("base_land",JAVA_INT,JAVA_DOUBLE,JAVA_DOUBLE,JAVA_INT,JAVA_INT,ADDRESS);
     private static final ThreadLocal<double[]> landScratch=ThreadLocal.withInitial(()->new double[14]);
-    static void land(int seed,double x,double z,int style,boolean frontier,Gen.Col o,boolean verify){
+    static void land(Gen gen,double x,double z,Gen.Col o,boolean verify){
+        int seed=gen.S.seed,style=gen.S.style.ordinal();
         if(style<0||style>=5||!Double.isFinite(x)||!Double.isFinite(z)||Math.abs(x)>2147483648.0||Math.abs(z)>2147483648.0)throw new AssertionError("base land input");
         double[] a=landScratch.get();
-        try{baseLand.invokeExact(seed,x,z,style,frontier?1:0,MemorySegment.ofArray(a));}
+        try{baseLand.invokeExact(seed,x,z,style,gen.S.generation.ordinal(),MemorySegment.ofArray(a));}
         catch(Throwable t){throw new IllegalStateException(t);}
         for(double v:a)if(!Double.isFinite(v))throw new AssertionError("nonfinite base land output");
         if(verify){
-            double[] expected={o.h,o.mm,o.T,o.Hu,o.V,o.bio,o.wd,o.land,o.river,o.r,o.g,o.b,o.tree,o.surfaceBio};
-            for(int i=0;i<a.length;i++){
+            double[] expected={o.h,o.mm,o.T,o.Hu,o.V,o.bio,o.wd,o.land,o.river,o.r,o.g,o.b,o.tree,o.surfaceBio,o.moisture,o.patch,o.bank,o.exposure};
+            Gen.Col q=new Gen.Col();
+            applyLand(q,a,0);climate(gen,x,z,q);
+            if(q.habitat!=o.habitat)throw new AssertionError("base land habitat "+seed+" "+x+","+z);
+            a=new double[]{q.h,q.mm,q.T,q.Hu,q.V,q.bio,q.wd,q.land,q.river,q.r,q.g,q.b,q.tree,q.surfaceBio,q.moisture,q.patch,q.bank,q.exposure};
+            // Older terrain neither writes nor reads the ecology fields.
+            for(int i=0;i<(gen.S.ecology?a.length:14);i++){
                 double tol=(i==5||i==13)?0:1e-9;
                 if(Math.abs(expected[i]-a[i])>tol)throw new AssertionError("base land "+seed+" "+x+","+z+" field "+i+" Java "+expected[i]+" Rust "+a[i]);
             }
-        }else applyLand(o,a,0);
+        }else{applyLand(o,a,0);climate(gen,x,z,o);}
+    }
+    /** The end of Gen.land that depends on the generation. Ecology shares its rules with Java instead of copying them. */
+    private static void climate(Gen gen,double x,double z,Gen.Col o){
+        if(!gen.S.ecology){o.habitat=null;return;}
+        Noise n=gen.N;
+        double field=n.n2(x*.013+88,z*.013),pigment=n.n2(x*.021,z*.021)*.07+n.n2(x*.006+9,z*.006)*.08;
+        Ecology.climate(o,field,pigment,gen.localTrees(o),o.tree);
     }
     private static void applyLand(Gen.Col o,double[] a,int i){
         o.h=a[i];o.mm=a[i+1];o.T=a[i+2];o.Hu=a[i+3];o.V=a[i+4];o.bio=(int)a[i+5];o.wd=a[i+6];o.land=a[i+7];o.river=a[i+8];
@@ -338,11 +351,15 @@ final class Kernels {
         int style=gen.S.style.ordinal();
         if(style<0||style>=5)throw new AssertionError("climate grid style");
         if(landGrid==null)landGrid=new double[GridRows.COUNT*14];
-        try{baseGridStage.invokeExact(gen.S.seed,x0,z0,style,gen.S.frontier?1:0,MemorySegment.ofArray(landGrid));}
+        try{baseGridStage.invokeExact(gen.S.seed,x0,z0,style,gen.S.generation.ordinal(),MemorySegment.ofArray(landGrid));}
         catch(Throwable t){throw new IllegalStateException(t);}
         for(double v:landGrid)if(!Double.isFinite(v))throw new AssertionError("nonfinite climate grid");
-        for(int i=0;i<cols.length;i++)applyLand(cols[i],landGrid,i*14);
+        for(int i=0;i<cols.length;i++){
+            applyLand(cols[i],landGrid,i*14);
+            climate(gen,GridRows.coordinate(x0,i%GridRows.WIDTH),GridRows.coordinate(z0,i/GridRows.WIDTH),cols[i]);
+        }
         gen.rivers.shapeGrid(x0,z0,cols,landGrid);
+        if(gen.S.ecology)for(Gen.Col o:cols)Ecology.banks(o);
     }
     void verifyColumnGrid(Gen gen,int x0,int z0,Gen.Col[] expected){
         if(checkGrid==null){checkGrid=new Gen.Col[GridRows.COUNT];for(int i=0;i<checkGrid.length;i++)checkGrid[i]=new Gen.Col();}
@@ -350,9 +367,10 @@ final class Kernels {
         for(int i=0;i<checkGrid.length;i++)compareColumn(expected[i],checkGrid[i],x0,z0,i);
     }
     static void compareColumn(Gen.Col e,Gen.Col a,int x0,int z0,int i){
-        double[] x={e.h,e.mm,e.T,e.Hu,e.V,e.bio,e.wd,e.land,e.river,e.r,e.g,e.b,e.tree,e.surfaceBio,e.wl,e.edge,e.fall,e.fx,e.fz,e.foam,e.near,e.ww,e.scar};
-        double[] y={a.h,a.mm,a.T,a.Hu,a.V,a.bio,a.wd,a.land,a.river,a.r,a.g,a.b,a.tree,a.surfaceBio,a.wl,a.edge,a.fall,a.fx,a.fz,a.foam,a.near,a.ww,a.scar};
-        for(int k=0;k<x.length;k++){
+        double[] x={e.h,e.mm,e.T,e.Hu,e.V,e.bio,e.wd,e.land,e.river,e.r,e.g,e.b,e.tree,e.surfaceBio,e.wl,e.edge,e.fall,e.fx,e.fz,e.foam,e.near,e.ww,e.scar,e.moisture,e.patch,e.bank,e.exposure};
+        double[] y={a.h,a.mm,a.T,a.Hu,a.V,a.bio,a.wd,a.land,a.river,a.r,a.g,a.b,a.tree,a.surfaceBio,a.wl,a.edge,a.fall,a.fx,a.fz,a.foam,a.near,a.ww,a.scar,a.moisture,a.patch,a.bank,a.exposure};
+        if(e.habitat!=a.habitat)throw new AssertionError("column grid habitat "+x0+","+z0+" index "+i);
+        for(int k=0;k<(e.habitat==null?23:x.length);k++){
             double tol=k==5||k==13?0:1e-9;
             if(!Double.isFinite(y[k])||!(Math.abs(x[k]-y[k])<=tol))throw new AssertionError("column grid "+x0+","+z0+" index "+i+" field "+k+" Java "+x[k]+" Rust "+y[k]);
         }

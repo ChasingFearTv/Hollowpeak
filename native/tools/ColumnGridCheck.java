@@ -9,9 +9,9 @@ public final class ColumnGridCheck {
         Kernels scratch=new Kernels();
         Gen.Col[] cols=new Gen.Col[GridRows.COUNT];
         for(int i=0;i<cols.length;i++)cols[i]=new Gen.Col();
-        for(Lands style:Lands.values())for(boolean frontier:new boolean[]{false,true}){
-            int seed=frontier?5:-123;
-            Gen.Shared shared=new Gen.Shared(seed,style);shared.frontier=frontier;
+        for(Lands style:Lands.values())for(Gen.Generation generation:Gen.Generation.values()){
+            int seed=generation==Gen.Generation.CLASSIC?-123:5;
+            Gen.Shared shared=new Gen.Shared(seed,style,generation);
             Gen gen=new Gen(shared);
             for(int[] origin:origins){
                 int x0=origin[0],z0=origin[1];
@@ -23,7 +23,7 @@ public final class ColumnGridCheck {
                 windows++;
             }
         }
-        if(windows!=30||wet+bank+dry!=windows*GridRows.COUNT)throw new AssertionError("Missing grid coverage");
+        if(windows!=45||wet+bank+dry!=windows*GridRows.COUNT)throw new AssertionError("Missing grid coverage");
         System.out.printf("PASS %d complete padded windows, %d wet %d bank %d dry columns%n",windows,wet,bank,dry);
     }
 }

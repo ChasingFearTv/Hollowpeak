@@ -79,9 +79,12 @@ struct Isle {x:f64,z:f64,r:f64}
 pub(super) struct BaseLand {
     n:Noise, seed:i32, mass_key:Option<(i32,i32)>, isle_key:Option<(i32,i32)>,
     masses:[Mass;9], isles:[Isle;9],
+    /// Blended tree cover of the last column, before local variation.
+    /// Ecology applies its own variation to it.
+    pub(super) trees:f64,
 }
 impl BaseLand {
-    pub(super) fn new(seed:i32)->Self {Self{n:Noise::new(seed),seed,mass_key:None,isle_key:None,masses:[Mass::default();9],isles:[Isle::default();9]}}
+    pub(super) fn new(seed:i32)->Self {Self{n:Noise::new(seed),seed,mass_key:None,isle_key:None,masses:[Mass::default();9],isles:[Isle::default();9],trees:0.}}
     fn inland(&mut self,x:f64,z:f64)->f64 {
         let ci=(x/15000.+0.5).floor() as i32; let cj=(z/15000.+0.5).floor() as i32;
         if self.mass_key!=Some((ci,cj)) {
@@ -162,6 +165,8 @@ impl BaseLand {
         h=lerp(sea,h,land);if marsh>0.25{let low=SEA+1.1+2.7*n.n2(x*0.021+61.,z*0.021)+1.3*n.n2(x*0.057,z*0.057-44.);h=lerp(h,h.min(low),ss(0.25,0.65,marsh)*land*(1.-foot)*0.92);}
         if h>440.{h=440.+(h-440.)*0.30;}
         let al=mm*0.7;r=lerp(r,112.,al);g=lerp(g,156.,al);b=lerp(b,80.,al);let pt=n.n2(x*0.021,z*0.021)*0.07+n.n2(x*0.006+9.,z*0.006)*0.08;r*=1.+pt*1.2;g*=1.+pt*0.5;b*=1.-pt;
-        [h,mm,t,hu,v,bi as f64,wd,land,0.,r.clamp(0.,255.),g.clamp(0.,255.),b.clamp(0.,255.),tr*ss(-0.35,0.3,n.n2(x*0.013+88.,z*0.013))*1.25,surface as f64]
+        let tree=tr*ss(-0.35,0.3,n.n2(x*0.013+88.,z*0.013))*1.25;
+        self.trees=tr;
+        [h,mm,t,hu,v,bi as f64,wd,land,0.,r.clamp(0.,255.),g.clamp(0.,255.),b.clamp(0.,255.),tree,surface as f64]
     }
 }

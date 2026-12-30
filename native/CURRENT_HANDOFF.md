@@ -21,7 +21,21 @@ Also local and unpublished. See [PARALLEL_LOADING.md](PARALLEL_LOADING.md) for t
 - **Same output:** the 7-chunk comparison at seed -123 is byte-identical to a recording made with CP47. Over 441 chunks, 2 to 8 lanes matched one lane at seed 5, and 8 lanes matched at seeds 1337 (41 town chunks) and 67.
 - **Not done:** interactive play, and any PC with fewer cores or less memory.
 
-Next: plan towns and dungeons ahead of time (they still take up to 1 s, see [PERFORMANCE.md](PERFORMANCE.md)), and a check that fails when terrain changes without a `GENERATION` raise.
+### Merge with main: status and evidence
+
+Branch `integration/native-on-main`, local and unpublished. It contains `main` at `f389fbf6`. Everything outside `native/` matches `main`, except seven added lines in the root `AGENTS.md`.
+
+- **New worlds use the ecology terrain.** The worker's `-Dhp.generation=FRONTIER` or `CLASSIC` selects older terrain for checks only.
+- **Rust or Java.** River tracing, ores, banks, caves, rocks, floating island shapes and all meshing still use Rust. Ground materials, plants and sized trees (`Grove`) run the original Java under ecology, because their kernels implement the older rules.
+- **`GENERATION` and `STRUCTURES` are now 2.** Worlds from earlier native builds are refused and left unchanged.
+- **Same output:** 528 chunks in four worlds (cubic and smooth, with and without native base) match the original Java. Eight lanes match one at seeds 5 and 1337, over 441 chunks each. The Frontier terrain is still byte-identical to the CP47 recording.
+- **Complete gate:** passed on the final code, with 99 ordinary and 38 live tests, strict Clippy, chunk comparisons for both terrains and Vulkan smokes. The release executable refused a CP47 world, a native world from before the merge, newer terrain and a damaged header without changing the files. It opened a new world.
+- **Two checks were corrected after the first gate run.** `ColumnGridCheck` compared ecology fields that older terrain never sets. `IslandCheck` tested the older island material kernel against ecology rules. Both now cover more than before.
+- **Slower loading:** see [PERFORMANCE.md](PERFORMANCE.md#ecology-terrain).
+- **Seen in the renderer:** one forest view, the benchmark scene. It looked correct.
+- **Not done:** interactive play, looking at the other new biomes, and porting `main`'s newer gameplay changes such as doors that slide a player aside.
+
+Next: port the ecology ground materials to Rust, plan towns and dungeons ahead of time (they still take up to 1 s, see [PERFORMANCE.md](PERFORMANCE.md)), and add a check that fails when terrain changes without a `GENERATION` raise.
 
 ## Start here (for the next human or coding AI)
 

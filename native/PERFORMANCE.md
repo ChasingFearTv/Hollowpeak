@@ -90,6 +90,23 @@ Standing still, a block appears after 29 to 34 ms instead of 22 ms, and all 4 ch
 
 The slowest single chunk stayed at about 1 s, so towns and dungeons are the next thing to fix. Processors with fewer cores were not tested.
 
+## Ecology terrain
+
+Measured on the same PC after merging `main` at `f389fbf6`. **The new terrain loads slower than the old one.** Travel is still at least twice as fast as in CP47 (1.72 to 1.74 s). The first load is now about as long as in CP47 (2.5 to 2.6 s).
+
+| Measurement | Frontier terrain | Ecology terrain |
+| --- | --- | --- |
+| 1 loading thread, 441 chunks | 36 chunks/s | 28 to 29 chunks/s |
+| 4 loading threads, 441 chunks | 83 to 92 chunks/s | 51 to 59 chunks/s |
+| First 49 chunks, in the game | 1.5 s | 2.0 and 2.8 s |
+| Travel and return, in the game | 0.66 to 0.68 s | 0.68 to 0.87 s |
+
+The first two rows switch only `-Dhp.generation` in one build. The game rows compare with the build before the merge. Game rows are two runs per build, and the first load varied widely.
+
+- **Main cause:** ecology changed surface materials, soil layers, plants and trees. The Rust kernels for these implement the older rules, so ecology runs the original Java. In a profile, the ground loop and its per-column density calls made up about two thirds of the extra samples.
+- **Not the cause:** garbage collection paused for 0.16 s in total. A 4 GB heap gave 65 chunks/s in a single run.
+- **Fix:** port `Ecology.surface`, `snow` and `layer` to `ground_chunk`, then the plants.
+
 ## View distance
 
 Radius 5 is the current maximum. Chunk meshes reserve about 4.5 MB of video memory each (222 MB for 49). At that rate, radius 16 would need about 4.9 GB for meshes and roughly 20 s to load. **A long view distance needs simplified distant terrain as well as faster loading.**
@@ -98,6 +115,7 @@ Radius 5 is the current maximum. Chunk meshes reserve about 4.5 MB of video memo
 
 1. Done: load chunks in parallel and let block edits skip the queue.
 2. Plan towns and dungeons ahead of time, away from the thread that delivers chunks.
-3. Port meshing together with generation, not after it.
-4. Add simplified distant terrain, then raise the view distance.
-5. Fix the capped benchmark before any drawing work.
+3. Port the ecology ground materials, then plants, to Rust.
+4. Port meshing together with generation, not after it.
+5. Add simplified distant terrain, then raise the view distance.
+6. Fix the capped benchmark before any drawing work.

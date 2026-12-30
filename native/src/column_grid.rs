@@ -12,11 +12,12 @@ pub(super) fn point(origin: [i32; 2], index: usize) -> [f64; 2] {
 }
 
 /// Full padded window in original row-major order. Scratch belongs to caller.
-pub(super) fn base(land: &mut BaseLand, origin: [i32; 2], style: usize, frontier: bool,
+pub(super) fn base(land: &mut BaseLand, origin: [i32; 2], style: usize, frontier: i32,
                    out: &mut [[f64; 14]; COUNT]) {
     for (i, row) in out.iter_mut().enumerate() {
         let [x, z] = point(origin, i);
-        *row = land.land(x, z, style, frontier);
+        *row = land.land(x, z, style, frontier != 0);
+        if frontier == 2 { row[12] = land.trees; }
     }
 }
 

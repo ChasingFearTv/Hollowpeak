@@ -20,6 +20,9 @@ public final class Live {
     static final boolean GROUND_BATCH=!Boolean.getBoolean("hp.columnGround");
     static final boolean COLUMN_BATCH=!Boolean.getBoolean("hp.scalarColumns");
     static final boolean NATIVE_DRAINAGE=COLUMN_BATCH&&!Boolean.getBoolean("hp.scalarDrainage");
+    /** Terrain of new worlds, unless a check asks for an older one. */
+    static final Gen.Generation GENERATION=Gen.Generation.valueOf(System.getProperty("hp.generation","ECOLOGY"));
+    static Gen.Shared shared(int seed){return new Gen.Shared(seed,Lands.WILD,GENERATION);}
     /** Pristine chunks. Nobody may write to one after its task has finished. */
     static final class Chunks {
         // Radius 5 needs 13 x 13 with the border; the rest helps on the way back.
@@ -51,7 +54,7 @@ public final class Live {
     final byte[] scratch=new byte[262144];
     final IntBuffer words=ByteBuffer.wrap(scratch).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
 
-    Live(int seed) { this(new Gen.Shared(seed),new Chunks()); }
+    Live(int seed) { this(shared(seed),new Chunks()); }
     Live(Gen.Shared shared,Chunks chunks) {
         gen=new Gen(shared);
         mesher=new Mesher(gen);
@@ -232,7 +235,7 @@ public final class Live {
         var in=new DataInputStream(new BufferedInputStream(System.in));
         var pipe=new DataOutputStream(new BufferedOutputStream(System.out,262144));
         System.setOut(System.err);
-        var shared=new Gen.Shared(seed);
+        var shared=shared(seed);
         var chunks=new Chunks();
         var lanes=new ArrayList<Live>();
         for(int i=0;i<count;i++)lanes.add(new Live(shared,chunks));

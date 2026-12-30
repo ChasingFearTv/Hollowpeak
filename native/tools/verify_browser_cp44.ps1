@@ -250,6 +250,11 @@ try {
             Write-Host "PASS: independent complete chunk comparison ($mode)"
         }
     }
+    # The surface, plant and tree kernels serve the older terrain only.
+    Invoke-CheckGroup 'complete chunks frontier terrain' {
+        if((Invoke-Captured 'complete-chunks-frontier' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$compare,'-Seed','5','-Cubic','-CheckColumnGround','-Generation','FRONTIER')) -ne 0){throw 'Frontier terrain chunk comparison failed'}
+        Write-Host 'PASS: independent complete chunk comparison (frontier terrain)'
+    }
     Invoke-CheckGroup 'complete chunks native base' {
         if((Invoke-Captured 'complete-chunks-native-base' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$compare,'-Seed','-123','-NativeBase','-CheckScalarColumns','-CheckScalarDrainage','-CheckScalarRiverFinish')) -ne 0){throw 'Experimental native base complete chunk comparison failed'}
         Write-Host 'PASS: independent complete chunk comparison (experimental native base)'

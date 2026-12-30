@@ -19,7 +19,7 @@ fn base_grid_is_scalar_in_original_order() {
     for style in 0..5 {
         for frontier in [false,true] {
             for origin in [[0,0],[-128,96],[15008,-26016]] {
-                column_grid::base(&mut land,origin,style,frontier,&mut grid);
+                column_grid::base(&mut land,origin,style,i32::from(frontier),&mut grid);
                 // Reverse the scalar order too: cached coast neighborhoods must
                 // not influence the result.
                 for i in (0..grid.len()).rev() {

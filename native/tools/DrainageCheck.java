@@ -12,7 +12,7 @@ public final class DrainageCheck {
         Method springs=Rivers.class.getDeclaredMethod("prepareSprings",int.class,int.class);springs.setAccessible(true);
         int count=0,sources=0;
         for(Lands style:Lands.values())for(boolean frontier:new boolean[]{false,true}){
-            Gen.Shared shared=new Gen.Shared(frontier?5:-123,style);shared.frontier=frontier;
+            Gen.Shared shared=new Gen.Shared(frontier?5:-123,style,frontier?Gen.Generation.FRONTIER:Gen.Generation.CLASSIC);
             Gen g=new Gen(shared);
             for(int[] p:new int[][]{{0,0},{-1,-1},{63,64},{-64,63},{128,-129},{-220,120}}){
                 next.invoke(g.rivers,p[0],p[1]);count++;

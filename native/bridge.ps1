@@ -10,7 +10,7 @@ rustc --edition 2024 -O --crate-type cdylib native/src/kernels.rs -o "$dir/kerne
 if ($LASTEXITCODE) { throw 'Rust kernel compilation failed' }
 $interp=@($source | Where-Object { $_.Contains('double[] A = lat[q], f = F[q]') })
 if ($interp.Count -ne 1) { throw 'Review interpolation adapter' }
-$hook='boolean groundBatch=Live.GROUND_BATCH&&isl.isEmpty(); if (Live.VERIFY) { ' + $lattice[0] + ' } if(Live.VERIFY||!groundBatch) kernels.generate(S.seed,X0,Z0,ny);'
+$hook='boolean groundBatch=Live.GROUND_BATCH&&!S.ecology&&isl.isEmpty(); if (Live.VERIFY) { ' + $lattice[0] + ' } if(Live.VERIFY||!groundBatch) kernels.generate(S.seed,X0,Z0,ny);'
 $copy='if (Live.VERIFY) { ' + $interp[0] + ' kernels.copy(ci,ny,F); }'
 $gen=($source -join "`n").Replace($lattice[0],$hook).Replace($interp[0],$copy).Replace('if (lat[0] == null)', 'if (Live.VERIFY && lat[0] == null)')
 $start=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Trim() -eq 'for (int y = 0; y <= yG; y++) {'})
@@ -27,6 +27,8 @@ $gen=$gen.Replace($sample[0],'if(Live.NATIVE_LAND&&Live.COLUMN_BATCH&&!Live.VERI
 '+$sample[0]+'
 if(Live.VERIFY&&Live.NATIVE_LAND&&Live.COLUMN_BATCH)kernels.verifyColumnGrid(this,X0,Z0,cols);
 }')
+# Ecology rewrote surface materials, soil layers, plants and tree shapes. Their
+# kernels implement Classic and Frontier only, so Ecology runs the original Java.
 # Port bank marking, shore containment and slope preparation as one ordered stage.
 $bankStart=@($source | Where-Object { $_.TrimStart().StartsWith('boolean[] bank = null;') })
 $bankEnd=@($source | Where-Object { $_.Contains('mh = Math.max(Math.max(mh, o.h + o.A)') })
@@ -104,7 +106,7 @@ $matLast=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $
 if($matFirst -lt 0 -or $matLast-$matFirst -ne 19 -or $source[$matLast].Trim() -ne '}'){throw 'Review material stage extent'}
 $matOriginal=$source[$matFirst..$matLast] -join "`n"
 if(!$gen.Contains($matOriginal)){throw 'Original material stage not found'}
-$matReplacement='int firstWall=wn; boolean classified=kernels.classify(S.seed,wx,wz,ci,yG,yTop,o,inH,raw,ext,sky,ck,of,upA,inA,isles.wet);
+$matReplacement='int firstWall=wn; boolean classified=!S.ecology&&kernels.classify(S.seed,wx,wz,ci,yG,yTop,o,inH,raw,ext,sky,ck,of,upA,inA,isles.wet);
 if(Live.VERIFY||!classified){'+$matOriginal+'}
 if(classified)wn=kernels.applyMaterial(ck,ci,walls,firstWall,Live.VERIFY,wn);'
 $gen=$gen.Replace($matOriginal,$matReplacement)
@@ -113,15 +115,18 @@ $gen=$gen.Replace($matOriginal,$matReplacement)
 $landSignature='Col land(double x, double z, Col o) {'
 if(!$gen.Contains($landSignature)){throw 'Review base land adapter'}
 $landAdapter='Col land(double x,double z,Col o){
-    if(Live.VERIFY){Col result=originalLand(x,z,o); Kernels.land(S.seed,x,z,S.style.ordinal(),S.frontier,result,true); return result;}
-    if(Live.NATIVE_LAND){Kernels.land(S.seed,x,z,S.style.ordinal(),S.frontier,o,false); return o;}
+    if(Live.VERIFY){Col result=originalLand(x,z,o); Kernels.land(this,x,z,result,true); return result;}
+    if(Live.NATIVE_LAND){Kernels.land(this,x,z,o,false); return o;}
     return originalLand(x,z,o);
 }
+double localTrees(Col o){return BIO[o.surfaceBio<9?o.surfaceBio:o.surfaceBio-5][6]*S.style.trees;}
 private Col originalLand(double x, double z, Col o) {'
 $gen=$gen.Replace($landSignature,$landAdapter)
 $tree='static void growTree(Tree t, Put p) {'
 if(!$gen.Contains($tree)){throw 'Review Gen.growTree hook'}
 $gen=$gen.Replace($tree,'static void growTree(Tree t, Put p) {
+    // Sized trees belong to Grove, which has no kernel yet.
+    if(t.height>0){originalGrowTree(t,p);return;}
     Kernels.Canopy tree=Kernels.canopy.get();
     int n=tree.draw(t);
     if(n<0){originalGrowTree(t,p);return;}
@@ -163,7 +168,7 @@ $gen=$gen.Replace($tree,'static void growTree(Tree t, Put p) {
 private static void originalGrowTree(Tree t, Put p) {')
 $plants='plants(ck, X0, Z0, W, yTop, !chs.isEmpty());'
 if(!$gen.Contains($plants)){throw 'Review Gen.plants stage'}
-$gen=$gen.Replace($plants,'{
+$gen=$gen.Replace($plants,'if(S.ecology){'+$plants+'}else{
     short[] plantsOut=Live.VERIFY?T.clone():T;
     kernels.plants(S.seed,X0,Z0,yTop,!chs.isEmpty(),plantsOut,cols);
     if(Live.VERIFY){
@@ -172,14 +177,23 @@ $gen=$gen.Replace($plants,'{
         if(mismatch>=0)throw new AssertionError("plants "+X0+","+Z0+" index "+mismatch+" Java "+T[mismatch]+" Rust "+plantsOut[mismatch]);
     }
 }')
-$trees=@($source | Where-Object { $_.Contains('growTree(t, put);') })
-if($trees.Count -ne 1){throw 'Review Gen.generate feature insertion'}
-$gen=$gen.Replace($trees[0],'{
+$treeLast=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Contains('growTree(t, put);')})
+if($treeLast -lt 2 -or !$source[$treeLast-2].TrimStart().StartsWith('for (int dz = -1; dz <= 2; dz++)') -or !$source[$treeLast-1].Contains('if(!S.ecology || t.x+t.reach>=X0')){throw 'Review Gen.generate feature insertion'}
+$trees=$source[($treeLast-2)..$treeLast] -join "`n"
+if(!$gen.Contains($trees)){throw 'Original tree placement not found'}
+$gen=$gen.Replace($trees,'{
     short[] blocks=Live.VERIFY?T.clone():T;
     byte[] density=Live.VERIFY?D.clone():D;
     for(int dz=-1;dz<=2;dz++)for(int dx=-1;dx<=2;dx++)
         for(Tree t:treesFor(ck.cx*2+dx,ck.cz*2+dz)){
-            if(Kernels.Canopy.kind(t)<0){
+            if(S.ecology&&(t.x+t.reach<X0||t.x-t.reach>=X0+CS||t.z+t.reach<Z0||t.z-t.reach>=Z0+CS))continue;
+            if(t.height>0){
+                kernels.flushTrees(X0,Z0,blocks,density);
+                if(Live.VERIFY&&(!Arrays.equals(blocks,T)||!Arrays.equals(density,D)))
+                    throw new AssertionError("Gen.growTree placement "+ck.cx+","+ck.cz);
+                originalGrowTree(t,put);
+                if(Live.VERIFY){System.arraycopy(T,0,blocks,0,T.length);System.arraycopy(D,0,density,0,D.length);}
+            }else if(Kernels.Canopy.kind(t)<0){
                 kernels.flushTrees(X0,Z0,blocks,density);
                 if(Live.VERIFY)throw new AssertionError("Unported tree type "+t.t);
                 originalGrowTree(t,put);

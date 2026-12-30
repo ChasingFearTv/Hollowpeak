@@ -8,7 +8,9 @@ import static hp.Blocks.*;
 public final class IslandCheck {
     public static void main(String[] args) {
         int seed=-123;
-        Gen gen=new Gen(new Gen.Shared(seed));
+        // The material kernel implements the older rules. Ecology isles run the original Java.
+        Gen gen=new Gen(new Gen.Shared(seed,Lands.WILD,Gen.Generation.FRONTIER));
+        Gen ecology=new Gen(new Gen.Shared(seed));
         Gen.Col col=new Gen.Col();
         col.r=50;col.g=123;col.b=225;
         Kernels k=new Kernels();
@@ -20,10 +22,10 @@ public final class IslandCheck {
         Random random=new Random(1337);
         int[] climates={1,4,5,7,17};
         int columns=0;
-        for(Isles.Isle island:gen.isles.near(0,0,2800)){
+        for(Gen world:new Gen[]{gen,ecology})for(Isles.Isle island:world.isles.near(0,0,2800)){
             int r=(int)Math.ceil(island.reach);
             for(int dx=-r;dx<=r;dx+=3)for(int dz=-r;dz<=r;dz+=3){
-                k.island.check(seed,gen.isles,island,Math.floor(island.x)+dx+.5,Math.floor(island.z)+dz+.5,
+                k.island.check(seed,world.isles,island,Math.floor(island.x)+dx+.5,Math.floor(island.z)+dz+.5,
                     Math.max(3,island.lo),Math.min(506,island.hi));
                 if(k.island.out[0]>0)columns++;
             }

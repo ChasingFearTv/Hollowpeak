@@ -6,11 +6,13 @@ use std::io::{self, ErrorKind};
 /// Layout of the journal records that follow the header.
 pub const SAVE_FORMAT: u16 = 2;
 /// Terrain output. Saves hold only edits, so any changed voxel needs a raise.
-pub const GENERATION: u16 = 1;
+/// 2: Gen.Generation.ECOLOGY.
+pub const GENERATION: u16 = 2;
 /// Meaning of stored block, shape and item numbers.
 pub const REGISTRY: u16 = 1;
 /// Placement and shape of generated structures.
-pub const STRUCTURES: u16 = 1;
+/// 2: landmarks and trees placed by the ecology terrain.
+pub const STRUCTURES: u16 = 2;
 
 pub const HEADER: usize = 32;
 /// CP47 and earlier stored only a tag and the seed.
@@ -92,11 +94,11 @@ mod tests {
     }
 
     #[test]
-    fn current_and_legacy_headers_open() {
+    fn current_headers_open_and_legacy_ones_are_refused() {
         for survival in [false, true] {
             assert_eq!(check(&encode(-7, survival), -7, survival).unwrap(), HEADER);
             let old = [if survival { *b"HPS1" } else { *b"HPE1" }, (-7i32).to_le_bytes()].concat();
-            assert_eq!(check(&old, -7, survival).unwrap(), LEGACY_HEADER);
+            assert_eq!(check(&old, -7, survival).unwrap_err().kind(), ErrorKind::Unsupported);
             assert_eq!(check(&old, -7, !survival).unwrap_err().kind(), ErrorKind::InvalidData);
             assert_eq!(check(&old, 7, survival).unwrap_err().kind(), ErrorKind::InvalidData);
         }

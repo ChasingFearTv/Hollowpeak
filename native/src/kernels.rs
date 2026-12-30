@@ -8,7 +8,7 @@ mod density_field;
 mod ground_chunk;
 // Reject mixed bridge/DLL versions before an incompatible buffer layout is used.
 #[unsafe(no_mangle)]
-extern "C" fn kernel_abi() -> i32 { 43 }
+extern "C" fn kernel_abi() -> i32 { 44 }
 // Java adapter owns the compact lattice buffer. No expanded chunk-sized field array.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn compact_columns(seed:i32,x:i32,z:i32,h:i32,out:*mut [f64;4]) {
@@ -287,10 +287,14 @@ thread_local! {
     static BASE_LAND:std::cell::RefCell<Option<(i32,terrain_base::BaseLand)>>=const{std::cell::RefCell::new(None)};
 }
 #[unsafe(no_mangle)]
+// frontier: 0 Classic, 1 Frontier, 2 Ecology. Ecology receives the blended tree
+// cover without local variation; Kernels.climate finishes it with Java's rules.
 unsafe extern "C" fn base_land(seed:i32,x:f64,z:f64,style:i32,frontier:i32,out:*mut f64) {
     BASE_LAND.with_borrow_mut(|cache| {
         if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
-        let a=cache.as_mut().unwrap().1.land(x,z,style as usize,frontier!=0);
+        let land=&mut cache.as_mut().unwrap().1;
+        let mut a=land.land(x,z,style as usize,frontier!=0);
+        if frontier==2 {a[12]=land.trees;}
         unsafe{*out.cast::<[f64;14]>()=a;}
     });
 }
@@ -299,7 +303,7 @@ unsafe extern "C" fn base_land(seed:i32,x:f64,z:f64,style:i32,frontier:i32,out:*
 unsafe extern "C" fn base_land_grid(seed:i32,x:i32,z:i32,style:i32,frontier:i32,out:*mut [[f64;14];column_grid::COUNT]) {
     BASE_LAND.with_borrow_mut(|cache| {
         if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
-        column_grid::base(&mut cache.as_mut().unwrap().1,[x,z],style as usize,frontier!=0,unsafe{&mut *out});
+        column_grid::base(&mut cache.as_mut().unwrap().1,[x,z],style as usize,frontier,unsafe{&mut *out});
     });
 }
 #[derive(Default)]

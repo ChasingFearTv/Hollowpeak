@@ -30,7 +30,7 @@ The other bytes are reserved and zero.
 
 ## Opening a world
 
-- **CP47 and earlier** wrote only `HPS1` or `HPE1` and the seed. These worlds count as version 1 of everything, open normally and keep their header. They will be refused after the first raise of `GENERATION`, `REGISTRY` or `STRUCTURES`.
+- **CP47 and earlier** wrote only `HPS1` or `HPE1` and the seed. These worlds count as version 1 of everything. **They are refused since `GENERATION` and `STRUCTURES` were raised to 2** for the ecology terrain from `main`. The file is not modified.
 - **Another version** is refused with exit code 3, and a damaged, locked or foreign file with code 4. The file is not modified. `Play.ps1` explains the problem and returns to the world list.
 - **An interrupted creation**, where the header is incomplete, is finished on the next start.
 - Executables from CP47 or earlier refuse the new header without changing the file.

@@ -512,15 +512,11 @@ fn worlds_keep_their_version_and_refusals_change_nothing() {
     drop(j);
     let new = std::fs::read(&path).unwrap();
     assert_eq!(new[..HEADER], crate::world_id::encode(21, true));
-    // A CP47 world opens, keeps its header and accepts further records.
+    // A CP47 world has other terrain. It is refused and stays as it is.
     let old = [&b"HPS1"[..], &21i32.to_le_bytes(), &new[HEADER..]].concat();
     std::fs::write(&path, &old).unwrap();
-    let mut j = open().unwrap();
-    assert_eq!(j.edits[&Key::ZERO][&index(IVec3::ONE)], 80);
-    j.append(IVec3::ONE, 0).unwrap();
-    drop(j);
-    assert!(std::fs::read(&path).unwrap().starts_with(&old));
-    assert_eq!(open().unwrap().edits[&Key::ZERO][&index(IVec3::ONE)], 0);
+    assert_eq!(open().err().unwrap().kind(), io::ErrorKind::Unsupported);
+    assert_eq!(std::fs::read(&path).unwrap(), old);
     // Creation interrupted at any byte of the header is completed.
     for n in 0..HEADER {
         std::fs::write(&path, &new[..n]).unwrap();

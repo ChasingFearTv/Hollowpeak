@@ -22,7 +22,7 @@ Run the exact full Windows gate; fix failures with complete feedback, preserve C
 
 ## P2 — streaming, persistence and frame pacing
 
-- Profile first. `stream.rs`, `java_worker.rs`, `working_set.rs`, `journal.rs`, `gpu.rs`, `profile.rs`: bounded parallel generation is done, see [PARALLEL_LOADING.md](PARALLEL_LOADING.md). Next, plan towns and dungeons before the player reaches them. GPU ownership and resource lifetimes explicit. Test eviction, edit races, rapid travel, cancellation and memory bounds.
+- Profile first. `stream.rs`, `java_worker.rs`, `working_set.rs`, `journal.rs`, `gpu.rs`, `profile.rs`: bounded parallel generation is done, see [PARALLEL_LOADING.md](PARALLEL_LOADING.md). Next, port the ecology ground materials (see [PERFORMANCE.md](PERFORMANCE.md#ecology-terrain)), then plan towns and dungeons before the player reaches them. GPU ownership and resource lifetimes explicit. Test eviction, edit races, rapid travel, cancellation and memory bounds.
 - Asynchronous crash-safe persistence: one ordered writer, bounded backpressure, durable acknowledgements, atomic transaction ordering, recovery/compaction, fail-stop on ambiguous I/O. Never trade away durability to report faster frames.
 - Match render distance, quality, seed/scene, resolution and gameplay load; measure native fps and tail latencies, CPU/GPU timing and memory. Benchmark cold/warm generation and real traversal separately. No performance targets invented from synthetic workloads.
 
