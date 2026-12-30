@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 8; private static MethodHandle far, world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 9; private static MethodHandle chunk, chunkFree, ground, grow, blocks, rest, far, world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -23,9 +23,12 @@ final class Core {
             mesher = l.downcallHandle(lib.find("hp_mesher").orElseThrow(), FunctionDescriptor.of(P)); mesherFree = l.downcallHandle(lib.find("hp_mesher_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             cover = l.downcallHandle(lib.find("hp_mesh_cover").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P), in); tile = l.downcallHandle(lib.find("hp_mesh_tile").orElseThrow(), FunctionDescriptor.of(I, P, I, P, P, P, P, P, P, P), in); start = l.downcallHandle(lib.find("hp_mesh_start").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, I), in);
             // the long one: no access to Java's arrays, so nobody waits for it
-            world = l.downcallHandle(lib.find("hp_world").orElseThrow(), FunctionDescriptor.of(P, P, P, I), in); worldFree = l.downcallHandle(lib.find("hp_world_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
+            world = l.downcallHandle(lib.find("hp_world").orElseThrow(), FunctionDescriptor.of(P, P, P, I, P)); worldFree = l.downcallHandle(lib.find("hp_world_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             columns = l.downcallHandle(lib.find("hp_columns").orElseThrow(), FunctionDescriptor.of(I, P, P, I, I, P)); falls = l.downcallHandle(lib.find("hp_falls").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P, I));
-            far = l.downcallHandle(lib.find("hp_far").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I, P, I)); mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
+            far = l.downcallHandle(lib.find("hp_far").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I, I)); mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
+            chunk = l.downcallHandle(lib.find("hp_chunk").orElseThrow(), FunctionDescriptor.of(P)); chunkFree = l.downcallHandle(lib.find("hp_chunk_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
+            ground = l.downcallHandle(lib.find("hp_chunk_ground").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I)); grow = l.downcallHandle(lib.find("hp_chunk_grow").orElseThrow(), FunctionDescriptor.of(I, P, P));
+            blocks = l.downcallHandle(lib.find("hp_chunk_blocks").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I), in); rest = l.downcallHandle(lib.find("hp_chunk_columns").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P, P), in);
             sizes = l.downcallHandle(lib.find("hp_mesh_sizes").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in); take = l.downcallHandle(lib.find("hp_mesh_take").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P), in);
             on = true; return true;
         } catch (Throwable t) { engine.core.Log.error("the Rust library cannot be used: playing with Java", t); return false; }
@@ -45,7 +48,29 @@ final class Core {
     /** How many numbers a column of land has, in the order of Gen.read. */ static final int COLUMN = 28;
     /** A world as Rust keeps it, given back when nobody holds the owner any more. */
     static MemorySegment world(Gen.Shared owner, double[] style) {
-        try { var s = (MemorySegment) world.invokeExact(owner.n.core(), of(style), style.length); if (s.address() == 0) throw new IllegalStateException("the Rust library refuses this kind of world"); DONE.register(owner, () -> { try { worldFree.invokeExact(s); } catch (Throwable t) { throw bad(t); } }); return s; } catch (Throwable t) { throw bad(t); }
+        try (Arena a = Arena.ofConfined()) { var s = (MemorySegment) world.invokeExact(owner.n.core(), a.allocateFrom(JAVA_DOUBLE, style), style.length, answers(owner)); if (s.address() == 0) throw new IllegalStateException("the Rust library refuses this kind of world"); DONE.register(owner, () -> { try { worldFree.invokeExact(s); } catch (Throwable t) { throw bad(t); } }); return s; } catch (Throwable t) { throw bad(t); }
+    }
+    private static final FunctionDescriptor QUESTION = FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS.withTargetLayout(MemoryLayout.sequenceLayout(3, JAVA_DOUBLE)));
+    /** What Rust calls to learn about towns, buildings and dungeons, see Gen.answer. It must not keep the world alive: the world holds it. */
+    private static MemorySegment answers(Gen.Shared owner) throws ReflectiveOperationException {
+        var h = MethodHandles.lookup().findStatic(Core.class, "answer", MethodType.methodType(int.class, java.lang.ref.WeakReference.class, int.class, double.class, double.class, double.class, MemorySegment.class)).bindTo(new java.lang.ref.WeakReference<>(owner));
+        return owner.answers = Linker.nativeLinker().upcallStub(h, QUESTION, Arena.ofAuto());
+    }
+    /** Nothing may be thrown through Rust. */
+    private static int answer(java.lang.ref.WeakReference<Gen.Shared> of, int what, double x, double z, double r, MemorySegment out) { try { return Gen.answer(of.get(), what, x, z, r, out) ? 1 : 0; } catch (Throwable t) { engine.core.Log.error("question " + what + " about " + x + " " + z, t); return -1; } }
+    /** One thread's chunk while it is being filled. */
+    static final class Filler {
+        private final MemorySegment at; Filler() { try { var a = at = (MemorySegment) chunk.invokeExact(); DONE.register(this, () -> { try { chunkFree.invokeExact(a); } catch (Throwable t) { throw bad(t); } }); } catch (Throwable t) { throw bad(t); } }
+        /** Fills a chunk; buildings, when there are any, are placed in between. False when Java has to do it. */
+        boolean fill(Gen.Shared s, Chunk c, Runnable buildings) {
+            Rules r = rules(); try {
+                MemorySegment T = MemorySegment.ofArray(c.T), D = of(c.D); int n; if ((int) ground.invokeExact(at, s.core(), r.at, c.cx, c.cz, Blocks.CUBIC ? 1 : 0) != 1) return refused(c);
+                if (buildings != null) { n = (int) blocks.invokeExact(at, T, D, 0); buildings.run(); n = (int) blocks.invokeExact(at, T, D, 1); }
+                if ((int) grow.invokeExact(at, s.core()) != 1) return refused(c); n = (int) blocks.invokeExact(at, T, D, 0); float[] f = new float[n * Chunk.FALL];
+                rest.invokeExact(at, of(c.tint), of(c.map), of(c.bio), MemorySegment.ofArray(c.level), of(c.flowX), of(c.flowZ), of(c.foam), MemorySegment.ofArray(f)); c.falls = f; return true;
+            } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(s); }
+        }
+        private static boolean refused(Chunk c) { engine.core.Log.info("chunk " + c.cx + " " + c.cz + " is filled with Java"); java.util.Arrays.fill(c.T, (short) 0); return false; }
     }
     /** One thread's room for asking about places. The calls may take long, so they work on memory of their own and nobody waits for them. */
     static final class Room {
@@ -108,10 +133,9 @@ final class Core {
             } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(n); }
         }
         /** A tile of distant land, or null when Java has to do it. See Mesher.lod. */
-        engine.gfx.MeshData far(Gen g, int x0, int z0, int step, int n, java.util.List<Gen.Tree> trees) {
-            Rules r = rules(); try (Arena a = Arena.ofConfined()) {
-                double[] d = new double[trees.size() * 8]; int k = 0; for (Gen.Tree t : trees) { d[k] = Grove.KINDS.indexOf(t.t); d[k + 1] = t.x; d[k + 2] = t.y; d[k + 3] = t.z; d[k + 4] = t.seed; d[k + 5] = t.snowy ? 1 : 0; d[k + 6] = t.height; d[k + 7] = t.crown; k += 8; }
-                MemorySegment s = a.allocateFrom(JAVA_DOUBLE, d); if ((int) far.invokeExact(at, g.S.core(), r.at, x0, z0, step, n, s, trees.size()) == 1) return taken(false); engine.core.Log.info("far land at " + x0 + " " + z0 + " is built with Java"); return null;
+        engine.gfx.MeshData far(Gen g, int x0, int z0, int step, int n, boolean trees) {
+            Rules r = rules(); try {
+                if ((int) far.invokeExact(at, g.S.core(), r.at, x0, z0, step, n, trees ? 1 : 0) == 1) return taken(false); engine.core.Log.info("far land at " + x0 + " " + z0 + " is built with Java"); return null;
             } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(g); }
         }
         /** The mesh that Rust has just finished. */

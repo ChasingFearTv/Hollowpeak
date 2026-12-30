@@ -4,7 +4,7 @@ use crate::noise::{Noise, ss};
 pub const H: usize = 512;
 const SEA: f64 = 114.;
 const LN: usize = 32 / 4 + 1;
-const LY: usize = H / 4 + 2;
+pub const LY: usize = H / 4 + 2;
 pub const LAT: usize = LN * LN * LY;
 pub type Lattice<'a> = [&'a [f64]; 4];
 
@@ -29,6 +29,11 @@ fn max(a: f64, b: f64) -> f64 {
     if a > b { a } else { b }
 }
 
+/// How far rock hangs over.
+pub fn over(n: &Noise, x: f64, y: f64, z: f64) -> f64 {
+    n.n3(x * 0.023, y * 0.031, z * 0.023) * 0.84 + n.n3(x * 0.062, y * 0.075, z * 0.062) * 0.13
+}
+
 pub fn lattice(n: &Noise, x0: i32, z0: i32, ny: usize, lat: [&mut [f64]; 4]) {
     let [over, t1, t2, chambers] = lat;
     for lz in 0..LN {
@@ -36,7 +41,7 @@ pub fn lattice(n: &Noise, x0: i32, z0: i32, ny: usize, lat: [&mut [f64]; 4]) {
             let (x, z, b) = ((x0 + lx as i32 * 4) as f64, (z0 + lz as i32 * 4) as f64, (lx + lz * LN) * LY);
             for k in 0..ny {
                 let y = (k * 4) as f64;
-                over[b + k] = if y > SEA - 24. { n.n3(x * 0.023, y * 0.031, z * 0.023) * 0.84 + n.n3(x * 0.062, y * 0.075, z * 0.062) * 0.13 } else { 0. };
+                over[b + k] = if y > SEA - 24. { self::over(n, x, y, z) } else { 0. };
                 t1[b + k] = n.n3(x * 0.0155, y * 0.023, z * 0.0155);
                 t2[b + k] = n.n3(x * 0.0155 + 200., y * 0.023, z * 0.0155);
                 chambers[b + k] = n.n3(x * 0.011, y * 0.019, z * 0.011 + 90.) * 0.75 + n.n3(x * 0.03, y * 0.038, z * 0.03) * 0.3;
@@ -46,7 +51,7 @@ pub fn lattice(n: &Noise, x0: i32, z0: i32, ny: usize, lat: [&mut [f64]; 4]) {
 }
 
 /// Craggy detail of rock faces: upright cracked columns broken by ledges.
-fn crag(n: &Noise, x: f64, y: f64, z: f64) -> f64 {
+pub fn crag(n: &Noise, x: f64, y: f64, z: f64) -> f64 {
     let a = n.n3(x * 0.105, y * 0.022, z * 0.105).abs();
     let b = n.n3(x * 0.21 + 40., y * 0.060, z * 0.21).abs();
     let w = n.n3(x * 0.019, y * 0.013, z * 0.019 + 70.);
@@ -56,10 +61,11 @@ fn crag(n: &Noise, x: f64, y: f64, z: f64) -> f64 {
     (0.30 - min(a, 0.42)) * 3.4 + (0.20 - min(b, 0.32)) * 1.5 + (ss(0., 0.22, f) - f) * 1.5 * on
 }
 
-fn caves(t1: f64, t2: f64, cv: f64, y: f64, dep: f64, att: f64, c: &Column) -> f64 {
+#[allow(clippy::too_many_arguments)]
+pub fn caves(t1: f64, t2: f64, cv: f64, y: f64, dep: f64, att: f64, heart: f64, halls: f64) -> f64 {
     let r = (t1 * t1 + t2 * t2).sqrt();
     let dc = (r - 0.125 * att * ss(3., 8., y)) * 21. + (1. - att) * 8.;
-    let thr = 0.40 + (1. - ss(6., 22., y)) * 0.5 + ss(SEA - 6., SEA + 60., y) * (0.32 - 0.26 * c.heart * ss(14., 34., dep)) - c.halls * ss(20., 40., dep) + (1. - ss(7., 20., dep)) * 1.2;
+    let thr = 0.40 + (1. - ss(6., 22., y)) * 0.5 + ss(SEA - 6., SEA + 60., y) * (0.32 - 0.26 * heart * ss(14., 34., dep)) - halls * ss(20., 40., dep) + (1. - ss(7., 20., dep)) * 1.2;
     min(dc, (thr - cv) * 24.)
 }
 
@@ -103,7 +109,7 @@ pub fn column(n: &Noise, lat: &Lattice, c: &Column, chasms: &[f64], wx: i32, wz:
         if d > 0. {
             let dep = c.h - yc;
             let att = if c.open { 1. } else if c.tight { ss(7., 17., dep) } else { ss(3., 12., dep) };
-            d = min(d, caves(mix(1), mix(2), mix(3), yc, dep, att, c));
+            d = min(d, caves(mix(1), mix(2), mix(3), yc, dep, att, c.heart, c.halls));
         }
         for c in chasms.chunks_exact(3) {
             d = min(d, chasm(n, px, yc, pz, c));

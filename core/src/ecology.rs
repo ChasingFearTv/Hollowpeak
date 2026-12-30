@@ -99,6 +99,36 @@ impl Col {
     }
 }
 
+impl Profile {
+    pub fn pick(&self, r: f64) -> Kind {
+        self.guild[if r < 0.60 {
+            0
+        } else if r < 0.86 {
+            1
+        } else {
+            2
+        }]
+    }
+}
+
+/// How closely crowns stand in the woods of a biome.
+pub fn pack(bio: i32) -> f64 {
+    match bio {
+        0 | 19 | 21 | 28 => 0.62,
+        1 => 0.44,
+        2 => 0.45,
+        3 | 16 => 0.5,
+        6 => 0.38,
+        8 => 0.4,
+        14 | 22 => 0.54,
+        18 | 29 => 0.6,
+        20 | 24 | 26 => 0.52,
+        23 => 0.56,
+        27 => 0.42,
+        _ => 0.66,
+    }
+}
+
 /// Habitat and woods, from the numbers of the land.
 pub fn climate(l: &Style, o: &mut Col, field: f64, pigment: f64, blended: f64) {
     let row = if o.surface_bio < 9 { o.surface_bio } else { o.surface_bio - 5 };
@@ -176,14 +206,7 @@ pub fn species(o: &Col, r: f64, wilds: bool) -> Kind {
     if b == 27 && r > 0.89 {
         return Kind::Oak;
     }
-    let [dominant, companion, rare] = o.profile().guild;
-    if r < 0.60 {
-        dominant
-    } else if r < 0.86 {
-        companion
-    } else {
-        rare
-    }
+    o.profile().pick(r)
 }
 
 /// The leaves of a species.
@@ -297,5 +320,114 @@ pub fn surface(o: &Col, ny: f64, y: f64, grain: f64, wilds: bool) -> u16 {
         28 if fleck > 0.32 => SAND,
         30 if o.bank <= 0.32 && fleck >= 0.04 => SAND,
         _ => GRASS,
+    }
+}
+
+/// Regolith follows the slope, deeper beds follow a dipping horizon. top: what lies on top, depth: blocks below it.
+pub fn layer(o: &Col, slope: f64, top: u16, y: i32, depth: i32, dip: f64) -> u16 {
+    let soil = clamp(2.6 + 1.6 * o.moisture + o.patch - 2. * slope - o.exposure, 0., 4.);
+    if depth as f64 <= soil {
+        match top {
+            GRASS | MOSS => return if o.bank > 0.66 && depth >= 2 { CLAY } else { DIRT },
+            SNOW => return if depth == 1 && slope < 0.36 { SNOW } else { DIRT },
+            SAND | CLAY => return top,
+            _ => {}
+        }
+    }
+    let seam = ((y as f64 + dip * 7. + o.patch * 2.).floor() as i32).rem_euclid(13);
+    if o.surface_bio == 17 {
+        return if seam < 2 {
+            CLAY
+        } else if seam == 6 {
+            SAND
+        } else {
+            REDROCK
+        };
+    }
+    if o.surface_bio == 25 {
+        return if seam < 4 { SLATE } else { REDROCK };
+    }
+    if o.profile().stone == SLATE || o.mm > 0.24 {
+        return if seam < 5 { STONE } else { SLATE };
+    }
+    o.profile().stone
+}
+
+/// The plant on a piece of ground, or air.
+pub fn ground(o: &Col, soil: u16, shade: f64, colony: f64, roll: f64, variety: f64, sky: bool) -> u16 {
+    let p = if sky { &HABITATS[13] } else { o.profile() };
+    if !matches!(soil, GRASS | MOSS | CLAY | SAND | REDROCK) {
+        return AIR;
+    }
+    let damp = !sky && o.bank > 0.53 && o.foam < 0.1 && o.t > -0.27;
+    if damp && roll < 0.18 + 0.18 * colony {
+        return REED;
+    }
+    if soil == CLAY && !damp || soil == REDROCK || soil == SAND {
+        return if !damp && o.moisture < 0.55 && roll < p.cover * 0.42 { DEADBUSH } else { AIR };
+    }
+    if roll > p.cover * clamp(1. + colony * 1.5, 0.16, 2.) {
+        return AIR;
+    }
+    if shade > 0.62 && !sky {
+        let rare = match p.shade {
+            BERRY => variety > 0.055,
+            MUSHROOM => variety > 0.24,
+            MOONBLOOM => variety > 0.14,
+            _ => false,
+        };
+        return if rare { FERN } else { p.shade };
+    }
+    if !sky && o.moisture > 0.45 && shade > 0.14 && shade < 0.52 && variety < 0.032 {
+        return BERRY;
+    }
+    if p.margin == REED && !damp {
+        return if shade > 0.3 { FERN } else { TALLGRASS };
+    }
+    if sky && variety < 0.11 {
+        return MOONBLOOM;
+    }
+    if shade > 0.32 || variety < 0.25 + 0.3 * colony {
+        return p.margin;
+    }
+    if variety > 0.83 && soil == GRASS && p.sunny != DEADBUSH {
+        return TALLGRASS;
+    }
+    p.sunny
+}
+
+/// Does the sea freeze here?
+pub fn sea_ice(o: &Col, n: &Noise, x: f64, z: f64, ecology: bool) -> bool {
+    if !ecology {
+        return o.t < -0.62 && o.bio == 7;
+    }
+    if o.t > -0.49 || o.wl >= 0. {
+        return false;
+    }
+    let shelf = 0.075 * n.n2(x * 0.037 - 61., z * 0.037) + 0.032 * n.n2(x * 0.146, z * 0.146 + 13.);
+    o.t + shelf < -0.62 && (o.surface_bio == 7 || o.surface_bio == 29)
+}
+
+/// What stands on the floor of a cave and hangs from its roof. i: the solid block.
+pub fn cavern(blocks: &mut [u16], i: usize, y: i32, hollow: bool, n: &Noise, x: i32, z: i32) {
+    let floor = blocks[i + 1] == AIR && blocks[i + 2] == AIR;
+    let roof = blocks[i - 1] == AIR && blocks[i - 2] == AIR;
+    if !floor && !roof {
+        return;
+    }
+    let p = &HABITATS[if hollow { 11 } else { 12 }];
+    let drip = n.n2(x as f64 * 0.066 + 81., z as f64 * 0.066 - 23.);
+    if floor {
+        let roll = n.hash(x.wrapping_mul(3).wrapping_add(y), z, 51);
+        if hollow && drip > 0.18 && roll < 0.021 && blocks[i + 3..i + 6] == [AIR; 3] {
+            blocks[i + 1] = p.shade;
+        } else if roll < p.cover * if drip > 0.03 { 1.8 } else { 0.12 } {
+            blocks[i + 1] = if hollow { p.margin } else { p.shade };
+        } else if roll > 0.94 && drip > 0.16 {
+            blocks[i + 1] = p.sunny;
+        }
+    }
+    if roof && drip > 0.19 && n.hash(x, z.wrapping_mul(3).wrapping_add(y), 52) < 0.095 {
+        blocks[i - 1] = HABITATS[12].margin;
     }
 }

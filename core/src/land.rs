@@ -28,6 +28,11 @@ fn crest(n: f64, round: f64) -> f64 {
     1. - (n * n + round).sqrt() + round.sqrt() * 0.5
 }
 
+/// Hollows of Glassroot Basin: above .3 lies a pool, the ring from .08 to .3 is its raised rim, where the crystals stand.
+pub fn hollow(n: &Noise, x: f64, z: f64) -> f64 {
+    0.86 * n.n2(x * 0.0118 + 311., z * 0.0118 - 87.) + 0.10 * n.n2(x * 0.047 - 19., z * 0.047 + 140.)
+}
+
 /// What Java knows about a kind of world.
 pub struct Style {
     pub frontier: bool,
@@ -49,6 +54,9 @@ pub struct Style {
     id: Vec<i32>,
     /// By biome: whether it has woods of its own, chance of a tree, how far groves and clearings alternate, how close crowns stand.
     pub woods: Vec<[f64; 4]>,
+    /// Share of cells with a floating isle.
+    pub isles: f64,
+    pub seed: i32,
 }
 
 impl Style {
@@ -57,8 +65,9 @@ impl Style {
         let rows = n[14] as usize;
         let (climate, rest) = n[15..].split_at(rows * 8);
         let (shape, rest) = rest.split_at(rows * 5);
-        let (id, woods) = rest.split_at(rows);
-        assert!(woods.len() == 31 * 4 && rows >= 25);
+        let (id, rest) = rest.split_at(rows);
+        let (woods, rest) = rest.split_at(31 * 4);
+        assert!(rest.len() == 2 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
@@ -76,6 +85,8 @@ impl Style {
             shape: shape.as_chunks().0.to_vec(),
             id: id.iter().map(|&v| v as i32).collect(),
             woods: woods.as_chunks().0.to_vec(),
+            isles: rest[0],
+            seed: rest[1] as i32,
         }
     }
 }
@@ -170,8 +181,7 @@ impl World {
 
     /// Hollows of Glassroot Basin with their raised rims.
     fn basin(&self, x: f64, z: f64, h: f64, share: f64) -> f64 {
-        let n = &self.n;
-        let k = 0.86 * n.n2(x * 0.0118 + 311., z * 0.0118 - 87.) + 0.10 * n.n2(x * 0.047 - 19., z * 0.047 + 140.);
+        let k = hollow(&self.n, x, z);
         let rim = ss(0.04, 0.16, k) * (1. - ss(0.18, 0.32, k));
         let h = h + share * rim * 2.6;
         lerp(h, h.min(SEA - 2.1), share * ss(0.22, 0.56, k))

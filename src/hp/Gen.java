@@ -62,10 +62,24 @@ public final class Gen {
             wilds=generation==Generation.WILDS;
             ecology=wilds || generation==Generation.ECOLOGY;
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
-            double[] a = new double[15 + BIO.length * 14 + 31 * 4]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
-            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } numbers = a; }
+            double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 2]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
+            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; numbers = a; }
+        /** What Rust calls when it has a question, see answer(). */ java.lang.foreign.MemorySegment answers;
         /** What land.rs has to know about this kind of world, in the order in which it reads it. */ private final double[] numbers; private volatile java.lang.foreign.MemorySegment core;
         /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.world(this, numbers); } return c; }
+    }
+    private static final ThreadLocal<java.lang.ref.WeakReference<Gen>> ASKED = new ThreadLocal<>();
+    /** What Rust has to know about towns, buildings and dungeons, see ask.rs. */
+    static boolean answer(Shared s, int what, double x, double z, double r, java.lang.foreign.MemorySegment out) {
+        var kept = ASKED.get(); Gen g = kept == null ? null : kept.get(); if (g == null || g.S != s) ASKED.set(new java.lang.ref.WeakReference<>(g = new Gen(s, true)));
+        switch (what) {
+            case 0: return g.clear(x, z, r);
+            case 1: return !g.doorsNear(x, z, r).isEmpty();
+            case 2: return g.built((int) x, (int) z, (int) r);
+            case 3: for (Feature f : g.featuresNear(x, z, 26, false)) if (f.taken((int) x, (int) z)) return true; return false;
+            case 4: Town.Site t = g.site((int) x, (int) z); if (t == null) return false; var d = java.lang.foreign.ValueLayout.JAVA_DOUBLE; out.setAtIndex(d, 0, t.x); out.setAtIndex(d, 1, t.z); out.setAtIndex(d, 2, t.seed); return true;
+            default: throw new IllegalArgumentException("question " + what);
+        }
     }
     private static final Object NONE_ = new Object();
     public final Shared S; public final Noise N; public final Rivers rivers; public final Isles isles; final Craters craters = new Craters(this);
@@ -300,15 +314,17 @@ public final class Gen {
         return out;
     }
     private boolean reserved(Tree t) {
-        int r=t.reach;
-        if(Frontier.reserved(this,t.x,t.z,r)) return true;
-        for(Feature f:featuresNear(t.x,t.z,r+12,false)) {
+        return Frontier.reserved(this,t.x,t.z,t.reach) || built(t.x,t.z,t.reach);
+    }
+    /** Does a building or a town keep a tree of this reach away? */
+    private boolean built(int x,int z,int r) {
+        for(Feature f:featuresNear(x,z,r+12,false)) {
             if(f.town==null) {
-                if(f.keepClear>0 && Math.hypot(t.x-f.x,t.z-f.z)<f.keepClear+r) return true;
-                if(t.x+r>=f.minX && t.x-r<=f.maxX && t.z+r>=f.minZ && t.z-r<=f.maxZ) return true;
+                if(f.keepClear>0 && Math.hypot(x-f.x,z-f.z)<f.keepClear+r) return true;
+                if(x+r>=f.minX && x-r<=f.maxX && z+r>=f.minZ && z-r<=f.maxZ) return true;
             } else {
-                for(int i=(t.x-r)>>1;i<=(t.x+r)>>1;i++)
-                    for(int j=(t.z-r)>>1;j<=(t.z+r)>>1;j++)
+                for(int i=(x-r)>>1;i<=(x+r)>>1;i++)
+                    for(int j=(z-r)>>1;j<=(z+r)>>1;j++)
                         if(f.busy.contains(Settle.key(i,j))) return true;
             }
         }
@@ -325,20 +341,20 @@ public final class Gen {
         switch (t.t) {
             case "rock", "mossrock", "redrock" -> { // a few leaning, angular lumps half sunk into the soil
                 int id = t.t.equals("rock") ? STONE : t.t.equals("redrock") ? REDROCK : MOSS, n = 1 + R.next(3); double big = 1.1 + R.next() * R.next() * 2.6;
-                double[][] b = new double[n][]; for (int i = 0; i < n; i++) { double a = R.next() * 6.28, q = i == 0 ? 0 : big * (.7 + R.next() * .5), k = i == 0 ? 1 : .45 + R.next() * .3; b[i] = new double[]{X + .5 + Math.cos(a) * q, Y + big * (.12 + R.next() * .3) * k, Z + .5 + Math.sin(a) * q, big * k * (.8 + R.next() * .5), big * k * (.75 + R.next() * .5), big * k * (.8 + R.next() * .5), R.next() * 3, R.next() * 6}; }
-                int a = (int) Math.ceil(big * 2.6), up = (int) Math.ceil(big * 1.9); for (int y = -up; y <= up; y++) for (int z = -a; z <= a; z++) for (int x = -a; x <= a; x++) { double d = -9; for (double[] q : b) { double dx = X + x + .5 - q[0], dy = Y + y + .5 - q[1], dz = Z + z + .5 - q[2], c = Math.cos(q[6]), s = Math.sin(q[6]), px = (dx * c - dz * s) / q[3], pz = (dx * s + dz * c) / q[5], py = (dy + px * .3) / q[4], m = Math.max(Math.abs(px), Math.max(Math.abs(py), Math.abs(pz))), e = Math.sqrt(px * px + py * py + pz * pz); d = Math.max(d, (1 - (m * .45 + e * .62)) * Math.min(q[3], q[4])); } if (d > -1) p.dens(X + x, Y + y, Z + z, id, d); } }
+                double[][] b = new double[n][]; for (int i = 0; i < n; i++) { double a = R.next() * 6.28, q = i == 0 ? 0 : big * (.7 + R.next() * .5), k = i == 0 ? 1 : .45 + R.next() * .3; b[i] = new double[]{X + .5 + StrictMath.cos(a) * q, Y + big * (.12 + R.next() * .3) * k, Z + .5 + StrictMath.sin(a) * q, big * k * (.8 + R.next() * .5), big * k * (.75 + R.next() * .5), big * k * (.8 + R.next() * .5), R.next() * 3, R.next() * 6}; }
+                int a = (int) Math.ceil(big * 2.6), up = (int) Math.ceil(big * 1.9); for (int y = -up; y <= up; y++) for (int z = -a; z <= a; z++) for (int x = -a; x <= a; x++) { double d = -9; for (double[] q : b) { double dx = X + x + .5 - q[0], dy = Y + y + .5 - q[1], dz = Z + z + .5 - q[2], c = StrictMath.cos(q[6]), s = StrictMath.sin(q[6]), px = (dx * c - dz * s) / q[3], pz = (dx * s + dz * c) / q[5], py = (dy + px * .3) / q[4], m = Math.max(Math.abs(px), Math.max(Math.abs(py), Math.abs(pz))), e = Math.sqrt(px * px + py * py + pz * pz); d = Math.max(d, (1 - (m * .45 + e * .62)) * Math.min(q[3], q[4])); } if (d > -1) p.dens(X + x, Y + y, Z + z, id, d); } }
             case "bush_oak", "bush_autumn", "bush_cherry", "bush_acacia", "bush_jungle", "bush_willow" -> { int leaf = switch (t.t) { case "bush_autumn" -> L_AUTUMN; case "bush_cherry" -> L_CHERRY; case "bush_acacia" -> L_ACACIA; case "bush_jungle" -> L_JUNGLE; case "bush_willow" -> L_WILLOW; default -> L_OAK; }; blob(p, R, X, Y, Z, 1.3 + R.next() * .7, 1.1, leaf); if (R.next() < .5) blob(p, R, X + 1 + R.next(2), Y - .3, Z + R.next(3) - 1, 1.1 + R.next() * .4, 1, leaf); if (R.next() < .25) p.put(X, Y + 1, Z + 1, BERRY); }
-            case "willow" -> { int h = 5 + R.next(3); double a = R.next() * 6.28; for (int i = -1; i <= h; i++) p.put(X, Y + i, Z, T_OAK); blob(p, R, X, Y + h + 1, Z, 3.6, 1.7, L_WILLOW); for (int i = 0; i < 3; i++, a += 2.1) { int[] e = branch(p, X, Y + h - 2, Z, Math.cos(a), Math.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 2.5, 1.3, L_WILLOW); } for (int i = 0; i < 22; i++, a += .2856) { double q = 2.7 + R.next() * 1.9; int x = X + (int) Math.round(Math.cos(a) * q), z = Z + (int) Math.round(Math.sin(a) * q), n = 2 + R.next(4); for (int y = 0; y < n; y++) p.put(x, Y + h + 1 - y, z, L_WILLOW); } }
+            case "willow" -> { int h = 5 + R.next(3); double a = R.next() * 6.28; for (int i = -1; i <= h; i++) p.put(X, Y + i, Z, T_OAK); blob(p, R, X, Y + h + 1, Z, 3.6, 1.7, L_WILLOW); for (int i = 0; i < 3; i++, a += 2.1) { int[] e = branch(p, X, Y + h - 2, Z, StrictMath.cos(a), StrictMath.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 2.5, 1.3, L_WILLOW); } for (int i = 0; i < 22; i++, a += .2856) { double q = 2.7 + R.next() * 1.9; int x = X + (int) Math.round(StrictMath.cos(a) * q), z = Z + (int) Math.round(StrictMath.sin(a) * q), n = 2 + R.next(4); for (int y = 0; y < n; y++) p.put(x, Y + h + 1 - y, z, L_WILLOW); } }
             case "giant" -> { // towering old tree with buttress roots
                 int h = 24 + R.next(11); double a = R.next() * 6.28; for (int i = -2; i <= h; i++) for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) if (x == 0 && z == 0 || i < h * .72 && Math.abs(x) + Math.abs(z) < 2 || i < 5) p.put(X + x, Y + i, Z + z, T_JUNGLE);
-                for (int i = 0; i < 5; i++, a += 1.257) for (int k = 1; k <= 4; k++) for (int y = -2; y <= 4 - k; y++) p.put(X + (int) Math.round(Math.cos(a) * (k + .8)), Y + y, Z + (int) Math.round(Math.sin(a) * (k + .8)), T_JUNGLE);
-                blob(p, R, X, Y + h + 1, Z, 4.6, 2.6, L_ELDER); for (int i = 0; i < 7; i++, a += 2.4) { int[] e = branch(p, X, Y + (int) (h * .52) + i * (h / 16 + 1), Z, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 4, T_JUNGLE); blob(p, R, e[0], e[1] + 1, e[2], 3.9 - i * .12, 1.8, L_ELDER); } }
+                for (int i = 0; i < 5; i++, a += 1.257) for (int k = 1; k <= 4; k++) for (int y = -2; y <= 4 - k; y++) p.put(X + (int) Math.round(StrictMath.cos(a) * (k + .8)), Y + y, Z + (int) Math.round(StrictMath.sin(a) * (k + .8)), T_JUNGLE);
+                blob(p, R, X, Y + h + 1, Z, 4.6, 2.6, L_ELDER); for (int i = 0; i < 7; i++, a += 2.4) { int[] e = branch(p, X, Y + (int) (h * .52) + i * (h / 16 + 1), Z, StrictMath.cos(a) * 1.2, StrictMath.sin(a) * 1.2, 4, T_JUNGLE); blob(p, R, e[0], e[1] + 1, e[2], 3.9 - i * .12, 1.8, L_ELDER); } }
             case "shroom" -> { // giant mushroom with a rounded cap
                 double h = 5 + R.next() * 9, w = 2.6 + h * .26 + R.next(), th = .7 + h * .045, lx = (R.next() - .5) * 2.4, lz = (R.next() - .5) * 2.4; int a = (int) Math.ceil(w) + 3;
-                for (int y = -2; y <= h + w; y++) for (int z = -a; z <= a; z++) for (int x = -a; x <= a; x++) { double f = clamp((y + .5) / h, 0, 1), cx = lx * f * f, cz = lz * f * f, q = Math.hypot(x - cx, z - cz), stem = y + .5 > h + .4 ? -9 : th * (1.25 - .45 * f + .7 * Math.exp(-Math.max(0, y) * .9)) - q; double u = (y + .5 - h) / (w * .62), e = Math.sqrt(q * q / (w * w) + u * u), cap = Math.min((1 - e) * w * .62, y + .5 - h + .9 - q * q / (w * w) * .9), d = Math.max(stem, cap); if (d > -1) p.dens(X + x, Y + y, Z + z, cap > stem ? CAPFLESH : STEMFLESH, d); } }
+                for (int y = -2; y <= h + w; y++) for (int z = -a; z <= a; z++) for (int x = -a; x <= a; x++) { double f = clamp((y + .5) / h, 0, 1), cx = lx * f * f, cz = lz * f * f, q = Math.hypot(x - cx, z - cz), stem = y + .5 > h + .4 ? -9 : th * (1.25 - .45 * f + .7 * StrictMath.exp(-Math.max(0, y) * .9)) - q; double u = (y + .5 - h) / (w * .62), e = Math.sqrt(q * q / (w * w) + u * u), cap = Math.min((1 - e) * w * .62, y + .5 - h + .9 - q * q / (w * w) * .9), d = Math.max(stem, cap); if (d > -1) p.dens(X + x, Y + y, Z + z, cap > stem ? CAPFLESH : STEMFLESH, d); } }
             case "oak", "autumn", "joak" -> {
                 int h = 4 + R.next(3) + (t.t.equals("joak") ? 2 : 0), leaf = t.t.equals("oak") ? L_OAK : t.t.equals("autumn") ? L_AUTUMN : L_JUNGLE; blob(p, R, X, Y + h + 1, Z, 2.6 + R.next() * .7, 2.1, leaf); int n = 2 + R.next(2); double a = R.next() * 6.28;
-                for (int i = 0; i < n; i++, a += 6.28 / n + R.next() * .7) { int[] e = branch(p, X, Y + h - 2 + (i & 1), Z, Math.cos(a) * .95, Math.sin(a) * .95, 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 1.9 + R.next() * .6, 1.6, leaf); }
+                for (int i = 0; i < n; i++, a += 6.28 / n + R.next() * .7) { int[] e = branch(p, X, Y + h - 2 + (i & 1), Z, StrictMath.cos(a) * .95, StrictMath.sin(a) * .95, 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 1.9 + R.next() * .6, 1.6, leaf); }
                 for (int i = 0; i <= h; i++) p.put(X, Y + i, Z, T_OAK); }
             case "birch" -> { int h = 7 + R.next(3); blob(p, R, X, Y + h - 1, Z, 1.9, 3.1, L_BIRCH); blob(p, R, X + (R.next() < .5 ? 1 : -1), Y + h - 3, Z + (R.next() < .5 ? 1 : -1), 1.6, 1.4, L_BIRCH); for (int i = 0; i <= h; i++) p.put(X, Y + i, Z, T_BIRCH); }
             case "pine" -> {
@@ -346,15 +362,15 @@ public final class Gen {
                 for (int y = b0; y <= h + 1; y++) { double f = (y - b0) / (double) (h + 1 - b0), saw = Math.floorMod(h - y, 3) / 3.0, r = lerp(3.1, .7, f) * (.62 + .5 * saw); int a = (int) Math.ceil(r); for (int z = -a; z <= a; z++) for (int x = -a; x <= a; x++) if (x * x + z * z < r * r + .3) p.put(X + x, Y + y, Z + z, L_PINE); }
                 p.put(X, Y + h + 2, Z, L_PINE); for (int i = 0; i <= h; i++) p.put(X, Y + i, Z, T_PINE); }
             case "cherry" -> {
-                int h = 3 + R.next(2); double a = R.next() * 6.28; for (int i = 0; i < 3; i++, a += 2.1 + R.next() * .4) { int[] e = branch(p, X, Y + h - 1, Z, Math.cos(a), Math.sin(a), 2 + (i & 1), T_CHERRY); blob(p, R, e[0], e[1] + 1, e[2], 2.7 + R.next() * .6, 1.5, L_CHERRY); }
+                int h = 3 + R.next(2); double a = R.next() * 6.28; for (int i = 0; i < 3; i++, a += 2.1 + R.next() * .4) { int[] e = branch(p, X, Y + h - 1, Z, StrictMath.cos(a), StrictMath.sin(a), 2 + (i & 1), T_CHERRY); blob(p, R, e[0], e[1] + 1, e[2], 2.7 + R.next() * .6, 1.5, L_CHERRY); }
                 blob(p, R, X, Y + h + 3, Z, 2.8, 1.6, L_CHERRY); for (int i = 0; i <= h + 1; i++) p.put(X, Y + i, Z, T_CHERRY); }
             case "acacia" -> {
-                int h = 4 + R.next(2); double a = R.next() * 6.28; for (int i = 0; i <= h; i++) p.put(X, Y + i, Z, T_OAK); int[] e = branch(p, X, Y + h, Z, Math.cos(a), Math.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 3.6, 1.05, L_ACACIA);
-                e = branch(p, X, Y + h - 2, Z, -Math.cos(a), -Math.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 2.4, 1, L_ACACIA); }
+                int h = 4 + R.next(2); double a = R.next() * 6.28; for (int i = 0; i <= h; i++) p.put(X, Y + i, Z, T_OAK); int[] e = branch(p, X, Y + h, Z, StrictMath.cos(a), StrictMath.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 3.6, 1.05, L_ACACIA);
+                e = branch(p, X, Y + h - 2, Z, -StrictMath.cos(a), -StrictMath.sin(a), 2, T_OAK); blob(p, R, e[0], e[1] + 1, e[2], 2.4, 1, L_ACACIA); }
             case "jungle" -> {
-                int h = 13 + R.next(7); blob(p, R, X + .4, Y + h + 1, Z + .4, 4.6, 2.1, L_JUNGLE); double a = R.next() * 6.28; for (int i = 0; i < 3; i++, a += 2.1) { int[] e = branch(p, X, Y + h - 6 + i * 2, Z, Math.cos(a), Math.sin(a), 3, T_JUNGLE); blob(p, R, e[0], e[1] + 1, e[2], 2.7, 1.5, L_JUNGLE); }
+                int h = 13 + R.next(7); blob(p, R, X + .4, Y + h + 1, Z + .4, 4.6, 2.1, L_JUNGLE); double a = R.next() * 6.28; for (int i = 0; i < 3; i++, a += 2.1) { int[] e = branch(p, X, Y + h - 6 + i * 2, Z, StrictMath.cos(a), StrictMath.sin(a), 3, T_JUNGLE); blob(p, R, e[0], e[1] + 1, e[2], 2.7, 1.5, L_JUNGLE); }
                 for (int i = -1; i <= h; i++) { p.put(X, Y + i, Z, T_JUNGLE); p.put(X + 1, Y + i, Z, T_JUNGLE); p.put(X, Y + i, Z + 1, T_JUNGLE); p.put(X + 1, Y + i, Z + 1, T_JUNGLE); } }
-            case "palm" -> { int h = 6 + R.next(3), x = X, z = Z; double a = R.next() * 6.28, k = 1 + R.next() * 1.6; for (int i = 0; i <= h; i++) { double f = i / (double) h; x = X + (int) Math.round(Math.cos(a) * k * f * f); z = Z + (int) Math.round(Math.sin(a) * k * f * f); p.put(x, Y + i, z, T_PALM); } p.put(x, Y + h + 1, z, PALMTOP); }
+            case "palm" -> { int h = 6 + R.next(3), x = X, z = Z; double a = R.next() * 6.28, k = 1 + R.next() * 1.6; for (int i = 0; i <= h; i++) { double f = i / (double) h; x = X + (int) Math.round(StrictMath.cos(a) * k * f * f); z = Z + (int) Math.round(StrictMath.sin(a) * k * f * f); p.put(x, Y + i, z, T_PALM); } p.put(x, Y + h + 1, z, PALMTOP); }
             case "cactus" -> { int h = 2 + R.next(3); for (int i = 0; i < h; i++) p.put(X, Y + i, Z, CACTUS); if (h > 2) { int d = R.next() < .5 ? 1 : -1; boolean ax = R.next() < .5; for (int i = 1; i < 3; i++) p.put(ax ? X + d : X, Y + i, ax ? Z : Z + d, CACTUS); } }
         }
     }
@@ -505,7 +521,14 @@ public final class Gen {
     // ------------------------------------------------------------ chunk generation
     private static final int LN = CS / 4 + 1, LY = H / 4 + 2;
     private final double[][] lat = new double[4][];
+    private Core.Filler filler;
     public void generate(Chunk ck) {
+        List<Feature> built = featuresNear(ck.cx * CS + CS / 2.0, ck.cz * CS + CS / 2.0, CS / 2.0 + 1, true);
+        if (Core.on) { if (filler == null) filler = new Core.Filler(); if (filler.fill(S, ck, built.isEmpty() ? null : () -> features(ck, built))) { ck.state = Chunk.READY; return; } }
+        inJava(ck, built);
+    }
+    /** chunk.rs does the same: change both. */
+    private void inJava(Chunk ck, List<Feature> built) {
         if (lat[0] == null) for (int i = 0; i < 4; i++) lat[i] = new double[LN * LN * LY];
         short[] T = ck.T; byte[] D = ck.D; Arrays.fill(D, (byte) -127); int X0 = ck.cx * CS, Z0 = ck.cz * CS, W = CS + 2; double mh = 0; Noise N = this.N;
         double[] at = places(W * W); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) { int k = (i + j * W) * 2; at[k] = X0 + i - 1 + .5; at[k + 1] = Z0 + j - 1 + .5; } columns(W * W, cols, true);
@@ -568,7 +591,7 @@ public final class Gen {
             int id = y < 30 && r < .16 ? NIGHTGLASS : y < 40 && r > .90 ? EMBERITE : y < 64 ? (r < .2 ? LUMINITE : r < .4 ? IRON : r < .52 ? GOLD : r < .62 ? RUBY : r < .72 ? SAPPHIRE : r < .8 ? DIAMOND : r < .87 ? COAL : r < .94 ? PESO_DEEP : AMBER) : (r < .34 ? COAL : r < .58 ? COPPER : r < .78 ? IRON : r < .86 ? PESO_ORE : r < .94 ? LUMINITE : AMBER); ore(T, R, c % CS, y, c / CS, id, .9 + R.next() * .5);
         }
         if(S.frontier) Frontier.dress(this,ck,X0,Z0,cols);
-        features(ck, X0, Z0);
+        features(ck, built);
         if(S.ecology) shade(ck,X0,Z0);
         plants(ck, X0, Z0, W, yTop, !chs.isEmpty());
         Put put = new Put() {
@@ -590,9 +613,9 @@ public final class Gen {
     }
     private void vein(short[] T, Rng R, double n, int id, int y0, int y1, double r) { int c = (int) (n + R.next()); for (int i = 0; i < c; i++) ore(T, R, R.next(CS), y0 + (int) (R.next() * (y1 - y0)), R.next(CS), id, r + R.next() * .6); }
 
-    private void features(Chunk ck, int X0, int Z0) {
-        ArrayList<int[]> np = new ArrayList<>();
-        for (Feature f : featuresNear(X0 + CS / 2.0, Z0 + CS / 2.0, CS / 2.0 + 1, true)) {
+    private void features(Chunk ck, List<Feature> built) {
+        ArrayList<int[]> np = new ArrayList<>(); int X0 = ck.cx * CS, Z0 = ck.cz * CS;
+        for (Feature f : built) {
             if (!f.soil.isEmpty()) {
                 Settle.Land land = new Settle.Land() { public int get(int x, int y, int z) { return y < 0 ? BEDROCK : y >= H ? AIR : ck.T[y + H * (x - X0 + CS * (z - Z0))] & 0xffff; } public int raw(int x, int y, int z) { return y < 0 || y >= H ? 0 : ck.D[y + H * (x - X0 + CS * (z - Z0))]; } public boolean blocks() { return false; } /* the plan is made with exact heights */ };
                 ArrayList<int[]> l = new ArrayList<>(); for (int[] c : f.soil.values()) { if (c[0] < X0 || c[1] < Z0 || c[0] >= X0 + CS || c[1] >= Z0 + CS || f.foot.contains(Settle.key(c[0], c[1]))) continue; double h = Settle.surface(land, c[0], c[2], c[1]); if (h == h) Settle.column(land, c[0], c[1], c[2], Settle.target(h, c[2], c[3] / 100.0, Settle.Reach.HOUSE), l); }

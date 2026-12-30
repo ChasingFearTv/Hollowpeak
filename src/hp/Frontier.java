@@ -63,8 +63,8 @@ final class Frontier {
                 if(d<2 && to==null && g.S.wilds) to=g.site(i+(d==0?2:0),j+(d==1?2:0)); // past a cell without a town
                 if(d<2 && to==null) continue;
                 double angle=from.seed*.013;
-                int x=to==null?from.x+(int)(Math.sin(angle)*245):to.x;
-                int z=to==null?from.z+(int)(Math.cos(angle)*245):to.z;
+                int x=to==null?from.x+(int)(StrictMath.sin(angle)*245):to.x;
+                int z=to==null?from.z+(int)(StrictMath.cos(angle)*245):to.z;
                 if(c!=null) trail(c,cols,X,Z,from.x,from.z,x,z,from.seed+d);
                 else {
                     double dx=x-from.x,dz=z-from.z,len=Math.hypot(dx,dz);
@@ -90,7 +90,7 @@ final class Frontier {
         return -1;
     }
     private static double bend(double t,int seed,double len) {
-        return (16*Math.sin(t*.026+seed)+5*Math.sin(t*.069+seed))*Math.sin(t*Math.PI/len);
+        return (16*StrictMath.sin(t*.026+seed)+5*StrictMath.sin(t*.069+seed))*StrictMath.sin(t*Math.PI/len);
     }
     private static void trail(Chunk c,Gen.Col[] cols,int X,int Z,int x0,int z0,int x1,int z1,int seed) {
         double dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz);
@@ -101,7 +101,7 @@ final class Frontier {
             double u=X+x-x0,v=Z+z-z0,t=u*ux+v*uz;
             if(t<0 || t>len) continue;
             double bend=bend(t,seed,len);
-            if(Math.abs(u*uz-v*ux-bend)>1.5+.35*Math.sin(t*.12)) continue;
+            if(Math.abs(u*uz-v*ux-bend)>1.5+.35*StrictMath.sin(t*.12)) continue;
             int h=ground(c,cols,x,z);
             if(h>0) c.T[h+H*(x+z*CS)]=PATH;
         }

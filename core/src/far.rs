@@ -1,6 +1,7 @@
 //! Distant land: Mesher.lod. A coarse tile of n by n cells. Step 4: single trees, step 16: cards for the crowns of a wood, step 64: only colours.
 use crate::blocks::*;
-use crate::cover::{self, BADLANDS, ELDER, GLADE, Tree};
+use crate::cover::{self, BADLANDS, ELDER, GLADE};
+use crate::grove::Tree;
 use crate::ecology::Kind;
 use crate::exact::{cos, sin};
 use crate::land::{SEA, clamp};

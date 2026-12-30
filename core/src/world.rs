@@ -1,6 +1,10 @@
 //! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
+use crate::ask::{Ask, Site};
+use crate::craters::Crater;
 use crate::drainage;
 use crate::ecology;
+use crate::grove::Tree;
+use crate::isles::Isle;
 use crate::land::{Around, Style};
 use crate::noise::Noise;
 use crate::rivers::{Edge, Seg};
@@ -101,6 +105,14 @@ pub struct World {
     pub edges: Table<Arc<Edge>>,
     pub rivers: Table<Arc<[Seg]>>,
     pub tiles: Table<Arc<[Seg]>>,
+    pub chasms: Table<Option<[f64; 3]>>,
+    pub craters: Table<Option<Crater>>,
+    pub isles: Table<Option<Arc<Isle>>>,
+    /// Trees that could stand in a cell, and those that do.
+    pub candidates: Table<Arc<[Tree]>>,
+    pub trees: Table<Arc<[Tree]>>,
+    pub sites: Table<Option<Site>>,
+    pub java: Ask,
 }
 
 /// What one thread keeps at hand while it walks through a world.
@@ -115,21 +127,37 @@ pub struct Walker {
 }
 
 impl World {
-    pub fn new(n: Noise, style: Style) -> World {
+    pub fn new(n: Noise, style: Style, java: Ask) -> World {
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        World { id: NEXT.fetch_add(1, Ordering::Relaxed), n, style, heights: Table::new(), edges: Table::new(), rivers: Table::new(), tiles: Table::new() }
+        World {
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            n,
+            style,
+            heights: Table::new(),
+            edges: Table::new(),
+            rivers: Table::new(),
+            tiles: Table::new(),
+            chasms: Table::new(),
+            craters: Table::new(),
+            isles: Table::new(),
+            candidates: Table::new(),
+            trees: Table::new(),
+            sites: Table::new(),
+            java,
+        }
     }
 
-    /// Lends the thread's walker, which starts afresh in every world.
+    /// Lends the thread's walker, which starts afresh in every world. Java may come back in while it answers a question: it
+    /// then gets a walker of its own.
     pub fn walk<R>(&self, work: impl FnOnce(&mut Walker) -> R) -> R {
         thread_local!(static WALKER: RefCell<Walker> = RefCell::default());
-        WALKER.with(|w| {
-            let mut w = w.borrow_mut();
-            if w.world != self.id {
-                *w = Walker { world: self.id, ..Walker::default() };
-            }
-            work(&mut w)
-        })
+        let mut w = WALKER.take();
+        if w.world != self.id {
+            w = Walker { world: self.id, ..Walker::default() };
+        }
+        let done = work(&mut w);
+        WALKER.set(w);
+        done
     }
 
     /// The finished land at a place, with rivers and lakes worked in: Gen.column.

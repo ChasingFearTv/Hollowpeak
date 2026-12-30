@@ -1,6 +1,6 @@
 //! Which ground, snow and woods a place shows, for the worlds of every generator: Gen.cover, Gen.white, Gen.leaf.
 use crate::blocks::*;
-use crate::ecology::{self, Kind};
+use crate::ecology;
 use crate::land::{SEA, clamp};
 use crate::world::{Col, World};
 
@@ -121,17 +121,4 @@ impl World {
         }
         if bio == 7 || bio == 8 && n.n2(x * 0.03, z * 0.03) + nn * 0.3 > 0.28 { SNOW } else { GRASS }
     }
-}
-
-/// A tree, rock or bush: Gen.Tree.
-#[derive(Clone, Copy)]
-pub struct Tree {
-    pub kind: Kind,
-    pub x: i32,
-    pub y: i32,
-    pub z: i32,
-    pub seed: i32,
-    pub snowy: bool,
-    pub height: i32,
-    pub crown: f64,
 }

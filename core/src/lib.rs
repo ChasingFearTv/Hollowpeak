@@ -1,15 +1,23 @@
 //! Systems of the game that used to be Java, called through src/hp/Core.java. Each one gives exactly the same result as
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
+mod ask;
 mod blocks;
+mod chasms;
+mod chunk;
 mod cover;
+mod craters;
 mod cube;
 mod drainage;
 mod ecology;
 mod exact;
 mod far;
+mod frontier;
 mod gen_rng;
 mod ground;
+mod grove;
+mod isles;
+mod java_random;
 mod land;
 mod light;
 mod mesh_detail;
@@ -20,10 +28,12 @@ mod noise;
 mod rivers;
 mod rules;
 mod terrain;
+mod trees;
 mod water_mesh;
 mod world;
 mod writer;
 
+use chunk::Chunk;
 use mesher::Mesher;
 use noise::Noise;
 use rules::Rules;
@@ -36,7 +46,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    8
+    9
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -69,11 +79,11 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
     terrain::column(unsafe { &*n }, &lat, &col, chasms, x, z, ny as usize, yg as usize, raw, open);
 }
 
-/// A world: its noise and what Java knows about its kind, see land.rs. Lives until hp_world_free. Null when the numbers make no sense.
+/// A world: its noise and what Java knows about its kind, see land.rs. java answers the questions of ask.rs. Lives until hp_world_free. Null when the numbers make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32) -> *mut World {
+pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, java: ask::Ask) -> *mut World {
     let (n, style) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize)) };
-    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style)))))).unwrap_or(null_mut())
+    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), java))))).unwrap_or(null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -165,17 +175,77 @@ pub unsafe extern "C" fn hp_mesh(m: *mut Mesher, rules: *const Rules, noise: *co
     catch_unwind(AssertUnwindSafe(|| m.mesh(rules, noise, cx, cz, cubic != 0, deep != 0))).unwrap_or(false) as i32
 }
 
-/// A tile of distant land, see far.rs, kept for hp_mesh_take. trees: count of them, eight numbers each: kind, place, seed, snow, height, crown.
+/// A tile of distant land, see far.rs, kept for hp_mesh_take. With single trees, or without.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_far(m: *mut Mesher, w: *const World, rules: *const Rules, x0: i32, z0: i32, step: i32, n: i32, trees: *const f64, count: i32) -> i32 {
-    let (m, w, rules, trees) = unsafe { (&mut *m, &*w, &*rules, from_raw_parts(trees, count as usize * 8)) };
+pub unsafe extern "C" fn hp_far(m: *mut Mesher, w: *const World, rules: *const Rules, x0: i32, z0: i32, step: i32, n: i32, single: i32) -> i32 {
+    let (m, w, rules) = unsafe { (&mut *m, &*w, &*rules) };
     let work = || {
-        let read = |t: &[f64; 8]| cover::Tree { kind: ecology::Kind::of(t[0] as usize), x: t[1] as i32, y: t[2] as i32, z: t[3] as i32, seed: t[4] as i32, snowy: t[5] != 0., height: t[6] as i32, crown: t[7] };
-        let trees: Vec<_> = trees.as_chunks().0.iter().map(read).collect();
+        let mut trees = Vec::new();
+        if single != 0 {
+            let c = n * step / 16;
+            w.walk(|k| (0..c * c).for_each(|q| trees.extend(w.trees_for(k, ((x0 >> 4) + q % c, (z0 >> 4) + q / c)).iter())));
+        }
         far::tile(w, rules, &mut m.w, x0, z0, step, n as usize, &trees);
         m.plain();
     };
     i32::from(catch_unwind(AssertUnwindSafe(work)).is_ok())
+}
+
+/// Fills chunks for one thread at a time. Lives until hp_chunk_free.
+#[unsafe(no_mangle)]
+pub extern "C" fn hp_chunk() -> *mut Chunk {
+    Box::into_raw(Box::new(Chunk::new()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_chunk_free(c: *mut Chunk) {
+    drop(unsafe { Box::from_raw(c) });
+}
+
+/// The ground of a chunk, up to where buildings are placed. 0 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_chunk_ground(c: *mut Chunk, w: *const World, rules: *const Rules, cx: i32, cz: i32, cubic: i32) -> i32 {
+    let (c, w, rules) = unsafe { (&mut *c, &*w, &*rules) };
+    i32::from(catch_unwind(AssertUnwindSafe(|| w.walk(|m| c.ground(w, m, rules, cx, cz, cubic != 0)))).is_ok())
+}
+
+/// Plants, trees and isles, after the buildings. 0 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_chunk_grow(c: *mut Chunk, w: *const World) -> i32 {
+    let (c, w) = unsafe { (&mut *c, &*w) };
+    i32::from(catch_unwind(AssertUnwindSafe(|| w.walk(|m| c.grow(w, m)))).is_ok())
+}
+
+/// Copies the blocks and their density to Java, or back from there. Gives the number of waterfalls.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_chunk_blocks(c: *mut Chunk, t: *mut u16, d: *mut i8, back: i32) -> i32 {
+    let c = unsafe { &mut *c };
+    let (t, d) = unsafe { (from_raw_parts_mut(t, c.t.len()), from_raw_parts_mut(d, c.d.len())) };
+    if back != 0 {
+        c.t.copy_from_slice(t);
+        c.d.copy_from_slice(d);
+    } else {
+        t.copy_from_slice(&c.t);
+        d.copy_from_slice(&c.d);
+    }
+    c.falls.len() as i32
+}
+
+/// Copies what belongs to the columns of the finished chunk, and its waterfalls.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_chunk_columns(c: *const Chunk, tint: *mut u8, map: *mut u8, bio: *mut u8, level: *mut i16, fx: *mut i8, fz: *mut i8, foam: *mut u8, falls: *mut f32) {
+    fn copy<T: Copy>(from: &[T], to: *mut T) {
+        unsafe { from_raw_parts_mut(to, from.len()) }.copy_from_slice(from);
+    }
+    let c = unsafe { &*c };
+    copy(&c.tint, tint);
+    copy(&c.map, map);
+    copy(&c.bio, bio);
+    copy(&c.level, level);
+    copy(&c.flow[0], fx);
+    copy(&c.flow[1], fz);
+    copy(&c.foam, foam);
+    copy(c.falls.as_flattened(), falls);
 }
 
 /// Lengths of the six lists, then the ten counts of mesher.rs.

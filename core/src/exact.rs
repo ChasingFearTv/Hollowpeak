@@ -99,12 +99,128 @@ fn cosine(x: f64, y: f64) -> f64 {
     a - (hz - (z * r - x * y))
 }
 
-/// Takes quarter turns off an angle: how many, and what is left in two parts. For angles up to 1.5 million.
+/// 2 / pi in pieces of 24 bits.
+const OVER_PI: [i32; 18] = [0xA2F983, 0x6E4E44, 0x1529FC, 0x2757D1, 0xF534DD, 0xC0DB62, 0x95993C, 0x439041, 0xFE5163, 0xABDEBB, 0xC561B7, 0x246E3A, 0x424DD2, 0xE00649, 0x2EEA09, 0xD1921C, 0xFE1DEB, 0x1CB129];
+/// Half a turn's half in pieces.
+const PIECES: [f64; 5] = [1.570796251296997, 7.549789415861596e-08, 5.390302529957765e-15, 3.282003415807913e-22, 1.270655753080676e-29];
+
+/// The same for angles beyond 820 thousand, which the seeds of towns are: only what survives a whole number of turns is worked out.
+fn many(x: f64) -> (i32, f64, f64) {
+    const UP: f64 = 16777216.;
+    let two = |e: i32| f64::from_bits(((1023 + e) as u64) << 52);
+    let e0 = (high(x) >> 20) - 1046;
+    assert!(e0 < 40, "an angle beyond anything in a world");
+    let mut z = x * two(-e0);
+    let mut parts = [0f64; 3];
+    for p in &mut parts[..2] {
+        *p = z.trunc();
+        z = (z - *p) * UP;
+    }
+    parts[2] = z;
+    let last = parts.iter().rposition(|p| *p != 0.).unwrap();
+    let first = ((e0 - 3) / 24).max(0);
+    let mut q0 = e0 - 24 * (first + 1);
+    let over = |i: i32| if i < 0 { 0. } else { OVER_PI[i as usize] as f64 };
+    // digit i of the product
+    let digit = |i: usize| (0..=last).fold(0., |a, j| a + parts[j] * over(first + i as i32 - j as i32));
+    let mut q: Vec<f64> = (0..5).map(digit).collect();
+    let mut iq = [0i32; 20];
+    let (mut n, mut half, mut jz);
+    loop {
+        jz = q.len() - 1;
+        z = q[jz];
+        for (i, j) in (1..=jz).rev().enumerate() {
+            let fw = (z * (1. / UP)).trunc();
+            iq[i] = (z - UP * fw) as i32;
+            z = q[j - 1] + fw;
+        }
+        z *= two(q0);
+        z -= 8. * (z * 0.125).floor();
+        n = z as i32;
+        z -= n as f64;
+        half = 0;
+        if q0 > 0 {
+            let i = iq[jz - 1] >> (24 - q0);
+            n += i;
+            iq[jz - 1] -= i << (24 - q0);
+            half = iq[jz - 1] >> (23 - q0);
+        } else if q0 == 0 {
+            half = iq[jz - 1] >> 23;
+        } else if z >= 0.5 {
+            half = 2;
+        }
+        if half > 0 {
+            n += 1;
+            let mut carry = false;
+            for d in &mut iq[..jz] {
+                if carry {
+                    *d = 0xff_ffff - *d;
+                } else if *d != 0 {
+                    carry = true;
+                    *d = 0x100_0000 - *d;
+                }
+            }
+            match q0 {
+                1 => iq[jz - 1] &= 0x7f_ffff,
+                2 => iq[jz - 1] &= 0x3f_ffff,
+                _ => {}
+            }
+            if half == 2 {
+                z = 1. - z;
+                if carry {
+                    z -= two(q0);
+                }
+            }
+        }
+        if z != 0. || iq[4..jz].iter().any(|d| *d != 0) {
+            break;
+        }
+        // everything has cancelled out: more digits
+        let more = 1 + iq[..4].iter().rev().take_while(|d| **d == 0).count();
+        for i in jz + 1..=jz + more {
+            q.push(digit(i));
+        }
+    }
+    if z == 0. {
+        jz -= 1;
+        q0 -= 24;
+        while iq[jz] == 0 {
+            jz -= 1;
+            q0 -= 24;
+        }
+    } else {
+        z *= two(-q0);
+        if z >= UP {
+            let fw = (z * (1. / UP)).trunc();
+            iq[jz] = (z - UP * fw) as i32;
+            jz += 1;
+            q0 += 24;
+            iq[jz] = fw as i32;
+        } else {
+            iq[jz] = z as i32;
+        }
+    }
+    let mut digits = [0f64; 20];
+    let mut fw = two(q0);
+    for i in (0..=jz).rev() {
+        digits[i] = fw * iq[i] as f64;
+        fw *= 1. / UP;
+    }
+    let sums: Vec<f64> = (0..=jz).rev().map(|i| (0..=(jz - i).min(4)).fold(0., |a, k| a + PIECES[k] * digits[i + k])).collect();
+    let y = sums.iter().rev().fold(0., |a, v| a + v);
+    let rest = sums[1..].iter().fold(sums[0] - y, |a, v| a + v);
+    if half == 0 { (n & 7, y, rest) } else { (n & 7, -y, -rest) }
+}
+
+/// Takes quarter turns off an angle: how many, and what is left in two parts.
 fn quarter(x: f64) -> (i32, f64, f64) {
     const INV: f64 = 0.6366197723675814;
     const P: [[f64; 2]; 3] = [[1.5707963267341256, 6.077100506506192e-11], [6.077100506303966e-11, 2.0222662487959506e-21], [2.0222662487111665e-21, 8.4784276603689e-32]];
     let size = high(x) & 0x7fff_ffff;
-    assert!(size <= 0x4138_0000, "an angle beyond anything in a world");
+    if size > 0x4139_21fb {
+        let (n, y, rest) = many(x.abs());
+        return if high(x) < 0 { (-n, -y, -rest) } else { (n, y, rest) };
+    }
     if size < 0x4002_d97c {
         let sign = if high(x) > 0 { 1. } else { -1. };
         let mut z = x.abs() - P[0][0];
@@ -142,7 +258,7 @@ fn quarter(x: f64) -> (i32, f64, f64) {
     if high(x) < 0 { (-n, -y, -rest) } else { (n, y, rest) }
 }
 
-/// StrictMath.sin for angles up to 1.5 million.
+/// StrictMath.sin.
 pub fn sin(x: f64) -> f64 {
     if high(x) & 0x7fff_ffff <= 0x3fe9_21fb {
         return sine(x, 0., true);
@@ -156,7 +272,7 @@ pub fn sin(x: f64) -> f64 {
     }
 }
 
-/// StrictMath.cos for angles up to 1.5 million.
+/// StrictMath.cos.
 pub fn cos(x: f64) -> f64 {
     if high(x) & 0x7fff_ffff <= 0x3fe9_21fb {
         return cosine(x, 0.);

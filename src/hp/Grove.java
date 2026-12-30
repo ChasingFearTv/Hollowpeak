@@ -87,7 +87,7 @@ final class Grove {
         };
         int leaf=Ecology.leaf(t.t), x=t.x,y=t.y+1,z=t.z,h=t.height;
         double a=r.next()*6.283;
-        int dx=(int)Math.round(Math.cos(a)*t.lean),dz=(int)Math.round(Math.sin(a)*t.lean);
+        int dx=(int)Math.round(StrictMath.cos(a)*t.lean),dz=(int)Math.round(StrictMath.sin(a)*t.lean);
         int fork=h/2;
         for(int i=-1;i<=fork;i++) p.put(x,y+i,z,wood);
         limb(p,x,y+fork,z,x+dx,y+h,z+dz,wood);
@@ -112,7 +112,7 @@ final class Grove {
                 double width=.78+t.crown*(1-f)*(.69+Math.floorMod(h-i,3)*.45);
                 if(i%3==1 && width>1.65) {
                     a+=2.4;
-                    limb(p,u,y+i,v,u+(int)Math.round(Math.cos(a)),y+i,v+(int)Math.round(Math.sin(a)),wood);
+                    limb(p,u,y+i,v,u+(int)Math.round(StrictMath.cos(a)),y+i,v+(int)Math.round(StrictMath.sin(a)),wood);
                 }
                 Gen.blob(p,r,u,y+i,v,width,1.04,leaf);
             }
@@ -130,11 +130,11 @@ final class Grove {
             int u=x+Math.round(dx*(start-fork)/(float)(h-fork));
             int v=z+Math.round(dz*(start-fork)/(float)(h-fork));
             int end=flat ? h+1-j%2 : Math.min(h+1,start+1+(int)(distance*.72));
-            int ex=u+(int)Math.round(Math.cos(a)*distance), ez=v+(int)Math.round(Math.sin(a)*distance);
+            int ex=u+(int)Math.round(StrictMath.cos(a)*distance), ez=v+(int)Math.round(StrictMath.sin(a)*distance);
             limb(p,u,y+start,v,ex,y+end,ez,wood);
             Gen.blob(p,r,ex,y+end+1,ez,width*(.72+.22*r.next()),flat?1.06:slim?1.85:1.28+width*.18,leaf);
             if(hanging) for(int k=-1;k<=1;k++) {
-                int sx=ex+(int)Math.round(Math.cos(a+k)), sz=ez+(int)Math.round(Math.sin(a+k));
+                int sx=ex+(int)Math.round(StrictMath.cos(a+k)), sz=ez+(int)Math.round(StrictMath.sin(a+k));
                 int low=Math.max(1,end-2-r.next(3));
                 for(int l=end+1;l>=low;l--) p.put(sx,y+l,sz,leaf);
             }
