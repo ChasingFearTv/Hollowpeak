@@ -57,7 +57,7 @@ final class GroundStride {
         c[HY] -= s.crouch * .30 + s.landing * .20;
         c[HPIT] += s.crouch * .20;
         c[CPIT] += s.crouch * .45 + s.landing * .30;
-        if (move == 0) return;
+        if (move == 0) { sink(s, c); return; }
 
         double run = ss(1.7, 4.9, v), sprint = ss(4, 7, v);
         double dx = s.left / v, dz = s.forward / v;
@@ -110,6 +110,7 @@ final class GroundStride {
         c[BX] += (-.15 - c[BX]) * free * move;
         for (int h = HR; h <= HL; h += HL - HR) for (int i = 0; i < Fingers.N; i++)
             c[h + i] += (Fingers.LOOSE[i] - c[h + i]) * run * free * move;
+        sink(s, c);
     }
 }
 
