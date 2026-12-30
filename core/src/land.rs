@@ -1,17 +1,15 @@
 //! The height, climate and colour of the land before any fresh water: Gen.land, Planet.coast, Ecology.basin and benches.
-use crate::exact::{exp, hypot};
+use crate::ecology;
+use crate::exact::{cos, exp, hypot, sin};
 use crate::noise::{Noise, ss};
+use crate::world::{Col, Walker, World};
 
-const SEA: f64 = 114.;
+pub const SEA: f64 = 114.;
 /// Size of the squares that hold one continent and one island each.
 const CC: f64 = 15000.;
 const IC: f64 = 2600.;
-/// x, z and the sine that makes the north cold. It comes from Java, whose sine differs by a bit now and then.
-pub const IN: usize = 3;
-/// height, mountain, warmth, wetness, variety, desert, land, red, green, blue, wood field, pigment, trees, climate, climate of the patch
-pub const OUT: usize = 15;
 
-fn clamp(v: f64, a: f64, b: f64) -> f64 {
+pub fn clamp(v: f64, a: f64, b: f64) -> f64 {
     if v < a {
         a
     } else if v > b {
@@ -21,7 +19,7 @@ fn clamp(v: f64, a: f64, b: f64) -> f64 {
     }
 }
 
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
+pub fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
@@ -31,110 +29,136 @@ fn crest(n: f64, round: f64) -> f64 {
 }
 
 /// What Java knows about a kind of world.
-pub struct Style<'a> {
-    frontier: bool,
-    wilds: bool,
+pub struct Style {
+    pub frontier: bool,
+    pub wilds: bool,
+    pub ecology: bool,
     t: [f64; 2],
     h: [f64; 2],
     v: [f64; 2],
     ranges: f64,
     tall: f64,
     swell: f64,
-    trees: f64,
+    pub trees: f64,
+    /// How many springs there are.
+    pub wet: f64,
+    /// Rows of the climate table in use.
     rows: usize,
-    climate: &'a [[f64; 8]],
-    shape: &'a [[f64; 5]],
-    id: &'a [f64],
+    pub climate: Vec<[f64; 8]>,
+    shape: Vec<[f64; 5]>,
+    id: Vec<i32>,
+    /// By biome: whether it has woods of its own, chance of a tree, how far groves and clearings alternate, how close crowns stand.
+    pub woods: Vec<[f64; 4]>,
 }
 
-impl<'a> Style<'a> {
-    /// In the order of Gen.Shared.style().
-    pub fn read(n: &'a [f64]) -> Style<'a> {
-        let rows = n[12] as usize;
-        let rest = &n[13..];
-        let (climate, rest) = rest.split_at(rows * 8);
-        let (shape, id) = rest.split_at(rows * 5);
+impl Style {
+    /// In the order of Gen.Shared.numbers.
+    pub fn read(n: &[f64]) -> Style {
+        let rows = n[14] as usize;
+        let (climate, rest) = n[15..].split_at(rows * 8);
+        let (shape, rest) = rest.split_at(rows * 5);
+        let (id, woods) = rest.split_at(rows);
+        assert!(woods.len() == 31 * 4 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
-            t: [n[2], n[3]],
-            h: [n[4], n[5]],
-            v: [n[6], n[7]],
-            ranges: n[8],
-            tall: n[9],
-            swell: n[10],
-            trees: n[11],
+            ecology: n[2] != 0.,
+            t: [n[3], n[4]],
+            h: [n[5], n[6]],
+            v: [n[7], n[8]],
+            ranges: n[9],
+            tall: n[10],
+            swell: n[11],
+            trees: n[12],
+            wet: n[13],
             rows: if n[0] != 0. { rows } else { 15 },
-            climate: climate.as_chunks().0,
-            shape: shape.as_chunks().0,
-            id: &id[..rows],
+            climate: climate.as_chunks().0.to_vec(),
+            shape: shape.as_chunks().0.to_vec(),
+            id: id.iter().map(|&v| v as i32).collect(),
+            woods: woods.as_chunks().0.to_vec(),
         }
     }
 }
 
-/// A rectangle of squares with N numbers each, x running fastest.
-pub struct Cells<'a, const N: usize> {
-    pub i: i32,
-    pub j: i32,
-    pub w: i32,
-    pub cells: &'a [[f64; N]],
+/// One continent: x, z, radius, cosine and sine of its turn, stretch.
+fn mass(n: &Noise, i: i32, j: i32) -> [f64; 6] {
+    let home = i == 0 && j == 0;
+    let g = if home { 0.08 } else { 0.27 };
+    let r = if home {
+        5600. + 900. * n.hash(i, j, 603)
+    } else if n.hash(i, j, 604) < 0.12 {
+        900.
+    } else {
+        3700. + 2900. * n.hash(i, j, 603)
+    };
+    let a = n.hash(i, j, 605) * 3.1416;
+    [(i as f64 + g * (2. * n.hash(i, j, 601) - 1.)) * CC, (j as f64 + g * (2. * n.hash(i, j, 602) - 1.)) * CC, r, cos(a), sin(a), 1. + 0.30 * n.hash(i, j, 606)]
 }
 
-impl<const N: usize> Cells<'_, N> {
-    /// Panics outside, and then Java does the work.
-    fn at(&self, i: i32, j: i32) -> &[f64; N] {
-        assert!(i >= self.i && i < self.i + self.w && j >= self.j);
-        &self.cells[(i - self.i + (j - self.j) * self.w) as usize]
+/// One island: x, z, radius, 0 when there is none.
+fn island(n: &Noise, i: i32, j: i32) -> [f64; 3] {
+    let g = 0.16 + 0.62 * ss(-0.05, 0.35, n.n2(i as f64 * 0.31 + 8.3, j as f64 * 0.31 - 2.7));
+    let r = if n.hash(i, j, 611) > g {
+        0.
+    } else {
+        let k = n.hash(i, j, 614);
+        150. + 800. * (k * k)
+    };
+    [(i as f64 + 0.18 + 0.64 * n.hash(i, j, 612)) * IC, (j as f64 + 0.18 + 0.64 * n.hash(i, j, 613)) * IC, r]
+}
+
+/// The nine squares around the place looked at last, which are nearly always the ones needed next.
+pub struct Around<const N: usize> {
+    at: Option<(i32, i32)>,
+    cells: [[f64; N]; 9],
+}
+
+impl<const N: usize> Default for Around<N> {
+    fn default() -> Self {
+        Around { at: None, cells: [[0.; N]; 9] }
     }
 }
 
-pub struct World<'a> {
-    pub n: &'a Noise,
-    pub style: Style<'a>,
-    /// x, z, radius, cosine and sine of its turn, stretch
-    pub masses: Cells<'a, 6>,
-    /// x, z, radius
-    pub isles: Cells<'a, 3>,
+impl<const N: usize> Around<N> {
+    fn get(&mut self, i: i32, j: i32, make: impl Fn(i32, i32) -> [f64; N]) -> &[[f64; N]; 9] {
+        if self.at != Some((i, j)) {
+            self.cells = std::array::from_fn(|k| make(i - 1 + k as i32 / 3, j - 1 + k as i32 % 3));
+            self.at = Some((i, j));
+        }
+        &self.cells
+    }
 }
 
-impl World<'_> {
-    fn inland(&self, x: f64, z: f64) -> f64 {
-        let (ci, cj) = ((x / CC + 0.5).floor() as i32, (z / CC + 0.5).floor() as i32);
+impl World {
+    fn inland(&self, m: &mut Walker, x: f64, z: f64) -> f64 {
         let mut best: f64 = -1.;
-        for i in ci - 1..=ci + 1 {
-            for j in cj - 1..=cj + 1 {
-                let &[mx, mz, r, c, s, w] = self.masses.at(i, j);
-                let (dx, dz) = (x - mx, z - mz);
-                let (u, v) = ((dx * c + dz * s) / w, (dz * c - dx * s) * w.sqrt());
-                best = best.max(1. - (u * u + v * v).sqrt() / r);
-            }
+        for &[mx, mz, r, c, s, w] in m.masses.get((x / CC + 0.5).floor() as i32, (z / CC + 0.5).floor() as i32, |i, j| mass(&self.n, i, j)) {
+            let (dx, dz) = (x - mx, z - mz);
+            let (u, v) = ((dx * c + dz * s) / w, (dz * c - dx * s) * w.sqrt());
+            best = best.max(1. - (u * u + v * v).sqrt() / r);
         }
         best
     }
 
-    fn isle(&self, x: f64, z: f64, rough: f64) -> f64 {
-        let (ci, cj) = ((x / IC).floor() as i32, (z / IC).floor() as i32);
+    fn isle(&self, m: &mut Walker, x: f64, z: f64, rough: f64) -> f64 {
         let mut best: f64 = -1.;
-        for i in ci - 1..=ci + 1 {
-            for j in cj - 1..=cj + 1 {
-                let &[mx, mz, r] = self.isles.at(i, j);
-                if r > 0. {
-                    best = best.max(1. - hypot(x - mx, z - mz) / (r * (1. + rough)));
-                }
+        for &[mx, mz, r] in m.isles.get((x / IC).floor() as i32, (z / IC).floor() as i32, |i, j| island(&self.n, i, j)) {
+            if r > 0. {
+                best = best.max(1. - hypot(x - mx, z - mz) / (r * (1. + rough)));
             }
         }
         best
     }
 
     /// Height above the coast in noise units: below -.1 is sea, above .12 dry land, about 1 deep inland.
-    fn coast(&self, x: f64, z: f64, wx: f64, wz: f64) -> f64 {
-        let n = self.n;
-        let k = self.inland(x + 700. * n.n2(x * 0.00021, z * 0.00021 + 61.), z + 700. * n.n2(x * 0.00021 + 47., z * 0.00021));
+    fn coast(&self, m: &mut Walker, x: f64, z: f64, wx: f64, wz: f64) -> f64 {
+        let n = &self.n;
+        let k = self.inland(m, x + 700. * n.n2(x * 0.00021, z * 0.00021 + 61.), z + 700. * n.n2(x * 0.00021 + 47., z * 0.00021));
         let fine = n.n2(wx * 0.0027 + 50., wz * 0.0027);
         let mid = n.n2(wx * 0.00058, wz * 0.00058);
         let mut c = 1.75 * k + 0.06 + mid * (if k > 0. { 0.62 - 0.25 * k.min(1.) } else { 0.40 }) + fine * 0.24 + 0.7 * exp((-(x * x + z * z) / 1400000.).max(-700.));
         if c < 0.5 {
-            let i = self.isle(x, z, 0.45 * mid + 0.30 * fine);
+            let i = self.isle(m, x, z, 0.45 * mid + 0.30 * fine);
             if i > -0.4 {
                 let e = i * 0.85 + 0.05 + fine * 0.10;
                 let h = clamp(0.5 + 0.5 * (e - c) / 0.2, 0., 1.);
@@ -146,7 +170,7 @@ impl World<'_> {
 
     /// Hollows of Glassroot Basin with their raised rims.
     fn basin(&self, x: f64, z: f64, h: f64, share: f64) -> f64 {
-        let n = self.n;
+        let n = &self.n;
         let k = 0.86 * n.n2(x * 0.0118 + 311., z * 0.0118 - 87.) + 0.10 * n.n2(x * 0.047 - 19., z * 0.047 + 140.);
         let rim = ss(0.04, 0.16, k) * (1. - ss(0.18, 0.32, k));
         let h = h + share * rim * 2.6;
@@ -155,7 +179,7 @@ impl World<'_> {
 
     /// Frostveil's steps.
     fn benches(&self, x: f64, z: f64, h: f64, share: f64) -> f64 {
-        let n = self.n;
+        let n = &self.n;
         let warp = 2.4 * n.n2(x * 0.0105 + 64., z * 0.0105 - 31.);
         let u = (h - SEA + warp) / 7.;
         let floor = u.floor();
@@ -164,12 +188,12 @@ impl World<'_> {
     }
 
     /// One place. The order of every sum is that of Gen.land, so that both round alike.
-    pub fn land(&self, &[x, z, north]: &[f64; IN], o: &mut [f64; OUT]) {
-        let (n, l) = (self.n, &self.style);
+    pub fn land(&self, m: &mut Walker, x: f64, z: f64, o: &mut Col) {
+        let (n, l) = (&self.n, &self.style);
         let n2 = |x, z| n.n2(x, z);
         let wx = x + 38. * n2(x * 0.0041 + 3.1, z * 0.0041);
         let wz = z + 38. * n2(x * 0.0041, z * 0.0041 + 9.7);
-        let c = self.coast(x, z, wx, wz);
+        let c = self.coast(m, x, z, wx, wz);
         // mountains stand in long ranges with foothills; most of the land lies between them
         let land = ss(-0.10, 0.12, c);
         let rg = 1. - (n2(wx * 0.00023 + 300., wz * 0.00023 - 120.) + 0.10 * n2(wx * 0.0016, wz * 0.0016 + 77.)).abs();
@@ -181,7 +205,7 @@ impl World<'_> {
         let warmth = clamp((n2(x * 0.00056 * climate + 100., z * 0.00056 * climate) * 0.88 + n2(x * 0.0036, z * 0.0036 + 50.) * 0.09) * 1.22, -1., 1.);
         let wetness = clamp((n2(x * 0.00064 * climate - 60., z * 0.00064 * climate + 210.) * 0.88 + n2(x * 0.004 + 31., z * 0.004) * 0.09) * 1.22 + 0.10, -1., 1.);
         let variety = clamp((n2(x * 0.00078 * climate + 410., z * 0.00078 * climate + 77.) * 0.88 + n2(x * 0.0044 + 5., z * 0.0044 + 8.) * 0.09) * 1.4, -1., 1.);
-        let warmth = clamp(l.t[0] + (warmth + 0.38 * north) * l.t[1], -1., 1.);
+        let warmth = clamp(l.t[0] + (warmth + 0.38 * sin(z * 1.047e-4)) * l.t[1], -1., 1.);
         let wetness = clamp(l.h[0] + wetness * l.h[1], -1., 1.);
         let variety = clamp(l.v[0] + variety * l.v[1], -1., 1.);
 
@@ -288,6 +312,11 @@ impl World<'_> {
         g *= 1. + pt * 0.5;
         b *= 1. - pt;
         let field = n2(x * 0.013 + 88., z * 0.013);
-        *o = [h, mm, warmth, wetness, variety, desert, land, clamp(r, 0., 255.), clamp(g, 0., 255.), clamp(b, 0., 255.), field, pt, trees, l.id[bi], patch_bio];
+        *o = Col { h, mm, t: warmth, hu: wetness, v: variety, wd: desert, land, r: clamp(r, 0., 255.), g: clamp(g, 0., 255.), b: clamp(b, 0., 255.), bio: l.id[bi], surface_bio: patch_bio, ..Col::DRY };
+        if l.ecology {
+            ecology::climate(l, o, field, pt, trees);
+        } else {
+            o.tree = trees * ss(-0.35, 0.3, field) * 1.25;
+        }
     }
 }

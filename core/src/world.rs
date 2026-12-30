@@ -1,0 +1,145 @@
+//! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
+use crate::drainage;
+use crate::ecology;
+use crate::land::{Around, Style};
+use crate::noise::Noise;
+use crate::rivers::{Edge, Seg};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, PoisonError, RwLock};
+
+pub type Cell = (i32, i32);
+
+/// A column of land, Gen.Col.
+#[derive(Clone, Copy)]
+pub struct Col {
+    pub h: f64,
+    pub mm: f64,
+    pub t: f64,
+    pub hu: f64,
+    pub v: f64,
+    pub wd: f64,
+    pub land: f64,
+    pub r: f64,
+    pub g: f64,
+    pub b: f64,
+    pub bio: i32,
+    pub surface_bio: i32,
+    /// Number of Ecology's profile, -1 for none.
+    pub habitat: i32,
+    pub moisture: f64,
+    pub patch: f64,
+    pub bank: f64,
+    pub exposure: f64,
+    pub tree: f64,
+    pub river: f64,
+    /// Water level, -1 when dry.
+    pub wl: f64,
+    /// Level above a fall.
+    pub fall: f64,
+    /// Distance to the water's edge.
+    pub edge: f64,
+    pub fx: f64,
+    pub fz: f64,
+    pub foam: f64,
+    /// Level and half width of the nearest fresh water.
+    pub near: f64,
+    pub ww: f64,
+    pub scar: f64,
+}
+
+impl Col {
+    pub const DRY: Col = Col {
+        h: 0., mm: 0., t: 0., hu: 0., v: 0., wd: 0., land: 0., r: 0., g: 0., b: 0., bio: 0, surface_bio: 0, habitat: -1, moisture: 0., patch: 0., bank: 0., exposure: 0., tree: 0.,
+        river: 0., wl: -1., fall: 0., edge: 99., fx: 0., fz: 0., foam: 0., near: 0., ww: 0., scar: 0.,
+    };
+    /// How many numbers Java reads, in the order of Gen.read.
+    pub const OUT: usize = 28;
+
+    pub fn numbers(&self) -> [f64; Col::OUT] {
+        let o = self;
+        [
+            o.h, o.mm, o.t, o.hu, o.v, o.wd, o.land, o.r, o.g, o.b, o.bio as f64, o.surface_bio as f64, o.habitat as f64, o.moisture, o.patch, o.bank, o.exposure, o.tree, o.river, o.wl, o.fall, o.edge, o.fx, o.fz, o.foam,
+            o.near, o.ww, o.scar,
+        ]
+    }
+}
+
+/// A table that many threads read and few write.
+pub struct Table<V>([RwLock<HashMap<Cell, V>>; 32]);
+
+impl<V: Clone> Table<V> {
+    pub fn new() -> Self {
+        Table(std::array::from_fn(|_| RwLock::default()))
+    }
+
+    fn part(&self, k: Cell) -> &RwLock<HashMap<Cell, V>> {
+        &self.0[((k.0.wrapping_mul(0x9e37_79b9u32 as i32) ^ k.1.wrapping_mul(0x85eb_ca6bu32 as i32)) as u32 >> 27) as usize]
+    }
+
+    pub fn get(&self, k: Cell) -> Option<V> {
+        self.part(k).read().unwrap_or_else(PoisonError::into_inner).get(&k).cloned()
+    }
+
+    /// Keeps what another thread put there first: both are the same.
+    pub fn put(&self, k: Cell, v: V, most: usize) -> V {
+        let mut part = self.part(k).write().unwrap_or_else(PoisonError::into_inner);
+        if part.len() >= most / 32 {
+            part.clear();
+        }
+        part.entry(k).or_insert(v).clone()
+    }
+}
+
+pub struct World {
+    id: u64,
+    pub n: Noise,
+    pub style: Style,
+    /// Heights on the coarse grid, in blocks.
+    pub heights: Table<Arc<[f32]>>,
+    pub edges: Table<Arc<Edge>>,
+    pub rivers: Table<Arc<[Seg]>>,
+    pub tiles: Table<Arc<[Seg]>>,
+}
+
+/// What one thread keeps at hand while it walks through a world.
+#[derive(Default)]
+pub struct Walker {
+    world: u64,
+    pub masses: Around<6>,
+    pub isles: Around<3>,
+    pub block: Option<(Cell, Arc<[f32]>)>,
+    pub tile: Option<(Cell, Arc<[Seg]>)>,
+    pub search: drainage::Search,
+}
+
+impl World {
+    pub fn new(n: Noise, style: Style) -> World {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        World { id: NEXT.fetch_add(1, Ordering::Relaxed), n, style, heights: Table::new(), edges: Table::new(), rivers: Table::new(), tiles: Table::new() }
+    }
+
+    /// Lends the thread's walker, which starts afresh in every world.
+    pub fn walk<R>(&self, work: impl FnOnce(&mut Walker) -> R) -> R {
+        thread_local!(static WALKER: RefCell<Walker> = RefCell::default());
+        WALKER.with(|w| {
+            let mut w = w.borrow_mut();
+            if w.world != self.id {
+                *w = Walker { world: self.id, ..Walker::default() };
+            }
+            work(&mut w)
+        })
+    }
+
+    /// The finished land at a place, with rivers and lakes worked in: Gen.column.
+    pub fn column(&self, m: &mut Walker, x: f64, z: f64, o: &mut Col) {
+        self.land(m, x, z, o);
+        if o.land > 0.02 {
+            self.shape(m, x, z, o);
+        }
+        if self.style.ecology {
+            ecology::banks(o, self.style.wilds);
+        }
+    }
+}

@@ -4,6 +4,7 @@ const F2: f64 = 0.5 * (1.7320508075688772 - 1.);
 const F3: f64 = 1. / 3.;
 const G3: f64 = 1. / 6.;
 
+#[derive(Clone)]
 pub struct Noise {
     p: [u8; 512],
     g2: [[f64; 2]; 256],

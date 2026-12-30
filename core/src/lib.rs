@@ -2,6 +2,8 @@
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
 mod cube;
+mod drainage;
+mod ecology;
 mod exact;
 mod gen_rng;
 mod ground;
@@ -12,9 +14,11 @@ mod mesh_finish;
 mod mesh_stage;
 mod mesher;
 mod noise;
+mod rivers;
 mod rules;
 mod terrain;
 mod water_mesh;
+mod world;
 mod writer;
 
 use mesher::Mesher;
@@ -23,12 +27,13 @@ use rules::Rules;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
+use world::{Col, World};
 use terrain::{Column, LAT, Lattice};
 
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    6
+    7
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -61,26 +66,46 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
     terrain::column(unsafe { &*n }, &lat, &col, chasms, x, z, ny as usize, yg as usize, raw, open);
 }
 
-/// The land without fresh water at count places, see land.rs. cells: first square and size (i, j, w, h) of the continents, then of the
-/// islands; both follow each other in `planet`. 0 when it cannot be done.
+/// A world: its noise and what Java knows about its kind, see land.rs. Lives until hp_world_free. Null when the numbers make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_land(n: *const Noise, style: *const f64, numbers: i32, cells: *const i32, planet: *const f64, places: *const f64, count: i32, out: *mut f64) -> i32 {
-    let (style, c) = unsafe { (from_raw_parts(style, numbers as usize), from_raw_parts(cells, 8)) };
-    let (masses, isles) = ((c[2] * c[3]) as usize, (c[6] * c[7]) as usize);
-    let (planet, places, out) = unsafe { (from_raw_parts(planet, masses * 6 + isles * 3), from_raw_parts(places, count as usize * land::IN), from_raw_parts_mut(out, count as usize * land::OUT)) };
-    let work = AssertUnwindSafe(|| {
-        let (m, i) = planet.split_at(masses * 6);
-        let world = land::World {
-            n: unsafe { &*n },
-            style: land::Style::read(style),
-            masses: land::Cells { i: c[0], j: c[1], w: c[2], cells: m.as_chunks().0 },
-            isles: land::Cells { i: c[4], j: c[5], w: c[6], cells: i.as_chunks().0 },
-        };
-        for (at, o) in places.as_chunks().0.iter().zip(out.as_chunks_mut().0) {
-            world.land(at, o);
+pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32) -> *mut World {
+    let (n, style) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize)) };
+    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style)))))).unwrap_or(null_mut())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_world_free(w: *mut World) {
+    drop(unsafe { Box::from_raw(w) });
+}
+
+/// The land at count places (x, z), Col::OUT numbers for each. With water: rivers, lakes and banks as well. 0 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_columns(w: *const World, places: *const f64, count: i32, water: i32, out: *mut f64) -> i32 {
+    let (w, places, out) = unsafe { (&*w, from_raw_parts(places, count as usize * 2), from_raw_parts_mut(out, count as usize * Col::OUT)) };
+    let work = || {
+        w.walk(|m| {
+            let mut o = Col::DRY;
+            for (at, to) in places.as_chunks::<2>().0.iter().zip(out.as_chunks_mut().0) {
+                if water != 0 { w.column(m, at[0], at[1], &mut o) } else { w.land(m, at[0], at[1], &mut o) }
+                *to = o.numbers();
+            }
+        })
+    };
+    i32::from(catch_unwind(AssertUnwindSafe(work)).is_ok())
+}
+
+/// The waterfalls that touch a chunk, as many as fit into out. Gives their number, or -1 when it cannot be done.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_falls(w: *const World, x0: i32, z0: i32, out: *mut f32, room: i32) -> i32 {
+    let (w, out) = unsafe { (&*w, from_raw_parts_mut(out, room as usize * rivers::FALL)) };
+    let work = || {
+        let falls = w.walk(|m| w.falls(m, x0, z0));
+        for (to, from) in out.as_chunks_mut().0.iter_mut().zip(&falls) {
+            *to = *from;
         }
-    });
-    i32::from(catch_unwind(work).is_ok())
+        falls.len() as i32
+    };
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or(-1)
 }
 
 /// What blocks, shapes and furnishings look like: four tables of 65536 voxels, then numbers in the order of rules.rs.

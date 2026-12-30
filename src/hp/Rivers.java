@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Drainage of the land. Springs rise in the hills, and from there water always takes the lowest way down over a coarse grid of
  * land heights. Where a hollow has no way out it fills to a lake; steep stretches break into waterfalls. Because the way
  * onwards depends only on the place itself, rivers that meet flow on together, and the water level never rises downstream.
+ * rivers.rs does the same and is what the game uses when it is there: change both.
  */
 public final class Rivers {
     /** Distance between points of the height grid. */ static final double STEP = 24;
@@ -43,7 +44,7 @@ public final class Rivers {
         int bi = Math.floorDiv(i, BLOCK), bj = Math.floorDiv(j, BLOCK); long k = Chunk.key(bi, bj); float[] b = lastBlock;
         if (k != lastKey || b == null) {
             b = D.heights.get(k);
-            if (b == null) { b = new float[BLOCK * BLOCK]; double[] p = Gen.places(b.length); for (int q = 0; q < b.length; q++) { int x = bi * BLOCK + q % BLOCK, z = bj * BLOCK + q / BLOCK; p[q * 3] = px(x, z); p[q * 3 + 1] = pz(x, z); } gen.lands(b.length, null, b); D.heights.put(k, b); }
+            if (b == null) { b = new float[BLOCK * BLOCK]; for (int q = 0; q < b.length; q++) { int x = bi * BLOCK + q % BLOCK, z = bj * BLOCK + q / BLOCK; gen.landInJava(px(x, z), pz(x, z), hc); b[q] = (float) hc.h; } D.heights.put(k, b); }
             lastBlock = b; lastKey = k;
         }
         return b[i - bi * BLOCK + (j - bj * BLOCK) * BLOCK];
@@ -70,9 +71,9 @@ public final class Rivers {
         long key = Chunk.key(gx, gz); List<Seg> known = D.rivers.get(key); return known != null ? known : D.rivers.computeIfAbsent(key, k -> trace(gx, gz)); }
     private List<Seg> trace(int gx, int gz) {
         ArrayList<Seg> out = new ArrayList<>(); int id = gx * 7919 ^ gz * 104729;
-        double tx = 0, tz = 0, th = 0; for (int q = 0; q < 14; q++) { double x = (gx + N.hash(gx * 16 + q, gz, 815)) * SPRINGS, z = (gz + N.hash(gx, gz * 16 + q, 816)) * SPRINGS; gen.land(x, z, hc); if (hc.mm > .3 && hc.h > SEA + 60 && hc.h < SEA + 260 && hc.h > th) { th = hc.h; tx = x; tz = z; } } // melt water high in the mountains
+        double tx = 0, tz = 0, th = 0; for (int q = 0; q < 14; q++) { double x = (gx + N.hash(gx * 16 + q, gz, 815)) * SPRINGS, z = (gz + N.hash(gx, gz * 16 + q, 816)) * SPRINGS; gen.landInJava(x, z, hc); if (hc.mm > .3 && hc.h > SEA + 60 && hc.h < SEA + 260 && hc.h > th) { th = hc.h; tx = x; tz = z; } } // melt water high in the mountains
         spring: for (int t = th > 0 ? -1 : 0; t < 3; t++) {
-            double x = t < 0 ? tx : (gx + N.hash(gx, gz, 810 + t)) * SPRINGS, z = t < 0 ? tz : (gz + N.hash(gx, gz, 820 + t)) * SPRINGS; int i = (int) Math.round(x / STEP), j = (int) Math.round(z / STEP); gen.land(px(i, j), pz(i, j), hc);
+            double x = t < 0 ? tx : (gx + N.hash(gx, gz, 810 + t)) * SPRINGS, z = t < 0 ? tz : (gz + N.hash(gx, gz, 820 + t)) * SPRINGS; int i = (int) Math.round(x / STEP), j = (int) Math.round(z / STEP); gen.landInJava(px(i, j), pz(i, j), hc);
             if (hc.h < SEA + 9 || hc.land < .98 || hc.h > SEA + 280) continue; double wet = gen.S.style.wet * (hc.wd > .4 ? .10 : hc.bio == 7 ? .30 : hc.bio == 5 ? .34 : .74); if (t >= 0 && N.hash(gx, gz, 830 + t) > wet) break;
             // resting points and the ways between them
             ArrayList<double[]> pts = new ArrayList<>(), lakes = new ArrayList<>(); ArrayList<Long> ids = new ArrayList<>(); ArrayList<Double> level = new ArrayList<>(); int ci = i, cj = j; double sx = px(i, j), sz = pz(i, j), run = 0; pts.add(new double[]{sx, sz, 0}); boolean done = false;
@@ -94,7 +95,7 @@ public final class Rivers {
             for (int k = 1; k + 1 < nodes; k++) { long c = ids.get(k); int ch = (int) (c ^ c >>> 32) * 17 + (int) c; if (N.hash(ch, 3, 814) > .8) continue; double reachOut = 90 + 150 * N.hash(ch, 4, 814) + (level.get(k) > SEA + 55 ? 110 : 0); int e = k; while (e + 1 < nodes && along[e + 1] - along[k] <= reachOut) e++; if (e == k) continue; double D = level.get(k) - level.get(e); if (D > 118) { while (e > k + 1 && level.get(k) - level.get(e) > 118) e--; D = level.get(k) - level.get(e); } if (D < 16 || (level.get(k) - level.get(k + 1)) / Math.max(1, len[k]) < .10) continue;
                 double lo = level.get(e); great[k] = D; double w = Math.min(clamp(D * .15 * (.55 + .8 * N.hash(ch, 5, 814)), 1.6, 8.5), 345 / D); for (int q = k + 1; q < e; q++) level.set(q, lo); for (int q = 0; q < nodes; q++) wide[q] = Math.max(wide[q], q <= k ? w * ss(-170, -25, along[q] - along[k]) : w * .92); k = e - 1; }
             double gone = 0; Seg cliff = null; double cliffAt = 0; for (int k = 0; k + 1 < pts.size(); k++) {
-                double[] a = pts.get(k), b = pts.get(k + 1); int st = Math.min(ids.size() - 1, (int) ((a[2] + b[2]) / 2)); double la = level.get(st), lb = level.get(Math.min(level.size() - 1, st + 1)), drop = la - lb, L = Math.max(1, len[st]); long ek = ids.get(st); int eh = (int) (ek ^ ek >>> 32) * 31 + (int) ek; double most = 4.5 + 13 * Math.pow(N.hash(eh, 0, 811), 1.6); int falls = great[st] > 0 ? 1 : drop > 2 && drop / L > .16 ? (int) Math.ceil(drop / most) : 0; double u0 = a[2] - st, u1 = b[2] - st, l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue;
+                double[] a = pts.get(k), b = pts.get(k + 1); int st = Math.min(ids.size() - 1, (int) ((a[2] + b[2]) / 2)); double la = level.get(st), lb = level.get(Math.min(level.size() - 1, st + 1)), drop = la - lb, L = Math.max(1, len[st]); long ek = ids.get(st); int eh = (int) (ek ^ ek >>> 32) * 31 + (int) ek; double most = 4.5 + 13 * StrictMath.pow(N.hash(eh, 0, 811), 1.6); int falls = great[st] > 0 ? 1 : drop > 2 && drop / L > .16 ? (int) Math.ceil(drop / most) : 0; double u0 = a[2] - st, u1 = b[2] - st, l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue;
                 double w = Math.max(wide[st] + (wide[Math.min(nodes - 1, st + 1)] - wide[st]) * clamp((u0 + u1) / 2, 0, 1), 1.0 + 6.8 * ss(0, 1700, gone) + .5 * (N.hash(eh, 1, 812) - .5)) * (falls > 0 ? .82 : 1); ArrayList<Double> cuts = new ArrayList<>(); cuts.add(u0); for (int q = 0; q < falls; q++) { double c = great[st] > 0 ? clamp(5 / L, .12, .5) : (q + .10) / falls; if (c > u0 && c <= u1) cuts.add(c); } cuts.add(u1);
                 for (int q = 0; q + 1 < cuts.size(); q++) {
                     double c0 = cuts.get(q), c1 = cuts.get(q + 1), f0 = (c0 - u0) / (u1 - u0), f1 = (c1 - u0) / (u1 - u0); Seg g = new Seg(); g.x0 = (float) (a[0] + (b[0] - a[0]) * f0); g.z0 = (float) (a[1] + (b[1] - a[1]) * f0); g.x1 = (float) (a[0] + (b[0] - a[0]) * f1); g.z1 = (float) (a[1] + (b[1] - a[1]) * f1); g.w = (float) w; g.dx = (float) ((b[0] - a[0]) / l); g.dz = (float) ((b[1] - a[1]) / l); g.edge = ek; g.size = (float) gone; g.river = id;
@@ -134,6 +135,7 @@ public final class Rivers {
         all.addAll(more);
     }
     float[] fallsNear(int X0, int Z0) {
+        if (Core.on) { float[] f = Gen.ROOM.get().falls(gen.S, X0, Z0); if (f != null) return f; }
         ArrayList<Seg> o = new ArrayList<>(); for (Seg s : near(X0 + CS / 2.0, Z0 + CS / 2.0)) if (s.up > 0 && s.x0 > X0 - 14 && s.z0 > Z0 - 14 && s.x0 < X0 + CS + 14 && s.z0 < Z0 + CS + 14) o.add(s);
         float[] f = new float[o.size() * Chunk.FALL]; int k = 0; for (Seg s : o) { f[k++] = s.x0; f[k++] = s.z0; f[k++] = s.dx; f[k++] = s.dz; f[k++] = s.w; f[k++] = s.up; f[k++] = s.l0; k++; } return f;
     }
@@ -145,7 +147,7 @@ public final class Rivers {
         double gorge = ss(.08, .45, o.mm);
         for (Seg s : t) {
             double dx = s.x1 - s.x0, dz = s.z1 - s.z0, L2 = dx * dx + dz * dz, u = L2 < 1e-9 ? 0 : clamp(((x - s.x0) * dx + (z - s.z0) * dz) / L2, 0, 1), qx = x - s.x0 - dx * u, qz = z - s.z0 - dz * u, d = Math.sqrt(qx * qx + qz * qz), w = s.w; if (d > w + MARGIN) continue;
-            if (s.lake) { double a = Math.atan2(qz, qx); w *= 1 + .20 * Math.sin(a * 2 + s.x0) + .12 * Math.sin(a * 3 + s.z0 * .7) + .10 * N.n2(x * .05, z * .05); } else w *= 1 + .22 * N.n2(x * .06 + 31, z * .06);
+            if (s.lake) { double a = Math.atan2(qz, qx); w *= 1 + .20 * StrictMath.sin(a * 2 + s.x0) + .12 * StrictMath.sin(a * 3 + s.z0 * .7) + .10 * N.n2(x * .05, z * .05); } else w *= 1 + .22 * N.n2(x * .06 + 31, z * .06);
             double e = d - w, lv = s.l0 + (s.l1 - s.l0) * u;
             if (e < 0) { double q = d / w, b = lv - s.depth * Math.sqrt(Math.max(0, 1 - q * q)) - .22; if (lv < inside - .01 || lv < inside + .01 && b < bed) { if (lv < inside - .01) bed = b; else bed = Math.min(bed, b); inside = lv; in = s; inAlong = u * Math.sqrt(L2); inD = q; } }
             else { double slope = s.lake ? .30 : s.side, r = lv + .45 + e * slope + e * e * .022; if (e > 9) r += (e - 9) * (e - 9) * .085 * gorge; /* mountain valleys close towards their rim instead of ending in a sheer wall */ if (s.cliff != null) { double back = (s.cliff.x0 - x) * s.cliff.dx + (s.cliff.z0 - z) * s.cliff.dz; if (back > -.6) r += (back + .6) * 7; } if (r < roof) roof = r; if (e < out) { out = e; lout = lv; } }

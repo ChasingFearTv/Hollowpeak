@@ -57,6 +57,7 @@ final class Ecology {
             {24,.66,.74,.52},{26,.62,.72,.52},{27,1,.2,.42},{28,.11,1,.62},{29,.17,1,.6}};
         for(double[] r:rows) WOODS[(int)r[0]]=new double[]{r[1],r[2],r[3]};
     }
+    static double[] woods(int bio) { return WOODS[bio]; }
     static double pack(int bio) { return WOODS[bio]==null ? .66 : WOODS[bio][2]; }
 
     /** Hollows of Glassroot Basin: above .3 lies a pool, the ring from .08 to .3 is its raised rim, where the crystals stand. */
@@ -74,6 +75,7 @@ final class Ecology {
     }
 
     // Reuse Gen's continuous regional pigment and forest fields. Never call column() from land().
+    // ecology.rs does the same as climate and banks: change both.
     static void climate(Gen.Col o,double field,double pigment,double localTrees,double blendedTrees,double abundance,boolean wilds) {
         o.bank=0;
         o.patch = pigment * 9;

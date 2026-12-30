@@ -62,38 +62,42 @@ public final class Gen {
             wilds=generation==Generation.WILDS;
             ecology=wilds || generation==Generation.ECOLOGY;
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
-            double[] a = new double[13 + BIO.length * 14]; int k = 13; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, BIO.length}) a[k++ - 13] = v;
-            k = 13; for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; numbers = a; }
-        /** What land.rs has to know about this kind of world, in the order in which it reads it. */ final double[] numbers;
+            double[] a = new double[15 + BIO.length * 14 + 31 * 4]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
+            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } numbers = a; }
+        /** What land.rs has to know about this kind of world, in the order in which it reads it. */ private final double[] numbers; private volatile java.lang.foreign.MemorySegment core;
+        /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.world(this, numbers); } return c; }
     }
     private static final Object NONE_ = new Object();
     public final Shared S; public final Noise N; public final Rivers rivers; public final Isles isles; final Craters craters = new Craters(this);
-    private final double[] w = new double[BIO.length]; private final Col tC = new Col(), tC2 = new Col(), /** Only for lands. */ tC3 = new Col(); final Col cC = new Col();
+    private final double[] w = new double[BIO.length]; private final Col tC = new Col(), tC2 = new Col(); final Col cC = new Col();
     private final Col[] cols = new Col[34 * 34];
     public Gen(Shared s) { S = s; N = s.n; rivers = new Rivers(this, s.rivers); isles = new Isles(this); for (int i = 0; i < cols.length; i++) cols[i] = new Col(); }
 
     // ------------------------------------------------------------ climate and height
     /** The finished land at a point, with rivers and lakes worked in. */
-    public Col column(double x, double z, Col o) { land(x, z, o); return water(x, z, o); }
+    public Col column(double x, double z, Col o) { if (Core.on && inRust(x, z, o, true)) return o; landInJava(x, z, o); return waterInJava(x, z, o); }
+    /** The land as it would be without any fresh water. */
+    Col land(double x, double z, Col o) { return Core.on && inRust(x, z, o, false) ? o : landInJava(x, z, o); }
     /** Works rivers, lakes and their banks into the land. */
-    Col water(double x, double z, Col o) { if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o,S.wilds); return o; }
+    private Col waterInJava(double x, double z, Col o) { if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o,S.wilds); return o; }
+    /** Each thread's places and answers. */ static final ThreadLocal<Core.Room> ROOM = ThreadLocal.withInitial(Core.Room::new);
+    private boolean inRust(double x, double z, Col o, boolean water) { Core.Room r = ROOM.get(); if (r.places.length < 2) r.places = new double[2]; r.places[0] = x; r.places[1] = z; if (!r.columns(S, 1, water)) return false; read(o, r.found, 0, water); return true; }
+    /** Where the places for columns go, x and z of each. */
+    static double[] places(int n) { Core.Room r = ROOM.get(); if (r.places.length < n * 2) r.places = new double[n * 2]; return r.places; }
+    /** column() for the first n of the places, or land() when there should be no water. */
+    void columns(int n, Col[] o, boolean water) {
+        Core.Room r = ROOM.get(); if (Core.on && r.columns(S, n, water)) { for (int i = 0; i < n; i++) read(o[i], r.found, i * Core.COLUMN, water); return; }
+        double[] p = java.util.Arrays.copyOf(r.places, n * 2); for (int i = 0; i < n; i++) { landInJava(p[i * 2], p[i * 2 + 1], o[i]); if (water) waterInJava(p[i * 2], p[i * 2 + 1], o[i]); }
+    }
+    /** One column from Rust, see Col.numbers in world.rs. */
+    private void read(Col c, double[] f, int k, boolean water) {
+        c.h = f[k]; c.mm = f[k + 1]; c.T = f[k + 2]; c.Hu = f[k + 3]; c.V = f[k + 4]; c.wd = f[k + 5]; c.land = f[k + 6]; c.r = f[k + 7]; c.g = f[k + 8]; c.b = f[k + 9]; c.bio = (int) f[k + 10]; c.surfaceBio = (int) f[k + 11]; int h = (int) f[k + 12]; c.habitat = h < 0 ? null : Ecology.of(h);
+        if (h >= 0) { c.moisture = f[k + 13]; c.patch = f[k + 14]; c.bank = f[k + 15]; c.exposure = f[k + 16]; } c.tree = f[k + 17]; c.river = f[k + 18]; if (water) { c.wl = f[k + 19]; c.fall = f[k + 20]; c.edge = f[k + 21]; c.fx = f[k + 22]; c.fz = f[k + 23]; c.foam = f[k + 24]; c.near = f[k + 25]; c.ww = f[k + 26]; c.scar = f[k + 27]; }
+    }
     static void dry(Col o) { o.scar = 0; o.wl = -1; o.edge = 99; o.fall = o.fx = o.fz = o.foam = o.near = o.ww = 0; }
     /** A mountain ridge with a slightly rounded crest. */ private static double crest(double n, double round) { return 1 - Math.sqrt(n * n + round) + Math.sqrt(round) * .5; }
-    /** Room for lands, one for each thread: there are many generators, and they would hold a megabyte each. */ private static final class Room { double[] places = {}, found = {}; final Core.Survey survey = new Core.Survey(); }
-    private static final ThreadLocal<Room> ROOM = ThreadLocal.withInitial(Room::new);
-    /** Where the places for lands go: x, z and room for one more number each. */
-    static double[] places(int n) { Room r = ROOM.get(); if (r.places.length < n * Core.LAND_IN) r.places = new double[n * Core.LAND_IN]; return r.places; }
-    /** land() for the first n of the places, in Rust when it is there. Only the heights are kept when h is given. */
-    void lands(int n, Col[] o, float[] h) {
-        Room at = ROOM.get(); double[] p = at.places; if (Core.on) {
-            if (at.found.length < n * Core.LAND_OUT) at.found = new double[n * Core.LAND_OUT]; for (int i = 0; i < n; i++) p[i * 3 + 2] = Math.sin(p[i * 3 + 1] * 1.047e-4); double[] f = at.found;
-            if (at.survey.land(S, p, n, f)) { for (int i = 0, k = 0; i < n; i++, k += Core.LAND_OUT) { if (h != null) { h[i] = (float) f[k]; continue; } Col c = o[i]; c.h = f[k]; c.mm = f[k + 1]; c.T = f[k + 2]; c.Hu = f[k + 3]; c.V = f[k + 4]; c.wd = f[k + 5]; c.land = f[k + 6]; c.r = f[k + 7]; c.g = f[k + 8]; c.b = f[k + 9]; c.bio = (int) f[k + 13]; c.surfaceBio = (int) f[k + 14]; c.river = 0; settle(c, f[k + 10], f[k + 11], f[k + 12]); } return; }
-            engine.core.Log.info("land at " + p[0] + " " + p[1] + " is worked out with Java");
-        }
-        for (int i = 0; i < n; i++) if (h != null) h[i] = (float) land(p[i * 3], p[i * 3 + 1], tC3).h; else land(p[i * 3], p[i * 3 + 1], o[i]);
-    }
     /** The land as it would be without any fresh water. land.rs does the same: change both. */
-    Col land(double x, double z, Col o) {
+    Col landInJava(double x, double z, Col o) {
         Noise N = this.N; double wx = x + 38 * N.n2(x * .0041 + 3.1, z * .0041), wz = z + 38 * N.n2(x * .0041, z * .0041 + 9.7);
         double c = S.planet.coast(x, z, wx, wz); Lands L = S.style;
         // mountains stand in long ranges with foothills; most of the land lies between them
@@ -101,7 +105,7 @@ public final class Gen {
         double climate=S.frontier?2.15:1;
         double T = clamp((N.n2(x * .00056 * climate + 100, z * .00056 * climate) * .88 + N.n2(x * .0036, z * .0036 + 50) * .09) * 1.22, -1, 1), Hu = clamp((N.n2(x * .00064 * climate - 60, z * .00064 * climate + 210) * .88 + N.n2(x * .004 + 31, z * .004) * .09) * 1.22 + .10, -1, 1);
         double V = clamp((N.n2(x * .00078 * climate + 410, z * .00078 * climate + 77) * .88 + N.n2(x * .0044 + 5, z * .0044 + 8) * .09) * 1.4, -1, 1);
-        T = clamp(L.t0 + (T + .38 * Math.sin(z * 1.047e-4)) * L.t1, -1, 1); Hu = clamp(L.h0 + Hu * L.h1, -1, 1); V = clamp(L.v0 + V * L.v1, -1, 1); /* colder towards the north (-z), hotter towards the south */
+        T = clamp(L.t0 + (T + .38 * StrictMath.sin(z * 1.047e-4)) * L.t1, -1, 1); Hu = clamp(L.h0 + Hu * L.h1, -1, 1); V = clamp(L.v0 + V * L.v1, -1, 1); /* colder towards the north (-z), hotter towards the south */
         double sw = 0, best = -1, r = 0, g = 0, b = 0, tr = 0, lift = 0, a1 = 0, a2 = 0, a3 = 0, hi = 0, second = -1; int bi = 0, other = 0;
         for (int i = 0; i < (S.frontier?BIO.length:15); i++) {
             double[] q = BIO[i], f = SHAPE[i]; double dt = T - q[0], dh = Hu - q[1], dv = V - q[2], e = StrictMath.exp(-17 * (dt * dt + dh * dh * .85 + dv * dv * q[7])) + 1e-9;
@@ -504,7 +508,7 @@ public final class Gen {
     public void generate(Chunk ck) {
         if (lat[0] == null) for (int i = 0; i < 4; i++) lat[i] = new double[LN * LN * LY];
         short[] T = ck.T; byte[] D = ck.D; Arrays.fill(D, (byte) -127); int X0 = ck.cx * CS, Z0 = ck.cz * CS, W = CS + 2; double mh = 0; Noise N = this.N;
-        double[] at = places(W * W); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) { int k = (i + j * W) * 3; at[k] = X0 + i - 1 + .5; at[k + 1] = Z0 + j - 1 + .5; } lands(W * W, cols, null); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) water(X0 + i - 1 + .5, Z0 + j - 1 + .5, cols[i + j * W]);
+        double[] at = places(W * W); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) { int k = (i + j * W) * 2; at[k] = X0 + i - 1 + .5; at[k + 1] = Z0 + j - 1 + .5; } columns(W * W, cols, true);
         List<Isles.Isle> isl = isles.near(X0 + CS / 2.0, Z0 + CS / 2.0, CS); for (Isles.Isle s : isl) if (s.brook && s.poolR > 0) for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) isles.pool(s, X0 + i - .5, Z0 + j - .5, cols[i + j * W]);
         double[] star = craters.near(X0 + CS / 2.0, Z0 + CS / 2.0, CS * .75); if (star != null) for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) craters.shape(star, X0 + i - .5, Z0 + j - .5, cols[i + j * W]);
         boolean[] bank = null; /* where two waters of different height would touch, the higher one gets a bank */

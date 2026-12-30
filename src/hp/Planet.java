@@ -15,10 +15,10 @@ public final class Planet {
     private final Noise N; private final ConcurrentHashMap<Long, Mass> masses = new ConcurrentHashMap<>(); private final ConcurrentHashMap<Long, Isle> islands = new ConcurrentHashMap<>(); private final ConcurrentHashMap<Long, State> states = new ConcurrentHashMap<>();
     Planet(Noise n) { N = n; }
     private Mass mass(int i, int j) {
-        return masses.computeIfAbsent(Chunk.key(i, j), k -> { Mass m = new Mass(); boolean home = i == 0 && j == 0; double g = home ? .08 : .27; m.x = (i + g * (2 * N.hash(i, j, 601) - 1)) * CC; m.z = (j + g * (2 * N.hash(i, j, 602) - 1)) * CC; m.r = home ? 5600 + 900 * N.hash(i, j, 603) : N.hash(i, j, 604) < .12 ? 900 : 3700 + 2900 * N.hash(i, j, 603); double a = N.hash(i, j, 605) * 3.1416; m.c = Math.cos(a); m.s = Math.sin(a); m.w = 1 + .30 * N.hash(i, j, 606); m.name = name(i * 7919 + j * 104729 + 17, true); return m; });
+        return masses.computeIfAbsent(Chunk.key(i, j), k -> { Mass m = new Mass(); boolean home = i == 0 && j == 0; double g = home ? .08 : .27; m.x = (i + g * (2 * N.hash(i, j, 601) - 1)) * CC; m.z = (j + g * (2 * N.hash(i, j, 602) - 1)) * CC; m.r = home ? 5600 + 900 * N.hash(i, j, 603) : N.hash(i, j, 604) < .12 ? 900 : 3700 + 2900 * N.hash(i, j, 603); double a = N.hash(i, j, 605) * 3.1416; m.c = StrictMath.cos(a); m.s = StrictMath.sin(a); m.w = 1 + .30 * N.hash(i, j, 606); m.name = name(i * 7919 + j * 104729 + 17, true); return m; });
     }
     private Isle island(int i, int j) {
-        return islands.computeIfAbsent(Chunk.key(i, j), k -> { Isle m = new Isle(); double g = .16 + .62 * ss(-.05, .35, N.n2(i * .31 + 8.3, j * .31 - 2.7)), h = N.hash(i, j, 611); m.x = (i + .18 + .64 * N.hash(i, j, 612)) * IC; m.z = (j + .18 + .64 * N.hash(i, j, 613)) * IC; m.r = h > g ? 0 : 150 + 800 * Math.pow(N.hash(i, j, 614), 2); return m; });
+        return islands.computeIfAbsent(Chunk.key(i, j), k -> { Isle m = new Isle(); double g = .16 + .62 * ss(-.05, .35, N.n2(i * .31 + 8.3, j * .31 - 2.7)), h = N.hash(i, j, 611); m.x = (i + .18 + .64 * N.hash(i, j, 612)) * IC; m.z = (j + .18 + .64 * N.hash(i, j, 613)) * IC; m.r = h > g ? 0 : 150 + 800 * (N.hash(i, j, 614) * N.hash(i, j, 614)); return m; });
     }
     /** 1 in the middle of a continent, 0 at its rough edge, -1 far out at sea. */
     double inland(double x, double z) { double best = -1; int ci = (int) Math.floor(x / CC + .5), cj = (int) Math.floor(z / CC + .5); for (int i = ci - 1; i <= ci + 1; i++) for (int j = cj - 1; j <= cj + 1; j++) best = Math.max(best, field(mass(i, j), x, z)); return best; }
@@ -30,12 +30,6 @@ public final class Planet {
         double c = 1.75 * k + .06 + mid * (k > 0 ? .62 - .25 * Math.min(1, k) : .40) + fine * .24 + .7 * StrictMath.exp(-(x * x + z * z) / 1400000);
         if (c < .5) { double i = isle(x, z, .45 * mid + .30 * fine); if (i > -.4) { double e = i * .85 + .05 + fine * .10, h = clamp(.5 + .5 * (e - c) / .2, 0, 1); c = lerp(c, e, h) + .2 * h * (1 - h); } }
         return c;
-    }
-    /** The continents and islands that decide about the coast between two corners, for Rust: first square and size of both into c, then their numbers. */
-    double[] cells(double x0, double z0, double x1, double z1, int[] c) {
-        c[0] = (int) Math.floor((x0 - 800) / CC + .5) - 1; c[1] = (int) Math.floor((z0 - 800) / CC + .5) - 1; c[2] = (int) Math.floor((x1 + 800) / CC + .5) + 2 - c[0]; c[3] = (int) Math.floor((z1 + 800) / CC + .5) + 2 - c[1];
-        c[4] = (int) Math.floor(x0 / IC) - 1; c[5] = (int) Math.floor(z0 / IC) - 1; c[6] = (int) Math.floor(x1 / IC) + 2 - c[4]; c[7] = (int) Math.floor(z1 / IC) + 2 - c[5]; double[] o = new double[c[2] * c[3] * 6 + c[6] * c[7] * 3]; int n = 0;
-        for (int j = 0; j < c[3]; j++) for (int i = 0; i < c[2]; i++) { Mass m = mass(c[0] + i, c[1] + j); o[n++] = m.x; o[n++] = m.z; o[n++] = m.r; o[n++] = m.c; o[n++] = m.s; o[n++] = m.w; } for (int j = 0; j < c[7]; j++) for (int i = 0; i < c[6]; i++) { Isle m = island(c[4] + i, c[5] + j); o[n++] = m.x; o[n++] = m.z; o[n++] = m.r; } return o;
     }
     private double warp(double x, double z, double o) { return 460 * N.n2(x * .00082 + o, z * .00082 - o) + 110 * N.n2(x * .0041 - o, z * .0041 + o); }
     private double jx(int i, int j) { return (i + .5 + .76 * (N.hash(i, j, 621) - .5)) * SC; } private double jz(int i, int j) { return (j + .5 + .76 * (N.hash(i, j, 622) - .5)) * SC; }
