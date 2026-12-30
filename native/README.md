@@ -1,3 +1,12 @@
+# CP47 — integrated engine + gameplay candidate (2026-12-29)
+
+**Read [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) first.** CP47 integrates ENGINE r003 (CP45/46) and GAMEPLAY r003 (GP01–03), both based on CP44c. CP44c is the last independently confirmed complete Windows automated pass. CP47 local Java/reference/model checks passed; actual Rust, JDK25 FFM, Windows and Vulkan qualification, manual acceptance and matched benchmarks remain pending. The last confirmed remote is CP26 `9a4b3bc`; inspect the actual branch tip and commit evidence rather than assuming a push. Older statuses below are history, not current instructions.
+
+
+---
+
+# Historical notes (superseded by the current handoff)
+
 ## CP44 current status
 
 Water, atmosphere and emissive presentation source candidate. Fast/Detailed/Depth-aware water options; validation generates paint.hp1. CP35 fully qualified, CP41 functional only, CP42–44 pending. See WATER_PRESENTATION.md and AI_HANDOFF.md. Run native/Validate.cmd or package VALIDATE.cmd before publishing.

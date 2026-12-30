@@ -1,0 +1,43 @@
+{
+  "baseline_source_tree_sha256": "b2ddfec0cb35360d3e4963c2b6256aec3e035387347b427601738d7e10d67fb0",
+  "tracks": [
+    {
+      "track": "engine",
+      "revision": 3,
+      "changes": 13,
+      "shared_requests": []
+    },
+    {
+      "track": "gameplay",
+      "revision": 3,
+      "changes": 4,
+      "shared_requests": [
+        {
+          "path": "Requests/GP04_progression_contract.md",
+          "purpose": "Coordinate versioned atomic progression and gear registry/metadata before GP04; no shared replacement requested for GP03.",
+          "status": "proposal_nonblocking"
+        }
+      ]
+    }
+  ],
+  "changed_paths": [
+    "native/RIVER_FINALIZATION.md",
+    "native/RiverPath.java",
+    "native/RiverTileAssembly.java",
+    "native/RiverTraceFinish.java",
+    "native/bridge.ps1",
+    "native/src/bag.rs",
+    "native/src/home.rs",
+    "native/src/storage.rs",
+    "native/src/survival.rs",
+    "native/tools/RiverPathCheck.java",
+    "native/tools/RiverTileCheck.java",
+    "native/tools/RiverTraceCheck.java",
+    "native/tools/compare_worker.ps1",
+    "native/tools/river_path_sourcecheck.py",
+    "native/tools/river_pipeline_sourcecheck.py",
+    "native/tools/river_tile_sourcecheck.py",
+    "native/tools/verify_browser_cp44.ps1"
+  ],
+  "warning": "Staged source only; review ownership and shared requests, test, and rebuild installer before use."
+}

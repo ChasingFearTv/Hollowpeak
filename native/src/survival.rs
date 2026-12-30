@@ -1,5 +1,5 @@
 use crate::{
-    bag::{ARMOR, Bag, Rules, TOOL, tool_id},
+    bag::{ARMOR, Bag, Rules, TOOL, Upgrade, tool_id},
     stream::Stream,
     world::{World, index, key},
 };
@@ -26,6 +26,9 @@ pub struct Survival {
     ovens: std::collections::HashSet<IVec3>,
     elapsed: f32,
     forge: bool,
+    upgrading: bool,
+    upgrade_source: Option<(usize, u16)>,
+    upgrade_target: Option<u16>,
     parts: [u16; 4],
     mend: f32,
     rules: Rules,
@@ -71,6 +74,9 @@ impl Survival {
             ovens: Default::default(),
             elapsed: 0.,
             forge: false,
+            upgrading: false,
+            upgrade_source: None,
+            upgrade_target: None,
             parts: [0; 4],
             mend: 0.,
             rules,
@@ -157,20 +163,25 @@ impl Survival {
         }
     }
     pub fn save(&mut self, stream: &mut Stream) -> io::Result<()> {
+        self.save_to(&mut stream.log)
+    }
+    fn save_to(&mut self, log: &mut crate::journal::Journal) -> io::Result<()> {
         if self.dirty {
             let mutation = match self.opened {
                 Some(p) => crate::journal::Mutation::Container(p, &self.containers[&p]),
                 None => crate::journal::Mutation::Player,
             };
-            stream.log.transaction(self.encode(), self.worn, mutation)?;
+            log.transaction(self.encode(), self.worn, mutation)?;
             self.dirty = false;
         }
         Ok(())
     }
     fn spend(&mut self, i: usize) {
+        let previous = self.bag[i].0;
         self.bag[i].1 -= 1;
         if self.bag[i].1 == 0 {
-            self.bag[i] = (0, 0)
+            self.bag[i] = (0, 0);
+            self.rules.refill(&mut self.bag, i, previous);
         }
         self.dirty = true;
     }
@@ -233,6 +244,9 @@ impl Survival {
         self.bench = false;
         self.armor = false;
         self.forge = false;
+        self.upgrading = false;
+        self.upgrade_source = None;
+        self.upgrade_target = None;
         self.source = None;
     }
     pub fn dead(&self) -> bool {
@@ -572,6 +586,7 @@ impl Survival {
                     let before = self.bag;
                     let block_id = w.get(p);
                     self.bag = next;
+                    self.rules.refill(&mut self.bag, slot, before[slot].0);
                     let edits=tree.as_ref().map_or(plan.edits.as_slice(),|t|t.edits.as_slice());
                     if let Err(e) = s.edit_cells(w, edits, Some((self.encode(), self.worn))) {
                         self.bag = before;
@@ -596,7 +611,7 @@ impl Survival {
         self.save(s)
     }
     pub fn scroll(&mut self, d: f32) {
-        if d == 0. {
+        if d == 0. || self.upgrading {
             return;
         }
         let pages = self.rules.recipes.len().div_ceil(12);
@@ -604,10 +619,76 @@ impl Survival {
     }
     pub fn click(&mut self, size: Vec2, cursor: Vec2, right: bool) {
         let p = (cursor - size * 0.5) / scale(size) + Vec2::new(600., 355.);
+        if self.bench && self.opened.is_none() && upgrade_tab(p) {
+            if !right {
+                self.upgrading = !self.upgrading;
+                self.upgrade_source = None;
+                self.upgrade_target = None;
+                self.source = None;
+                self.forge = false;
+                self.armor = false;
+                self.message.clear();
+            }
+            return;
+        }
+        if self.upgrading {
+            if !right { self.upgrade_click(p); }
+            return;
+        }
+        if let Some(action) = inventory_action(p) {
+            if right { return; }
+            if action == 0 {
+                self.source = None;
+                let changed = self.rules.sort_slots(&mut self.bag[9..]);
+                self.dirty |= changed;
+                self.message = if changed { "Backpack sorted" } else { "Already tidy" }.into();
+            } else if let Some(i) = self.source.take() {
+                if let Some(pos) = self.opened {
+                    let c = self.containers.get_mut(&pos).unwrap();
+                    let moved = c.quick_store(&mut self.bag[i], &self.rules);
+                    self.dirty |= moved != 0;
+                    if c.furnace && moved != 0 { self.ovens.insert(pos); }
+                    self.message = if moved == 0 { "No compatible space".into() } else { format!("Stored {moved} items") };
+                } else {
+                    let moved = self.rules.quick_move(&mut self.bag, i);
+                    self.dirty |= moved;
+                    self.message = if moved { "Moved stack" } else { "No empty slot" }.into();
+                }
+            } else { self.message = "Select a stack first".into(); }
+            return;
+        }
         if let Some(pos) = self.opened
             && p.x >= 600.
         {
             let c = self.containers.get_mut(&pos).unwrap();
+            if !c.furnace && chest_sort(p) {
+                if !right {
+                    self.source = None;
+                    let changed = self.rules.sort_slots(&mut c.slots);
+                    self.dirty |= changed;
+                    self.message = if changed { "Chest sorted" } else { "Already tidy" }.into();
+                }
+                return;
+            }
+            if !c.furnace && let Some(take_all) = chest_action(p) {
+                if !right {
+                    self.source = None;
+                    let moved = if take_all {
+                        c.take_all(&mut self.bag, &self.rules)
+                    } else {
+                        c.stow_matching(&mut self.bag, &self.rules)
+                    };
+                    self.dirty |= moved != 0;
+                    self.message = if moved == 0 {
+                        "Nothing fits or matches".into()
+                    } else if take_all {
+                        format!("Took {moved} items")
+                    } else {
+                        format!("Stored {moved} items")
+                    };
+                }
+                return;
+            }
             let q = p - Vec2::new(600., 110.);
             if q.min_element() >= 0. && q.x < 540. && q.y < 180. {
                 let i = (q.x / 60.) as usize + 9 * (q.y / 60.) as usize;
@@ -617,13 +698,14 @@ impl Survival {
                 if let Some(src) = self.source.take() {
                     self.dirty |= c.transfer(i, &mut self.bag[src], right, &self.rules);
                 } else if c.slots[i].0 != 0 {
-                    let mut next = self.bag;
                     let (id, n) = c.slots[i];
-                    let take = if right && id < TOOL { 1 } else { n };
-                    if self.rules.add(&mut next, (id, take)) {
-                        self.bag = next;
-                        c.slots[i] = if n == take { (0, 0) } else { (id, n - take) };
-                        self.dirty = true
+                    if right && id < TOOL {
+                        if self.rules.add(&mut self.bag, (id, 1)) {
+                            c.slots[i] = if n == 1 { (0, 0) } else { (id, n - 1) };
+                            self.dirty = true;
+                        }
+                    } else {
+                        self.dirty |= self.rules.move_partial(&mut c.slots[i], &mut self.bag) != 0;
                     }
                 }
                 if c.furnace {
@@ -669,7 +751,8 @@ impl Survival {
                         self.dirty = true;
                         self.audio.sound("hammer");
                         self.message =
-                            format!("Forged {}", self.rules.items[recipe.output.0 as usize].name)
+                            format!("Forged {}", self.rules.items[recipe.output.0 as usize].name);
+                        self.credit_work(5.);
                     } else {
                         self.message = "Check ingredients and space".into()
                     }
@@ -698,11 +781,13 @@ impl Survival {
                     return;
                 }
                 let (id, n) = self.bag[src];
+                if id == 0 { return; }
                 if id >= TOOL {
                     self.bag.swap(src, i)
                 } else if self.bag[i].0 == 0 || self.bag[i].0 == id {
                     let k = (if right { 1 } else { n })
                         .min(self.rules.items[id as usize].max - self.bag[i].1);
+                    if k == 0 { return; }
                     self.bag[i] = (id, self.bag[i].1 + k);
                     self.bag[src].1 -= k;
                     if self.bag[src].1 == 0 {
@@ -718,12 +803,14 @@ impl Survival {
         } else if p.x >= 600. && p.x < 1190. && p.y >= 90. && p.y < 630. {
             let idx = self.page * 12 + ((p.y - 90.) / 45.) as usize;
             if let Some(q) = self.rules.recipes.get(idx) {
-                if let Some(next) = self.rules.craft(&self.bag, q, self.bench) {
+                let (next, made) = self.rules.craft_many(&self.bag, q, self.bench, if right { 99 } else { 1 });
+                if made != 0 {
                     self.bag = next;
-                    self.ep += if self.travel.rested > 0. { 0.264 } else { 0.22 };
+                    self.source = None;
+                    self.ep += f32::from(made.min(5)) * if self.travel.rested > 0. { 0.264 } else { 0.22 };
                     self.message = format!(
                         "Made {} x{}",
-                        self.rules.items[q.output.0 as usize].name, q.output.1
+                        self.rules.items[q.output.0 as usize].name, u32::from(q.output.1) * u32::from(made)
                     );
                     self.dirty = true;
                 } else {
@@ -737,6 +824,67 @@ impl Survival {
             }
         }
     }
+    // The original Growth.gain(work) awards deed(work * .6); deed gives
+    // .22 EP. Keep the existing native rested modifier. No pretend XP.
+    fn credit_work(&mut self, work: f32) {
+        self.ep += work * 0.6 * if self.travel.rested > 0. { 0.264 } else { 0.22 };
+    }
+    fn gear_at(&self, slot: usize) -> Option<crate::bag::Stack> {
+        if slot < self.bag.len() { self.bag.get(slot).copied() }
+        else { self.worn.get(slot - self.bag.len()).copied() }
+    }
+    fn selected_upgrade(&self) -> Option<(usize, crate::bag::Stack)> {
+        let (slot, id) = self.upgrade_source?;
+        let gear = self.gear_at(slot)?;
+        (gear.0 == id && self.rules.valid_stack(gear)).then_some((slot, gear))
+    }
+    fn upgrade_click(&mut self, p: Vec2) {
+        if !self.bench || self.opened.is_some() { return; }
+        if (600. ..1180.).contains(&p.x) && (15. ..65.).contains(&p.y) {
+            self.upgrading = false;
+            self.upgrade_source = None;
+            self.upgrade_target = None;
+            self.forge = p.x >= 790.;
+            self.armor = p.x >= 995.;
+            self.message.clear();
+            return;
+        }
+        if let Some(slot) = upgrade_gear_slot(p) {
+            self.upgrade_source = None;
+            self.upgrade_target = None;
+            if let Some(gear) = self.gear_at(slot)
+                && gear.0 >= TOOL && self.rules.valid_stack(gear)
+            {
+                self.upgrade_source = Some((slot, gear.0));
+                self.upgrade_target = self.rules.upgrade_options(gear.0).next().map(|e| e.id);
+                self.message.clear();
+            } else { self.message = "Select a tool or armor piece".into(); }
+            return;
+        }
+        let Some((slot, gear)) = self.selected_upgrade() else { return; };
+        if let Some(row) = upgrade_branch(p) {
+            if let Some(edge) = self.rules.upgrade_options(gear.0).nth(row) {
+                self.upgrade_target = Some(edge.id);
+                self.message.clear();
+            }
+        } else if upgrade_confirm(p) && let Some(target) = self.upgrade_target {
+            if let Some((mut next, output)) = self.rules.upgrade(&self.bag, gear, target) {
+                if slot < self.bag.len() { next[slot] = output; }
+                else { self.worn[slot - self.bag.len()] = output; }
+                self.bag = next;
+                self.source = None;
+                self.upgrade_source = Some((slot, output.0));
+                self.upgrade_target = None;
+                self.dirty = true;
+                // Original Growth.gain(work(UNCOMMON=9)) includes deed(9 * .6).
+                // Only the already-persisted EP credit is represented today;
+                // XP, rarity metadata and level choices need a versioned save.
+                self.credit_work(9.);
+                self.audio.sound("hammer");
+                self.message = format!("Upgraded to {}", self.rules.items[usize::from(output.0)].name);
+            } else { self.message = "Check upgrade ingredients".into(); }
+        }
+    }
 }
 #[derive(Clone, Copy)]
 pub struct Frame {
@@ -746,6 +894,45 @@ pub struct Frame {
     pub slot: usize,
     pub impact: f32,
 }
+// Shared hit rectangles for drawing and clicking the two chest-only actions.
+const CHEST_ACTIONS: [(f32, f32, &str); 2] = [
+    (600., 820., "Take all"),
+    (850., 1140., "Put the same in"),
+];
+fn chest_action(p: Vec2) -> Option<bool> {
+    if !(400. ..450.).contains(&p.y) { return None; }
+    CHEST_ACTIONS.iter().position(|&(lo, hi, _)| (lo..hi).contains(&p.x)).map(|i| i == 0)
+}
+
+const INVENTORY_ACTIONS: [(f32, f32); 2] = [(32., 260.), (275., 572.)];
+fn inventory_action(p: Vec2) -> Option<usize> {
+    if !(399. ..430.).contains(&p.y) { return None; }
+    INVENTORY_ACTIONS.iter().position(|&(lo, hi)| (lo..hi).contains(&p.x))
+}
+fn chest_sort(p: Vec2) -> bool {
+    (600. ..850.).contains(&p.x) && (500. ..545.).contains(&p.y)
+}
+
+// Upgrade mode is a distinct inventory interaction: selecting gear never moves it.
+fn upgrade_tab(p: Vec2) -> bool {
+    (990. ..1190.).contains(&p.x) && (65. ..90.).contains(&p.y)
+}
+fn upgrade_gear_slot(p: Vec2) -> Option<usize> {
+    if (32. ..572.).contains(&p.x) && (110. ..350.).contains(&p.y) {
+        Some(((p.y - 110.) / 60.) as usize * 9 + ((p.x - 32.) / 60.) as usize)
+    } else if (32. ..392.).contains(&p.x) && (435. ..495.).contains(&p.y) {
+        Some(36 + ((p.x - 32.) / 60.) as usize)
+    } else { None }
+}
+fn upgrade_branch(p: Vec2) -> Option<usize> {
+    if (600. ..1190.).contains(&p.x) && (155. ..315.).contains(&p.y) {
+        Some(((p.y - 155.) / 40.) as usize)
+    } else { None }
+}
+fn upgrade_confirm(p: Vec2) -> bool {
+    (600. ..1190.).contains(&p.x) && (550. ..615.).contains(&p.y)
+}
+
 fn scale(size: Vec2) -> f32 {
     (size.x / 1220.).min(size.y / 820.)
 }
@@ -797,9 +984,10 @@ impl Survival {
         ARMOR + self.armor_choice[0] * 64 + self.armor_choice[1]
     }
     pub fn interact(&mut self, p: IVec3, id: u8) -> bool {
-        if self.rules.bench == id as u16 {
+        if self.rules.bench == id as u16 || crate::home::anvil(id) {
             self.cancel();
             self.bench = true;
+            self.upgrading = crate::home::anvil(id);
             return true;
         }
         if crate::home::looks(id) {
@@ -936,11 +1124,11 @@ impl Survival {
                 out,
                 pos(32., 71.),
                 25. * k,
-                "Select a stack, then left move / right one",
+                if self.upgrading { "Select gear to upgrade" } else { "Select a stack, then left move / right one" },
             );
             for (i, &stack) in self.bag.iter().enumerate() {
                 let p = pos(32. + (i % 9) as f32 * 60., 110. + (i / 9) as f32 * 60.);
-                tile(out, p, 58. * k, stack, self.source == Some(i));
+                tile(out, p, 58. * k, stack, self.source == Some(i) || self.upgrade_source == Some((i, stack.0)));
                 let d = (cursor - p) / k;
                 if d.min_element() >= 0. && d.max_element() < 58. {
                     text(
@@ -951,10 +1139,16 @@ impl Survival {
                     )
                 }
             }
+            let hover = inventory_action((cursor - base) / k);
+            for (i, &(lo, _)) in INVENTORY_ACTIONS.iter().enumerate().filter(|_| !self.upgrading) {
+                let label = if i == 0 { "Sort bag" } else if self.opened.is_some() { "Quick store" } else { "Quick move" };
+                text(out, pos(lo, 400.), 25. * k,
+                    &format!("{} [{label}]", if hover == Some(i) { ">" } else { " " }));
+            }
             if self.opened.is_none() {
                 for (i, &s) in self.worn.iter().enumerate() {
                     let p = pos(32. + 60. * i as f32, 435.);
-                    tile(out, p, 58. * k, s, false);
+                    tile(out, p, 58. * k, s, self.upgrade_source == Some((36 + i, s.0)));
                     let d = (cursor - p) / k;
                     if d.min_element() >= 0. && d.max_element() < 58. {
                         text(
@@ -969,7 +1163,7 @@ impl Survival {
                     out,
                     pos(32., 510.),
                     24. * k,
-                    "Right click to equip / click worn to remove",
+                    if self.upgrading { "Click worn gear to select, not remove" } else { "Right click to equip / click worn to remove" },
                 );
                 text(
                     out,
@@ -1020,8 +1214,61 @@ impl Survival {
                     out,
                     pos(600., 360.),
                     25. * k,
-                    "Click to take / right for one",
+                    "Left takes what fits / right for one",
                 );
+                if !c.furnace {
+                    let hover = chest_action((cursor - base) / k);
+                    for (i, &(lo, _, label)) in CHEST_ACTIONS.iter().enumerate() {
+                        text(out, pos(lo, 407.), 27. * k,
+                            &format!("{} [{label}]", if hover == Some(i == 0) { ">" } else { " " }));
+                    }
+                    text(out, pos(600., 455.), 21. * k, "Stow keeps hotbar, gear and unmatched items");
+                    text(out, pos(600., 506.), 27. * k,
+                        if chest_sort((cursor - base) / k) { "> [Sort chest]" } else { "  [Sort chest]" });
+                }
+            } else if self.upgrading && self.bench {
+                text(out, pos(600., 20.), 29. * k, "[Craft]");
+                text(out, pos(790., 20.), 29. * k, "[Forge]");
+                text(out, pos(995., 20.), 29. * k, "[Armor]");
+                if let Some((_, gear)) = self.selected_upgrade() {
+                    text(out, pos(600., 96.), 28. * k, &self.rules.items[usize::from(gear.0)].name);
+                    text(out, pos(600., 125.), 21. * k, "Choose a material branch:");
+                    let mut selected_edge = None;
+                    let mut any = false;
+                    for (row, edge) in self.rules.upgrade_options(gear.0).enumerate() {
+                        any = true;
+                        let on = self.upgrade_target == Some(edge.id);
+                        if on { selected_edge = Some(edge); }
+                        text(out, pos(600., 157. + 40. * row as f32), 27. * k,
+                            &format!("{} {}", if on { ">" } else { " " }, self.rules.items[usize::from(edge.id)].name));
+                    }
+                    if !any {
+                        text(out, pos(600., 170.), 23. * k, "No supported next material");
+                        text(out, pos(600., 208.), 20. * k, "Terminal and special starter gear pending");
+                    }
+                    if let Some(edge) = selected_edge {
+                        let max = self.rules.items[usize::from(edge.id)].max;
+                        text(out, pos(600., 324.), 23. * k, &format!("Durability: {} -> {max}", gear.1));
+                        if let (Some(a), Some(b)) = (self.rules.tools.get(&gear.0), self.rules.tools.get(&edge.id)) {
+                            text(out, pos(600., 351.), 21. * k, &format!("Tier {} -> {}    Damage {:.1} -> {:.1}", a.tier, b.tier, a.weapon[0], b.weapon[0]));
+                        } else if let (Some(a), Some(b)) = (self.rules.armor.get(&gear.0), self.rules.armor.get(&edge.id)) {
+                            text(out, pos(600., 351.), 21. * k, &format!("Protection {:.1}% -> {:.1}%", a.stop * 100., b.stop * 100.));
+                        }
+                        let mut ready = true;
+                        for (i, &(want, n)) in edge.needs.iter().enumerate() {
+                            let have = Upgrade::have(&self.bag, want);
+                            ready &= have >= u32::from(n);
+                            text(out, pos(600., 385. + 29. * i as f32), 24. * k,
+                                &format!("{} {have}/{n} {}", if have >= u32::from(n) { "+" } else { "-" }, self.rules.upgrade_name(want)));
+                        }
+                        // The generated needs are disjoint; no scratch plan
+                        // during drawing. Confirm still validates the full plan.
+                        text(out, pos(600., 560.), 32. * k, if ready { "[ Upgrade ]" } else { "Need ingredients" });
+                    }
+                } else {
+                    text(out, pos(600., 115.), 26. * k, "Choose gear from inventory or worn slots");
+                    text(out, pos(600., 160.), 22. * k, "Upgrade in place; material, durability change.");
+                }
             } else if self.forge && self.bench {
                 let t = &self.rules.tools[&tool_id(self.parts)];
                 text(
@@ -1128,7 +1375,7 @@ impl Survival {
                     pos(600., 60.),
                     23. * k,
                     &format!(
-                        "Wheel {}/{}    + Ready    * Needs bench",
+                        "Pg {}/{}   L:1   R:max (99)",
                         self.page + 1,
                         self.rules.recipes.len().div_ceil(12)
                     ),
@@ -1180,6 +1427,9 @@ impl Survival {
                         &need,
                     );
                 }
+            }
+            if self.bench && self.opened.is_none() {
+                text(out, pos(990., 66.), 23. * k, if self.upgrading { "[Upgrading]" } else { "[Upgrade]" });
             }
         } else {
             text(
@@ -1305,6 +1555,7 @@ fn workbench_to_chest() {
     assert!(s.forge);
     s.click(size, point(680., 565.), false);
     assert_eq!(s.bag[0], (TOOL, 90));
+    assert!((s.ep - 0.66).abs() < 0.0001);
     let chest = IVec3::new(-8, 44, -27);
     assert!(s.interact(chest, 110));
     s.click(size, point(45., 130.), false);
@@ -1359,6 +1610,7 @@ fn bench_armor_and_damage() {
     click(&mut s, 1070., 35., false);
     click(&mut s, 640., 580., false);
     assert_eq!(s.bag[0], (ARMOR, 169));
+    assert!((s.ep - 0.66).abs() < 0.0001);
     click(&mut s, 42., 130., true);
     assert_eq!(s.worn[0], (ARMOR, 169));
     assert_eq!(s.bag[0], (0, 0));
@@ -1535,4 +1787,312 @@ fn home_furniture_interactions() {
         assert_eq!(game.screen,3);
         assert!(game.opened.is_none());
     }
+}
+
+#[test]
+fn chest_action_hit_regions() {
+    assert_eq!(chest_action(Vec2::new(600., 400.)), Some(true));
+    assert_eq!(chest_action(Vec2::new(819., 449.)), Some(true));
+    assert_eq!(chest_action(Vec2::new(850., 400.)), Some(false));
+    assert_eq!(chest_action(Vec2::new(1139., 449.)), Some(false));
+    for p in [Vec2::new(820., 420.), Vec2::new(1140., 420.), Vec2::new(700., 450.), Vec2::new(700., 289.)] {
+        assert_eq!(chest_action(p), None);
+    }
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn chest_bulk_click_save_reopen() {
+    let mut game = Survival::new(29);
+    let chest = IVec3::new(-8, 44, -27);
+    let path = std::env::temp_dir().join(format!("hp-bulk-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    game.bag = [(0, 0); 36];
+    game.bag[0] = (80, 7);
+    game.bag[9] = (80, 8);
+    game.bag[10] = (81, 4);
+    game.bag[11] = (TOOL, 23);
+    assert!(game.interact(chest, 110));
+    game.containers.get_mut(&chest).unwrap().slots[0] = (80, 1);
+    let mut log = crate::journal::Journal::load(&path, 29, Some(game.encode())).unwrap();
+    let size = Vec2::new(610., 410.);
+    let point = |x: f32, y: f32| Vec2::new(x * 0.5 + 5., y * 0.5 + 27.5);
+    game.click(size, point(45., 190.), false);
+    assert_eq!(game.source, Some(9));
+    game.click(size, point(900., 420.), true);
+    assert_eq!(game.source, Some(9));
+    assert!(!game.dirty);
+    game.click(size, point(900., 420.), false);
+    assert_eq!(game.source, None);
+    assert_eq!(game.bag[0], (80, 7));
+    assert_eq!(game.bag[9], (0, 0));
+    assert_eq!(game.bag[10], (81, 4));
+    assert_eq!(game.bag[11], (TOOL, 23));
+    assert_eq!(game.containers[&chest].slots[0], (80, 9));
+    assert!(game.dirty);
+    game.save_to(&mut log).unwrap();
+    let stowed_state = game.encode();
+    drop(log);
+    let mut log = crate::journal::Journal::load(&path, 29, Some(Survival::new(29).encode())).unwrap();
+    assert_eq!(log.state, Some(stowed_state));
+    assert_eq!(log.containers[&chest], game.containers[&chest]);
+    assert_eq!(log.worn, Some(game.worn));
+    game.click(size, point(900., 420.), false);
+    assert!(!game.dirty);
+    game.click(size, point(700., 420.), false);
+    assert_eq!(game.bag[0], (80, 16));
+    assert!(!game.containers[&chest].occupied());
+    assert!(game.dirty);
+    game.save_to(&mut log).unwrap();
+    drop(log);
+    let log = crate::journal::Journal::load(&path, 29, Some(Survival::new(29).encode())).unwrap();
+    assert_eq!(log.state, Some(game.encode()));
+    assert_eq!(log.containers[&chest], game.containers[&chest]);
+    drop(log);
+    std::fs::remove_file(path).unwrap();
+    let furnace = chest + IVec3::X;
+    assert!(game.interact(furnace, 109));
+    game.containers.get_mut(&furnace).unwrap().slots[0] = (258, 1);
+    let before = game.encode();
+    game.click(size, point(700., 420.), false);
+    assert_eq!(game.encode(), before);
+    assert_eq!(game.containers[&furnace].slots[0], (258, 1));
+    assert!(!game.dirty);
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn craft_clears_stale_inventory_selection() {
+    let mut game = Survival::new(31);
+    game.bag = [(0, 0); 36];
+    game.bag[0] = (85, 1);
+    let size = Vec2::new(1220., 820.);
+    game.click(size, Vec2::new(55., 185.), false);
+    assert_eq!(game.source, Some(0));
+    game.click(size, Vec2::new(655., 160.), false);
+    assert_eq!(game.bag[0], (80, 4));
+    assert_eq!(game.source, None);
+}
+
+#[test]
+fn inventory_action_hit_regions() {
+    assert_eq!(inventory_action(Vec2::new(32., 399.)), Some(0));
+    assert_eq!(inventory_action(Vec2::new(275., 429.)), Some(1));
+    for p in [Vec2::new(260., 400.), Vec2::new(572., 400.), Vec2::new(45., 430.), Vec2::new(45., 398.)] {
+        assert_eq!(inventory_action(p), None);
+    }
+    assert!(chest_sort(Vec2::new(600., 500.)));
+    assert!(!chest_sort(Vec2::new(850., 500.)));
+    assert!(!chest_sort(Vec2::new(600., 545.)));
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn inventory_actions_and_bulk_craft_replay() {
+    let mut game = Survival::new(32);
+    let path = std::env::temp_dir().join(format!("hp-gp02-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    game.bag = [(0, 0); 36];
+    game.bag[0] = (85, 3);
+    game.bag[9] = (80, 2);
+    game.bag[10] = (TOOL, 3);
+    game.bag[11] = (80, 5);
+    let mut log = crate::journal::Journal::load(&path, 32, Some(game.encode())).unwrap();
+    let size = Vec2::new(610., 410.);
+    let point = |x: f32, y: f32| Vec2::new(x * 0.5 + 5., y * 0.5 + 27.5);
+    game.click(size, point(45., 190.), false);
+    game.click(size, point(100., 410.), true);
+    assert_eq!(game.source, Some(9));
+    assert!(!game.dirty);
+    game.click(size, point(100., 410.), false);
+    assert_eq!(game.source, None);
+    assert_eq!(game.bag[0], (85, 3));
+    assert_eq!(game.bag[9], (TOOL, 3));
+    assert_eq!(game.bag[10], (80, 7));
+    game.click(size, point(105., 190.), false);
+    game.click(size, point(310., 410.), false);
+    assert_eq!(game.bag[1], (80, 7));
+    game.click(size, point(655., 105.), true);
+    assert_eq!(game.bag[0], (0, 0));
+    assert_eq!(game.bag[1], (80, 19));
+    assert!((game.ep - 0.66).abs() < 0.0001);
+    assert_eq!(game.message, "Made Oak Planks x12");
+    game.save_to(&mut log).unwrap();
+    let chest = IVec3::new(3, 41, -2);
+    assert!(game.interact(chest, 110));
+    game.click(size, point(105., 130.), false);
+    game.click(size, point(310., 410.), false);
+    assert_eq!(game.bag[1], (0, 0));
+    assert_eq!(game.containers[&chest].slots[0], (80, 19));
+    game.click(size, point(45., 190.), false);
+    game.click(size, point(310., 410.), false);
+    game.click(size, point(700., 520.), false);
+    assert_eq!(game.containers[&chest].slots[0], (TOOL, 3));
+    assert_eq!(game.containers[&chest].slots[1], (80, 19));
+    game.save_to(&mut log).unwrap();
+    drop(log);
+    let log = crate::journal::Journal::load(&path, 32, Some(Survival::new(32).encode())).unwrap();
+    assert_eq!(log.state, Some(game.encode()));
+    assert_eq!(log.containers[&chest], game.containers[&chest]);
+    assert_eq!(log.worn, Some(game.worn));
+    drop(log);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn refill_consumption_replay() {
+    let mut game = Survival::new(33);
+    let path = std::env::temp_dir().join(format!("hp-refill-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    game.bag = [(0, 0); 36];
+    game.bag[0] = (80, 1);
+    game.bag[1] = (TOOL, 1);
+    game.bag[9] = (80, 9);
+    game.bag[10] = (tool_id([1, 0, 0, 0]), 7);
+    game.bag[11] = (tool_id([0, 1, 0, 0]), 5);
+    let mut log = crate::journal::Journal::load(&path, 33, Some(game.encode())).unwrap();
+    game.spend(0);
+    assert_eq!(game.bag[0], (80, 9));
+    game.hit(1, TOOL, "Hit".into());
+    assert_eq!(game.bag[1], (tool_id([0, 1, 0, 0]), 5));
+    assert_eq!(game.bag[10], (tool_id([1, 0, 0, 0]), 7));
+    assert_eq!(game.bag[9], (0, 0));
+    assert_eq!(game.bag[11], (0, 0));
+    game.save_to(&mut log).unwrap();
+    drop(log);
+    let log = crate::journal::Journal::load(&path, 33, Some(Survival::new(33).encode())).unwrap();
+    assert_eq!(log.state, Some(game.encode()));
+    drop(log);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires prepared rules, reference world and live bridge"]
+fn refill_place_and_harvest_transaction() {
+    let mut game = Survival::new(34);
+    let path = std::env::temp_dir().join(format!("hp-refill-world-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    let mut w = World::decode(&std::fs::read("target/forest.hp1").unwrap()).unwrap();
+    let start = w.start.floor().as_ivec3();
+    let p = IVec3::new(start.x, 490, start.z);
+    let rock = p + IVec3::Y * 4;
+    for q in [p, p + IVec3::Y, p + IVec3::Y * 2, rock + IVec3::Y, rock + IVec3::Y * 2] {
+        assert!(w.edit(q, 0));
+    }
+    assert!(w.edit(rock, 3));
+    game.bag = [(0, 0); 36];
+    game.bag[0] = (77, 1);
+    game.bag[1] = (TOOL, 1);
+    game.bag[9] = (77, 7);
+    let replacement = tool_id([0, 1, 0, 0]);
+    game.bag[10] = (replacement, 5);
+    let log = crate::journal::Journal::load(&path, 34, Some(game.encode())).unwrap();
+    let (mut stream, _) = Stream::start(5, true, log).unwrap();
+    let plan = crate::doors::placement(&w, p, 77, |_| false).unwrap();
+    game.place(0, &plan, &mut w, &mut stream).unwrap();
+    assert_eq!(game.bag[0], (77, 7));
+    assert_eq!(game.bag[9], (0, 0));
+    assert_eq!(stream.log.state, Some(game.encode()));
+    assert_eq!(w.get(p), 77);
+    game.mining = true;
+    let eye = rock.as_vec3() + Vec3::new(0.5, 2.5, 0.5);
+    for _ in 0..600 {
+        game.tick(&mut w, &mut stream, Frame { dt: 0.05, eye, dir: Vec3::NEG_Y, slot: 1, impact: 0. }).unwrap();
+        if w.get(rock) == 0 { break; }
+    }
+    assert_eq!(w.get(rock), 0);
+    assert_eq!(game.bag[1], (replacement, 5));
+    assert_eq!(game.bag[10], (0, 0));
+    assert!(game.bag.iter().any(|&(id, n)| id == 118 && n > 0));
+    assert_eq!(stream.log.state, Some(game.encode()));
+    drop(stream);
+    let log = crate::journal::Journal::load(&path, 34, Some(Survival::new(34).encode())).unwrap();
+    assert_eq!(log.state, Some(game.encode()));
+    assert_eq!(log.edits[&key(p)][&index(p)], 77);
+    assert_eq!(log.edits[&key(rock)][&index(rock)], 0);
+    drop(log);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn upgrade_action_hit_regions() {
+    assert!(upgrade_tab(Vec2::new(990., 65.)));
+    assert!(!upgrade_tab(Vec2::new(1190., 65.)));
+    assert!(!upgrade_tab(Vec2::new(990., 90.)));
+    assert_eq!(upgrade_gear_slot(Vec2::new(32., 110.)), Some(0));
+    assert_eq!(upgrade_gear_slot(Vec2::new(571., 349.)), Some(35));
+    assert_eq!(upgrade_gear_slot(Vec2::new(32., 435.)), Some(36));
+    assert_eq!(upgrade_gear_slot(Vec2::new(391., 494.)), Some(41));
+    assert_eq!(upgrade_gear_slot(Vec2::new(392., 494.)), None);
+    assert_eq!(upgrade_branch(Vec2::new(600., 155.)), Some(0));
+    assert_eq!(upgrade_branch(Vec2::new(600., 314.)), Some(3));
+    assert_eq!(upgrade_branch(Vec2::new(600., 315.)), None);
+    assert!(upgrade_confirm(Vec2::new(600., 550.)));
+    assert!(!upgrade_confirm(Vec2::new(600., 615.)));
+}
+
+#[test]
+#[ignore = "requires hp.Rules"]
+fn upgrade_bag_and_worn_journal_replay() {
+    let mut s = Survival::new(51);
+    s.bag = [(85, 1); 36]; // no free space
+    let tool = tool_id([0, 0, 1, 1]);
+    let stone = tool_id([0, 1, 1, 1]);
+    s.bag[0] = (tool, 1);
+    s.bag[9] = (3, 2);
+    s.bag[10] = (118, 1);
+    s.bag[11] = (283, 2);
+    s.worn[0] = (ARMOR, 1);
+    s.bag[12] = (104, 1);
+    s.bag[13] = (283, 3);
+    let path = std::env::temp_dir().join(format!("hp-gp03-{}-{:?}.hps", std::process::id(), std::thread::current().id()));
+    let mut log = crate::journal::Journal::load(&path, 51, Some(s.encode())).unwrap();
+    let size = Vec2::new(610., 410.);
+    let point = |x: f32, y: f32| Vec2::new(x * 0.5 + 5., y * 0.5 + 27.5);
+    // Cannot upgrade at ordinary inventory; anvil directly opens upgrade mode.
+    s.click(size, point(1010., 75.), false);
+    assert!(!s.upgrading);
+    assert!(s.interact(IVec3::ONE, 128));
+    assert!(s.upgrading && s.bench);
+    s.click(size, point(45., 130.), false);
+    assert_eq!(s.upgrade_target, Some(stone));
+    let before = s.encode();
+    s.click(size, point(650., 570.), true);
+    assert_eq!(s.encode(), before);
+    // Choose a different original branch without its required materials.
+    s.click(size, point(650., 205.), false);
+    assert_ne!(s.upgrade_target, Some(stone));
+    s.click(size, point(650., 570.), false);
+    assert_eq!(s.encode(), before);
+    assert!(!s.dirty);
+    s.click(size, point(650., 165.), false);
+    s.click(size, point(650., 570.), false);
+    assert_eq!(s.bag[0], (stone, s.rules.items[usize::from(stone)].max));
+    assert_eq!(s.bag[9], (3, 1)); // consume from reverse slot order
+    assert_eq!(s.bag[10], (0, 0));
+    assert_eq!(s.bag[11], (283, 2));
+    assert_eq!(s.bag[13], (283, 1)); // reverse fiber used from slot 13
+    assert!(s.dirty);
+    s.save_to(&mut log).unwrap();
+    // Workbench upgrade tab and direct selection of worn armor.
+    assert!(s.interact(IVec3::ONE, 108));
+    s.click(size, point(1010., 75.), false);
+    s.click(size, point(45., 460.), false);
+    assert_eq!(s.upgrade_target, Some(ARMOR + 1));
+    s.click(size, point(650., 570.), false);
+    assert_eq!(s.worn[0], (ARMOR + 1, s.rules.items[usize::from(ARMOR + 1)].max));
+    assert_eq!(s.bag[12], (0, 0));
+    assert_eq!(s.bag[11], (0, 0));
+    assert_eq!(s.bag[13], (0, 0));
+    assert!((s.ep - 2.376).abs() < 0.0001);
+    s.save_to(&mut log).unwrap();
+    drop(log);
+    let log = crate::journal::Journal::load(&path, 51, Some(Survival::new(51).encode())).unwrap();
+    assert_eq!(log.state, Some(s.encode()));
+    assert_eq!(log.worn, Some(s.worn));
+    let mut restored = Survival::new(51);
+    restored.restore(log.state.unwrap()).unwrap();
+    restored.worn = log.worn.unwrap();
+    restored.validate_equipment_and_containers().unwrap();
+    assert_eq!(restored.encode(), s.encode());
+    assert_eq!(restored.worn, s.worn);
+    drop(log);
+    std::fs::remove_file(path).unwrap();
 }

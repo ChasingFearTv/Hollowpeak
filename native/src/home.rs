@@ -4,6 +4,8 @@
 pub(crate) fn bed(id: u8) -> bool { matches!(id, 111 | 209 | 240) }
 pub(crate) fn cook(id: u8) -> bool { matches!(id, 109 | 199 | 203 | 243) }
 pub(crate) fn looks(id: u8) -> bool { matches!(id, 211 | 248) }
+// Original Props.ANVIL; Home.as leaves this ID unchanged.
+pub(crate) fn anvil(id: u8) -> bool { id == 128 }
 #[test]
 fn original_home_role_mapping() {
     for id in 0..=u8::MAX {
@@ -11,5 +13,6 @@ fn original_home_role_mapping() {
         assert_eq!(bed(id),expected=="bed");
         assert_eq!(cook(id),expected=="cook");
         assert_eq!(looks(id),expected=="looks");
+        assert_eq!(anvil(id), id == 128);
     }
 }

@@ -14,3 +14,4 @@ Cargo.lock text=auto eol=lf
 *.cmd text=auto eol=lf
 # Existing Windows launcher is intentionally CRLF.
 Play.cmd text=auto eol=crlf
+*.json text=auto eol=lf

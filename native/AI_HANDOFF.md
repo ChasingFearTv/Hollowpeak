@@ -1,3 +1,12 @@
+# CP47 — integrated engine + gameplay candidate (2026-12-29)
+
+**Read [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) first.** CP47 integrates ENGINE r003 (CP45/46) and GAMEPLAY r003 (GP01–03), both based on CP44c. CP44c is the last independently confirmed complete Windows automated pass. CP47 local Java/reference/model checks passed; actual Rust, JDK25 FFM, Windows and Vulkan qualification, manual acceptance and matched benchmarks remain pending. The last confirmed remote is CP26 `9a4b3bc`; inspect the actual branch tip and commit evidence rather than assuming a push. Older statuses below are history, not current instructions.
+
+
+---
+
+# Historical notes (superseded by the current handoff)
+
 # Hollowpeak CP44c — standalone river compilation and validation recovery
 
 Owner CP44a feedback (20261229-185407): strict Clippy passed; original paint export passed; 29 of 30 standalone Rust harnesses compiled with empty stderr. Only river_segments.rs failed E0433 on five pub(super) declarations at the standalone crate root. No standalone test execution, bridge rebuild, later FFM checks or Vulkan qualification occurred in this run. CP44c uses pub(crate) for those five declarations only; river arithmetic and fixtures unchanged. Includes CP44b line-ending policy. CP35 remains last fully qualified, CP41 latest functional full-chunk evidence, CP26 9a4b3bc last confirmed remote.

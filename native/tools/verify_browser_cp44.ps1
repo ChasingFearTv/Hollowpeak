@@ -62,7 +62,7 @@ try {
     if($LASTEXITCODE -ne 0 -or !$currentBranch -or $currentBranch -eq 'main'){throw 'Validate on the experimental branch or a native feature branch, not main/detached HEAD'}
     git merge-base --is-ancestor 219d2e1d2a7bc9512d70f994b2205c47c73e3ef5 HEAD
     if($LASTEXITCODE -ne 0){throw 'Branch does not descend from the native CP23 checkpoint'}
-    $dir=Join-Path $root 'native/target/browser-cp44'
+    $dir=Join-Path $root 'native/target/browser-cp47'
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     $feedback=Join-Path $dir ('feedback-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
     New-Item -ItemType Directory -Path $feedback -Force | Out-Null
@@ -192,6 +192,18 @@ try {
         Write-Host 'PASS: CP43 real FFM segment output and ordered river index'
 
     }
+    Invoke-CheckGroup 'river tile assembly' {
+        if((Invoke-Captured 'river-tile-java-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverTileCheck.java','native/tools/RiverTraceCheck.java')) -ne 0){throw 'River tile test compilation failed'}
+        if((Invoke-Captured 'river-tile-check' 'java' @('-cp',$cp,'hp.RiverTileCheck')) -ne 0){throw 'River tile ordering or join parity failed'}
+        if((Invoke-Captured 'river-trace-check' 'java' @('-cp',$cp,'hp.RiverTraceCheck')) -ne 0){throw 'River lake or level finalization parity failed'}
+        Write-Host 'PASS: CP45 ordered tile and lake finalization checks'
+
+    }
+    Invoke-CheckGroup 'river path discovery' {
+        if((Invoke-Captured 'river-path-java-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverPathCheck.java')) -ne 0){throw 'River path test compilation failed'}
+        if((Invoke-Captured 'river-path-check' 'java' @('-cp',$cp,'hp.RiverPathCheck')) -ne 0){throw 'River path discovery or smoothing parity failed'}
+        Write-Host 'PASS: CP46 ordered river path discovery and smoothing'
+    }
     if((Invoke-Captured 'river-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/RiverCheck.java','native/tools/TreeCheck.java','native/tools/IslandCheck.java','native/tools/MeshOutputCheck.java')) -ne 0){throw 'River oracle compilation failed'}
     Invoke-CheckGroup 'mesh finalization FFM' {
         if((Invoke-Captured 'mesh-finish-java-compile' 'javac' @('-d','native/target/bridge','-cp',$cp,'native/tools/MeshFinishOracle.java','native/tools/MeshFinishCheck.java')) -ne 0){throw 'Mesh finish oracle compilation failed'}
@@ -232,13 +244,14 @@ try {
     foreach($mode in 'cubic','smooth'){
         $compareArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$compare,'-Seed','5')
         if($mode -eq 'cubic'){$compareArgs+='-Cubic';$compareArgs+='-CheckColumnGround'}
+        if($mode -eq 'smooth'){$compareArgs+='-CheckScalarRiverFinish'}
         Invoke-CheckGroup ("complete chunks $mode") {
             if((Invoke-Captured ('complete-chunks-'+$mode) 'powershell.exe' $compareArgs) -ne 0){throw "Complete chunk comparison failed ($mode)"}
             Write-Host "PASS: independent complete chunk comparison ($mode)"
         }
     }
     Invoke-CheckGroup 'complete chunks native base' {
-        if((Invoke-Captured 'complete-chunks-native-base' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$compare,'-Seed','-123','-NativeBase','-CheckScalarColumns','-CheckScalarDrainage')) -ne 0){throw 'Experimental native base complete chunk comparison failed'}
+        if((Invoke-Captured 'complete-chunks-native-base' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$compare,'-Seed','-123','-NativeBase','-CheckScalarColumns','-CheckScalarDrainage','-CheckScalarRiverFinish')) -ne 0){throw 'Experimental native base complete chunk comparison failed'}
         Write-Host 'PASS: independent complete chunk comparison (experimental native base)'
     }
     Push-Location "$root/native"
@@ -322,7 +335,7 @@ try {
         }
     } finally { Pop-Location }
     if($failures.Count -ne 0){throw ('Independent validation failures: '+($failures -join '; '))}
-    Write-Host 'CP44c local validation passed. Manual gameplay and parity still need review.'
+    Write-Host 'CP47 local validation passed. Manual gameplay and parity still need review.'
 } catch {
     foreach($failure in $failures){Write-Host ('RECORDED FAILURE: '+$failure)}
     Write-Host ('VALIDATION FAILED: '+$_.Exception.Message)

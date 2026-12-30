@@ -1,3 +1,12 @@
+# CP47 — integrated engine + gameplay candidate (2026-12-29)
+
+**Read [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) first.** CP47 integrates ENGINE r003 (CP45/46) and GAMEPLAY r003 (GP01–03), both based on CP44c. CP44c is the last independently confirmed complete Windows automated pass. CP47 local Java/reference/model checks passed; actual Rust, JDK25 FFM, Windows and Vulkan qualification, manual acceptance and matched benchmarks remain pending. The last confirmed remote is CP26 `9a4b3bc`; inspect the actual branch tip and commit evidence rather than assuming a push. Older statuses below are history, not current instructions.
+
+
+---
+
+# Historical notes (superseded by the current handoff)
+
 ## CP44
 
 Original-inspired water shading, optional opaque-scene refraction, full paint export, shared water medium, emissive terrain and cave/underwater haze. See WATER_PRESENTATION.md and AI_HANDOFF.md for exact evidence and limitations. CP44 is source-only.

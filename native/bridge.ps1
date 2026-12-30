@@ -476,6 +476,45 @@ private void originalSprings(int gx,int gz,int[] out){
 }
 '@
 $rivers=$rivers.Replace($trace,$springMethods+"`n"+$trace)
+# CP46: isolate ordered path discovery and smoothing. Keep exact original
+# statements for an independent oracle and the scalar diagnostic switch.
+$pathStart='            // resting points and the ways between them'
+$pathEnd='            // where the land drops a lot over a short way'
+$pathMethod='private List<Seg> trace(int gx, int gz) {'
+$pathEdge='private static final class Edge {'
+$da=$rivers.IndexOf($pathStart)
+if($da -lt 0){throw 'Review river path start anchor'}
+$db=$rivers.IndexOf($pathEnd,$da)
+if($db -lt $da -or !$rivers.Contains($pathMethod) -or !$rivers.Contains($pathEdge)){throw 'Review river path anchors'}
+$pathOriginal=$rivers.Substring($da,$db-$da)
+$pathOriginal=$pathOriginal.Replace('continue spring;','return null;').Replace('N.hash(','terrain.hash(')
+foreach($call in 'px','pz','height','next'){$pathOriginal=$pathOriginal.Replace(($call+'('),('terrain.'+$call+'('))}
+$pathReplacement=@'
+            RiverPath.Result path=tracePath(i,j);
+            if(path==null)continue spring;
+            ArrayList<double[]> pts=path.pts(),lakes=path.lakes();
+            ArrayList<Long> ids=path.ids();ArrayList<Double> level=path.level();double[] len=path.len();
+'@
+$rivers=$rivers.Substring(0,$da)+$pathReplacement+"`n"+$rivers.Substring($db)
+$pathDispatch=@'
+private final RiverPath pathBuilder=new RiverPath();
+private final RiverPath.Terrain pathTerrain=new RiverPath.Terrain(){
+    public double px(int i,int j){return Rivers.this.px(i,j);}
+    public double pz(int i,int j){return Rivers.this.pz(i,j);}
+    public double height(int i,int j){return Rivers.this.height(i,j);}
+    public Edge next(int i,int j){return Rivers.this.next(i,j);}
+    public double hash(int i,int j,int salt){return N.hash(i,j,salt);}
+};
+private RiverPath.Result tracePath(int i,int j){
+    if(RiverTileAssembly.SCALAR)return tracePathScalar(pathTerrain,i,j);
+    RiverPath.Result expected=Live.VERIFY?tracePathScalar(pathTerrain,i,j):null;
+    RiverPath.Result actual=pathBuilder.build(pathTerrain,i,j);
+    if(Live.VERIFY)RiverPath.verify(expected,actual);
+    return actual;
+}
+'@
+$rivers=$rivers.Replace($pathEdge,'static final class Edge {')
+$rivers=$rivers.Replace($pathMethod,($pathDispatch+"`n    static RiverPath.Result tracePathScalar(RiverPath.Terrain terrain,int i,int j){`n"+$pathOriginal+"`n        return new RiverPath.Result(pts,lakes,ids,level,len,run);`n    }`n"+$pathMethod))
 # CP42: original waterfall/gorge planning, native-base candidate only. Keep
 # Java's Math.hypot polyline lengths and segment emission unchanged.
 $profileStart='            int nodes = level.size();'
@@ -532,6 +571,50 @@ $riverScan='for (Seg s : river(i, j)) { double r = s.w; if (Math.max(s.x0, s.x1)
 if(!$rivers.Contains($riverTrace) -or !$rivers.Contains($riverScan)){throw 'Review river index anchors'}
 $rivers=$rivers.Replace($riverTrace,'D.rivers.computeIfAbsent(key, k -> new RiverIndex(trace(gx, gz)))')
 $rivers=$rivers.Replace($riverScan,'RiverIndex.append(river(i,j),all,x0,z0,x1,z1);')
+# CP45: isolate original lake/level finalization before trace publication.
+$finishStart='            for (double[] k : lakes) {'
+$finishEnd='out.add(s); break;'
+$finishMethod='    /** All rivers that rise near a place. For tests and the map. */'
+$fa=$rivers.IndexOf($finishStart)
+if($fa -lt 0){throw 'Review original river lake start anchor'}
+$fb=$rivers.IndexOf($finishEnd,$fa)
+if($fb -lt $fa -or !$rivers.Contains($finishMethod)){throw 'Review original river lake finish anchors'}
+$fb=$fb+('out.add(s);').Length
+$finishOriginal=$rivers.Substring($fa,$fb-$fa)
+$finishReplacement=@'
+            if(RiverTileAssembly.SCALAR)finishTraceScalar(out,lakes,ids,pts,level,id);
+            else if(Live.VERIFY){
+                ArrayList<Seg> expected=RiverTraceFinish.copy(out);
+                finishTraceScalar(expected,lakes,ids,pts,level,id);
+                RiverTraceFinish.finish(out,lakes,ids,pts,level,id);
+                RiverTraceFinish.verify(expected,out);
+            }else RiverTraceFinish.finish(out,lakes,ids,pts,level,id);
+'@
+$rivers=$rivers.Substring(0,$fa)+$finishReplacement+"`n"+$rivers.Substring($fb)
+$rivers=$rivers.Replace($finishMethod,('    static void finishTraceScalar(ArrayList<Seg> out,List<double[]> lakes,List<Long> ids,List<double[]> pts,List<Double> level,int id){'+"`n"+$finishOriginal+"`n    }`n"+$finishMethod))
+# CP45: isolate tile finalization; keep the original scalar owner and join
+# statements as the independent verification and diagnostic reference.
+$tileDecl='ArrayList<Seg> all = new ArrayList<>(); HashMap<Long, Seg> best = new HashMap<>();'
+$tileStart='            for (Seg s : all) { Seg b = best.get(s.edge);'
+$tileEnd=' t = all.toArray(new Seg[0]);'
+$tileMethod='    /** A side stream that arrives high above the river it joins gets a fall of its own. */'
+$ta=$rivers.IndexOf($tileStart)
+if($ta -lt 0){throw 'Review river tile start anchor'}
+$tb=$rivers.IndexOf($tileEnd,$ta)
+if(!$rivers.Contains($tileDecl) -or $ta -lt 0 -or $tb -lt $ta -or !$rivers.Contains($tileMethod)){throw 'Review original river tile finalization anchors'}
+$tileOriginal=$rivers.Substring($ta,$tb-$ta)
+$tileReplacement=@'
+            if(RiverTileAssembly.SCALAR)finishTileScalar(all);
+            else if(Live.VERIFY){
+                ArrayList<Seg> input=new ArrayList<>(all),expected=new ArrayList<>(all);
+                finishTileScalar(expected);
+                RiverTileAssembly.finish(all);
+                RiverTileAssembly.verify(input,expected,all);
+            }else RiverTileAssembly.finish(all);
+'@
+$rivers=$rivers.Substring(0,$ta)+$tileReplacement+"`n"+$rivers.Substring($tb)
+$rivers=$rivers.Replace($tileDecl,'ArrayList<Seg> all = new ArrayList<>();')
+$rivers=$rivers.Replace($tileMethod,('    static void finishTileScalar(ArrayList<Seg> all){ HashMap<Long,Seg> best=new HashMap<>();'+"`n"+$tileOriginal+"`n    }`n"+$tileMethod))
 $shape='void shape(double x, double z, Gen.Col o) {'
 if(!$rivers.Contains($shape)){throw 'Review Rivers.shape adapter'}
 $rivers=$rivers.Replace($shape,'private final Kernels.RiverTile riverTile=new Kernels.RiverTile();
@@ -558,7 +641,7 @@ void shape(double x,double z,Gen.Col o){
 }
 private void originalShape(double x,double z,Gen.Col o){')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Rivers.java"), $rivers, $utf8)
-javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/EditRequest.java native/Kernels.java native/CollisionTables.java native/GridRows.java native/DrainageCache.java native/RiverSegments.java native/RiverIndex.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
+javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/EditRequest.java native/Kernels.java native/CollisionTables.java native/GridRows.java native/DrainageCache.java native/RiverSegments.java native/RiverIndex.java native/RiverTileAssembly.java native/RiverTraceFinish.java native/RiverPath.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
 
 

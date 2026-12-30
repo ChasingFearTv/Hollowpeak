@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1 or PowerShell 7. Compare the complete HPL8 stream including edits and mesh order.
-param([int]$Seed=5,[switch]$Cubic,[switch]$NativeBase,[switch]$CheckColumnGround,[switch]$CheckScalarColumns,[switch]$CheckScalarDrainage,[string]$Bridge='native/target/bridge')
+param([int]$Seed=5,[switch]$Cubic,[switch]$NativeBase,[switch]$CheckColumnGround,[switch]$CheckScalarColumns,[switch]$CheckScalarDrainage,[string]$Bridge='native/target/bridge',[switch]$CheckScalarRiverFinish)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=Join-Path $root 'native/target/worker-check'
@@ -7,14 +7,14 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 function Write-Number($pipe,[int]$value){
     $pipe.Write([Net.IPAddress]::HostToNetworkOrder($value))
 }
-function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGround=$false,[bool]$scalarColumns=$false,[bool]$scalarDrainage=$false){
+function Measure-Worker([string]$name,[string]$cp,[bool]$verify,[bool]$columnGround=$false,[bool]$scalarColumns=$false,[bool]$scalarDrainage=$false,[bool]$scalarRiverFinish=$false){
     $info=[Diagnostics.ProcessStartInfo]::new('java')
     $info.WorkingDirectory=$root
     $info.UseShellExecute=$false
     $info.CreateNoWindow=$true
     $info.RedirectStandardInput=$true
     $info.RedirectStandardOutput=$true
-    $arguments=@('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$($verify.ToString().ToLowerInvariant())","-Dcubic=$($Cubic.IsPresent.ToString().ToLowerInvariant())","-Dhp.nativeLand=$($NativeBase.IsPresent.ToString().ToLowerInvariant())","-Dhp.columnGround=$($columnGround.ToString().ToLowerInvariant())","-Dhp.scalarColumns=$($scalarColumns.ToString().ToLowerInvariant())","-Dhp.scalarDrainage=$($scalarDrainage.ToString().ToLowerInvariant())",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')
+    $arguments=@('-Xmx2g','--enable-native-access=ALL-UNNAMED',"-Dhp.verify=$($verify.ToString().ToLowerInvariant())","-Dcubic=$($Cubic.IsPresent.ToString().ToLowerInvariant())","-Dhp.nativeLand=$($NativeBase.IsPresent.ToString().ToLowerInvariant())","-Dhp.columnGround=$($columnGround.ToString().ToLowerInvariant())","-Dhp.scalarColumns=$($scalarColumns.ToString().ToLowerInvariant())","-Dhp.scalarDrainage=$($scalarDrainage.ToString().ToLowerInvariant())","-Dhp.scalarRiverFinish=$($scalarRiverFinish.ToString().ToLowerInvariant())",'-Dhp.made=test-home/made','-cp',$cp,'hp.Live',"$Seed",'false')
     # The classpath is relative to WorkingDirectory. Quote the entire argument
     # for PowerShell 5.1 / .NET Framework, which lacks ArgumentList.
     $info.Arguments=($arguments | ForEach-Object { '"'+$_+'"' }) -join ' '
@@ -133,5 +133,10 @@ if($CheckScalarDrainage){
     $scalar=Measure-Worker 'scalar-drainage' "$Bridge;out;out-test;lib/*" $false $false $false $true
     if($java -ne $scalar){throw 'Scalar drainage output differs from original and batch'}
     Write-Host 'PASS original drainage search fallback matches native and original'
+}
+if($CheckScalarRiverFinish){
+    $scalar=Measure-Worker 'scalar-river-finish' "$Bridge;out;out-test;lib/*" $false $false $false $false $true
+    if($java -ne $scalar){throw 'Original river path/finalization output differs from optimized and original'}
+    Write-Host 'PASS original river path/finalization fallback matches optimized and original'
 }
 Write-Host "PASS seed=$Seed cubic=$($Cubic.IsPresent) nativeBase=$($NativeBase.IsPresent)"
