@@ -47,12 +47,21 @@ public final class Blocks {
 
     // the material library: three block numbers, bits 8 to 14 say which material, the highest bit which of two forms
     public static final int LIB = 79, LIB_X = 252, LIB_Z = 253, /** Its materials as items and in the tables below. */ LIB0 = 512, LIBS = 128, IDS = LIB0 + LIBS;
+    /** How a library material lets light through: 0 not at all, else one of the kinds below. Only how it looks: what it is to walk on and to break stays with KIND, SOLID and the item. */
+    public static final byte[] SEE = new byte[LIBS]; public static final int CLEAR = 1, STAINED = 2, FROSTED = 3, FROZEN = 4, JEWEL = 5, GRATE = 6, WINDOW = 7;
+    /** Share of light its body holds back, and the colour it gives to the rest. */ public static final float[] BODY = new float[LIBS]; public static final int[] TINT = new int[LIBS];
+    /** Comes as panes where others have stairs. */ public static final boolean[] PANE = new boolean[LIBS];
     /** Is this voxel made of a material of the library? */ public static boolean lib(int v) { int i = v & 255; return i == LIB || i == LIB_X || i == LIB_Z; }
     /** The block or material a voxel is made of: its item, and its place in the tables. */ public static int what(int v) { return lib(v) ? LIB0 + (v >> 8 & 127) : v & 255; }
     /** Does this number stand for a block, and not for a thing in the bag? */ public static boolean block(int id) { return id < 256 || id >= LIB0 && id < IDS; }
+    /** Lets light through a material of the library from now on. */
+    static void clear(int m, int see, boolean pane, double body, int tint) {
+        SEE[m] = (byte) see; PANE[m] = pane; BODY[m] = (float) body; TINT[m] = tint; OPQ[LIB0 + m] = false; for (int id : new int[]{LIB, LIB_X, LIB_Z}) for (int hi = 0; hi <= PLACED; hi += PLACED) LOP[id | m << 8 | hi] = FOP[id | m << 8 | hi] = false;
+    }
     /** The voxel of a library material in a shape. It exists as a block, a slab and stairs; whatever else is asked for becomes the nearest of them. */
     public static int form(int id, int s) {
         int m = id - LIB0 << 8, d = s >= S_STAIR && s < S_SLOPE + 4 ? s - S_STAIR & 3 : s >= S_STAIR_TOP && s < S_CORNER ? s - S_STAIR_TOP : -1;
+        if (PANE[id - LIB0]) return s == S_PANEL_X ? LIB_X | m : s == S_PANEL_Z ? LIB_Z | m : LIB | m | (s == S_SLAB || s == S_SLAB_TOP ? PLACED : 0);
         return d >= 0 ? (d < 2 ? LIB_X : LIB_Z) | m | ((d & 1) != 0 ? PLACED : 0) : LIB | m | (s == S_SLAB || s == S_SLAB_TOP ? PLACED : 0);
     }
 
@@ -116,24 +125,24 @@ public final class Blocks {
 
     /** Property tables indexed by the whole voxel (& 0xffff), for the hot meshing loops. */
     public static final boolean[] LOP = new boolean[65536], FOP = new boolean[65536]; public static final byte[] KV = new byte[65536];
-    static { for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; KV[v] = (byte) (KIND[id] == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : KIND[id]); } }
+    static { for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[what(v)] && Shapes.SHUT[s]; FOP[v] = OPQ[what(v)] && s == 0; KV[v] = (byte) (KIND[id] == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : KIND[id]); } }
 
     /** Is natural ground made of blocks? Otherwise it is one smooth surface. Change it with look(). */
     public static boolean CUBIC;
     /** Chooses how natural ground and trees look and feel. Everything meshed before has to be built again. */
     public static void look(boolean blocks) {
         CUBIC = blocks; for (int i = T_OAK; i <= CACTUS; i++) OPQ[i] = blocks;
-        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[id] && Shapes.SHUT[s]; FOP[v] = OPQ[id] && s == 0; }
+        for (int v = 0; v < 65536; v++) { int id = v & 255, s = v==MOWN?0:shape(v); LOP[v] = OPQ[what(v)] && Shapes.SHUT[s]; FOP[v] = OPQ[what(v)] && s == 0; }
     }
 
     /** From now on one sees past this block, because something of another shape stands there. */
     static void open(int id) { OPQ[id] = false; for (int s = 0; s < 256; s++) LOP[id | s << 8] = FOP[id | s << 8] = false; }
     /** Slabs, stairs and slopes made of an opaque material still block light, so roofs keep rooms dark. */
-    public static boolean lightOpaque(int v) { return OPQ[v & 255] && Shapes.SHUT[shape(v)]; }
-    public static boolean fullOpaque(int v) { return OPQ[v & 255] && shape(v) == 0; }
+    public static boolean lightOpaque(int v) { return OPQ[what(v)] && Shapes.SHUT[shape(v)]; }
+    public static boolean fullOpaque(int v) { return OPQ[what(v)] && shape(v) == 0; }
     public static int kind(int v) { int k = KIND[v & 255]; return k == K_SMOOTH && (v & PLACED) != 0 ? K_CUBE : k; }
     public static boolean smooth(int v) { return KIND[v & 255] == K_SMOOTH && (v & PLACED) == 0; }
-    public static int shape(int v) { int i = v & 255; return i == LIB ? (v & PLACED) != 0 ? S_SLAB : S_CUBE : i == LIB_X || i == LIB_Z ? S_STAIR + (i == LIB_X ? 0 : 2) + ((v & PLACED) != 0 ? 1 : 0) : v >> 8 & 127; }
+    public static int shape(int v) { int i = v & 255; return i == LIB ? (v & PLACED) != 0 ? S_SLAB : S_CUBE : i == LIB_X || i == LIB_Z ? PANE[v >> 8 & 127] ? i == LIB_X ? S_PANEL_X : S_PANEL_Z : S_STAIR + (i == LIB_X ? 0 : 2) + ((v & PLACED) != 0 ? 1 : 0) : v >> 8 & 127; }
     /** Smooth ground surface weights: grass, rock, soft (sand, snow, soil), bark. */
     public static final float[][] SURF = new float[256][];
     static {

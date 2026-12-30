@@ -23,7 +23,7 @@ public final class Blueprint {
     private static final int[] RD = {2, 3, 1, 0}, RS_ = {2, 3, 1, 0};
     /** Rotates a voxel's facing by quarter turns; matches the (x, z) -> (-z, x) turn used for positions. */
     public static int rotV(int v, int turns) {
-        if (lib(v)) { int s = shape(v); if (s < S_STAIR) return v; for (int t = 0; t < (turns & 3); t++) s = S_STAIR + RD[s - S_STAIR]; return form(what(v), s); } int id = v & 255, s = v >> 8 & 127, hi = v & PLACED;
+        if (lib(v)) { int s = shape(v); if (s < S_STAIR) return v; if (s == S_PANEL_X || s == S_PANEL_Z) return form(what(v), (turns & 1) == 0 ? s : s == S_PANEL_X ? S_PANEL_Z : S_PANEL_X); for (int t = 0; t < (turns & 3); t++) s = S_STAIR + RD[s - S_STAIR]; return form(what(v), s); } int id = v & 255, s = v >> 8 & 127, hi = v & PLACED;
         for (int t = 0; t < (turns & 3); t++) {
             if (id == DOOR || id == LADDER || Props.is(id)) s = s & ~3 | RS_[s & 3]; else if (s >= S_CORNER && s < S_COUNT) s = s < S_VALLEY ? S_CORNER + (s - S_CORNER + 1 & 3) : S_VALLEY + (s - S_VALLEY + 1 & 3);
             else if (s >= S_STAIR && s < S_STAIR + 4) s = S_STAIR + RD[s - S_STAIR]; else if (s >= S_SLOPE && s < S_SLOPE + 4) s = S_SLOPE + RD[s - S_SLOPE];

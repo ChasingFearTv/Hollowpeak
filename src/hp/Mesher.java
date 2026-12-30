@@ -66,7 +66,7 @@ public final class Mesher extends MeshWriter {
     public MeshData mesh(Chunk[] ck) { return mesh(ck, true); }
     /** The mesh of ck[4]; the others are its neighbours. deep: with everything that lies in the dark, which only matters near the camera. */
     public MeshData mesh(Chunk[] ck, boolean deep) {
-        Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); parts = true; shallow = !deep;
+        Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); parts = true; anyGlass = wetGlass = 0; shallow = !deep;
         for (int k = 0; k < 9; k++) {
             int kx = k % 3, kz = k / 3, x0 = kx == 0 ? 16 : 0, xn = kx == 1 ? 32 : 16, z0 = kz == 0 ? 16 : 0, zn = kz == 1 ? 32 : 16, dx = kx == 0 ? 0 : kx == 1 ? 16 : 48, dz = kz == 0 ? 0 : kz == 1 ? 16 : 48; tints[k] = ck[k].tint;
             for (int z = 0; z < zn; z++) for (int x = 0; x < xn; x++) { int q = x0 + x + CS * (z0 + z), d = dx + x + RS * (dz + z); float lv = LV[d] = ck[k].surface(q); boolean f = lv > 0 && ck[k].level[q] > 0; FX[d] = f ? ck[k].flowX[q] / 32f : 0; FZ[d] = f ? ck[k].flowZ[q] / 32f : 0; FO[d] = f ? (ck[k].foam[q] & 255) / 255f : 0; }
@@ -77,7 +77,7 @@ public final class Mesher extends MeshWriter {
         if (CUBIC) { gq.n = 0; objects(X0, Z0, yMax); grass(me); } else { ground(yMax); grass(me); objects(X0, Z0, yMax); } for (int i = 0; i < me.falls.length; i += Chunk.FALL) fall(me.falls, i, X0, Z0); if (shallow) plugs();
         Noise.Rng rn = new Noise.Rng(me.cx * 73856093 ^ me.cz * 19349663); int[] a = l.a; // shuffled so distant chunks can draw any prefix
         for (int i = l.n / 5 - 1; i > 0; i--) { int j = rn.next(i + 1), p = i * 5, q = j * 5; for (int k = 0; k < 5; k++) { int t = a[p + k]; a[p + k] = a[q + k]; a[q + k] = t; } }
-        MeshData out = finish(); out.light = lt; return out;
+        MeshData out = finish(); out.light = lt; out.glass = anyGlass; out.wetGlass = wetGlass; return out;
     }
     private void ground(int yMax) {
         for (int z = 0; z < W; z++) for (int x = 0; x < W; x++) { int s = H * (P - 1 + x + RS * (P - 1 + z)), d = H * (x + W * z); for (int y = 0; y <= yMax + 1; y++) { int t = R[s + y] & 0xffff, q = RD[s + y]; ED[d + y] = KV[t] == K_SMOOTH ? (q < 1 ? 1 : q) : FOP[t] ? 2 : (q > -1 ? -1 : q); } }
@@ -330,10 +330,11 @@ public final class Mesher extends MeshWriter {
         else { int s = m & 3; double e = .07; Buf o = cur; cur = ci; int[] q = new int[4]; for (int k = 0; k < 4; k++) { double u = k == 1 || k == 2 ? 1 : 0, w = k > 1 ? 1 : 0, px = s == 0 ? e : s == 1 ? 1 - e : u, pz = s == 2 ? e : s == 3 ? 1 - e : u; q[k] = V(x + px, y + w, z + pz, s == 0 ? 1 : s == 1 ? -1 : 0, 0, s == 2 ? 1 : s == 3 ? -1 : 0, F_CUT, WHITE, 0, X_LADDER, 0, ls, lw, lc, 1, u, 1 - w); } quad(q[0], q[1], q[2], q[3]); cur = o; }
     }
     private void cube(int x, int y, int z, int i, int vx, int id) {
-        if (id == LIB || id == LIB_X || id == LIB_Z) { int[] F = FACE[what(vx)]; int s = shape(vx); if (s == S_CUBE) { fullCube(x, y, z, i, id, F, WHITE, 0, 0); return; } int skip = 0; for (int f = 0; f < 6; f++) if (FOP[R[i + N6[f]] & 0xffff]) skip |= 1 << f; parts(x, y, z, s, F, WHITE, F_BLOCK, 0, skip); return; }
+        if (id == LIB || id == LIB_X || id == LIB_Z) { int[] F = FACE[what(vx)]; int s = shape(vx), m = vx >> 8 & 127; if (SEE[m] > 0) { glass(x, y, z, i, vx, s, F, hex(TINT[m]), SEE[m], BODY[m], m < Library.PICTURED && Library.layers > 0); return; } if (s == S_CUBE) { fullCube(x, y, z, i, id, F, WHITE, 0, 0); return; } int skip = 0; for (int f = 0; f < 6; f++) if (FOP[R[i + N6[f]] & 0xffff]) skip |= 1 << f; parts(x, y, z, s, F, WHITE, F_BLOCK, 0, skip); return; }
         int[] F = FACE[id]; if (F == null || Furniture.OWN[id] && (id!=GLASS || Openings.window(vx))) return; int col = hex(F[3]), s = vx >> 8 & 127; double em = GLOW[id]; if (id == GRASS) { tintAt(P + x, P + z); col = rgb(tr, tg, tb); }
         if (id == BENCH) { lightAt(x+.5,y+.72,z+.5); prop(x,y,z,0,Props.at(BENCH,3)); return; }
         if (id == BED || id == CHEST) { float[] b = boxes(vx)[0]; box(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5], F, col, F_BLOCK, 0, 0, true); return; }
+        if (id == GLASS && (s == S_CUBE || s == S_SLAB || s == S_PANEL_X || s == S_PANEL_Z)) glass(x, y, z, i, vx, s, F, 0xf6fcf8, WINDOW, 0, false); // the gaps in its frame
         if (s == S_CUBE) { fullCube(x, y, z, i, id, F, col, em, 0); return; }
         Buf o = cur; if (id == GLASS) cur = ci; int fl = id == GLASS ? F_CUT : F_BLOCK, skip = 0; for (int f = 0; f < 6; f++) if (FOP[R[i + N6[f]] & 0xffff]) skip |= 1 << f;
         if (s >= S_SLOPE && s < S_SLOPE + 4) slope(x, y, z, s - S_SLOPE, F, col, fl, em, skip); else if (s >= S_SLOPE_TOP && s < S_END) shaped(x, y, z, s, F, col, fl, em, skip); else if (s >= S_CORNER && s < S_COUNT) hip(x, y, z, (s - S_CORNER) & 3, s >= S_VALLEY, F, col, fl, em, skip);
@@ -341,6 +342,16 @@ public final class Mesher extends MeshWriter {
         else parts(x, y, z, s, F, col, fl, em, skip);
         cur = o;
     }
+    /** Faces of something that lets light through, see glass.frag. Between two pieces of the same material there are none. */
+    private void glass(int x, int y, int z, int i, int vx, int s, int[] F, int tint, int how, double body, boolean picture) {
+        Buf o = cur; cur = wi; int own = what(vx); for (float[] b : SHAPES[s]) for (int f = 0; f < 6; f++) {
+            boolean rim = f == 0 ? b[3] == 1 : f == 1 ? b[0] == 0 : f == 2 ? b[4] == 1 : f == 3 ? b[1] == 0 : f == 4 ? b[5] == 1 : b[2] == 0; int n = R[i + N6[f]] & 0xffff;
+            if (rim && (FOP[n] || what(n) == own && (shape(n) == S_CUBE || shape(n) == s && !(s == S_SLAB && f == 3)))) continue; int[] p = new int[4]; double r = rim ? .5 : 0; lightAt(x + (b[0] + b[3]) / 2 + DIR[f][0] * r, y + (b[1] + b[4]) / 2 + DIR[f][1] * r, z + (b[2] + b[5]) / 2 + DIR[f][2] * r); boolean wet = rim && (n & 255) == WATER; if (wet) wetGlass++; anyGlass++;
+            for (int q = 0; q < 4; q++) { corner(f, q == 1 || q == 2 ? 1 : 0, q > 1 ? 1 : 0, co); double X = b[0] + co[0] * (b[3] - b[0]), Y = b[1] + co[1] * (b[4] - b[1]), Z = b[2] + co[2] * (b[5] - b[2]); p[q] = V(x + X, y + Y, z + Z, DIR[f][0], DIR[f][1], DIR[f][2], F_GLASS, tint, body, F[f == 2 ? 0 : f == 3 ? 2 : 1], how | (wet ? 8 : 0) | (picture ? 16 : 0), ls, lw, lc, 1, f < 2 ? Z : X, f == 2 || f == 3 ? Z : 1 - Y); }
+            quad(p[0], p[1], p[2], p[3]); }
+        cur = o;
+    }
+    private int anyGlass, wetGlass;
     private void parts(int x, int y, int z, int s, int[] F, int col, int fl, double em, int skip) {
         for (float[] b : SHAPES[s < S_COUNT ? s : 0]) { int sk = 0; for (int f = 0; f < 6; f++) if ((skip >> f & 1) != 0 && (f == 0 ? b[3] == 1 : f == 1 ? b[0] == 0 : f == 2 ? b[4] == 1 : f == 3 ? b[1] == 0 : f == 4 ? b[5] == 1 : b[2] == 0)) sk |= 1 << f; box(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5], F, col, fl, em, sk, true); }
     }

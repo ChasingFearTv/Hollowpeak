@@ -26,6 +26,10 @@ public final class Quality {
     /** Pixels along one block: 0 follows the preset, then 256, 512 and 1024. */
     public int blockTextures;
     public int blockSize() { return blockTextures >= 1 && blockTextures <= 3 ? 128 << blockTextures : preset == 0 ? 512 : 1024; }
+    /** Glass, crystal and ice: 0 follows the preset; 1 plain, 2 bends and blurs what is behind, 3 also colours the sunlight that falls through. */ public int glassDetail;
+    /** What glass mirrors: 0 follows the preset; 1 the sky, 2 what is on the screen, 3 also what is not, by ray tracing. */ public int glassMirror;
+    public int glassLevel() { return glassDetail >= 1 && glassDetail <= 3 ? glassDetail : Math.clamp(preset + 1, 1, 3); }
+    public int mirrorLevel() { return glassMirror >= 1 && glassMirror <= 3 ? glassMirror : Math.clamp(preset + 1, 1, 3); }
     public void rt(int p) {
         rtPreset = p; rtLight = p > 0; rtShadows = p > 1; rtReflections = p > 1; rtRays = new int[]{0, 1, 1, 2, 4}[p]; rtSteps = new int[]{0, 40, 56, 72, 110}[p]; rtFilter = new int[]{0, 3, 3, 4, 4}[p]; rtRange = new float[]{0, 60, 85, 105, 120}[p]; rtBounce = 1.1f;
     }

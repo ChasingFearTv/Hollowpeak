@@ -8,7 +8,7 @@ import java.util.Arrays;
  */
 public abstract class MeshWriter {
     /** How a surface is shaded. */
-    public static final int F_GROUND = 0, F_BLOCK = 1, F_CRYSTAL = 2, F_PLAIN = 3, F_BARK = 4, F_LAVA = 5, F_CUT = 6, F_WATER = 7, F_FALL = 8;
+    public static final int F_GROUND = 0, F_BLOCK = 1, F_CRYSTAL = 2, F_PLAIN = 3, F_BARK = 4, F_LAVA = 5, F_CUT = 6, F_WATER = 7, F_FALL = 8, F_GLASS = 9;
     public static final int VERT = 7, TUFT = 4, CARD = 5;
 
     public static final class Buf {

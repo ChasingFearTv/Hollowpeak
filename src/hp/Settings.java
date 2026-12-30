@@ -48,7 +48,8 @@ final class Settings {
             Math.clamp(q.materialQuality, 0, 3), a, r, cw);
         r = R; boolean fs = m.toggle("Full screen", q.fullscreen, b, r, cw); if (fs != q.fullscreen) { q.fullscreen = fs; g.win.fullscreen(fs); } r += st; boolean vs = m.toggle("Vertical sync", q.vsync, b, r, cw); if (vs != q.vsync) { q.vsync = vs; g.win.vsync(vs); } r += st;
         q.fov = m.slider("Field of view", q.fov, 50, 95, "%.0f", b, r, cw); r += st; q.sharpen = m.slider("Sharpness", q.sharpen, 0, 1, "%.2f", b, r, cw); r += st; q.outlines = m.toggle("Drawn outlines", q.outlines, b, r, cw); r += st; q.ao = m.toggle("Contact shadows", q.ao, b, r, cw); r += st; q.bloom = m.toggle("Glow", q.bloom, b, r, cw); r += st; q.shafts = m.toggle("Sun rays", q.shafts, b, r, cw); r += st;
-        q.brightness = m.slider("Brightness", q.brightness, .7f, 1.5f, "%.2f", b, r, cw); r += st; q.saturation = m.slider("Colour", q.saturation, .4f, 1.6f, "%.2f", b, r, cw);
+        q.brightness = m.slider("Brightness", q.brightness, .7f, 1.5f, "%.2f", b, r, cw); r += st; q.saturation = m.slider("Colour", q.saturation, .4f, 1.6f, "%.2f", b, r, cw); r += st;
+        q.glassDetail = m.choice("Glass and ice", new String[]{"Auto", "Plain", "Refracting", "Coloured"}, Math.clamp(q.glassDetail, 0, 3), b, r, cw); r += st; q.glassMirror = m.choice("Glass reflections", new String[]{"Auto", "Sky", "Screen", "Ray traced"}, Math.clamp(q.glassMirror, 0, 3), b, r, cw);
     }
     private void rebuild() { Game g = m.game(); if (g.world != null) { g.R.newScene(); g.world.remeshAll(); } }
 

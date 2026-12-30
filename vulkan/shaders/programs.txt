@@ -5,6 +5,7 @@
 |hiz.comp
 |mesh.vert gbuf.frag
 |mesh.vert water.frag
+GLASS|mesh.vert glass.frag
 GRASS|foliage.vert foliage.frag
 LEAF|foliage.vert foliage.frag
 |body.vert body.frag

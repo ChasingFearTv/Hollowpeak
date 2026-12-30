@@ -11,6 +11,7 @@ vec2 carried(vec2 p, vec2 f, float t) { float a = fract(t * .45), b = fract(t * 
 // Streaks of foam that run with the current
 float streaks(vec2 p, vec2 f, float t) { float v = length(f); if (v < .05) return 0.; vec2 d = f / v, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); q.y += (texture(uPaint, p * .05).r - .5) * 1.4; float a = texture(uPaint, vec2(q.x * .05 - t * v * .05, q.y * .28)).g, b = texture(uPaint, vec2(q.x * .11 - t * v * .13, q.y * .5 + .3)).b; return a * .55 + b * .55; }
 void main() {
+    if (i.flag == 9) discard; // glass, drawn by itself
     vec3 rel = i.rel, wp = rel + uCam.xyz, rd = normalize(rel); float dist = length(rel), t = uCam.w; vec2 uv = gl_FragCoord.xy * uRes.zw; bool under = !gl_FrontFacing; float noise = ign(gl_FragCoord.xy);
     if (covered(rel, i.lod)) discard;
     if (i.flag == 8) { // falling water: long strands that speed up on the way down, torn into white by the drop

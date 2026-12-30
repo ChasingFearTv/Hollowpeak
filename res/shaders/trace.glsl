@@ -4,7 +4,7 @@ layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[384]; };
 /* Blocks 79, 252 and 253 carry the material library, see Blocks.what and Blocks.shape. */
 bool isLib(uint v) { uint i = v & 255u; return i == 79u || i == 252u || i == 253u; }
 uint pid(uint v) { return isLib(v) ? 256u + (v >> 8 & 127u) : v & 255u; }
-uint form(uint v) { uint i = v & 255u, h = v >> 15 & 1u; return i == 79u ? h : i == 252u ? 3u + h : i == 253u ? 5u + h : v >> 8 & 127u; }
+uint form(uint v) { uint i = v & 255u, h = v >> 15 & 1u; if ((i == 252u || i == 253u) && (pal[pid(v)].x >> 27 & 1u) != 0u) return i - 240u; return i == 79u ? h : i == 252u ? 3u + h : i == 253u ? 5u + h : v >> 8 & 127u; }
 layout(std430, binding = 6) readonly buffer LightCells { uint lightCell[]; }; // 32^3 cells of 8 blocks: count, then up to 15 light numbers
 layout(std430, binding = 7) readonly buffer LightList { ivec4 lightPos[]; };  // block xyz, rgb | level << 24
 struct Hit { bool hit; float t; vec3 n; uint id; };
@@ -36,6 +36,24 @@ Hit trace(vec3 o, vec3 d, float tmax, int steps, float rnd) {
         }
         n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-4);
     } return h;
+}
+// Colour that stained glass gives to the light behind it. The dark lead between the pieces lets nothing through.
+vec3 stain(vec3 a) { return min(a * (1.1 + a * 7.), vec3(1)); }
+// What a ray keeps of its light on the way through glass, crystal and ice. Panes count each, blocks of one material together.
+vec3 through(vec3 o, vec3 d, float tmax, int steps, float lod) {
+    vec3 T = vec3(1), sg = vec3(d.x < 0. ? -1. : 1., d.y < 0. ? -1. : 1., d.z < 0. ? -1. : 1.), id = sg / max(abs(d), 1e-6), n = vec3(0, 1, 0); float t = 0., cy = float(uCamI.y); uint was = 0u;
+    for (int i = 0; i < steps; i++) {
+        vec3 p = o + d * (t + 1e-3); if (t > tmax || p.y + cy >= 512. || p.y + cy < 0.) break; ivec3 c = ivec3(floor(p)) + uCamI.xyz; uint occ = texelFetch(uBrick, (c.yxz & WRAP.yxz) >> 2, 0).r;
+        if ((occ & 4u) == 0u) { vec3 e = (vec3(((c >> 2) << 2) - uCamI.xyz) + max(sg, 0.) * 4. - o) * id; float te = min(e.x, min(e.y, e.z)); n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-3); was = 0u; continue; }
+        vec3 lo = vec3(c - uCamI.xyz), e = (lo + max(sg, 0.) - o) * id; float te = min(e.x, min(e.y, e.z)); uint v = voxAt(c), q = isLib(v) ? pid(v) : 0u, how = q > 0u ? pal[q].x >> 28 & 7u : 0u;
+        if (how > 0u && how != 6u) {
+            uint s = form(v); float at = t; bool hit = v != was; vec3 m = n;
+            if (s >= 12u) { int k = s == 12u ? 2 : 0; at = (lo[k] + .5 - o[k]) * id[k]; hit = at >= t && at <= te && at < tmax; m = vec3(0); m[k] = 1.; } else if (s == 1u) hit = hit && min(o.y + d.y * t, o.y + d.y * te) - lo.y < .5;
+            if (hit) { vec3 a = o + d * at - lo; vec2 uv = abs(m.x) > .5 ? vec2(a.z, 1. - a.y) : abs(m.y) > .5 ? a.xz : vec2(a.x, 1. - a.y); T *= how == 2u && uPl.w > 0. ? stain(lin(textureLod(uTex, vec3(uv, uPl.w + float(q - 256u)), lod).rgb)) : lin(unpackUnorm4x8(pal[q].y).rgb); if (max(T.r, max(T.g, T.b)) < .01) return vec3(0); }
+            was = s < 12u ? v : 0u;
+        } else was = 0u;
+        n = -sg * vec3(lessThanEqual(e, vec3(te))); t = max(te, t + 1e-4);
+    } return T;
 }
 vec3 voxCol(uint v) { return lin(unpackUnorm4x8(pal[pid(v)].x).rgb); }
 vec3 voxGlow(uint v) { uint e = pal[pid(v)].y; float l = float(e >> 24) / 15.; return lin(unpackUnorm4x8(e).rgb) * l * l; }

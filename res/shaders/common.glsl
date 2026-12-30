@@ -17,7 +17,7 @@ layout(std140, binding = 0) uniform Frame {
     vec4 uRT;       // rays, steps, bounce strength, range
     vec4 uPost;     // bloom, saturation, sharpen, outline
     vec4 uWater;    // sea level, cloud cover, cloud base, cloud top
-    vec4 uPl;       // player position, radius
+    vec4 uPl;       // player position, first texture layer of the material library
     vec4 uAir;      // haze per metre, valley mist per metre, height of the mist, thin near haze that shows sun rays
     vec4 uFogR;     // depth of the fog volume, cloud shadow strength, high thin clouds, land made of blocks
     vec4 uMap;      // mist map: origin x and z, 1 / size, present

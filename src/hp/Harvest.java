@@ -13,10 +13,10 @@ public final class Harvest {
     Harvest(Game g) { this.g = g; }
 
     public static int color(int id) { int[] m = MAT[id]; return m == null ? switch (id) { case FL_RED -> 0xffe04a3a; case FL_YELLOW -> 0xfff0c040; case FL_BLUE -> 0xff5a8ae0; case GLOWCAP, BIGGLOW -> 0xff60e8d8; case TORCH, LANTERN -> 0xffffb050; case DOOR, LADDER -> 0xffa87840; default -> 0xff6aa040; } : 0xff000000 | m[0] << 16 | m[1] << 8 | m[2]; }
-    /** How a block sounds when it goes, and when it is put down. */ static String gone(int id) { int k = KIND[id], t = Items.toolFor(id); return k == K_PLANT || k == K_LEAF ? "dig_leaf" : id == GLASS ? "break_glass" : t == 2 ? "break_wood" : t == 3 ? "dig_soil" : "break"; } static String laid(int id) { int k = KIND[id], t = Items.toolFor(id); return k == K_PLANT || k == K_LEAF ? "dig_leaf" : t == 2 ? "place_wood" : t == 3 ? "dig_soil" : "place"; }
+    /** How a block sounds when it goes, and when it is put down. */ static String gone(int id) { int k = KIND[id], t = Items.toolFor(id); return k == K_PLANT || k == K_LEAF ? "dig_leaf" : id == GLASS || id >= LIB0 && Library.kind(id) == 'G' ? "break_glass" : t == 2 ? "break_wood" : t == 3 ? "dig_soil" : "break"; } static String laid(int id) { int k = KIND[id], t = Items.toolFor(id); return k == K_PLANT || k == K_LEAF ? "dig_leaf" : t == 2 ? "place_wood" : t == 3 ? "dig_soil" : "place"; }
     /** What it sounds like to walk on something. */
     static String stepSound(int id, boolean wet) {
-        if (wet) return "step_water"; int k = KIND[id]; if (k == K_LEAF || k == K_PLANT) return "step_leaves";
+        if (wet) return "step_water"; int k = KIND[id]; if (k == K_LEAF || k == K_PLANT) return "step_leaves"; if (id >= LIB0) switch (Library.kind(id)) { case 'G', 'I', 'X' -> { return "step_ice"; } case 'M' -> { return "step_metal"; } case 'T' -> { return "step_grass"; } default -> { } }
         return switch (id) { case GRASS, MOSS, THATCH, Props.HAY -> "step_grass"; case DIRT, TILTH -> "step_dirt"; case PATH -> "step_gravel"; case CLAY, CAPFLESH, STEMFLESH, COMB -> "step_mud"; case SAND -> "step_sand"; case SNOW -> "step_snow"; case ICE, GLASS -> "step_ice"; case WOOL, WOOL_RED, WOOL_BLUE, WOOL_GOLD, BED, Props.RUG -> "step_cloth"; case M_IRON, M_GOLD, M_COPPER, M_DIAMOND, HOARD -> "step_metal"; case AIR -> "step_grass"; default -> Items.toolFor(id) == 2 ? "step_wood" : Items.toolFor(id) == 3 ? "step_dirt" : "step_stone"; };
     }
     /** Something hits a block: a pick rings on rock, a fist only thuds, and ore answers with a clear note. */

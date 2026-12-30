@@ -2,6 +2,12 @@ package hp;
 import java.util.*;
 /** Looks into parts of the game that are not open to the outside. A line starts with + when it holds. */
 public final class Tested {
+    public static int material(String file) { return Library.of(file); }
+    /** Faces of a solid block of glass this wide, of two single blocks of different glass side by side, and of three by three panes. */
+    public static int[] glassFaces(Game g, int n) {
+        int[] out = new int[3]; for (int t = 0; t < 3; t++) { Chunk[] ck = new Chunk[9]; for (int k = 0; k < 9; k++) ck[k] = new Chunk(k % 3 - 1, k / 3 - 1); short[] T = ck[4].t(); int a = Blocks.form(Library.of("clear_glass"), 0), b = Blocks.form(Library.of("rose_glass"), 0), q = Blocks.form(Library.of("clear_glass"), Blocks.S_PANEL_X);
+            if (t == 0) for (int x = 0; x < n; x++) for (int y = 0; y < n; y++) for (int z = 0; z < n; z++) T[Chunk.idx(8 + x, 100 + y, 8 + z)] = (short) a; else if (t == 1) { T[Chunk.idx(8, 100, 8)] = (short) a; T[Chunk.idx(9, 100, 8)] = (short) b; } else for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) T[Chunk.idx(8 + x, 100 + y, 8)] = (short) q; out[t] = new Mesher(new Gen(g.world.shared)).mesh(ck).glass; } return out;
+    }
     public static void textures(Game g) { Textures.resize(g.R); } public static int pixels() { return Textures.size; }
     public static void deep(Place p, int part, Game g) { System.out.printf("        den models %d of %d, %d people near%n", Den.count(), Den.values().length, g.mobs.stream().filter(m -> m.lizard >= 0).count()); }
     /** How badly the skin of a creature is pulled in its present pose: the share of its surface edges that are more than twice as long as at rest, in parts per thousand, the bone where most of them are, and how far its bones turned since last time (degrees). */

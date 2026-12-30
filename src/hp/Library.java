@@ -118,8 +118,17 @@ final class Library {
         "gilded_trim|Gilded Trim|M|0|.|M_GOLD|STICK",
         "ivory_fan_mosaic|Ivory Fan Mosaic|C|0|.|PLASTER|BONES",
         "blue_glazed_roof|Blue Glazed Roof|R|0|.|ROOF_BLUE|CLAY",
-        "bronze_grate|Bronze Grate|M|0|.|M_COPPER|STICK"
+        "bronze_grate|Bronze Grate|M|0|.|M_COPPER|STICK",
+        "clear_glass|Clear Glass|G|0|.|GLASS|0",
+        "smoke_glass|Smoke Glass|G|0|.|GLASS|COALS",
+        "rose_glass|Rose Glass|G|0|.|GLASS|FL_RED",
+        "amber_glass|Amber Glass|G|0|.|GLASS|FL_YELLOW",
+        "leaf_glass|Leaf Glass|G|0|.|GLASS|FERN",
+        "sky_glass|Sky Glass|G|0|.|GLASS|FL_BLUE",
+        "violet_glass|Violet Glass|G|0|.|GLASS|FL_WHITE",
+        "frosted_glass|Frosted Glass|G|0|.|GLASS|SAND"
     };
+    /** Those of the picture library come first; the rest are plain glass and need no pictures. */ static final int PICTURED = 100;
     static final int COUNT = LIST.length;
     private static final String[][] ROW = new String[COUNT][];
     /** Kinds: tool, hardness, least tier of the tool. S stone, H hard stone, W wood, E earth, M metal, R roof, T thatch, I ice, C tiles, X crystal, G glass. */
@@ -132,6 +141,12 @@ final class Library {
             int[] f = FACE[number(p[5])]; FACE[id] = f != null ? f.clone() : new int[]{X_STONE, X_STONE, X_STONE, 0xffffff}; int[] c = MAT[number(p[5])]; MAT[id] = c != null ? c.clone() : new int[]{150, 146, 140};
         }
     }
+    static {
+        // what lets light through: kind, panes, share of its own body, colour given to the light
+        see("clear_glass", CLEAR, true, 0, 0xf4fbf8); see("smoke_glass", CLEAR, true, 0, 0x8c8a90); see("rose_glass", CLEAR, true, 0, 0xf28a96); see("amber_glass", CLEAR, true, 0, 0xf6c25c); see("leaf_glass", CLEAR, true, 0, 0x8cd68c); see("sky_glass", CLEAR, true, 0, 0x86c4f4); see("violet_glass", CLEAR, true, 0, 0xbc92f0);
+        see("frosted_glass", FROSTED, true, .16, 0xeef6f6); see("stained_glass", STAINED, true, .22, 0xc05a78); see("aether_glass", FROSTED, true, .34, 0xc8b4f4); see("frostveil_ice", FROZEN, false, .42, 0xb4e2f4); see("fractured_ice", FROZEN, false, .52, 0xc0e4f0); see("blue_ice_crystals", JEWEL, false, .40, 0x4c9cf0); see("polished_glassroot", JEWEL, false, .46, 0x3cc89c); see("bronze_grate", GRATE, true, 1, 0xffffff);
+    }
+    private static void see(String file, int how, boolean pane, double body, int tint) { int id = of(file); clear(id - LIB0, how, pane, body, tint); if (id - LIB0 >= PICTURED) { int[] f = FACE[id].clone(); f[3] = tint; FACE[id] = f; MAT[id] = new int[]{tint >> 16 & 255, tint >> 8 & 255, tint & 255}; } }
     static void ready() { }
     static String name(int id) { return ROW[id - LIB0][1]; }
     static char kind(int id) { return ROW[id - LIB0][2].charAt(0); }
@@ -151,9 +166,9 @@ final class Library {
     /** First texture layer of the library, and how many there are; 0 while its pictures are missing. */
     static int first, layers;
     private static Path file(int m, String map) { return Pictures.dir.resolve("library").resolve(ROW[m][0]).resolve(map + ".png"); }
-    static boolean there() { for (int m = 0; m < COUNT; m++) if (!Files.isRegularFile(file(m, "basecolor"))) { Log.info("material library: no pictures for " + ROW[m][0] + ", the library borrows those of other blocks"); return false; } return true; }
+    static boolean there() { for (int m = 0; m < PICTURED; m++) if (!Files.isRegularFile(file(m, "basecolor"))) { Log.info("material library: no pictures for " + ROW[m][0] + ", the library borrows those of other blocks"); return false; } return true; }
     /** Gives every material its layer. Bark shows the rings of the tree at its ends. */
-    static void place(int layer) { first = layer; layers = COUNT; for (int m = 0; m < COUNT; m++) { boolean bark = ROW[m][4].equals("b"); FACE[LIB0 + m] = new int[]{bark ? X_LOGTOP : layer + m, layer + m, bark ? X_LOGTOP : layer + m, 0xffffff}; } }
+    static void place(int layer) { first = layer; layers = PICTURED; for (int m = 0; m < PICTURED; m++) { boolean bark = ROW[m][4].equals("b"); FACE[LIB0 + m] = new int[]{bark ? X_LOGTOP : layer + m, layer + m, bark ? X_LOGTOP : layer + m, 0xffffff}; } }
     private static Img load(int m, String map) { Img a = Pictures.load(file(m, map)); if (a == null) throw new IllegalStateException("cannot read material " + file(m, map)); return a; }
     /** Colour with height in the fourth channel, at this size; crevices are a little darker, as the game does with its own. Also notes the mean colour. */
     static byte[] colour(int m, int size) {

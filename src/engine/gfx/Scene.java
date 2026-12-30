@@ -15,7 +15,7 @@ public final class Scene {
         long take(long n) { long o = alloc(n); return o >= 0 || !grow(n) ? o : alloc(n); }
         void release(long o, long n) { if (n == 0) return; used -= n; var a = free.floorEntry(o); if (a != null && a.getKey() + a.getValue() == o) { free.remove(a.getKey()); o = a.getKey(); n += a.getValue(); } Long b = free.remove(o + n); if (b != null) n += b; free.put(o, n); }
     }
-    static final class Obj { long v, i, g, l; int nv, ni, ng, nl, lod; double x, z; }
+    static final class Obj { long v, i, g, l; int nv, ni, ng, nl, lod, glass, wet; double x, z; }
     final Heap verts, index, grass, leaves; final int max, objBuf, cmdBuf, cntBuf, visBuf, orderBuf; private long[] keys = new long[1024]; private int live; final Obj[] objs; final ArrayDeque<Integer> freeIds = new ArrayDeque<>(); public int high; public int count;
     private final ByteBuffer ring; private final int ringId; private final long ringSize; private long head, frameStart; private long budget; private final ArrayDeque<long[]> fences = new ArrayDeque<>(); private long tail; private final ByteBuffer tmp = ByteBuffer.allocateDirect(OBJ).order(ByteOrder.nativeOrder());
     public Scene(int maxObjects, long vertexCount, long indexCount, long tufts, long cards) {
@@ -39,7 +39,7 @@ public final class Scene {
     public int add(MeshData m, int ox, int oy, int oz, float scaleXZ, int lod) { return budget <= 0 ? -1 : force(m, ox, oy, oz, scaleXZ, lod); }
     /** The same for a second part that has to appear in the same frame as the first one, whatever is left of the budget. */
     public int force(MeshData m, int ox, int oy, int oz, float scaleXZ, int lod) {
-        long b = bytes(m); if (freeIds.isEmpty()) return -1; long h0 = head, at = b == 0 ? 0 : stage(b); if (at < 0) { head = h0; return -1; } Obj o = new Obj(); o.nv = m.nv; o.ni = m.i.length; o.ng = m.ng; o.nl = m.nl; o.v = verts.take(o.nv); o.i = index.take(o.ni); o.g = grass.take(o.ng); o.l = leaves.take(o.nl);
+        long b = bytes(m); if (freeIds.isEmpty()) return -1; long h0 = head, at = b == 0 ? 0 : stage(b); if (at < 0) { head = h0; return -1; } Obj o = new Obj(); o.nv = m.nv; o.glass = m.glass; o.wet = m.wetGlass; o.ni = m.i.length; o.ng = m.ng; o.nl = m.nl; o.v = verts.take(o.nv); o.i = index.take(o.ni); o.g = grass.take(o.ng); o.l = leaves.take(o.nl);
         if (o.v < 0 || o.i < 0 || o.g < 0 || o.l < 0) { if (o.v >= 0) verts.release(o.v, o.nv); if (o.i >= 0) index.release(o.i, o.ni); if (o.g >= 0) grass.release(o.g, o.ng); if (o.l >= 0) leaves.release(o.l, o.nl); if (!full) { full = true; engine.core.Log.error("geometry memory is full: " + usage(), null); } return -1; }
         budget -= b; long p = at; p = put(m.v, p, verts, o.v); p = put(m.i, p, index, o.i); p = put(m.g, p, grass, o.g); put(m.l, p, leaves, o.l); int id = freeIds.pop(); objs[id] = o; high = Math.max(high, id + 1); count++;
         float ext = lod == 0 ? 33.5f : lod == 1 ? 262 : lod == 2 ? 1030 : 4110; o.lod = lod; o.x = ox + ext / 2; o.z = oz + ext / 2;
@@ -65,13 +65,15 @@ public final class Scene {
     public String usage() { StringBuilder s = new StringBuilder(); for (Heap h : new Heap[]{verts, index, grass, leaves}) s.append(String.format("%s %d/%d MB  ", h.name, h.used * h.stride >> 20, h.cap * h.stride >> 20)); return s.toString(); }
 
     void bind() { glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, objBuf); glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, verts.id); glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, cmdBuf); glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, cntBuf); glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 8, visBuf); glBindBuffer(GL_DRAW_INDIRECT_BUFFER, cmdBuf); glBindBuffer(GL_PARAMETER_BUFFER, cntBuf); }
+    /** Is there glass close enough to be drawn as such, and does any of it stand in water? */ boolean glass, wetGlass; private static final long GLASS = 420;
     /** Lists all objects from near to far, so that what is close hides the rest before it is shaded. Finer rings come before coarser ones. */
     void order(double cx, double cz) {
-        int n = 0;
+        int n = 0; glass = wetGlass = false;
         if (keys.length < high) keys = new long[Math.max(high, keys.length * 2)];
         for (int id = 0; id < high; id++) {
             Obj o = objs[id]; if (o == null) continue;
             long d = (long) (Math.hypot(o.x - cx, o.z - cz) * 16);
+            if (o.glass > 0 && d < GLASS * 16) { glass = true; wetGlass |= o.wet > 0; }
             keys[n++] = (long) o.lod << 60 | Math.min(d, 0xffffffffL) << 24 | id;
         }
         Arrays.sort(keys, 0, n); int[] ids = new int[Math.max(1, n)];

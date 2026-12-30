@@ -43,7 +43,7 @@ pub unsafe fn color(fmt: u32, kind: u32, v: *const u8) -> vk::ClearColorValue { 
 } }
 
 pub fn compare(gl: u32) -> vk::CompareOp { vk::CompareOp::from_raw(gl as i32 - 0x200) } // both count never, less, equal, less or equal, greater, ...
-pub fn factor(gl: u32) -> vk::BlendFactor { match gl { 0 => vk::BlendFactor::ZERO, 1 => vk::BlendFactor::ONE, 0x302 => vk::BlendFactor::SRC_ALPHA, 0x303 => vk::BlendFactor::ONE_MINUS_SRC_ALPHA, _ => panic!("blend factor 0x{gl:x}") } }
+pub fn factor(gl: u32) -> vk::BlendFactor { match gl { 0 => vk::BlendFactor::ZERO, 1 => vk::BlendFactor::ONE, 0x300 => vk::BlendFactor::SRC_COLOR, 0x302 => vk::BlendFactor::SRC_ALPHA, 0x303 => vk::BlendFactor::ONE_MINUS_SRC_ALPHA, _ => panic!("blend factor 0x{gl:x}") } }
 
 #[cfg(test)]
 mod tests {

@@ -11,6 +11,8 @@ public final class MeshData {
     public boolean dark;
     /** Heights that everything lies between. */
     public float y0, y1;
+    /** Faces that let light through, and those of them that stand in water. */
+    public int glass, wetGlass;
     public int ref, version;
     /** Optional light volume: sky << 12 | warm << 8 | cool << 4 | open. */
     public short[] light;

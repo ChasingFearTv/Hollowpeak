@@ -25,6 +25,9 @@ void main() {
     if (o.flag == 6 && o.mat.x > 0.) { float g = textureLod(uPaint, wp.xz * .012 - uWind.xy * uCam.w * .035, 0.).r; rel.xz += uWind.xy * o.mat.x * (g - .3) * .5 * uWind.z + o.mat.x * .04 * vec2(sin(uCam.w * 2.1 + wp.x), cos(uCam.w * 1.8 + wp.z)); vec2 q = rel.xz - uPl.xz; float e = length(vec3(q, rel.y - uPl.y)); if (e < 1.1) rel.xz += normalize(q + 1e-4) * (1.1 - e) * .5 * o.mat.x; }
     if (b.bmin.w > 0.) rel.y -= b.bmin.w; // new chunks settle into place
     gl_CullDistance[0] = (w1 >> 23 & 1u) != 0u ? length(rel) - 48. : 1.; /* stands in for a model that is drawn up to here, see Furniture.NEAR */
+#ifdef GLASS
+    if (o.flag != 9) gl_CullDistance[0] = -1.; // water shares the list, see water.frag
+#endif
     o.rel = rel; o.lp = lp;
 #ifdef SHADOW
     gl_Position = uSh[uCascade] * vec4(rel, 1.); gl_Position.xy = gl_Position.xy * 2. - 1.;

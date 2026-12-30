@@ -17,7 +17,7 @@ final class Chooser {
         }
         u.text(Shapes.ABOUT[look] + (look == 0 || look == 7 ? "" : "."), x + 30, y + h - 30, 18, DIM, 0, 0); u.text("[Shape]: close", x + w - 30, y + h - 30, 18, DIM, 1, 0);
     }
-    /** Natural ground only comes from the land, and the library only knows blocks, slabs and stairs. */ private boolean has(int k) { return id >= Blocks.LIB0 ? k < 3 : k != 7 || id < 30; }
+    /** Natural ground only comes from the land, and the library only knows blocks, slabs and stairs, or panes if it is glass. */ private boolean has(int k) { return id >= Blocks.LIB0 ? k < 2 || k == (Blocks.PANE[id - Blocks.LIB0] ? 5 : 2) : k != 7 || id < 30; }
     /** A small picture of one shape in a material, painted when it is first needed. */
     int picture(int id, int k) { return g.gear.picture("shape" + id + "/" + k, () -> true, () -> { int v = Build.voxel(id, k, 0, .9, false, new double[]{.8, .3, .2}, null); double[] q = Q.axis(0, 1, 0, -.6); g.gear.paint(new Items.Stack(id, 1), g.gear.shaped(v), q); }); }
 }
