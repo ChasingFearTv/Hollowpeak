@@ -8,15 +8,34 @@ public abstract class Solver {
     /** Null: this package does everything itself. */ public static volatile Solver core;
     /** Numbers per bone, see table. */ static final int WIDE = 14;
 
-    /** What the solver keeps of a skeleton, or null when it cannot use it. */ protected abstract Object rig(double[] table, int[] ids, double hand);
-    protected abstract boolean bend(Object rig, double[] c, double[] with, double[] out);
-    protected abstract boolean quad(Object rig, double[] build, double[] state, double dt, double[] out);
-    protected abstract boolean crawl(Object rig, double[] build, double[] state, double dt, double[] out);
-    protected abstract boolean hands(double[] state, double[] asked, double[] out);
-    protected abstract boolean ease(Object rig, double[] q, double[] kept, double most);
-    protected abstract boolean place(Object rig, double[] q, double[] root, double[] where, double[] joint, double[] size, double[] had, double[] wq, double[] wp);
-    protected abstract boolean skin(Object rig, double[] wq, double[] wp, double[] eye, double[] size, double[] shape, double[] sway, float[] out);
+    /** What the solver keeps of a skeleton, or null when it cannot use it. */ public abstract Object rig(double[] table, int[] ids, double hand);
+    public abstract boolean bend(Object rig, double[] c, double[] with, double[] out);
+    public abstract boolean quad(Object rig, double[] build, double[] state, double dt, double[] out);
+    public abstract boolean crawl(Object rig, double[] build, double[] state, double dt, double[] out);
+    public abstract boolean hands(double[] state, double[] asked, double[] out);
+    public abstract boolean ease(Object rig, double[] q, double[] kept, double most);
+    public abstract boolean place(Object rig, double[] q, double[] root, double[] where, double[] joint, double[] size, double[] had, double[] wq, double[] wp);
+    public abstract boolean skin(Object rig, double[] wq, double[] wp, double[] eye, double[] size, double[] shape, double[] sway, float[] out);
 
+    /** A movement: its times and key poses. */ public abstract Object clip(double[] t, double[] k);
+    public abstract boolean at(Object clip, double x, double[] out);
+    /** Six ways to stand, three to sit, walk, run, float and swim. */ public abstract Object gaits(Object[] clips);
+    /** A fighting style: how many light, heavy, sprinting and airborne moves, their clips and five numbers of each. */ public abstract Object style(double[] ready, double[] guard, double speed, int[] many, Object[] clips, double[] numbers);
+    public abstract boolean fight(Object gaits, Object style, Object attack, Object act, Object dodge, double[] fighter, double[] flow, double[] out, double dt);
+    public abstract boolean travel(Object gaits, double[] travel, double[] stance, double[] out);
+
+    /** How many numbers Travel has. */ public static final int TRAVEL = 14;
+    public static void put(Motion.Travel s, double[] o, int i) {
+        o[i] = s.left; o[i + 1] = s.forward; o[i + 2] = s.turn; o[i + 3] = s.vy; o[i + 4] = s.phase; o[i + 5] = s.time; o[i + 6] = s.seed; o[i + 7] = s.crouch; o[i + 8] = s.landing; o[i + 9] = s.seat; o[i + 10] = s.seatY; o[i + 11] = s.air; o[i + 12] = s.ready;
+        o[i + 13] = (s.steady ? 1 : 0) | (s.full ? 2 : 0) | (s.doze ? 4 : 0) | (s.ground ? 8 : 0) | (s.swim ? 16 : 0) | (s.climb ? 32 : 0) | (s.glide ? 64 : 0);
+    }
+    /** What a step changes. */ public static void get(Motion.Travel s, double[] o, int i) { s.phase = o[i + 4]; s.time = o[i + 5]; s.landing = o[i + 8]; s.air = o[i + 11]; s.ready = o[i + 12]; }
+    private Object gaits; /** The movements that getting around is made of. */
+    public final Object gaits() {
+        if (gaits == null) { Object[] o = new Object[13]; int n = 0; for (String s : new String[]{"stand1", "stand2", "stand5", "stand3", "stand6", "stand4", "sit1", "sit2", "sit3", "walk", "run", "float", "swim"}) { Motion.Clip c = Moves.look(s); o[n++] = c == null ? null : of(c); } gaits = gaits(o); }
+        return gaits;
+    }
+    public final Object of(Motion.Clip c) { if (c.core == null || c.coreOf != this) { c.core = c.handed(this); c.coreOf = this; } return c.core; }
     /** The skeleton as the solver knows it, handed over when it is first needed. */
     final Object of(Rig r) {
         if (r.core == null || r.coreOf != this || r.coreSize != r.size()) { Object o = rig(table(r), ids(r), r.hand); r.core = o == null ? NONE : o; r.coreOf = this; r.coreSize = r.size(); r.coreIds = ids(r); }

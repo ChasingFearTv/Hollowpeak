@@ -2,12 +2,15 @@
 //! Lengths are metres of the rest pose, turns are [x, y, z, w]. Pictures need no more than that, so sines come from the machine and may differ from Java's in the last digit.
 mod api;
 mod body;
+mod channels;
 mod crawler;
+mod fighter;
 mod hands;
 mod limb;
 mod place;
 mod quad;
 mod turn;
+mod walk;
 use turn::{V, sub};
 
 /// One bone in its rest pose, see Rig.Bone.

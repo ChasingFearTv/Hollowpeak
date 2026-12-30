@@ -21,7 +21,7 @@ public final class Pose {
     /** Room for what goes to the solver and comes back. */ private double[] fq, fwq, fwp, fat, fjoint, fsize, fshape, fsway, fkept; double[] scratch;
     private double[] turns() { return fq = Solver.flat(q, 4, fq); }
     private boolean placed(double x, double y, double z, double[] face, double s) {
-        Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; if (fwq == null) { fwq = new double[q.length * 4]; fwp = new double[q.length * 3]; fat = new double[9]; }
+        Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; if (fat == null) { fwq = new double[q.length * 4]; fwp = new double[q.length * 3]; fat = new double[9]; }
         fat[0] = x; fat[1] = y; fat[2] = z; System.arraycopy(face, 0, fat, 3, 4); fat[7] = s; fat[8] = quick; double[][] g = stretch == null ? girth : stretch; double[] j = joint == null ? null : (fjoint = Solver.flat(joint, 3, fjoint, NONE)), k = g == null || !rig.digits ? null : (fsize = Solver.flat(g, 3, fsize));
         if (!o.place(r, turns(), root, fat, j, k, had, fwq, fwp)) return false; for (int i = 0; i < q.length; i++) { wq[i] = Solver.four(fwq, i * 4); System.arraycopy(fwp, i * 3, wp[i], 0, 3); } return true;
     }

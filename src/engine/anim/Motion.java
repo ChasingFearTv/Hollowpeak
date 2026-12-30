@@ -18,12 +18,13 @@ public final class Motion {
 
     /** Key poses over time, joined by smooth curves. */
     public static final class Clip {
-        public final double length; private final double[] t; private final double[][] k, m;
+        public final double length; private final double[] t; private final double[][] k, m; /** What the solver keeps of it, see Solver.of. */ Object core; Solver coreOf;
+        Object handed(Solver s) { return s.clip(t, Solver.flat(k, N, null)); }
         /** Each line is "time: channels". Channels keep their value from the line before; "end" in a line returns to the base pose. */
         public Clip(double[] base, String... lines) { t = new double[lines.length]; k = new double[lines.length][]; double[] p = base; for (int i = 0; i < lines.length; i++) { int c = lines[i].indexOf(':'); t[i] = Double.parseDouble(lines[i].substring(0, c).trim()); String s = lines[i].substring(c + 1).trim(); if (s.startsWith("end")) { p = base; s = s.substring(3); } k[i] = p = parse(p, s); } length = t[t.length - 1]; m = tangents(); }
         Clip(double[] t, double[][] k) { this.t = t; this.k = k; length = t[t.length - 1]; m = tangents(); }
         private double[][] tangents() { int n = t.length; double[][] m = new double[n][N]; for (int i = 0; i < n; i++) for (int c = 0; c < N; c++) { if (i == 0 || i == n - 1) continue; double a = (k[i][c] - k[i - 1][c]) / Math.max(1e-4, t[i] - t[i - 1]), b = (k[i + 1][c] - k[i][c]) / Math.max(1e-4, t[i + 1] - t[i]); m[i][c] = a * b <= 0 ? 0 : 2 * a * b / (a + b); } return m; }
-        public void at(double x, double[] o) { int n = t.length; if (x <= t[0]) { System.arraycopy(k[0], 0, o, 0, N); return; } if (x >= length) { System.arraycopy(k[n - 1], 0, o, 0, N); return; } int i = n < 9 ? 0 : Math.min(n - 2, (int) (x / length * (n - 1))); while (i > 0 && x < t[i]) i--; while (x > t[i + 1]) i++; double d = t[i + 1] - t[i], u = (x - t[i]) / d, u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = u3 - 2 * u2 + u, c = -2 * u3 + 3 * u2, e = u3 - u2; for (int q = 0; q < N; q++) o[q] = a * k[i][q] + b * d * m[i][q] + c * k[i + 1][q] + e * d * m[i + 1][q]; }
+        public void at(double x, double[] o) { Solver s = Solver.core; if (s != null && s.at(s.of(this), x, o)) return; int n = t.length; if (x <= t[0]) { System.arraycopy(k[0], 0, o, 0, N); return; } if (x >= length) { System.arraycopy(k[n - 1], 0, o, 0, N); return; } int i = n < 9 ? 0 : Math.min(n - 2, (int) (x / length * (n - 1))); while (i > 0 && x < t[i]) i--; while (x > t[i + 1]) i++; double d = t[i + 1] - t[i], u = (x - t[i]) / d, u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = u3 - 2 * u2 + u, c = -2 * u3 + 3 * u2, e = u3 - u2; for (int q = 0; q < N; q++) o[q] = a * k[i][q] + b * d * m[i][q] + c * k[i + 1][q] + e * d * m[i + 1][q]; }
         public Clip mirrored() { double[][] q = new double[k.length][]; for (int i = 0; i < q.length; i++) q[i] = mirror(k[i]); return new Clip(t, q); }
     }
     /** Swaps left and right. The main weapon stays in the right hand of the result only if the caller swaps weapons too. */
@@ -34,7 +35,9 @@ public final class Motion {
     public static void mix(double[] a, double[] b, double w, double[] mask) { for (int i = 0; i < N; i++) a[i] += (b[i] - a[i]) * w * (mask == null ? 1 : mask[i]); }
 
     /** Keeps momentum when the movement being played changes: the difference fades out like a damped spring instead of jumping. */
-    public static final class Flow { public final double[] out = rest(); private final double[] off = new double[N], vel = new double[N], prev = rest(), last = rest(); private boolean cut; public double half = .075; public void change() { cut = true; }
+    public static final class Flow { public final double[] out = rest(); private final double[] off = new double[N], vel = new double[N], prev = rest(); private boolean cut; public double half = .075; public void change() { cut = true; }
+        /** For the solver: how it moves, and back again. */ public double[] numbers() { double[] o = new double[3 * N + 2]; System.arraycopy(off, 0, o, 0, N); System.arraycopy(vel, 0, o, N, N); System.arraycopy(prev, 0, o, 2 * N, N); o[3 * N] = cut ? 1 : 0; o[3 * N + 1] = half; return o; }
+        public void numbers(double[] o) { System.arraycopy(o, 0, off, 0, N); System.arraycopy(o, N, vel, 0, N); System.arraycopy(o, 2 * N, prev, 0, N); cut = o[3 * N] != 0; }
         public double[] step(double[] target, double dt) { if (dt > 0) { if (cut) { for (int i = 0; i < N; i++) { double v = (out[i] - prev[i]) / dt; off[i] = out[i] - target[i]; if (i == HYAW || i == NYAW || i == HPIT) off[i] -= Math.rint(off[i] / 6.283185307) * 6.283185307; vel[i] = Math.max(-14, Math.min(14, v)); } cut = false; } double y = 1.3862944 / half, e = Math.exp(-y * dt); for (int i = 0; i < N; i++) { double j = vel[i] + off[i] * y; off[i] = e * (off[i] + j * dt); vel[i] = e * (vel[i] - j * y * dt); } } System.arraycopy(out, 0, prev, 0, N); for (int i = 0; i < N; i++) out[i] = target[i] + off[i]; return out; } public void reset(double[] c) { System.arraycopy(c, 0, out, 0, N); System.arraycopy(c, 0, prev, 0, N); Arrays.fill(off, 0); Arrays.fill(vel, 0); cut = false; } }
 
     // ------------------------------------------------------------ walking, running and the rest of getting around
@@ -63,8 +66,10 @@ public final class Motion {
         double[] g = STEP.get(), g2 = STEP2.get(); Clip k = Moves.of(s.doze ? "sit3" : (int) Math.abs(s.seed * 7) % 2 == 0 ? "sit1" : "sit2"); k.at(0, g2); double x = t % k.length; k.at(x < 0 ? x + k.length : x, g); double up = s.seatY - .80 - g2[HY], on = -.28 - g2[HZ];
         g[HY] += up; g[RY] += up; g[LY] += up; for (int i : new int[]{HZ, RZ, LZ, FLZ, FRZ}) g[i] += on; mix(c, g, s.seat, null);
     }
+    private static boolean travelled(Travel s, double[] stance, double[] c) { Solver o = Solver.core; if (o == null) return false; Object k = o.gaits(); double[] t = new double[Solver.TRAVEL]; Solver.put(s, t, 0); return k != null && o.travel(k, t, stance, c); }
     /** Writes the travelling pose. stance is how the character stands when still (relaxed or ready to fight). */
     public static void travel(Travel s, double[] stance, double[] c) {
+        if (travelled(s, stance, c)) return;
         System.arraycopy(stance, 0, c, 0, N); double v = Math.hypot(s.left, s.forward), t = s.time + s.seed, br = Math.sin(t * 1.9);
         if (s.swim) { stroke(s, c); return; } if (s.climb) { climb(s, c); return; } if (s.glide) { glide(s, c); return; } if (!s.ground && s.air > .06) { air(s, c); return; }
         if (s.steady && s.seat == 0) { GroundStride.pose(s, c); return; }

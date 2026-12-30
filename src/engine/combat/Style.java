@@ -1,5 +1,5 @@
 package engine.combat;
-import engine.anim.Motion; import engine.anim.Moves; import java.util.*;
+import engine.anim.Motion; import engine.anim.Solver; import engine.anim.Moves; import java.util.*;
 import static engine.combat.Attack.Limb.*;
 
 /**
@@ -8,6 +8,11 @@ import static engine.combat.Attack.Limb.*;
  */
 public final class Style {
     public final String name, about; public final double[] ready, guard; public Attack[] light, heavy, sprint, air; public double speed = 1, evade = 1; public boolean dual; private Style(String n, String a, String ready, String guard) { name = n; about = a; this.ready = Motion.parse(Motion.rest(), ready); this.guard = Motion.parse(this.ready, guard); } private Motion.Clip c(String... l) { return new Motion.Clip(ready, l); } /** A recorded move (see engine.anim.Moves). */ private Attack m(String n, double f, double t, double c, String move) { return new Attack(n, Moves.of(move), f, t, c); } private Attack a(String n, double f, double t, double c, String... l) { return new Attack(n, c(l), f, t, c); }
+    private Object core; private Solver coreOf;
+    /** This style as the solver knows it, or null. */ Object core(Solver o) {
+        if (coreOf == o) return core; Attack[][] sets = {light, heavy, sprint, air}; int[] many = new int[4]; var l = new ArrayList<Attack>(); for (int i = 0; i < 4; i++) if (sets[i] != null) { many[i] = sets[i].length; l.addAll(Arrays.asList(sets[i])); } Object[] clips = new Object[l.size()]; double[] n = new double[l.size() * 5];
+        for (int i = 0; i < clips.length; i++) { Attack a = l.get(i); clips[i] = o.of(a.clip); n[i * 5] = a.to; n[i * 5 + 1] = a.cancel; n[i * 5 + 2] = a.stamina; n[i * 5 + 3] = a.heavy ? 1 : 0; n[i * 5 + 4] = a.limb == FOOT_L || a.limb == FOOT_R ? 1 : 0; } core = o.style(ready, guard, speed, many, clips, n); coreOf = o; return core;
+    }
     private static final LinkedHashMap<String, Style> ALL = new LinkedHashMap<>(); public static Style get(String n) { Style s = ALL.get(n); if (s == null) throw new IllegalArgumentException("no fighting style " + n); return s; } public static Collection<Style> all() { return ALL.values(); } private static Style add(Style s) { ALL.put(s.name, s); return s; }
     static {
         Style s = add(new Style("Wayfarer", "Balanced sword work: wide cuts that end in a leaping blow.", "hy=-.075 hyaw=-.30 cyaw=-.16 cpit=.07 fl=.02,0,.20 flw=.05 fr=-.05,0,-.20 frw=-.7 r=-.33,1.05,.22 b=.18,.75,.62 l=.27,1.12,.26 o=.2,.4,1 er=.12 el=.1", "hy=-.13 r=-.14,1.26,.42 b=.92,.42,-.05 l=.13,1.22,.40 cyaw=.05 er=.3"));

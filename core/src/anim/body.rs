@@ -1,37 +1,10 @@
 //! Two-legged bodies: channels to bones, see Motion.solve.
+use super::channels::*;
 use super::limb::{Reach, carry};
 use super::turn::*;
 use super::{NONE, Rig};
 use std::f64::consts::PI;
 
-/// Places of the channels, see Motion.
-const HX: usize = 0;
-const HYAW: usize = 3;
-const HPIT: usize = 4;
-const HROL: usize = 5;
-const CYAW: usize = 6;
-const CPIT: usize = 7;
-const CROL: usize = 8;
-const NYAW: usize = 9;
-const NPIT: usize = 10;
-const RX: usize = 11;
-const BX: usize = 14;
-const LX: usize = 17;
-const LON: usize = 20;
-const FLX: usize = 21;
-const FLW: usize = 24;
-const FRX: usize = 25;
-const FRW: usize = 28;
-const ER: usize = 29;
-const EL: usize = 30;
-const FLP: usize = 31;
-const FRP: usize = 32;
-const TUCK: usize = 33;
-const OX: usize = 34;
-const NROL: usize = 37;
-const GR: usize = 38;
-const GL: usize = 45;
-pub const CHANNELS: usize = 68;
 /// Bones a body needs, in the order of Motion.Ids: hips, spine, chest, head, left arm, right arm, left leg, right leg.
 pub const BONES: usize = 16;
 const BELOW: V = [0., -1., 0.];
@@ -112,7 +85,7 @@ struct Arm {
     two: Option<(V, f64)>,
 }
 impl Rig {
-    pub fn bend(&self, c: &[f64; CHANNELS], w: &With, out: &mut Bent) -> bool {
+    pub fn bend(&self, c: &C, w: &With, out: &mut Bent) -> bool {
         if self.ids.len() < BONES || self.ids[..BONES].contains(&NONE) {
             return false;
         }
