@@ -23,6 +23,12 @@ Newest entry first. Record facts: commits, what ran, what failed, what was decid
 | 2026-12-29 | Do not import Material Library V2 |
 | Open | Strategy B with C, new build tools, pushing the archive tags |
 
+## 2026-12-30: chunk mesher and land in Rust
+
+- `659d2a99` builds whole chunk meshes in Rust, `4487cad7` works out the land there. Java stays as fallback and reference.
+- `357f5654` corrects a wait in the scene tests.
+- Next: rivers and banks. See [the progress file](HOLLOWPEAK_RECOVERY_PROGRESS.md).
+
 ## 2026-12-29: recovery audit
 
 - Confirmed that `main` holds the complete original game and that no branch deletes any of it.

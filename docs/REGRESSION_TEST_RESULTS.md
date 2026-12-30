@@ -50,7 +50,7 @@ Vulkan with Rust light and terrain (`c7868a72`), all 53 scene groups plus `libra
 | `grave travel` | The hero falls | Varies. Repeated: 19 of 19 |
 | `siege` | Stopped: the test expected every villager to belong to a town | Test corrected in `c76a936f`. Repeated: 10 of 10 |
 
-The mesher moved to Rust after this run. The full set has **not** been repeated since. Meshes were compared with Java instead, and these scenes ran again on 78b11a14: `faces ground`, `library`, `glass`, `siege` on Vulkan and `start`, `keys` on OpenGL. All passed except `a blow hurts` in `faces ground`. That check also failed in the original and depends on chance: the scene then passed 3 of 3 times.
+The mesher moved to Rust after this run. Meshes were compared with Java instead, and these scenes ran again on 78b11a14: `faces ground`, `library`, `glass`, `siege` on Vulkan and `start`, `keys` on OpenGL. All passed except `a blow hurts` in `faces ground`. That check also failed in the original and depends on chance: the scene then passed 3 of 3 times.
 
 | Check | Result |
 | --- | --- |
@@ -60,6 +60,27 @@ The mesher moved to Rust after this run. The full set has **not** been repeated 
 | `hp.WorldUpgradeCheck` | 4 old worlds and 1 new world saved and opened again. The original files did not change |
 | `hp.StartupCheck` `StoryCheck` `EcologyCheck` `DungeonTest` `LargeTownCheck` `PlaceTest` | Passed |
 | `Play glass`, `Play library` | 5 of 5 and 11 of 11. Glass also 5 of 5 on OpenGL |
+
+## After the mesher and the land moved to Rust, 2026-12-30
+
+The full set ran again on Vulkan with `659d2a99`: 607 of 641 checks passed. No chunk fell back to Java. Scenes that did worse than in the run before were repeated:
+
+| Scene | Finding |
+| --- | --- |
+| `sail build` | A fault in the test: it waited a number of steps, not for the ground. Corrected in `357f5654`, then 8 of 8 runs passed |
+| `strip` | Depends on how the body falls. Failed in 3 of 6 runs with Java, 1 of 2 with Rust, and in the original |
+| `summit`, kind 2 | `and fights` fails the same with Java, and in the original |
+| `level cards title` | `strength hits harder` failed once by a hair and passed when repeated. `health grew by ten` fails in the original too |
+| `habitat` | Needs more than the 4 GB of memory the tests give it, now and then. With 6 GB: 4 of 6 with Java and with Rust, as before |
+
+The land (`4487cad7`) came after that run. With it these ran again: 10 scenes on Vulkan and 6 on OpenGL. New failures: none. The full set has **not** been repeated since.
+
+| Check on `4487cad7` | Result |
+| --- | --- |
+| `hp.RustCheck` | 1,080 chunks, 480 world meshes, 128 meshes with every number a voxel can have, 3,276,800 places, 60 far tiles: 0 different |
+| 1,600 chunks of `ECOLOGY` and `WILDS` against `659d2a99` | 0 different |
+| `hp.LegacyTerrainCheck`, with Java and with Rust | 90 chunks match the released games |
+| `hp.WorldUpgradeCheck` | 4 old worlds and 1 new world saved and opened again. The original files did not change |
 
 ## Not tested
 

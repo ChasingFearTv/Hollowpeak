@@ -54,11 +54,21 @@ Same route, seed 1337, 2560x1440, High, ray tracing level 1, full resolution, 8 
 
 Memory at High in one place: 7.4 GB in all with Vulkan, 6.6 before the material library. On the graphics card 5.3 GB, plus 1.4 GB shared.
 
-| Loading on 30 threads, warmed up (`MeshTest`) | Java | Rust parts on |
+| Loading on 30 threads, warmed up (`MeshTest`), 2026-12-30 | Java | Rust, 59fd7056 | Rust, 659d2a99 | Rust, 4487cad7 |
+| --- | --- | --- | --- | --- |
+| Generate 729 chunks | 692 to 726 ms | 596 ms | 648, 674 ms | 347 to 553 ms |
+| Mesh 625 chunks | 1,078 to 1,102 ms | 1,177 ms | 947, 881 ms | 867 to 938 ms |
+| Rebuild one chunk after an edit | 10.2 to 11.2 ms | 8.5 ms | 7.9, 7.9 ms | 8.4 to 8.6 ms |
+
+One to four runs each, so read small differences as noise. Generation did not change between the first two Rust versions.
+
+| Far land, 24 threads (`hp.LodProf 500 500`), two runs | Java | Rust |
 | --- | --- | --- |
-| Generate 729 chunks | 676 to 705 ms | 571 ms |
-| Mesh 625 chunks | 1,095 to 1,135 ms | 1,098 to 1,209 ms, no gain |
-| Rebuild one chunk after an edit | 10.2 to 10.9 ms | 7.7 ms |
+| 49 tiles, 64 m steps | 0.41, 0.38 s | 0.37, 0.35 s |
+| 121 tiles, 16 m steps | 1.20, 1.17 s | 0.86, 0.82 s |
+| 121 tiles, 4 m steps | 2.85, 2.64 s | 2.53, 2.49 s |
+
+The frame rate was **not** measured again after these changes.
 
 `hp.RustCheck` prints averages that include Java's warm-up and flatter Rust. Use `MeshTest` to judge speed.
 

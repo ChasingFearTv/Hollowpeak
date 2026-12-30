@@ -24,6 +24,7 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 | 2026-12-29 | Old beta worlds may be incompatible, but their files must never be damaged |
 | 2026-12-29 | Import the 100-material library, a 256/512/1024 texture setting and both world generation skills |
 | 2026-12-29 | A renderer of its own for glass, crystal and ice |
+| 2026-12-30 | Rust first: chunk building, then world generation, then gameplay. Bigger cities, the other bunker kinds and more puzzles come after that and are written in Rust only |
 | Always | Merging to `main` and publishing need the owner's approval |
 
 ## Milestones and commits
@@ -40,7 +41,9 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 | 8, 9 | 100 materials, texture size setting, used in new buildings | `5e205b6b` `cfbcfe70` `fd8de622` | Done. Blocks, slabs and stairs; natural ground does not use them |
 | Glass | Glass, crystal and ice | `57557bc9` | Done |
 | Rust | Light spreading, terrain density | `c7868a72` | Done |
-| Rust | Block faces, smooth ground, mesh finishing | `c76a936f` `0e79c7d6` `78b11a14` | Part of the mesher |
+| Rust | Block faces, smooth ground, mesh finishing | `c76a936f` `0e79c7d6` `78b11a14` | Replaced by the next one |
+| Rust | The whole chunk mesh in one call | `659d2a99` | Done. The far land (`Mesher.lod`) is still Java |
+| Rust | Height and climate of the land | `4487cad7` | Done. Rivers and banks are still Java |
 | 10 | Integrated testing | | See [REGRESSION_TEST_RESULTS.md](REGRESSION_TEST_RESULTS.md#final-build-2026-12-30) |
 
 ## How the Vulkan renderer works
@@ -57,23 +60,30 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 
 | System | Java | Rust | Speed |
 | --- | --- | --- | --- |
-| Daylight and lamplight in a chunk | `Mesher.light` | `light.rs` | 3.02 to 1.74 ms |
+| Height, climate and colour of the land, for whole grids: chunks, river heights, far tiles | `Gen.land`, `Planet.coast`, called through `Gen.lands` | `land.rs`, `exact.rs` | 1,000 places 1.6 to 1.9 ms, now 1.1 to 1.2 ms; generating chunks on all threads 20 to 50% faster |
 | Rock, caves, crags and chasms | grids and column loop of `Gen.generate` | `terrain.rs`, `noise.rs` | whole chunk 6.66 to 5.88 ms |
-| Whole blocks, smooth ground, packed light, splitting lit from dark | `Mesher.fullCube`, `ground`, `MeshWriter.finish` | `cube.rs`, `ground.rs`, `mesh_stage.rs`, `mesh_finish.rs` | rebuilding a chunk 10.5 to 7.7 ms, loading on all threads unchanged |
+| The mesh of a chunk: light, ground, blocks, shapes, water, falls, grass, plants, panes, furnishings | `Mesher.mesh`, `MeshWriter` | `mesher.rs` calls `light.rs`, `ground.rs`, `cube.rs`, `water_mesh.rs`, `mesh_detail.rs`, `mesh_finish.rs`; `writer.rs`, `rules.rs` | rebuilding a chunk 10.4 to 11.2 ms, now 7.9 to 8.6 ms; loading on all threads 12 to 20% faster |
 
-**Reuse the native port first.** The four mesher files are ItzAngel90's, from the tag `archive/rust-vulkan-materials`, folder `native/src`. `water_mesh.rs`, `water_emit.rs`, `mesh_detail.rs`, `mesh_output.rs`, `trees.rs`, `plants.rs` and the river and drainage kernels are there too, with tests. Adapt them to glass, library blocks and `WILDS`. Agree with their author before this is published.
+**Sums have to round alike.** Java's `Math.exp`, `sin`, `cos`, `pow`, `hypot` and `atan2` differ from Rust's in the last bit in 0.06 to 18% of cases, which would shift the land. Use `exact.rs` in Rust and `StrictMath` in Java, or let Java pass the value in. `Math.exp` in the land became `StrictMath.exp` for this reason. 1,600 chunks and the fingerprints of the released games did not change.
 
-**Avoid many small calls.** One call for each block made loading 30% slower than Java. Hand over whole lists. Measure with `MeshTest`, warmed up and on all threads: the averages of `hp.RustCheck` hide such losses.
+**Reuse the native port first.** The files `cube.rs`, `ground.rs`, `mesh_stage.rs`, `mesh_finish.rs`, `water_mesh.rs`, `mesh_detail.rs` and `gen_rng.rs` are ItzAngel90's, adapted, from the tag `archive/rust-vulkan-materials`, folder `native/src`. `trees.rs`, `plants.rs` and the river and drainage kernels are there too, with tests. Adapt them to glass, library blocks and `WILDS`. Agree with their author before this is published.
+
+**Avoid many small calls.** One call for each block made loading 30% slower than Java. Hand over whole lists.
+
+**How the mesher call works.** Short calls copy the nine chunks in and the finished mesh out. The long call between them (`hp_mesh`) must stay an ordinary one: a "critical" call makes every Java thread wait for it. Rust skips the empty sky above the highest block (`cover`), which gained more than any faster loop. The block, shape, prop and furniture tables come from Java (`Core.numbers`, read by `rules.rs` in the same order) and are sent again when they change. If Rust refuses a mesh, Java builds it and the log says "is built with Java". That line should never appear in play.
+
+Measure with `MeshTest`, warmed up and on all threads: the averages of `hp.RustCheck` hide such losses.
 
 Order for the rest, each with a comparison like `RustCheck`:
 
-1. The rest of the mesher: water, grass, leaves and plants, then `Props` and `Shapes`.
-2. The rest of `Gen`: land, rivers, trees, plants, then buildings (`Blueprint`, `Houses`, `Town`, `Dungeon`).
-3. Chunk storage, saves and world streaming (`Chunk`, `World`, `Store`). Worlds from 1.0.5 have to stay readable.
-4. Movement, creatures, combat, items and the rules between them.
-5. Animation, sound, interface, window and start-up. After that Java is gone.
+1. Rivers (`Rivers.shape`, then `trace`), the banks and woods of `Ecology`, and the single places that still ask `Gen.column` in Java.
+2. The far land, `Mesher.lod`: its time goes into rivers and trees, not into its mesh.
+3. The rest of `Gen`: trees, plants, then buildings (`Blueprint`, `Houses`, `Town`, `Dungeon`).
+4. Chunk storage, saves and world streaming (`Chunk`, `World`, `Store`). Worlds from 1.0.5 have to stay readable.
+5. Movement, creatures, combat, items and the rules between them.
+6. Animation, sound, interface, window and start-up. After that Java is gone.
 
-About 23,000 dense lines of Java are left. Light, terrain density and part of the mesher are done. All gameplay is still Java.
+About 23,000 dense lines of Java are left. The land, terrain density and the chunk mesher are done, but their Java versions stay until the end as the reference. All gameplay is still Java.
 
 ## Glass, crystal and ice
 
