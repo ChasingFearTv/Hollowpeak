@@ -62,8 +62,8 @@ public final class Gen {
             wilds=generation==Generation.WILDS;
             ecology=wilds || generation==Generation.ECOLOGY;
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
-            double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 2]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
-            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; numbers = a; }
+            double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 5]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
+            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; a[k + 2] = style.ruins; a[k + 3] = style.giants; a[k + 4] = style.spires; numbers = a; }
         /** What Rust calls when it has a question, see answer(). */ java.lang.foreign.MemorySegment answers;
         /** What land.rs has to know about this kind of world, in the order in which it reads it. */ private final double[] numbers; private volatile java.lang.foreign.MemorySegment core;
         /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.world(this, numbers); } return c; }
@@ -78,6 +78,7 @@ public final class Gen {
             case 2: return g.built((int) x, (int) z, (int) r);
             case 3: for (Feature f : g.featuresNear(x, z, 26, false)) if (f.taken((int) x, (int) z)) return true; return false;
             case 4: Town.Site t = g.site((int) x, (int) z); if (t == null) return false; var d = java.lang.foreign.ValueLayout.JAVA_DOUBLE; out.setAtIndex(d, 0, t.x); out.setAtIndex(d, 1, t.z); out.setAtIndex(d, 2, t.seed); return true;
+            case 5: return g.vacant((int) x, (int) z);
             default: throw new IllegalArgumentException("question " + what);
         }
     }
@@ -377,12 +378,15 @@ public final class Gen {
 
     // ------------------------------------------------------------ large features: villages, ruins, ancient trees, crystal spires
     static final class Feature { int x, y, z; double keepClear; final ArrayList<int[]> cells = new ArrayList<>(); /* x,y,z,voxel,density(0 = plain block) */ final ArrayList<int[]> npcs = new ArrayList<>(); /** Soil shaped up to the houses: x, z, base height, distance * 100. */ final HashMap<Long, int[]> soil = new HashMap<>(); final HashSet<Long> foot = new HashSet<>(); int minX = 1 << 30, maxX = -(1 << 30), minZ = 1 << 30, maxZ = -(1 << 30);
-        Town town; Dungeon dungeon; Summit summit; Place place; /** Voxels laid over the land, or null. */ Dungeon.Vol vol; /** Ground colour and small things that stand on the natural ground: x, y, z, soil (0 keeps it), voxel, voxel above. */ final HashMap<Long, int[]> paint = new HashMap<>(); private final HashSet<Long> busy = new HashSet<>();
+        Town town; Dungeon dungeon; Summit summit; Place place; /** Voxels laid over the land, or null. */ Dungeon.Vol vol; /** Ground colour and small things that stand on the natural ground: x, y, z, soil (0 keeps it), voxel, voxel above. */ final HashMap<Long, int[]> paint = new HashMap<>(); final HashSet<Long> busy = new HashSet<>();
         void grow(int X, int Z) { minX = Math.min(minX, X); maxX = Math.max(maxX, X); minZ = Math.min(minZ, Z); maxZ = Math.max(maxZ, Z); }
         void paint(int X, int Y, int Z, int soil, int v, int up) { int[] o = paint.get(Settle.key(X, Z)); if (o != null && (soil == PATH && (o[3] == TILTH || o[4] != 0) || soil == 0 && o[3] != 0)) return; paint.put(Settle.key(X, Z), new int[]{X, Y, Z, soil, v, up}); grow(X, Z); }
         void busy(int x0, int z0, int x1, int z1) { for (int z = z0 >> 1; z <= z1 >> 1; z++) for (int x = x0 >> 1; x <= x1 >> 1; x++) busy.add(Settle.key(x, z)); }
         /** Nothing may grow here. */ boolean taken(int X, int Z) { return town != null ? busy.contains(Settle.key(X >> 1, Z >> 1)) : keepClear > 0 && Math.hypot(x - X, z - Z) < keepClear; }
         void stamp(Gen g, Blueprint b, int X, int Y, int Z) { g.stamp(this, b, X, Y, Z, 0); }
+        /** The parts every plan has, from Rust: Plan.numbers in build/plan.rs. */ static Feature read(Core.Numbers n, short[] v, byte[] r) {
+            Feature f = new Feature(); f.x = n.i(); f.y = n.i(); f.z = n.i(); f.keepClear = n.d(); f.minX = n.i(); f.maxX = n.i(); f.minZ = n.i(); f.maxZ = n.i(); for (int k = n.i(); k > 0; k--) f.cells.add(n.i(5)); for (int k = n.i(); k > 0; k--) f.npcs.add(n.i(Chunk.FOLK)); for (int k = n.i(); k > 0; k--) { int[] c = n.i(4); f.soil.put(Settle.key(c[0], c[1]), c); }
+            for (int k = n.i(); k > 0; k--) f.foot.add(Settle.key(n.i(), n.i())); for (int k = n.i(); k > 0; k--) { int[] c = n.i(6); f.paint.put(Settle.key(c[0], c[2]), c); } for (int k = n.i(); k > 0; k--) f.busy.add(Settle.key(n.i(), n.i())); boolean box = n.i() != 0; int[] b = n.i(6); if (box) f.vol = new Dungeon.Vol(b, v, r); return f; }
         void add(int X, int Y, int Z, int v, int d) { if (Y < 2 || Y > H - 3) return; cells.add(new int[]{X, Y, Z, v, d}); minX = Math.min(minX, X); maxX = Math.max(maxX, X); minZ = Math.min(minZ, Z); maxZ = Math.max(maxZ, Z); } }
     static final int[] FC = {900, 170, 210, 240, 900, Dungeon.CELL, Dungeon.CAVES, Summit.CELL, Place.CELL, Lair.CELL, Deepwell.CELL}; // cell size per feature type
     /** Distance to the nearest river or lake. */ double dry(double x, double z) { return column(x, z, cC).edge; }
@@ -453,7 +457,9 @@ public final class Gen {
     public List<Summit> summitsNear(double x, double z, double rad) { ArrayList<Summit> l = new ArrayList<>(2); int C = FC[7]; for (int i = (int) Math.floor((x - rad) / C); i <= Math.floor((x + rad) / C); i++) for (int j = (int) Math.floor((z - rad) / C); j <= Math.floor((z + rad) / C); j++) { Feature f = feature(7, i, j); if (f != null && Math.hypot(f.x - x, f.z - z) < rad) l.add(f.summit); } return l; }
     boolean nearSite(double x, double z, double margin) { for (int i = (int) Math.floor((x - townReach() - 10) / spacing()); i <= Math.floor((x + townReach() + 10) / spacing()); i++) for (int j = (int) Math.floor((z - townReach() - 10) / spacing()); j <= Math.floor((z + townReach() + 10) / spacing()); j++) { Town.Site s = site(i, j); if (s != null && Math.hypot(s.x - x, s.z - z) < s.radius + margin) return true; } return false; }
 
-    private Feature buildFeature(int t, int gx, int gz) {
+    /** May a landmark stand here? */ private boolean vacant(int x, int z) { return !nearSite(x, z, 24) && doorsNear(x, z, 34).isEmpty() && standing(x, z, 46).isEmpty() && wellsNear(x, z, 30).isEmpty(); }
+    /** build/ in Rust does the same: change both. */
+    Feature buildFeature(int t, int gx, int gz) {
         if (t == 0) { Town.Site q = site(gx, gz); if (q == null) return null; Feature f = new Feature(); new Town(this, q, f); return f; }
         if (t == 7) { Summit.Site q = Summit.find(this, gx, gz); if (q == null) return null; Feature f = new Feature(); new Summit(this, q, f); return f; }
         if (t == 8) { Place.Site q = Place.find(this, gx, gz); if (q == null) return null; Feature f = new Feature(); new Place(this, q, f); return f; }
@@ -462,9 +468,9 @@ public final class Gen {
         if (t > 3) { Dungeon.Site q = deep(t - 4, gx, gz); if (q == null) return null; Feature f = new Feature(); new Dungeon(this, q, f); return f; }
         int C = t==0?spacing():FC[t]; Col c = new Col(); Rng R = new Rng((int) (long) (N.hash(gx, gz, 700 + t) * 4e9));
         for (int tr = 0; tr < 3; tr++) {
-            int x = (int) Math.floor((gx + .12 + .76 * R.next()) * C), z = (int) Math.floor((gz + .12 + .76 * R.next()) * C); column(x, z, c); if (c.h < SEA + 3 || c.edge < 12 || nearSite(x, z, 24) || !doorsNear(x, z, 34).isEmpty() || !standing(x, z, 46).isEmpty() || !wellsNear(x, z, 30).isEmpty()) continue; double h = c.h; int bio = c.bio; double mm = c.mm, wd = c.wd;
+            int x = (int) Math.floor((gx + .12 + .76 * R.next()) * C), z = (int) Math.floor((gz + .12 + .76 * R.next()) * C); column(x, z, c); if (c.h < SEA + 3 || c.edge < 12 || !vacant(x, z)) continue; double h = c.h; int bio = c.bio; double mm = c.mm, wd = c.wd;
             boolean ch = false; for (double[] q : chasmsNear(x, z, 70)) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + 22) ch = true; if (ch) continue;
-            double rg = 0; int q = 5; for (int i = 0; i < 8; i++) { double a = i * .7854; double hh = column(x + Math.cos(a) * q, z + Math.sin(a) * q, c).h; if (hh < SEA + 1.5) rg = 99; rg = Math.max(rg, Math.abs(hh - h)); }
+            double rg = 0; int q = 5; for (int i = 0; i < 8; i++) { double a = i * .7854; double hh = column(x + StrictMath.cos(a) * q, z + StrictMath.sin(a) * q, c).h; if (hh < SEA + 1.5) rg = 99; rg = Math.max(rg, Math.abs(hh - h)); }
             Feature f = new Feature(); f.x = x; f.y = (int) Math.floor(h - .5); f.z = z;
             if (t == 1) { if (rg > 3.5 || mm > .5 || R.next() > S.style.ruins) continue; ruin(f, R, wd > .4); return f; }
             if (t == 2) { if (rg > 3.5 || mm > .1 || !(bio == 1 || bio == 3 || bio == 6 || (bio == 0 || bio == ELDER || bio == FIELDS) && R.next() < S.style.giants)) continue; ancient(f, R, bio); return f; }
@@ -486,7 +492,7 @@ public final class Gen {
     private void ruin(Feature f, Rng R, boolean desert) {
         f.keepClear = 9; int br = desert ? BR_SAND : R.next() < .5 ? BR_MOSSY : MARBLE, k = R.next(3), y0 = f.y + 1;
         if (k == 0) { // broken ring of pillars around a rune
-            int n = 8; for (int i = 0; i < n; i++) { int x = f.x + (int) Math.round(Math.cos(i * 6.2832 / n) * 6.4), z = f.z + (int) Math.round(Math.sin(i * 6.2832 / n) * 6.4), g = groundY(x + .5, z + .5), h = 2 + R.next(5); f.add(x, g, z, br, 0); for (int y = 1; y <= h; y++) f.add(x, g + y, z, Blueprint.sh(br, S_PILLAR), 0); if (h > 4) f.add(x, g + h + 1, z, br, 0); }
+            int n = 8; for (int i = 0; i < n; i++) { int x = f.x + (int) Math.round(StrictMath.cos(i * 6.2832 / n) * 6.4), z = f.z + (int) Math.round(StrictMath.sin(i * 6.2832 / n) * 6.4), g = groundY(x + .5, z + .5), h = 2 + R.next(5); f.add(x, g, z, br, 0); for (int y = 1; y <= h; y++) f.add(x, g + y, z, Blueprint.sh(br, S_PILLAR), 0); if (h > 4) f.add(x, g + h + 1, z, br, 0); }
             for (int z = -2; z <= 2; z++) for (int x = -2; x <= 2; x++) { f.add(f.x + x, y0 - 1, f.z + z, Math.abs(x) + Math.abs(z) < 2 ? RUNESTONE : br, 0); f.add(f.x + x, y0 - 2, f.z + z, br, 0); }
             f.add(f.x, y0, f.z, CHEST, 0); f.add(f.x, y0 + 0, f.z + 1, MOONBLOOM, 0);
         } else if (k == 1) { // great arch
@@ -500,19 +506,19 @@ public final class Gen {
     private void ancient(Feature f, Rng R, int bio) {
         f.keepClear = 12; int h = 24 + R.next(12); double lean = R.next() * 6.28, rr = 2.3 + R.next(); int base = f.y;
         for (int y = -4; y <= h; y++) { // smooth trunk with flared roots
-            double t = Math.max(0, y) / (double) h, cx = f.x + .5 + Math.cos(lean) * t * t * 4, cz = f.z + .5 + Math.sin(lean) * t * t * 4; int q = 8;
-            for (int z = -q; z <= q; z++) for (int x = -q; x <= q; x++) { double px = f.x + x + .5 - cx, pz = f.z + z + .5 - cz, a = Math.atan2(pz, px), r = rr * (1 - t * .5) + Math.exp(-Math.max(0, y + 1) * .42) * (2.4 + 1.9 * Math.cos(a * 5 + lean)), d = r - Math.hypot(px, pz); if (d > -1) f.add(f.x + x, base + y, f.z + z, ANCIENTWOOD, (int) Math.round(clamp(d, -.99, 1) * 127) | 1); }
+            double t = Math.max(0, y) / (double) h, cx = f.x + .5 + StrictMath.cos(lean) * t * t * 4, cz = f.z + .5 + StrictMath.sin(lean) * t * t * 4; int q = 8;
+            for (int z = -q; z <= q; z++) for (int x = -q; x <= q; x++) { double px = f.x + x + .5 - cx, pz = f.z + z + .5 - cz, a = Math.atan2(pz, px), r = rr * (1 - t * .5) + StrictMath.exp(-Math.max(0, y + 1) * .42) * (2.4 + 1.9 * StrictMath.cos(a * 5 + lean)), d = r - Math.hypot(px, pz); if (d > -1) f.add(f.x + x, base + y, f.z + z, ANCIENTWOOD, (int) Math.round(clamp(d, -.99, 1) * 127) | 1); }
         }
-        int ex = f.x + (int) Math.round(Math.cos(lean) * 4), ez = f.z + (int) Math.round(Math.sin(lean) * 4), leaf = bio == 3 ? L_CHERRY : L_ANCIENT; Put p = (x, y, z, v) -> f.add(x, y, z, v, 0);
+        int ex = f.x + (int) Math.round(StrictMath.cos(lean) * 4), ez = f.z + (int) Math.round(StrictMath.sin(lean) * 4), leaf = bio == 3 ? L_CHERRY : L_ANCIENT; Put p = (x, y, z, v) -> f.add(x, y, z, v, 0);
         blob(p, R, ex, base + h + 2, ez, 7.2, 3.4, leaf); int n = 6; double a = R.next() * 6;
-        for (int i = 0; i < n; i++, a += 6.283 / n) { int by = base + h - 9 + R.next(7), len = 6 + R.next(3); int px = f.x, pz = f.z, py = by; double tt = (by - base) / (double) h; double ox = f.x + Math.cos(lean) * tt * tt * 4, oz = f.z + Math.sin(lean) * tt * tt * 4; for (int k = 1; k <= len; k++) { px = (int) Math.round(ox + Math.cos(a) * k); pz = (int) Math.round(oz + Math.sin(a) * k); py = by + k * 2 / 3; if (k > 1) f.add(px, py, pz, T_JUNGLE, 0); } blob(p, R, px, py + 1, pz, 4.4, 2.2, leaf); for (int g = 0; g < 2; g++) f.add(px + R.next(5) - 2, py - 2, pz + R.next(5) - 2, GLOWFRUIT, 0); }
+        for (int i = 0; i < n; i++, a += 6.283 / n) { int by = base + h - 9 + R.next(7), len = 6 + R.next(3); int px = f.x, pz = f.z, py = by; double tt = (by - base) / (double) h; double ox = f.x + StrictMath.cos(lean) * tt * tt * 4, oz = f.z + StrictMath.sin(lean) * tt * tt * 4; for (int k = 1; k <= len; k++) { px = (int) Math.round(ox + StrictMath.cos(a) * k); pz = (int) Math.round(oz + StrictMath.sin(a) * k); py = by + k * 2 / 3; if (k > 1) f.add(px, py, pz, T_JUNGLE, 0); } blob(p, R, px, py + 1, pz, 4.4, 2.2, leaf); for (int g = 0; g < 2; g++) f.add(px + R.next(5) - 2, py - 2, pz + R.next(5) - 2, GLOWFRUIT, 0); }
     }
     private void spire(Feature f, Rng R) {
         f.keepClear = 8; int id = R.next() < .5 ? CRYSTAL_CYAN : CRYSTAL_PINK, n = 5 + R.next(4);
         for (int i = 0; i < n; i++) {
-            double a = i == 0 ? 0 : R.next() * 6.283, tilt = i == 0 ? .1 : .3 + R.next() * .45, len = i == 0 ? 13 + R.next() * 8 : 4 + R.next() * 6, rad = i == 0 ? 2 + R.next() * .7 : .9 + R.next() * .7, dx = Math.cos(a) * Math.sin(tilt), dy = Math.cos(tilt), dz = Math.sin(a) * Math.sin(tilt), ox = f.x + .5 + Math.cos(a) * (i == 0 ? 0 : 2.4), oz = f.z + .5 + Math.sin(a) * (i == 0 ? 0 : 2.4), oy = f.y - 1; int e = (int) Math.ceil(len * Math.sin(tilt) + rad + 2);
+            double a = i == 0 ? 0 : R.next() * 6.283, tilt = i == 0 ? .1 : .3 + R.next() * .45, len = i == 0 ? 13 + R.next() * 8 : 4 + R.next() * 6, rad = i == 0 ? 2 + R.next() * .7 : .9 + R.next() * .7, dx = StrictMath.cos(a) * StrictMath.sin(tilt), dy = StrictMath.cos(tilt), dz = StrictMath.sin(a) * StrictMath.sin(tilt), ox = f.x + .5 + StrictMath.cos(a) * (i == 0 ? 0 : 2.4), oz = f.z + .5 + StrictMath.sin(a) * (i == 0 ? 0 : 2.4), oy = f.y - 1; int e = (int) Math.ceil(len * StrictMath.sin(tilt) + rad + 2);
             for (int y = -2; y <= len + 2; y++) for (int z = -e; z <= e; z++) for (int x = -e; x <= e; x++) {
-                double px = f.x + x + .5 - ox, py = f.y + y + .5 - oy, pz = f.z + z + .5 - oz, t = px * dx + py * dy + pz * dz, qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t; double ang = Math.atan2(qz, qx), r = Math.sqrt(qx * qx + qy * qy + qz * qz), hex = Math.cos(((ang % 1.0472) + 1.0472) % 1.0472 - .5236);
+                double px = f.x + x + .5 - ox, py = f.y + y + .5 - oy, pz = f.z + z + .5 - oz, t = px * dx + py * dy + pz * dz, qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t; double ang = Math.atan2(qz, qx), r = Math.sqrt(qx * qx + qy * qy + qz * qz), hex = StrictMath.cos(((ang % 1.0472) + 1.0472) % 1.0472 - .5236);
                 double d = Math.min(rad * Math.min(1, (len - t) / (len * .38)) - r * hex, t + 3) * .9; if (d > -1) f.add(f.x + x, f.y + y, f.z + z, id, (int) Math.round(clamp(d, -.99, 1) * 127) | 1);
             }
         }

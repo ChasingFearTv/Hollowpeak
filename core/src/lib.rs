@@ -3,6 +3,7 @@
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
 mod ask;
 mod blocks;
+mod build;
 mod chasms;
 mod chunk;
 mod cover;
@@ -33,12 +34,15 @@ mod water_mesh;
 mod world;
 mod writer;
 
+use build::facts::Facts;
+use build::plan::Plan;
 use chunk::Chunk;
 use mesher::Mesher;
 use noise::Noise;
 use rules::Rules;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
+use std::sync::Arc;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 use world::{Col, World};
 use terrain::{Column, LAT, Lattice};
@@ -81,9 +85,9 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
 
 /// A world: its noise and what Java knows about its kind, see land.rs. java answers the questions of ask.rs. Lives until hp_world_free. Null when the numbers make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, java: ask::Ask) -> *mut World {
-    let (n, style) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize)) };
-    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), java))))).unwrap_or(null_mut())
+pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, facts: *const u8, java: ask::Ask) -> *mut World {
+    let (n, style, facts) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize), from_raw_parts(facts, Facts::SIZE)) };
+    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), Facts::read(facts), java))))).unwrap_or(null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -189,6 +193,40 @@ pub unsafe extern "C" fn hp_far(m: *mut Mesher, w: *const World, rules: *const R
         m.plain();
     };
     i32::from(catch_unwind(AssertUnwindSafe(work)).is_ok())
+}
+
+/// A plan as Java reads it: its numbers, see plan.rs, and its box of voxels.
+pub struct Shown(Arc<Plan>, Vec<f64>);
+
+/// What stands in a cell, by the numbers of Gen.FC. Null when there is nothing; size[0] is -1 when it cannot be done, otherwise
+/// how many numbers and voxels there are. Lives until hp_plan_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_plan(w: *const World, t: i32, gx: i32, gz: i32, size: *mut i32) -> *mut Shown {
+    let (w, size) = unsafe { (&*w, from_raw_parts_mut(size, 2)) };
+    let Ok(plan) = catch_unwind(AssertUnwindSafe(|| w.plan(t, (gx, gz)))) else {
+        size[0] = -1;
+        return null_mut();
+    };
+    let Some(plan) = plan else {
+        size[0] = 0;
+        return null_mut();
+    };
+    let numbers = plan.numbers();
+    (size[0], size[1]) = (numbers.len() as i32, plan.vol.as_ref().map_or(0, |v| v.v.len() as i32));
+    Box::into_raw(Box::new(Shown(plan, numbers)))
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_plan_take(p: *const Shown, numbers: *mut f64, v: *mut u16, r: *mut i8) {
+    let p = unsafe { &*p };
+    unsafe { from_raw_parts_mut(numbers, p.1.len()) }.copy_from_slice(&p.1);
+    if let Some(b) = &p.0.vol {
+        unsafe { from_raw_parts_mut(v, b.v.len()) }.copy_from_slice(&b.v);
+        unsafe { from_raw_parts_mut(r, b.r.len()) }.copy_from_slice(&b.r);
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_plan_free(p: *mut Shown) {
+    drop(unsafe { Box::from_raw(p) });
 }
 
 /// Fills chunks for one thread at a time. Lives until hp_chunk_free.

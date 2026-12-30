@@ -57,6 +57,10 @@ pub struct Style {
     /// Share of cells with a floating isle.
     pub isles: f64,
     pub seed: i32,
+    /// Share of cells with a ruin, with a giant tree where woods are thin, and with more crystal spires.
+    pub ruins: f64,
+    pub giants: f64,
+    pub spires: f64,
 }
 
 impl Style {
@@ -67,7 +71,7 @@ impl Style {
         let (shape, rest) = rest.split_at(rows * 5);
         let (id, rest) = rest.split_at(rows);
         let (woods, rest) = rest.split_at(31 * 4);
-        assert!(rest.len() == 2 && rows >= 25);
+        assert!(rest.len() == 5 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
@@ -87,6 +91,9 @@ impl Style {
             woods: woods.as_chunks().0.to_vec(),
             isles: rest[0],
             seed: rest[1] as i32,
+            ruins: rest[2],
+            giants: rest[3],
+            spires: rest[4],
         }
     }
 }

@@ -46,6 +46,10 @@ impl World {
     pub fn taken(&self, x: i32, z: i32) -> bool {
         self.ask(3, x as f64, z as f64, 0., &mut [0.; 3])
     }
+    /// Is there no town, no dungeon and no other building where a landmark wants to stand?
+    pub fn vacant(&self, x: f64, z: f64) -> bool {
+        self.ask(5, x, z, 0., &mut [0.; 3])
+    }
     pub fn site(&self, k: Cell) -> Option<Site> {
         self.sites.get(k).unwrap_or_else(|| {
             let mut a = [0.; 3];

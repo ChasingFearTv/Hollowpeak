@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 9; private static MethodHandle chunk, chunkFree, ground, grow, blocks, rest, far, world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 9; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, ground, grow, blocks, rest, far, world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -23,9 +23,10 @@ final class Core {
             mesher = l.downcallHandle(lib.find("hp_mesher").orElseThrow(), FunctionDescriptor.of(P)); mesherFree = l.downcallHandle(lib.find("hp_mesher_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             cover = l.downcallHandle(lib.find("hp_mesh_cover").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P), in); tile = l.downcallHandle(lib.find("hp_mesh_tile").orElseThrow(), FunctionDescriptor.of(I, P, I, P, P, P, P, P, P, P), in); start = l.downcallHandle(lib.find("hp_mesh_start").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, I), in);
             // the long one: no access to Java's arrays, so nobody waits for it
-            world = l.downcallHandle(lib.find("hp_world").orElseThrow(), FunctionDescriptor.of(P, P, P, I, P)); worldFree = l.downcallHandle(lib.find("hp_world_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
+            world = l.downcallHandle(lib.find("hp_world").orElseThrow(), FunctionDescriptor.of(P, P, P, I, P, P)); worldFree = l.downcallHandle(lib.find("hp_world_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             columns = l.downcallHandle(lib.find("hp_columns").orElseThrow(), FunctionDescriptor.of(I, P, P, I, I, P)); falls = l.downcallHandle(lib.find("hp_falls").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P, I));
             far = l.downcallHandle(lib.find("hp_far").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I, I)); mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
+            plan = l.downcallHandle(lib.find("hp_plan").orElseThrow(), FunctionDescriptor.of(P, P, I, I, I, P)); planTake = l.downcallHandle(lib.find("hp_plan_take").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P), in); planFree = l.downcallHandle(lib.find("hp_plan_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             chunk = l.downcallHandle(lib.find("hp_chunk").orElseThrow(), FunctionDescriptor.of(P)); chunkFree = l.downcallHandle(lib.find("hp_chunk_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             ground = l.downcallHandle(lib.find("hp_chunk_ground").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I)); grow = l.downcallHandle(lib.find("hp_chunk_grow").orElseThrow(), FunctionDescriptor.of(I, P, P));
             blocks = l.downcallHandle(lib.find("hp_chunk_blocks").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I), in); rest = l.downcallHandle(lib.find("hp_chunk_columns").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P, P), in);
@@ -48,7 +49,7 @@ final class Core {
     /** How many numbers a column of land has, in the order of Gen.read. */ static final int COLUMN = 28;
     /** A world as Rust keeps it, given back when nobody holds the owner any more. */
     static MemorySegment world(Gen.Shared owner, double[] style) {
-        try (Arena a = Arena.ofConfined()) { var s = (MemorySegment) world.invokeExact(owner.n.core(), a.allocateFrom(JAVA_DOUBLE, style), style.length, answers(owner)); if (s.address() == 0) throw new IllegalStateException("the Rust library refuses this kind of world"); DONE.register(owner, () -> { try { worldFree.invokeExact(s); } catch (Throwable t) { throw bad(t); } }); return s; } catch (Throwable t) { throw bad(t); }
+        try (Arena a = Arena.ofConfined()) { var s = (MemorySegment) world.invokeExact(owner.n.core(), a.allocateFrom(JAVA_DOUBLE, style), style.length, a.allocateFrom(JAVA_BYTE, facts()), answers(owner)); if (s.address() == 0) throw new IllegalStateException("the Rust library refuses this kind of world"); DONE.register(owner, () -> { try { worldFree.invokeExact(s); } catch (Throwable t) { throw bad(t); } }); return s; } catch (Throwable t) { throw bad(t); }
     }
     private static final FunctionDescriptor QUESTION = FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS.withTargetLayout(MemoryLayout.sequenceLayout(3, JAVA_DOUBLE)));
     /** What Rust calls to learn about towns, buildings and dungeons, see Gen.answer. It must not keep the world alive: the world holds it. */
@@ -58,6 +59,16 @@ final class Core {
     }
     /** Nothing may be thrown through Rust. */
     private static int answer(java.lang.ref.WeakReference<Gen.Shared> of, int what, double x, double z, double r, MemorySegment out) { try { return Gen.answer(of.get(), what, x, z, r, out) ? 1 : 0; } catch (Throwable t) { engine.core.Log.error("question " + what + " about " + x + " " + z, t); return -1; } }
+    /** What build/facts.rs has to know about blocks. */
+    private static byte[] facts() { byte[] b = new byte[4 * 256 + 128 + 65536]; for (int i = 0; i < 256; i++) { b[i] = Blocks.KIND[i]; b[256 + i] = (byte) (Blocks.SOLID[i] ? 1 : 0); b[512 + i] = (byte) (Props.hangs(i) ? 1 : 0); b[768 + i] = (byte) (Props.is(i) ? 1 : 0); } for (int i = 0; i < 128; i++) b[1024 + i] = (byte) (Blocks.PANE[i] ? 1 : 0); for (int i = 0; i < 65536; i++) b[1152 + i] = (byte) Blocks.shape(i); return b; }
+    /** A list of numbers from Rust, read from the front. */
+    static final class Numbers { private final double[] a; private int at; Numbers(double[] a) { this.a = a; } double d() { return a[at++]; } int i() { return (int) a[at++]; } int[] i(int n) { int[] o = new int[n]; for (int k = 0; k < n; k++) o[k] = i(); return o; } double[] d(int n) { at += n; return java.util.Arrays.copyOfRange(a, at - n, at); } /** A place, or null. */ int[] place() { boolean there = i() != 0; int[] p = i(3); return there ? p : null; } boolean done() { return at == a.length; } }
+    /** What a plan is made from: its numbers and its box of voxels. */ record Plan(Numbers n, short[] v, byte[] r) { static final Plan NONE = new Plan(null, null, null); }
+    /** What stands in a cell of a world, by the kinds of Gen.FC: NONE when there is nothing, null when Java has to work it out. */
+    static Plan plan(Gen.Shared s, int t, int gx, int gz) {
+        try (Arena a = Arena.ofConfined()) { var size = a.allocate(JAVA_INT, 2); var at = (MemorySegment) plan.invokeExact(s.core(), t, gx, gz, size); int n = size.getAtIndex(JAVA_INT, 0); if (n < 0) { engine.core.Log.info("landmark " + t + " " + gx + " " + gz + " is planned with Java"); return null; } if (n == 0) return Plan.NONE;
+            double[] d = new double[n]; short[] v = new short[size.getAtIndex(JAVA_INT, 1)]; byte[] r = new byte[v.length]; try { planTake.invokeExact(at, of(d), MemorySegment.ofArray(v), of(r)); } finally { planFree.invokeExact(at); } return new Plan(new Numbers(d), v, r); } catch (Throwable t2) { throw bad(t2); } finally { java.lang.ref.Reference.reachabilityFence(s); }
+    }
     /** One thread's chunk while it is being filled. */
     static final class Filler {
         private final MemorySegment at; Filler() { try { var a = at = (MemorySegment) chunk.invokeExact(); DONE.register(this, () -> { try { chunkFree.invokeExact(a); } catch (Throwable t) { throw bad(t); } }); } catch (Throwable t) { throw bad(t); } }

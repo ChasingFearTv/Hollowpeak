@@ -1,5 +1,7 @@
 //! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
 use crate::ask::{Ask, Site};
+use crate::build::facts::Facts;
+use crate::build::plan::{Gen, Plan};
 use crate::craters::Crater;
 use crate::drainage;
 use crate::ecology;
@@ -11,7 +13,7 @@ use crate::rivers::{Edge, Seg};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 pub type Cell = (i32, i32);
 
@@ -112,6 +114,9 @@ pub struct World {
     pub candidates: Table<Arc<[Tree]>>,
     pub trees: Table<Arc<[Tree]>>,
     pub sites: Table<Option<Site>>,
+    /// By kind and cell. Whoever asks first works it out, the others wait for it.
+    pub plans: Table<Arc<OnceLock<Option<Arc<Plan>>>>>,
+    pub facts: Facts,
     pub java: Ask,
 }
 
@@ -127,7 +132,7 @@ pub struct Walker {
 }
 
 impl World {
-    pub fn new(n: Noise, style: Style, java: Ask) -> World {
+    pub fn new(n: Noise, style: Style, facts: Facts, java: Ask) -> World {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         World {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
@@ -143,6 +148,8 @@ impl World {
             candidates: Table::new(),
             trees: Table::new(),
             sites: Table::new(),
+            plans: Table::new(),
+            facts,
             java,
         }
     }
@@ -158,6 +165,23 @@ impl World {
         let done = work(&mut w);
         WALKER.set(w);
         done
+    }
+
+    /// What stands in a cell, by the numbers of Gen.FC: Gen.feature.
+    pub fn plan(&self, t: i32, k: Cell) -> Option<Arc<Plan>> {
+        let key = (k.0 * 16 + t, k.1);
+        let once = self.plans.get(key).unwrap_or_else(|| self.plans.put(key, Arc::default(), 32 * 256));
+        let make = || {
+            self.walk(|m| {
+                let mut g = Gen::new(self, m);
+                match t {
+                    1..=3 => g.landmark(t, k),
+                    7 => g.summit(k),
+                    _ => None,
+                }
+            })
+        };
+        once.get_or_init(|| make().map(Arc::new)).clone()
     }
 
     /// The finished land at a place, with rivers and lakes worked in: Gen.column.

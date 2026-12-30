@@ -108,6 +108,7 @@ public final class Dungeon {
     static final class Vol {
         final int x0, y0, z0, w, h, d; final short[] v; final byte[] r;
         Vol(int x0, int y0, int z0, int x1, int y1, int z1) { this.x0 = x0; this.y0 = Math.max(3, y0); this.z0 = z0; w = x1 - x0 + 1; h = Math.min(H - 4, y1) - this.y0 + 1; d = z1 - z0 + 1; v = new short[w * h * d]; r = new byte[v.length]; Arrays.fill(v, (short) NONE); }
+        /** One that is finished: x0 y0 z0 w h d. */ Vol(int[] b, short[] v, byte[] r) { x0 = b[0]; y0 = b[1]; z0 = b[2]; w = b[3]; h = b[4]; d = b[5]; this.v = v; this.r = r; }
         int at(int x, int y, int z) { x -= x0; y -= y0; z -= z0; return x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d ? -1 : y + h * (x + w * z); }
         void set(int x, int y, int z, int id) { int i = at(x, y, z); if (i < 0) return; if (r[i] >= 0 || id != AIR && KIND[id & 255] != K_FIX && KIND[id & 255] != K_PLANT) r[i] = 0; /* small things leave the round floor as it is */ v[i] = (short) id; }
         int get(int x, int y, int z) { int i = at(x, y, z); return i < 0 ? NONE : v[i] & 0xffff; }
