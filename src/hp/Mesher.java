@@ -67,7 +67,7 @@ public final class Mesher extends MeshWriter {
     public MeshData mesh(Chunk[] ck) { return mesh(ck, true); }
     /** The mesh of ck[4]; the others are its neighbours. deep: with everything that lies in the dark, which only matters near the camera. */
     public MeshData mesh(Chunk[] ck, boolean deep) {
-        Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); parts = true; anyGlass = wetGlass = 0; shallow = !deep;
+        Chunk me = ck[4]; for(int j=0;j<winter.length;j++)winter[j]=(byte)(me.bio[j]==7||me.bio[j]==29?1:0); begin(1024); waiting = 0; parts = true; anyGlass = wetGlass = 0; shallow = !deep;
         for (int k = 0; k < 9; k++) {
             int kx = k % 3, kz = k / 3, x0 = kx == 0 ? 16 : 0, xn = kx == 1 ? 32 : 16, z0 = kz == 0 ? 16 : 0, zn = kz == 1 ? 32 : 16, dx = kx == 0 ? 0 : kx == 1 ? 16 : 48, dz = kz == 0 ? 0 : kz == 1 ? 16 : 48; tints[k] = ck[k].tint;
             for (int z = 0; z < zn; z++) for (int x = 0; x < xn; x++) { int q = x0 + x + CS * (z0 + z), d = dx + x + RS * (dz + z); float lv = LV[d] = ck[k].surface(q); boolean f = lv > 0 && ck[k].level[q] > 0; FX[d] = f ? ck[k].flowX[q] / 32f : 0; FZ[d] = f ? ck[k].flowZ[q] / 32f : 0; FO[d] = f ? (ck[k].foam[q] & 255) / 255f : 0; }
@@ -190,6 +190,7 @@ public final class Mesher extends MeshWriter {
                 }
             }
         }
+        flush();
     }
     private void fluid(int x, int y, int z, int i, int vx, int k, int has) {
         for (int f = 1; f <= 2; f++) {
@@ -416,13 +417,17 @@ public final class Mesher extends MeshWriter {
         leaf(x + .5 + nx * .42 + (r1 - .5) * .5, y + .5 + ny * .42 + (r2 - .5) * .4, z + .5 + nz * .42 + (r2 - .5) * .5, nx + (r1 - .5) * .5, ny + .4, nz + (r2 - .5) * .5, r1, col, id == L_PINE ? X_NEEDLE : id == L_CHERRY ? X_BLOSSOM : X_LEAF, .95 + r2 * .35, ls, lw, lc, .95);
     }
     /** By texture layer, how natural blocks may differ: 2 turned, 1 mirrored, 0 not at all. */ static final byte[] RULES = new byte[256]; static { for (int la = 0; la < 256; la++) RULES[la] = (byte) (TURNS[la] ? 2 : la == X_LOGTOP || la >= X_BARK_OAK && la <= X_BARK_ANCIENT || la >= X_P_OAK && la <= X_MARBLE || la == X_THATCH || la == X_PLASTER || la == X_WOOL || la == X_ROOF || la == X_COBBLE ? 0 : 1); }
+    /** Whole blocks that Rust will write together. Anything else that writes a vertex has them written first, so the order stays. */ private static final int QUEUE = 256; private final int[] queue = new int[QUEUE * 10]; private int waiting;
+    @Override protected int next() { flush(); return super.next(); }
+    @Override protected int V(double x, double y, double z, double nx, double ny, double nz, int flag, int col, double em, int layer, int mat, double ls, double lw, double lc, double ao, double tu, double tv) { if (waiting > 0) flush(); return super.V(x, y, z, nx, ny, nz, flag, col, em, layer, mat, ls, lw, lc, ao, tu, tv); }
+    private void flush() {
+        int n = waiting; if (n == 0) return; waiting = 0; room(n * 24); si.need(n * 36); gq.need(n * 4); Core.cubes(n, queue, (CUBIC ? 1 : 0) | (shallow ? 2 : 0), v.n / VERT, R, sky, warm, cool, v.a, vf, si.a, si.n, gq.a, gq.n, made);
+        v.n += made[0] * 4 * VERT; si.n += made[0] * 6; gq.n += made[1];
+    }
     /** One whole block. seed 0 keeps the texture as it is; any other number turns and shades it a little, so natural blocks differ. */
     private void fullCube(int x, int y, int z, int i, int id, int[] F, int col, double em, int seed) {
         boolean glass = id == GLASS; Buf o = cur; if (glass) cur = ci;
-        if (Core.on) {
-            room(24); cur.need(36); gq.need(4); int k = Core.cube(i, id, seed, col, em, (CUBIC ? 1 : 0) | (shallow ? 2 : 0), v.n / 7, F, R, sky, warm, cool, v.a, vf, cur.a, cur.n, gq.a, gq.n);
-            v.n += (k & 255) * 28; cur.n += (k & 255) * 6; gq.n += k >> 8; cur = o; return;
-        }
+        if (Core.on && cur == si) { if (waiting == QUEUE) flush(); int k = waiting++ * 10; long e = Double.doubleToRawLongBits(em); queue[k] = i; queue[k + 1] = id; queue[k + 2] = seed; queue[k + 3] = col; queue[k + 4] = (int) e; queue[k + 5] = (int) (e >>> 32); queue[k + 6] = F[0]; queue[k + 7] = F[1]; queue[k + 8] = F[2]; return; }
         for (int f = 0; f < 6; f++) {
             int nb = R[i + N6[f]] & 0xffff; if (FOP[nb] && (CUBIC || KV[nb] != K_SMOOTH) || glass && nb == id) continue; int fi = i + N6[f], la = F[f == 2 ? 0 : f == 3 ? 2 : 1]; if (shallow && unlit(fi, f)) continue; int[] p = new int[4]; double[] aos = new double[4];
             // convex edges get a painted bevel: bits are u-, u+, v-, v+

@@ -17,7 +17,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    3
+    4
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.

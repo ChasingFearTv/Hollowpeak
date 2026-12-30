@@ -101,9 +101,9 @@ impl CubeRegion<'_> {
         (pack([s[0] * scale, s[1] * scale, s[2] * scale, ao]), ao)
     }
 }
-// Core.cube reserves space for all six faces. Counts are returned in the low and high bytes.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn mesh_cube(
+// Callers reserve space for all six faces. Counts are returned in the low and high bytes.
+#[inline(always)]
+unsafe fn mesh_cube(
     i: i32,
     id: i32,
     seed: u32,
@@ -212,4 +212,42 @@ unsafe extern "C" fn mesh_cube(
         count += 1;
     }
     count as i32 | patch << 8
+}
+
+/// Many blocks in one call, since a call for each costs more than the work. Ten numbers per block: place, id, seed, colour,
+/// glow as the two halves of a double (low first), the three texture layers, and one unused. Writes from vertex base and index
+/// from on. made: faces, then corners that grow grass.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn hp_cubes(
+    n: i32,
+    list: *const i32,
+    flags: i32,
+    base: i32,
+    rules: *const u8,
+    r: *const u16,
+    kind: *const u8,
+    full: *const u8,
+    op: *const u8,
+    sky: *const u8,
+    warm: *const u8,
+    cool: *const u8,
+    vertices: *mut u32,
+    coords: *mut f32,
+    indices: *mut i32,
+    grass: *mut i32,
+    made: *mut i32,
+) {
+    let (mut faces, mut patch) = (0usize, 0usize);
+    for q in unsafe { std::slice::from_raw_parts(list, n as usize * 10) }.chunks_exact(10) {
+        let em = f64::from_bits(q[4] as u32 as u64 | (q[5] as u32 as u64) << 32);
+        let k = unsafe {
+            mesh_cube(
+                q[0], q[1], q[2] as u32, q[3] as u32, em, flags, base + 4 * faces as i32, q[6..].as_ptr(), rules, r, kind, full, op, sky, warm, cool,
+                vertices.add(faces * 28), coords.add(faces * 24), indices.add(faces * 6), grass.add(patch),
+            )
+        };
+        faces += (k & 255) as usize;
+        patch += (k >> 8) as usize;
+    }
+    unsafe { std::slice::from_raw_parts_mut(made, 2) }.copy_from_slice(&[faces as i32, patch as i32]);
 }

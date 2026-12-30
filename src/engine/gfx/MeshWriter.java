@@ -42,6 +42,7 @@ public abstract class MeshWriter {
         a[o + 4] = u8(ls) | u8(lw) << 8 | u8(lc) << 16 | u8(ao) << 24; a[o + 5] = oct(nx, ny, nz); a[o + 6] = ((int) Math.round(tu * 16384) & 0xffff) | ((int) Math.round(tv * 16384) & 0xffff) << 16; v.n += 7;
         if (n * 6 + 6 > vf.length) vf = Arrays.copyOf(vf, vf.length * 2); int f = n * 6; vf[f] = (float) x; vf[f + 1] = (float) y; vf[f + 2] = (float) z; vf[f + 3] = (float) nx; vf[f + 4] = (float) ny; vf[f + 5] = (float) nz; return n;
     }
+    /** The number the next vertex will get. */ protected int next() { return v.n / VERT; }
     /** Makes room for this many more vertices, written directly into v and vf. */ protected final void room(int more) { v.need(more * 7); int n = (v.n / 7 + more) * 6; if (n > vf.length) vf = Arrays.copyOf(vf, Math.max(n, vf.length * 2)); }
     protected void tri(int a, int b, int c) { Buf q = cur; q.need(3); q.a[q.n++] = a; q.a[q.n++] = b; q.a[q.n++] = c; }
     protected void quad(int a, int b, int c, int d) { tri(a, b, c); tri(a, c, d); }
@@ -59,14 +60,14 @@ public abstract class MeshWriter {
     protected static final double TAU = Math.PI * 2;
     protected void frustum(double ax, double ay, double az, double bx, double by, double bz, double r0, double r1, int n, int layer, int col, int flag, double em, double v0, double v1, boolean cap) {
         double dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.sqrt(dx * dx + dy * dy + dz * dz); if (L < 1e-6) return; dx /= L; dy /= L; dz /= L; double ux, uy, uz; if (Math.abs(dy) > .7) { ux = 1 - dx * dx; uy = -dx * dy; uz = -dx * dz; } else { ux = -dx * dy; uy = 1 - dy * dy; uz = -dy * dz; }
-        L = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= L; uy /= L; uz /= L; double vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux; int s0 = v.n / 7, mat = 0;
+        L = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= L; uy /= L; uz /= L; double vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux; int s0 = next(), mat = 0;
         for (int i = 0; i <= n; i++) { double a = i * TAU / n, c = Math.cos(a), s = Math.sin(a), nx = ux * c + vx * s, ny = uy * c + vy * s, nz = uz * c + vz * s, tu = (flag == F_BARK ? 1.0 : 2.0) * i / n; V(ax + nx * r0, ay + ny * r0, az + nz * r0, nx, ny, nz, flag, col, em, layer, mat, ls, lw, lc, .85, tu, v0); V(bx + nx * r1, by + ny * r1, bz + nz * r1, nx, ny, nz, flag, col, em, layer, mat, ls, lw, lc, 1, tu, v1); }
         for (int i = 0; i < n; i++) { int a = s0 + i * 2; tri(a, a + 2, a + 1); tri(a + 1, a + 2, a + 3); }
         if (cap && r1 > .02) { int la = layer != 0 ? capLayer : 0, c0 = V(bx, by, bz, dx, dy, dz, flag, col, em, la, mat, ls, lw, lc, 1, .5, .5); for (int i = 0; i <= n; i++) { double a = i * TAU / n, c = Math.cos(a), s = Math.sin(a); V(bx + (ux * c + vx * s) * r1, by + (uy * c + vy * s) * r1, bz + (uz * c + vz * s) * r1, dx, dy, dz, flag, col, em, la, mat, ls, lw, lc, 1, .5 + c * .48, .5 + s * .48); } for (int i = 0; i < n; i++) tri(c0, c0 + 1 + i, c0 + 2 + i); }
     }
     protected static int mix(int a, int b, double t) { return rgb((a & 255) + ((b & 255) - (a & 255)) * t, (a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t, (a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t); }
     protected void dome(double x, double y, double z, double r, double h, int col, int col2, double em) {
-        int n = 10, m = 4, s0 = v.n / 7; for (int j = 0; j <= m; j++) { double p = j * Math.PI / 2 / m, cr = Math.cos(p) * r, cy = Math.sin(p) * h; for (int i = 0; i <= n; i++) { double a = i * TAU / n, c = Math.cos(a), s = Math.sin(a); V(x + c * cr, y + cy, z + s * cr, c * Math.cos(p), Math.sin(p) + .15, s * Math.cos(p), F_PLAIN, mix(col2, col, j / (double) m), em, 0, 0, ls, lw, lc, 1, 0, 0); } }
+        int n = 10, m = 4, s0 = next(); for (int j = 0; j <= m; j++) { double p = j * Math.PI / 2 / m, cr = Math.cos(p) * r, cy = Math.sin(p) * h; for (int i = 0; i <= n; i++) { double a = i * TAU / n, c = Math.cos(a), s = Math.sin(a); V(x + c * cr, y + cy, z + s * cr, c * Math.cos(p), Math.sin(p) + .15, s * Math.cos(p), F_PLAIN, mix(col2, col, j / (double) m), em, 0, 0, ls, lw, lc, 1, 0, 0); } }
         for (int j = 0; j < m; j++) for (int i = 0; i < n; i++) { int a = s0 + j * (n + 1) + i, b = a + n + 1; tri(a, b, a + 1); tri(a + 1, b, b + 1); }
         int c0 = V(x, y + h * .18, z, 0, -1, 0, F_PLAIN, mix(0, col2, .8), em * .7, 0, 0, ls, lw, lc, .8, 0, 0); for (int i = 0; i <= n; i++) { double a = i * TAU / n; V(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, -1, 0, F_PLAIN, col2, em * .7, 0, 0, ls, lw, lc, .8, 0, 0); } for (int i = 0; i < n; i++) tri(c0, c0 + 1 + i, c0 + 2 + i);
     }
