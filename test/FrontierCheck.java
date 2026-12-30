@@ -109,7 +109,7 @@ public class FrontierCheck {
     }
     public static void main(String[] args){
         Gen g=new Gen(new Gen.Shared(54321));
-        Gen old=new Gen(new Gen.Shared(54321)); old.S.frontier=false;
+        Gen old=new Gen(new Gen.Shared(54321,Lands.WILD,Gen.Generation.CLASSIC));
         int[] n=new int[31]; int towns=0,was=0;
         Gen.Col c=new Gen.Col();
         for(int i=-100;i<100;i++) for(int j=-100;j<100;j++) {

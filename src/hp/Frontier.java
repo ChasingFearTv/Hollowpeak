@@ -16,6 +16,40 @@ final class Frontier {
         return end;
     }
     static void dress(Gen g,Chunk c,int X,int Z,Gen.Col[] cols) {
+        roads(g,c,cols,X,Z,0);
+        Random r=new Random((long)c.cx*71316553L^(long)c.cz*9721769L^g.S.seed);
+        for(int i=0;i<4;i++) {
+            int x=6+16*(i%2)+r.nextInt(4),z=6+16*(i/2)+r.nextInt(4),bio=c.bio[x+CS*z];
+            if(g.S.ecology) {
+                x=8+16*(i%2); z=8+16*(i/2); bio=c.bio[x+CS*z];
+                if(!planned(g,X+x,Z+z,bio) || !g.clear(X+x,Z+z,7)) continue;
+            } else if(bio<20 || r.nextDouble()>(bio==20?.88:bio==23?.26:.42)) continue;
+            int y=ground(c,cols,x,z);
+            if(y<0) continue;
+            boolean free=true;
+            for(int u=-5;u<=5;u++) for(int v=-5;v<=5;v++) {
+                int h=ground(c,cols,x+u,z+v);
+                if(h<0 || Math.abs(h-y)>3 || c.T[h+H*(x+u+CS*(z+v))]==PATH) free=false;
+            }
+            if(free) landmark(c,cols,x,z,y,bio,r,g.S.ecology);
+        }
+    }
+
+    private static boolean planned(Gen g,int x,int z,int bio) {
+        return bio>=20 && g.N.hash(x,z,7123)<(bio==20?.67:bio==23?.20:bio==27?.10:.24);
+    }
+
+    // Same world-space site and road tests as the stamp pass, including neighbouring chunks.
+    static boolean reserved(Gen g,int x,int z,int radius) {
+        int reach=radius+5;
+        for(int i=(x-reach-8+15)>>4;i<=((x+reach-8)>>4);i++)
+            for(int j=(z-reach-8+15)>>4;j<=((z+reach-8)>>4);j++) {
+                int a=i*16+8,b=j*16+8;
+                if(g.N.hash(a,b,7123)<.67 && planned(g,a,b,g.land(a+.5,b+.5,g.cC).bio)) return true;
+            }
+        return roads(g,null,null,x,z,radius);
+    }
+    private static boolean roads(Gen g,Chunk c,Gen.Col[] cols,int X,int Z,int radius) {
         int step=g.spacing(),a=Math.floorDiv(X,step),b=Math.floorDiv(Z,step);
         for(int i=a-1;i<=a+1;i++) for(int j=b-1;j<=b+1;j++) {
             Town.Site from=g.site(i,j);
@@ -26,22 +60,17 @@ final class Frontier {
                 double angle=from.seed*.013;
                 int x=to==null?from.x+(int)(Math.sin(angle)*245):to.x;
                 int z=to==null?from.z+(int)(Math.cos(angle)*245):to.z;
-                trail(c,cols,X,Z,from.x,from.z,x,z,from.seed+d);
+                if(c!=null) trail(c,cols,X,Z,from.x,from.z,x,z,from.seed+d);
+                else {
+                    double dx=x-from.x,dz=z-from.z,len=Math.hypot(dx,dz);
+                    if(len<1) continue;
+                    double u=X-from.x,v=Z-from.z,t=(u*dx+v*dz)/len;
+                    if(t< -radius || t>len+radius) continue;
+                    if(Math.abs((u*dz-v*dx)/len-bend(t,from.seed+d,len))<2+1.85*radius) return true;
+                }
             }
         }
-        Random r=new Random((long)c.cx*71316553L^(long)c.cz*9721769L^g.S.seed);
-        for(int i=0;i<4;i++) {
-            int x=6+16*(i%2)+r.nextInt(4),z=6+16*(i/2)+r.nextInt(4),bio=c.bio[x+CS*z];
-            if(bio<20 || r.nextDouble()>(bio==20?.88:bio==23?.26:.42)) continue;
-            int y=ground(c,cols,x,z);
-            if(y<0) continue;
-            boolean free=true;
-            for(int u=-5;u<=5;u++) for(int v=-5;v<=5;v++) {
-                int h=ground(c,cols,x+u,z+v);
-                if(Math.abs(h-y)>3 || c.T[h+H*(x+u+CS*(z+v))]==PATH) free=false;
-            }
-            if(free) landmark(c,cols,x,z,y,bio,r);
-        }
+        return false;
     }
     private static int ground(Chunk c,Gen.Col[] cols,int x,int z) {
         int column=x+z*CS;
@@ -51,9 +80,12 @@ final class Frontier {
             int i=y+column*H;
             if(c.T[i]==AIR) continue;
             int id=c.T[i]&255;
-            return c.T[i+1]==AIR && (id==GRASS || id==MOSS || id==DIRT || id==SAND || id==REDROCK || id==SNOW || id==STONE || id==PATH)?y:-1;
+            return c.T[i+1]==AIR && (id==GRASS || id==MOSS || id==DIRT || id==SAND || id==REDROCK || id==SNOW || id==STONE || cols[x+1+(z+1)*(CS+2)].habitat!=null && (id==SLATE || id==CLAY) || id==PATH)?y:-1;
         }
         return -1;
+    }
+    private static double bend(double t,int seed,double len) {
+        return (16*Math.sin(t*.026+seed)+5*Math.sin(t*.069+seed))*Math.sin(t*Math.PI/len);
     }
     private static void trail(Chunk c,Gen.Col[] cols,int X,int Z,int x0,int z0,int x1,int z1,int seed) {
         double dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz);
@@ -63,13 +95,13 @@ final class Frontier {
         for(int x=0;x<CS;x++) for(int z=0;z<CS;z++) {
             double u=X+x-x0,v=Z+z-z0,t=u*ux+v*uz;
             if(t<0 || t>len) continue;
-            double bend=(16*Math.sin(t*.026+seed)+5*Math.sin(t*.069+seed))*Math.sin(t*Math.PI/len);
+            double bend=bend(t,seed,len);
             if(Math.abs(u*uz-v*ux-bend)>1.5+.35*Math.sin(t*.12)) continue;
             int h=ground(c,cols,x,z);
             if(h>0) c.T[h+H*(x+z*CS)]=PATH;
         }
     }
-    private static void landmark(Chunk c,Gen.Col[] cols,int x,int z,int floor,int bio,Random r) {
+    private static void landmark(Chunk c,Gen.Col[] cols,int x,int z,int floor,int bio,Random r,boolean ecology) {
         int height=5+r.nextInt(5),turn=r.nextInt(4);
         for(int u=-5;u<=5;u++) for(int v=-5;v<=5;v++) {
             int X=x+switch(turn){case 0->u; case 1->v; case 2->-u; default->-v;};
@@ -96,7 +128,12 @@ final class Frontier {
             }
             int base=H*(X+Z*CS);
             if(h>0) for(int k=Math.min(floor,y);k<=Math.max(y+1,floor+h);k++) {c.T[base+k]=(short)mat;c.D[base+k]=127;}
-            if(cap!=0) c.T[base+Math.max(y+1,floor+h)+1]=(short)cap;
+            if(cap!=0) {
+                int top=base+Math.max(y+1,floor+h)+1;
+                c.T[top]=(short)cap;
+                // Frostveil caps are natural ice. Smooth terrain needs the matching density.
+                if(ecology && smooth(cap)) c.D[top]=127;
+            }
             if(bio==28 && b==0 && a<4) c.T[base+floor+height]=MARBLE;
             if(bio==30 && a<=3 && b<=2) c.T[base+floor+5]=(short)(a%2==0?ROOF_RED:THATCH);
         }

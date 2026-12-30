@@ -59,7 +59,16 @@ public final class Isles {
     private void plant(Isle s, Rng r) {
         g.column(s.x, s.z, c); double thick = clamp(c.tree, .08, .9); int want = (int) (s.R * s.R * .030 * (.25 + thick)) + 1; for (int i = 0; i < want * 2 && s.trees.size() < want; i++) {
             double a = r.next() * 6.283, q = Math.sqrt(r.next()) * .93; int k = (int) (a / 6.28318 * 48) % 48; int x = (int) Math.floor(s.x + Math.cos(a) * q * s.rim[k]), z = (int) Math.floor(s.z + Math.sin(a) * q * s.rim[k]); if (column(s, x + .5, z + .5, false) == 0) continue; double h = surf; if (wet < 1.6 || s.kind == RUIN && Math.hypot(x - s.x, z - s.z) < 9) continue; column(s, x + 1.5, z + .5, false); double e = Math.abs(surf - h); column(s, x + .5, z + 1.5, false); e = Math.max(e, Math.abs(surf - h)); if (e > .85) continue; int y = ground(s, x, z); if (y < 0) continue; boolean close = false; for (Gen.Tree t : s.trees) close |= Math.abs(t.x - x) + Math.abs(t.z - z) < 5; if (close) continue;
-            double p = r.next(); Gen.Tree t = new Gen.Tree(); t.x = x; t.y = y; t.z = z; t.seed = r.next(1000000); t.t = switch (s.bio) { case 0, Gen.FIELDS -> p < .6 ? "oak" : "birch"; case 1 -> p < .6 ? "oak" : "birch"; case 2 -> p < .85 ? "autumn" : "birch"; case 3 -> "cherry"; case 4, Gen.BADLANDS -> p < .5 ? "acacia" : "cactus"; case 5 -> "acacia"; case 6 -> p < .5 ? "jungle" : "joak"; case Gen.MARSH -> "willow"; case Gen.ELDER -> p < .7 ? "joak" : "oak"; case Gen.GLADE -> p < .75 ? "shroom" : "birch"; default -> "pine"; }; s.trees.add(t);
+            double p = r.next(); Gen.Tree t = new Gen.Tree(); t.x = x; t.y = y; t.z = z; t.seed = r.next(1000000); t.t = switch (s.bio) { case 0, Gen.FIELDS -> p < .6 ? "oak" : "birch"; case 1 -> p < .6 ? "oak" : "birch"; case 2 -> p < .85 ? "autumn" : "birch"; case 3 -> "cherry"; case 4, Gen.BADLANDS -> p < .5 ? "acacia" : "cactus"; case 5 -> "acacia"; case 6 -> p < .5 ? "jungle" : "joak"; case Gen.MARSH -> "willow"; case Gen.ELDER -> p < .7 ? "joak" : "oak"; case Gen.GLADE -> p < .75 ? "shroom" : "birch"; default -> "pine"; };
+            if(g.S.ecology) {
+                boolean cold=s.bio==7 || s.bio==29 || y>SEA+200;
+                t.t=cold ? "pine" : Ecology.of(s.bio).pick(p);
+                if(t.t==null || t.t.equals("giant") || t.t.equals("willow")) t.t=Ecology.of(13).pick(p);
+                if(q>.8 || s.kind==RUIN && Math.hypot(x-s.x,z-s.z)<14) continue;
+                Grove.size(t,13,.5+.45*q,N,0);
+                t.snowy=cold;
+            }
+            s.trees.add(t);
         }
     }
     /** Highest solid voxel of an isle in a column, or -1. */
@@ -92,7 +101,8 @@ public final class Isles {
     }
     /** What an isle is made of. depth counts solid voxels below the open air, up is how far the turf lies above, t the depth within the rock mass. */
     int rock(Isle s, double x, double y, double z, int depth, double ny, double up, double t) {
-        boolean dry = s.bio == 4 || s.bio == Gen.BADLANDS || s.bio == 5, cold = s.bio == 7; double soil = 2.3 + 1.3 * N.n2(x * .12, z * .12 + s.seed);
+        boolean dry = s.bio == 4 || s.bio == Gen.BADLANDS || s.bio == 5, cold = s.bio == 7 || g.S.ecology && s.bio==29; double soil = 2.3 + 1.3 * N.n2(x * .12, z * .12 + s.seed);
+        if(g.S.ecology && depth==0 && !dry && !cold && up<2 && y<SEA+186 && ny>.62 && wet>1 && wet<3.6) return MOSS;
         if (depth == 0 && up < 3 && ny > .42) return s.brook && wet < .9 ? N.n2(x * .3, z * .3) > 0 ? STONE : SAND : cold || y > SEA + 200 + 12 * N.n2(x * .08, z * .08) ? SNOW : s.bio == 4 ? SAND : s.bio == Gen.BADLANDS && N.n2(x * .06, z * .06) > .05 ? REDROCK : ny < .6 ? STONE : GRASS;
         if (up < soil && (s.kind != CRAG || ny > .5 || y < s.y + 3)) return s.bio == 4 ? SAND : DIRT; if (depth == 0 && ny > .55 && t < .6 && N.n2(x * .13 + 5, z * .13) > -.15) return dry ? REDROCK : MOSS;
         if (t > .28 && depth < 2 && t < 1.1 && N.n3(x * .23, y * .23, z * .23 + s.seed) > .66) return SKYSILVER;
@@ -120,7 +130,7 @@ public final class Isles {
             if (!dry) for (int i = (int) (s.R * 2.6) + 4; i > 0; i--) { double a = r.next() * 6.283, q = s.rim[(int) (a / 6.28318 * 48) % 48] + .4 + r.next() * .9; int len = 2 + r.next(5 + (int) (s.R * .25)), x = (int) Math.floor(s.x + Math.cos(a) * q), z = (int) Math.floor(s.z + Math.sin(a) * q); if (!close(x, z, X0, Z0, 1) || column(s, x + .5, z + .5, false) == 0) continue; int y = (int) (surf - .4); for (int k = 0; k < len; k++) p.put(x, y - k, z, leaf); }
             for (Lobe l : s.lobes) if (!l.loose && l.pow == 1.05 && close(l.x, l.z, X0, Z0, 8) && N.hash((int) l.x, (int) l.z, 3) < .5) { double y = s.y + l.top - l.deep; int id = N.hash((int) l.x, (int) l.z, 4) < .6 ? CRYSTAL_CYAN : CRYSTAL_PINK; for (double t = 0; t < 1; t += .1) ball(p, l.x, y + 2.6 - t * 4.6, l.z, 1.35 * (1 - t) + .25, id); }
             if (s.kind == RUIN && close(s.x, s.z, X0, Z0, 9)) { int m = 7; for (int i = 0; i < m; i++) { int x = (int) Math.round(s.x + Math.cos(i * 6.283 / m) * 5.4), z = (int) Math.round(s.z + Math.sin(i * 6.283 / m) * 5.4), y = ground(s, x, z), h = 2 + r.next(5); if (y < 0) continue; p.put(x, y + 1, z, BR_MOSSY); for (int k = 2; k <= h; k++) p.put(x, y + k, z, Blueprint.sh(MARBLE, S_PILLAR)); if (h > 4) p.put(x, y + h + 1, z, MARBLE); } int y = ground(s, (int) s.x, (int) s.z); if (y > 0) { p.put((int) s.x, y + 1, (int) s.z, CHEST); p.put((int) s.x + 1, y + 1, (int) s.z, MOONBLOOM); } }
-            for (Gen.Tree t : s.trees) if (close(t.x, t.z, X0, Z0, 10)) Gen.growTree(t, p);
+            for (Gen.Tree t : s.trees) if (close(t.x, t.z, X0, Z0, g.S.ecology ? t.reach : 10)) Gen.growTree(t, p);
         }
     }
     private static boolean close(double x, double z, int X0, int Z0, double m) { return x > X0 - m && z > Z0 - m && x < X0 + CS + m && z < Z0 + CS + m; }

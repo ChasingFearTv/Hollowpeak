@@ -125,7 +125,18 @@ public final class Menu {
 
     // ------------------------------------------------------------ title, worlds, pause
     private void list() { worlds.clear(); try { if (Files.isDirectory(g.saves())) try (var s = Files.list(g.saves())) { s.filter(p -> Files.exists(p.resolve("player.dat"))).sorted((a, b) -> { try { return Files.getLastModifiedTime(b.resolve("player.dat")).compareTo(Files.getLastModifiedTime(a.resolve("player.dat"))); } catch (IOException e) { return 0; } }).forEach(p -> { String day = "", mode = ""; try { for (String l : Files.readAllLines(p.resolve("about.txt"))) { if (l.startsWith("day=")) day = "Day " + l.substring(4); if (l.startsWith("mode=")) mode = l.substring(5); } } catch (IOException ignored) { } worlds.add(new String[]{p.getFileName().toString(), day + "   " + mode}); }); } } catch (IOException e) { engine.core.Log.error("could not list worlds", e); } }
+    private String loadError="";
+    private void loadWorld(String name) {
+        loadError="";
+        try { g.open(name,0,false,false); }
+        catch(java.io.UncheckedIOException failure) {
+            engine.core.Log.error("World left untouched",failure);
+            toTitle();
+            loadError="Could not read "+cut(name,22)+". Check the save and game version.";
+        }
+    }
     private void main(float W, float H) {
+        if(!loadError.isEmpty()) u.label(loadError,W/2,H-36,21,RED,.5f,0);
         boolean any=!worlds.isEmpty();
         float cx=Math.max(355,Math.min(W*.245f,560)), w=436,x=cx-w/2;
         float y=H*.49f-(any?72:15), h=64;
@@ -133,7 +144,7 @@ public final class Menu {
         lw=Math.min(lw,lh*u.shape("logo"));
         if(!u.image("logo",cx-lw/2,y-68-lh,lw,lh,1,-1))u.label("Hollowpeak",cx,y-120,99,CREAM,.5f,1);
         if(any) {
-            if(action("Continue: "+cut(worlds.get(0)[0],20),x,y,w,h,true)) {g.open(worlds.get(0)[0],0,false,false);return;}
+            if(action("Continue: "+cut(worlds.get(0)[0],20),x,y,w,h,true)) {loadWorld(worlds.get(0)[0]);return;}
             y+=79;
         }
         if(action("New world",x,y,w,h,!any)){screen=NEW;maker.who=null;field=unused();seedField="";focus=0;landsNew=0;}
@@ -146,7 +157,7 @@ public final class Menu {
         if(action("Quit",x,y,w,h,false))g.win.close();
     }
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n - 1) + "\u2026" : s; } private String unused() { for (int i = 1; ; i++) { String n = i == 1 ? "My World" : "My World " + i; if (!Files.exists(g.saves().resolve(n))) return n; } }
-    private void worlds(float W, float H) { float w = 760, h = 700, x = W / 2 - w / 2, y = H / 2 - h / 2; frame(x, y, w, h, "Worlds"); scroll = Math.max(0, Math.min(Math.max(0, worlds.size() * 78 - 480), scroll - (float) g.win.wheel * 60)); float q = y + 90 - scroll; u.clip(x, y + 84, w, 500); for (String[] o : new ArrayList<>(worlds)) { if (q > y + 20 && q < y + 590) { u.panel(x + 30, q, w - 60, 68, 12, 0xc01a252c, 0x50d9b468, 1.2f); u.text(cut(o[0], 32), x + 52, q + 31, 23, CREAM, 0, 0); u.text(o[1], x + 52, q + 55, 16, DIM, 0, 0); boolean in = my > y + 84 && my < y + 584; if (!in) click = false; if (button("Play", x + w - 320, q + 12, 120, 44, true)) { g.open(o[0], 0, false, false); u.noClip(); return; } if (button(armed.equals(o[0]) ? "Really?" : "Delete", x + w - 185, q + 12, 135, 44, true)) { if (armed.equals(o[0])) { delete(o[0]); armed = ""; } else armed = o[0]; } } q += 78; } u.noClip(); if (worlds.isEmpty()) u.text("No worlds yet", x + w / 2, y + 200, 22, DIM, .5f, 0); if (button("Back", x + w / 2 - 110, y + h - 84, 220, 52, true)) screen = MAIN; }
+    private void worlds(float W, float H) { float w = 760, h = 700, x = W / 2 - w / 2, y = H / 2 - h / 2; frame(x, y, w, h, "Worlds"); scroll = Math.max(0, Math.min(Math.max(0, worlds.size() * 78 - 480), scroll - (float) g.win.wheel * 60)); float q = y + 90 - scroll; u.clip(x, y + 84, w, 500); for (String[] o : new ArrayList<>(worlds)) { if (q > y + 20 && q < y + 590) { u.panel(x + 30, q, w - 60, 68, 12, 0xc01a252c, 0x50d9b468, 1.2f); u.text(cut(o[0], 32), x + 52, q + 31, 23, CREAM, 0, 0); u.text(o[1], x + 52, q + 55, 16, DIM, 0, 0); boolean in = my > y + 84 && my < y + 584; if (!in) click = false; if (button("Play", x + w - 320, q + 12, 120, 44, true)) { loadWorld(o[0]); u.noClip(); return; } if (button(armed.equals(o[0]) ? "Really?" : "Delete", x + w - 185, q + 12, 135, 44, true)) { if (armed.equals(o[0])) { delete(o[0]); armed = ""; } else armed = o[0]; } } q += 78; } u.noClip(); if (worlds.isEmpty()) u.text("No worlds yet", x + w / 2, y + 200, 22, DIM, .5f, 0); if (button("Back", x + w / 2 - 110, y + h - 84, 220, 52, true)) screen = MAIN; }
     private void delete(String n) { Path p = g.saves().resolve(n); try { for (String f : new String[]{"player.dat", "world.dat", "about.txt", "player.tmp", "world.dat.tmp", "decor.dat", "decor.tmp"}) Files.deleteIfExists(p.resolve(f)); Files.deleteIfExists(p); } catch (IOException e) { engine.core.Log.error("could not delete " + n, e); } list(); }
     String edit(String label, String v, int id, float x, float y, float w, int max) { spot(label, x + w / 2, y + 24); u.text(label, x, y - 10, 18, DIM, 0, 0); boolean f = focus == id; u.panel(x, y, w, 48, 10, 0xff10171c, f ? TEAL : 0x60d9b468, f ? 2.2f : 1.2f); if (click && over(x, y, w, 48)) focus = id; if (f) { for (char c : g.win.typed.toString().toCharArray()) if (v.length() < max && (Character.isLetterOrDigit(c) || c == ' ' || c == '-' || c == '_' || (id==901 || id==902) && "/,+.'".indexOf(c)>=0)) v += c; if (g.win.pressed(GLFW_KEY_BACKSPACE) && !v.isEmpty()) v = v.substring(0, v.length() - 1); } u.text(v + (f && g.clock % 1 < .5 ? "|" : ""), x + 16, y + 32, 22, CREAM, 0, 0); return v; }
     private int landsNew;
