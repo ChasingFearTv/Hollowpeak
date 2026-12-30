@@ -1,5 +1,7 @@
 # Migration progress
 
+> The audit of 2026-12-29. Current state and next steps are in [HOLLOWPEAK_RECOVERY_PROGRESS.md](HOLLOWPEAK_RECOVERY_PROGRESS.md).
+
 Newest entry first. Record facts: commits, what ran, what failed, what was decided and by whom. The plan is in [MIGRATION_RECOVERY_PLAN.md](MIGRATION_RECOVERY_PLAN.md).
 
 ## Current state

@@ -26,7 +26,41 @@ The High view contains 8.23 million triangles.
 | Walking through a town | 11.8 ms (85 fps) | 11.7 ms | 17.8 ms | 45.9 ms | 2.6 ms | 8.4 ms | 31 |
 | Sprinting across land | 8.6 ms (116 fps) | 8.2 ms | 20.7 ms | 66.6 ms | 1.8 ms | 6.0 ms | 19 |
 
-**The town misses the test's own goal of 90 fps** on this PC at these settings.
+**These two rows were single runs and too slow.** Three runs on the next day gave the original 120 fps in the same town and 161 on land. Use the numbers below.
+
+## Final build against the original, 2026-12-30
+
+Same route, seed 1337, 2560x1440, High, ray tracing level 1, full resolution, 8 GB of Java memory, one game at a time, versions alternating. Mean frame time in milliseconds.
+
+| | Town | 1% slowest above | Land | 1% slowest above | Runs |
+| --- | --- | --- | --- | --- | --- |
+| Original 1.0.5, OpenGL | 8.3 (120 fps) | 11.7 | 6.2 (161 fps) | 11.5 | 3 |
+| This branch, OpenGL, **same world** | 8.5 (118 fps) | 14.1 | 6.3 (160 fps) | 11.7 | 2 |
+| This branch, Vulkan, **same world** | 7.4 (136 fps) | 10.3 | 5.3 (190 fps) | 9.3 | 2 |
+| This branch, OpenGL, new world | 9.1 (110 fps) | 16.9 | 6.2 (160 fps) | 10.5 | 3 |
+| This branch, Vulkan, new world | 8.0 (124 fps) | 11.9 | 5.4 (185 fps) | 9.6 | 3 |
+
+- **In the same world Vulkan needs 11 to 15% less time per frame than the original.** Ray tracing and surfaces gain the most. The view distance is the same.
+- The new towns have more in view, which costs about 0.6 ms on both renderers. With OpenGL their slowest 1% is clearly slower than before. Uploading the voxel window (`Voxels.upload`) is the largest pause there.
+- Making item pictures (`Renderer.iconPass`, `finishIcon`) still causes the longest single pauses, on all versions.
+- An earlier comparison of 131 with 85 fps in town was too favourable to Vulkan. The 85 was the single slow run above.
+
+"Same world" is a test build whose new worlds use the `ECOLOGY` generator of 1.0.5.
+
+| Start-up (`hp.Main --check`) | Original | OpenGL | Vulkan |
+| --- | --- | --- | --- |
+| Nothing prepared yet | 31.5 s | 32.8 s | 31.0 s |
+| Afterwards, two runs | 18.0, 17.2 s | 18.6, 17.9 s | 17.6, 17.8 s |
+
+Memory at High in one place: 7.4 GB in all with Vulkan, 6.6 before the material library. On the graphics card 5.3 GB, plus 1.4 GB shared.
+
+| Loading on 30 threads, warmed up (`MeshTest`) | Java | Rust parts on |
+| --- | --- | --- |
+| Generate 729 chunks | 676 to 705 ms | 571 ms |
+| Mesh 625 chunks | 1,095 to 1,135 ms | 1,098 to 1,209 ms, no gain |
+| Rebuild one chunk after an edit | 10.2 to 10.9 ms | 7.7 ms |
+
+`hp.RustCheck` prints averages that include Java's warm-up and flatter Rust. Use `MeshTest` to judge speed.
 
 ## What this means
 
@@ -53,10 +87,9 @@ Its loading figures are useful. With terrain kernels in Rust, one Java process p
 
 | Measurement | Needs |
 | --- | --- |
-| 95th and 99th percentile frame times | A small addition to `Play pace` |
-| Processor and graphics card use, memory, video memory | Sampling during `pace` |
+| 95th percentile frame times | A small addition to `Play pace` |
+| Processor and graphics card use | Sampling during `pace` |
 | Generation, meshing and upload time per chunk | Timers in `World` and `Mesher` |
-| Startup time, cold and warm | `hp.Main --check` with an empty and a filled cache |
 | Long sessions | One hour of scripted travel |
 | Low and Medium above 165 fps | Synchronization off in the driver, or an offscreen test |
 | AMD, Intel and weaker NVIDIA cards | Other PCs |

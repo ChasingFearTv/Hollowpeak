@@ -1,5 +1,24 @@
 # Hollowpeak update
 
+## Glass, crystal and ice
+
+* Glass now lets you see through it. There are clear, smoke, rose, amber, leaf, sky and violet glass, frosted glass and stained glass, as blocks, slabs and panes. Panes in front of each other mix their colors.
+* Sunlight that falls through stained glass colors the floor. Frosted glass blurs what is behind it. Ice and crystal bend it.
+* Options > Graphics has two new settings, **Glass and ice** and **Glass reflections**. Auto follows your quality setting.
+
+## Building materials
+
+* 100 new building materials: stone, brick, wood, metal, roofs, crystal and more, as blocks, slabs and stairs. All are in Creative and can be crafted.
+* **Block textures** in Options > Graphics sets the texture size to 256, 512 or 1024. Lower it if your graphics card runs short of memory.
+* An older world stays readable in older versions of the game until you place one of these materials in it.
+
+## New worlds
+
+These need a new world. Your existing worlds keep their land.
+
+* Woods have clearings, thickets, young trees and scrub along their edges. Glassroot Basin has pools with crystal rims. Frostveil has level snow benches.
+* Large towns have districts, main streets and walls in one of three styles. Forsaken villages stand empty and overgrown. Old bunkers hide behind small entrances.
+
 ## Doorways
 
 You can open or close either half of a door while standing in the doorway. If the panel needs a little room, your character steps aside. If there is no space, the door stays in place and shows “Door blocked”.
