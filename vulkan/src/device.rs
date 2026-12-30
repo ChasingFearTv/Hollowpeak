@@ -8,14 +8,14 @@ const GENERAL: vk::ImageLayout = vk::ImageLayout::GENERAL;
 const CHUNK: u64 = 16 << 20;
 const STAMPS: u32 = 1024;
 
-#[derive(Clone, Copy)] struct Buffer { raw: vk::Buffer, mem: Option<Span>, size: u64 }
+#[derive(Clone, Copy)] struct Buffer { raw: vk::Buffer, mem: Option<Span> }
 #[derive(Clone, Copy, PartialEq, Eq, Hash)] struct Sampling { min: u32, mag: u32, wrap: [u32; 3], aniso: u32, compare: u32, func: u32 }
 struct Texture { target: u32, raw: vk::Image, mem: Option<Span>, format: vk::Format, size: [u32; 3], levels: u32, samples: u32, view: vk::ImageView, parts: HashMap<(u32, u32, bool), vk::ImageView>, how: Sampling, sampler: vk::Sampler }
 #[derive(Clone, Default, PartialEq)] struct Target { color: Vec<(i32, u32)>, depth: Option<(i32, u32)> }
-struct Program { stages: Vec<(vk::ShaderStageFlags, vk::ShaderModule)>, slots: Vec<spirv::Slot>, set: vk::DescriptorSetLayout, layout: vk::PipelineLayout, compute: vk::Pipeline, drawing: HashMap<Drawing, vk::Pipeline>, loose: Vec<u8>, loose_at: Option<(u64, vk::Buffer, u64)> }
+struct Program { name: String, stages: Vec<(vk::ShaderStageFlags, vk::ShaderModule)>, slots: Vec<spirv::Slot>, set: vk::DescriptorSetLayout, layout: vk::PipelineLayout, compute: vk::Pipeline, drawing: HashMap<Drawing, vk::Pipeline>, loose: Vec<u8>, loose_at: Option<(u64, vk::Buffer, u64)> }
 #[derive(Clone, PartialEq, Eq, Hash)] struct Drawing { color: Vec<vk::Format>, depth: vk::Format, samples: u32, blend: Option<[u32; 4]>, clamp: bool }
 #[derive(Clone, Copy, PartialEq)] enum Phase { None, Draw, Compute, Copy }
-enum Old { Buffer(Buffer), Image(vk::Image, Option<Span>, Vec<vk::ImageView>), Swap(Vec<vk::ImageView>) }
+enum Old { Buffer(Buffer), Image(vk::Image, Option<Span>, Vec<vk::ImageView>) }
 struct Chunk { raw: vk::Buffer, mem: Span, size: u64 }
 struct Batch { pool: vk::CommandPool, cmd: vk::CommandBuffer, sets: Vec<vk::DescriptorPool>, set_now: usize, value: u64, chunks: Vec<Chunk>, old: Vec<Old>, acquire: vk::Semaphore }
 struct Swap { raw: vk::SwapchainKHR, images: Vec<vk::Image>, ready: Vec<vk::Semaphore>, size: vk::Extent2D }
@@ -23,7 +23,7 @@ struct Swap { raw: vk::SwapchainKHR, images: Vec<vk::Image>, ready: Vec<vk::Sema
 pub struct Device {
     _entry: ash::Entry, instance: ash::Instance, gpu: vk::PhysicalDevice, dev: ash::Device, queue: vk::Queue, family: u32, name: String, driver: String, video: u64, period: f64,
     surface_fn: khr::surface::Instance, surface: vk::SurfaceKHR, swap_fn: khr::swapchain::Device, chain: Option<Swap>, vsync: bool, stale: bool, hidden: bool,
-    mem: Memory, spirv: std::path::PathBuf, null_ok: bool, cache: vk::PipelineCache, align: u64,
+    mem: Memory, spirv: std::path::PathBuf, known: String, null_ok: bool, cache: vk::PipelineCache, align: u64,
     buffers: Vec<Option<Buffer>>, textures: Vec<Option<Texture>>, targets: Vec<Option<Target>>, programs: Vec<Option<Program>>, samplers: HashMap<Sampling, vk::Sampler>, spare: Vec<Vec<usize>>,
     now: Batch, flying: VecDeque<Batch>, idle: Vec<Batch>, timeline: vk::Semaphore, seen: u64, chunks: Vec<Chunk>, chunk: Option<Chunk>, chunk_at: u64,
     stamps: vk::QueryPool, stamp_batch: Vec<u64>, /** where the processor waits, in nanoseconds: next window picture, submit, show, graphics card, new pipelines; then frames, sets, draws, barriers */ pub spent: [u64; 9],
@@ -57,7 +57,7 @@ impl Device {
         }
         let (_, gpu, family) = best.ok_or(why)?;
         let props = instance.get_physical_device_properties(gpu); let name = props.device_name_as_c_str().unwrap_or(c"?").to_string_lossy().into_owned();
-        let mut drv = vk::PhysicalDeviceDriverProperties::default(); instance.get_physical_device_properties2(gpu, &mut vk::PhysicalDeviceProperties2::default().push_next(&mut drv));
+        let mut drv = vk::PhysicalDeviceDriverProperties::default(); let mut floats = vk::PhysicalDeviceFloatControlsProperties::default(); instance.get_physical_device_properties2(gpu, &mut vk::PhysicalDeviceProperties2::default().push_next(&mut drv).push_next(&mut floats)); if floats.shader_signed_zero_inf_nan_preserve_float32 == 0 { return Err(format!("{name} lacks shaderSignedZeroInfNanPreserveFloat32")) }
         let driver = format!("{} {}", drv.driver_name_as_c_str().unwrap_or(c"").to_string_lossy(), drv.driver_info_as_c_str().unwrap_or(c"").to_string_lossy());
         // features
         let known: Vec<_> = instance.enumerate_device_extension_properties(gpu).unwrap_or_default().iter().filter_map(|e| e.extension_name_as_c_str().ok().map(|c| c.to_owned())).collect();
@@ -78,7 +78,7 @@ impl Device {
         let stamps = dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(STAMPS), None).map_err(err("timers"))?; dev.reset_query_pool(stamps, 0, STAMPS);
         let cache = dev.create_pipeline_cache(&vk::PipelineCacheCreateInfo::default(), None).map_err(err("pipeline cache"))?;
         let now = Self::batch(&dev, family, 1);
-        let mut s = Device { _entry: entry, gpu, queue, family, name, driver, video, period: props.limits.timestamp_period as f64, surface_fn, surface, swap_fn, chain: None, vsync: true, stale: true, hidden: false, mem: Memory::new(mp), spirv: spirv.into(), null_ok: true, cache, align: props.limits.min_storage_buffer_offset_alignment.max(props.limits.min_uniform_buffer_offset_alignment).max(16),
+        let mut s = Device { _entry: entry, gpu, queue, family, name, driver, video, period: props.limits.timestamp_period as f64, surface_fn, surface, swap_fn, chain: None, vsync: true, stale: true, hidden: false, mem: Memory::new(mp), spirv: spirv.into(), known: std::fs::read_to_string(std::path::Path::new(spirv).join("pipelines.txt")).unwrap_or_default(), null_ok: true, cache, align: props.limits.min_storage_buffer_offset_alignment.max(props.limits.min_uniform_buffer_offset_alignment).max(16),
             instance, dev, buffers: vec![None], textures: vec![None], targets: vec![None], programs: vec![None], samplers: HashMap::new(), spare: vec![vec![]; 4], now, flying: VecDeque::new(), idle: vec![], timeline, seen: 0, chunks: vec![], chunk: None, chunk_at: 0, stamps, stamp_batch: vec![u64::MAX; STAMPS as usize], spent: [0; 9],
             phase: Phase::None, drawing: false, touched: HashSet::new(), program: 0, target: 0, last_target: -1, back: 0, viewport: [0, 0, w as i32, h as i32], blend_on: false, blend: [1, 0, 1, 0], depth_test: false, depth_func: 0x201, depth_write: true, cull: false, clamp: false, offset_on: false, offset: (0., 0.),
             units: [0; 64], images: [(0, 0); 8], storage: [(0, 0, 0); 32], frame_block: (0, 0, 0), elements: 0, indirect: 0, counts: 0, dirty: true, set: vk::DescriptorSet::null(), set_of: 0, bound: Default::default(), index_bound: vk::Buffer::null() };
@@ -117,8 +117,7 @@ impl Device {
     } }
     fn destroy(&mut self, o: Old) { unsafe { match o {
         Old::Buffer(b) => { self.dev.destroy_buffer(b.raw, None); if let Some(m) = b.mem { self.mem.give(&self.dev, m); } }
-        Old::Image(i, m, v) => { for v in v { self.dev.destroy_image_view(v, None); } self.dev.destroy_image(i, None); if let Some(m) = m { self.mem.give(&self.dev, m); } }
-        Old::Swap(v) => for v in v { self.dev.destroy_image_view(v, None); } } } }
+        Old::Image(i, m, v) => { for v in v { self.dev.destroy_image_view(v, None); } self.dev.destroy_image(i, None); if let Some(m) = m { self.mem.give(&self.dev, m); } } } } }
     pub fn fence(&mut self) -> i64 { self.now.value as i64 }
     pub fn wait(&mut self, f: u64, flush: bool, nanos: u64) -> bool { if f <= self.seen { return true } if f >= self.now.value { if !flush { return false } self.submit(false, vk::Semaphore::null()); } if nanos == 0 { self.collect(); return f <= self.seen } let (s, v) = ([self.timeline], [f]); let ok = unsafe { self.dev.wait_semaphores(&vk::SemaphoreWaitInfo::default().semaphores(&s).values(&v), nanos) }.is_ok(); self.collect(); ok }
     pub fn finish(&mut self) { let v = self.now.value; self.wait(v, true, u64::MAX); }
@@ -137,12 +136,12 @@ impl Device {
         let raw = self.dev.create_buffer(&info, None).ok()?; let req = self.dev.get_buffer_memory_requirements(raw);
         let Some(m) = self.mem.take(&self.dev, req, host, false) else { self.dev.destroy_buffer(raw, None); return None }; self.dev.bind_buffer_memory(raw, m.mem, m.at).expect("buffer memory"); Some((raw, m))
     } }
-    pub fn buffer(&mut self) -> i32 { slot(&mut self.buffers, &mut self.spare[0], Buffer { raw: vk::Buffer::null(), mem: None, size: 0 }) }
+    pub fn buffer(&mut self) -> i32 { slot(&mut self.buffers, &mut self.spare[0], Buffer { raw: vk::Buffer::null(), mem: None }) }
     pub fn buffer_storage(&mut self, b: i32, bytes: u64, v: *const u8, host: bool) -> bool {
         let Some((raw, mem)) = self.raw_buffer(bytes, host || !v.is_null()) else { eprintln!("vulkan: no room for a buffer of {} MB", bytes >> 20); return false };
-        if !v.is_null() { unsafe { std::ptr::copy_nonoverlapping(v, mem.ptr, bytes as usize) } } self.buffers[b as usize] = Some(Buffer { raw, mem: Some(mem), size: bytes }); true
+        if !v.is_null() { unsafe { std::ptr::copy_nonoverlapping(v, mem.ptr, bytes as usize) } } self.buffers[b as usize] = Some(Buffer { raw, mem: Some(mem) }); true
     }
-    fn buf(&self, b: i32) -> Buffer { self.buffers.get(b as usize).copied().flatten().unwrap_or(Buffer { raw: vk::Buffer::null(), mem: None, size: 0 }) }
+    fn buf(&self, b: i32) -> Buffer { self.buffers.get(b as usize).copied().flatten().unwrap_or(Buffer { raw: vk::Buffer::null(), mem: None }) }
     pub fn buffer_map(&mut self, b: i32) -> *mut u8 { self.buf(b).mem.map_or(std::ptr::null_mut(), |m| m.ptr) }
     /// Room for data on its way to the graphics card, kept until this batch is done.
     fn staging(&mut self, bytes: u64) -> (vk::Buffer, u64, *mut u8) {
@@ -234,13 +233,17 @@ impl Device {
         let b: Vec<_> = all.iter().map(|(s, st)| vk::DescriptorSetLayoutBinding::default().binding(s.binding).descriptor_type(s.kind).descriptor_count(1).stage_flags(*st)).collect();
         let set = unsafe { self.dev.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&b), None) }.map_err(err("layout"))?; let sets = [set]; let layout = unsafe { self.dev.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().set_layouts(&sets), None) }.map_err(err("layout"))?;
         let mut pipe = vk::Pipeline::null(); if compute { let st = vk::PipelineShaderStageCreateInfo::default().stage(stages[0].0).module(stages[0].1).name(c"main"); pipe = unsafe { self.dev.create_compute_pipelines(self.cache, &[vk::ComputePipelineCreateInfo::default().stage(st).layout(layout)], None) }.map_err(|e| format!("pipeline {:?}", e.1))?[0]; }
-        let p = Program { stages, slots: all.iter().map(|x| x.0).collect(), set, layout, compute: pipe, drawing: HashMap::new(), loose: vec![0; 1024], loose_at: None }; Ok(slot(&mut self.programs, &mut self.spare[3], p))
+        let p = Program { name: name.into(), stages, slots: all.iter().map(|x| x.0).collect(), set, layout, compute: pipe, drawing: HashMap::new(), loose: vec![0; 1024], loose_at: None }; let id = slot(&mut self.programs, &mut self.spare[3], p);
+        // the combinations the game is known to draw with are built now, not in the middle of play
+        for l in self.known.clone().lines() { let v: Vec<&str> = l.split('|').collect(); if v.len() == 6 && v[0] == name { let nums = |s: &str| s.split(',').filter(|x| !x.is_empty()).map(|x| x.parse::<i32>().unwrap_or(0)).collect::<Vec<_>>(); let b = nums(v[4]);
+            let key = Drawing { color: nums(v[1]).into_iter().map(vk::Format::from_raw).collect(), depth: vk::Format::from_raw(nums(v[2])[0]), samples: nums(v[3])[0] as u32, blend: (b.len() == 4).then(|| [b[0] as u32, b[1] as u32, b[2] as u32, b[3] as u32]), clamp: v[5] == "1" }; self.pipeline(id, key); } }
+        Ok(id)
     }
     pub fn use_program(&mut self, p: i32) { self.program = p }
     pub fn uniform(&mut self, p: i32, at: usize, v: &[u8]) { if let Some(p) = self.programs.get_mut(p as usize).and_then(|p| p.as_mut()) { let to = &mut p.loose[at..at + v.len()]; if to != v { to.copy_from_slice(v); p.loose_at = None; } } }
-    fn pipeline(&mut self, t: &Target) -> vk::Pipeline {
-        let key = Drawing { color: t.color.iter().map(|c| self.tex(c.0).format).collect(), depth: t.depth.map_or(vk::Format::UNDEFINED, |d| self.tex(d.0).format), samples: t.color.first().or(t.depth.as_ref()).map_or(1, |c| self.tex(c.0).samples), blend: self.blend_on.then_some(self.blend), clamp: self.clamp };
-        let p = self.programs[self.program as usize].as_mut().expect("program"); if let Some(&v) = p.drawing.get(&key) { return v }
+    fn drawing(&self, t: &Target) -> Drawing { Drawing { color: t.color.iter().map(|c| self.tex(c.0).format).collect(), depth: t.depth.map_or(vk::Format::UNDEFINED, |d| self.tex(d.0).format), samples: t.color.first().or(t.depth.as_ref()).map_or(1, |c| self.tex(c.0).samples), blend: self.blend_on.then_some(self.blend), clamp: self.clamp } }
+    fn pipeline(&mut self, id: i32, key: Drawing) -> vk::Pipeline {
+        let p = self.programs[id as usize].as_mut().expect("program"); if let Some(&v) = p.drawing.get(&key) { return v }
         let stages: Vec<_> = p.stages.iter().map(|s| vk::PipelineShaderStageCreateInfo::default().stage(s.0).module(s.1).name(c"main")).collect(); let vi = vk::PipelineVertexInputStateCreateInfo::default(); let ia = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST); let vp = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
         // rows count upwards as in OpenGL, which turns Vulkan's idea of clockwise around
         let rs = vk::PipelineRasterizationStateCreateInfo::default().polygon_mode(vk::PolygonMode::FILL).front_face(vk::FrontFace::CLOCKWISE).line_width(1.).depth_clamp_enable(key.clamp); let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::from_raw(key.samples)); let ds = vk::PipelineDepthStencilStateCreateInfo::default();
@@ -272,7 +275,7 @@ impl Device {
 
     // ---- work
     pub fn dispatch(&mut self, x: u32, y: u32, z: u32) { if x == 0 || y == 0 || z == 0 { return } self.enter(Phase::Compute); self.resources(); let p = self.programs[self.program as usize].as_ref().unwrap(); let at = vk::PipelineBindPoint::COMPUTE; unsafe { self.dev.cmd_bind_pipeline(self.now.cmd, at, p.compute); self.dev.cmd_bind_descriptor_sets(self.now.cmd, at, p.layout, 0, &[self.set], &[]); self.dev.cmd_dispatch(self.now.cmd, x, y, z); } }
-    fn ready(&mut self) { self.spent[7] += 1; self.begin_draw(); self.resources(); let t = self.targets[self.target as usize].clone().unwrap(); let pipe = self.pipeline(&t); let c = self.now.cmd; let at = vk::PipelineBindPoint::GRAPHICS; let layout = self.programs[self.program as usize].as_ref().unwrap().layout; unsafe {
+    fn ready(&mut self) { self.spent[7] += 1; self.begin_draw(); self.resources(); let t = self.targets[self.target as usize].clone().unwrap(); let key = self.drawing(&t); let pipe = self.pipeline(self.program, key); let c = self.now.cmd; let at = vk::PipelineBindPoint::GRAPHICS; let layout = self.programs[self.program as usize].as_ref().unwrap().layout; unsafe {
         if self.bound.0 != pipe { self.dev.cmd_bind_pipeline(c, at, pipe); } if self.bound != (pipe, self.set) { self.dev.cmd_bind_descriptor_sets(c, at, layout, 0, &[self.set], &[]); self.bound = (pipe, self.set); }
         let v = self.viewport; self.dev.cmd_set_viewport(c, 0, &[vk::Viewport { x: v[0] as f32, y: v[1] as f32, width: v[2].max(1) as f32, height: v[3].max(1) as f32, min_depth: 0., max_depth: 1. }]); let deep = self.depth_test && t.depth.is_some(); self.dev.cmd_set_cull_mode(c, if self.cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE });
         self.dev.cmd_set_depth_test_enable(c, deep); self.dev.cmd_set_depth_write_enable(c, deep && self.depth_write); self.dev.cmd_set_depth_compare_op(c, compare(self.depth_func)); self.dev.cmd_set_depth_bias_enable(c, self.offset_on); self.dev.cmd_set_depth_bias(c, self.offset.1, 0., self.offset.0); } }
@@ -312,5 +315,7 @@ impl Device {
     } }
     /// Never more than two frames ahead of the graphics card.
     fn pace(&mut self) { let v = self.now.value; let t = std::time::Instant::now(); if v > 3 { self.wait(v - 3, false, 2_000_000_000); } self.spent[3] += t.elapsed().as_nanos() as u64; }
-    pub fn stop(&mut self) { unsafe { self.end_draw(); self.dev.device_wait_idle().ok(); if let Some(c) = self.chain.take() { for s in c.ready { self.dev.destroy_semaphore(s, None); } self.swap_fn.destroy_swapchain(c.raw, None); } self.surface_fn.destroy_surface(self.surface, None); /* the driver frees the rest with the process */ } }
+    /// With HP_VK_PIPELINES set, writes what was drawn with, in the form of vulkan/shaders/pipelines.txt.
+    fn learn(&self) { let Some(to) = std::env::var_os("HP_VK_PIPELINES") else { return }; let j = |v: Vec<i32>| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","); let mut l: Vec<String> = self.programs.iter().flatten().flat_map(|p| p.drawing.keys().map(move |k| format!("{}|{}|{}|{}|{}|{}", p.name, j(k.color.iter().map(|c| c.as_raw()).collect()), k.depth.as_raw(), k.samples, j(k.blend.map_or(vec![], |b| b.iter().map(|x| *x as i32).collect())), k.clamp as i32))).collect(); l.sort(); std::fs::write(to, l.join("\n") + "\n").ok(); }
+    pub fn stop(&mut self) { self.learn(); unsafe { self.end_draw(); self.dev.device_wait_idle().ok(); if let Some(c) = self.chain.take() { for s in c.ready { self.dev.destroy_semaphore(s, None); } self.swap_fn.destroy_swapchain(c.raw, None); } self.surface_fn.destroy_surface(self.surface, None); /* the driver frees the rest with the process */ } }
 }

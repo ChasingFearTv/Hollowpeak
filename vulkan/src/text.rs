@@ -2,7 +2,7 @@
 use ash::vk::{self, Format as F};
 
 pub const RED: u32 = 0x1903; pub const RGBA: u32 = 0x1908; pub const RG: u32 = 0x8227; pub const RED_INTEGER: u32 = 0x8D94; pub const BGRA: u32 = 0x80E1;
-pub const BYTE: u32 = 0x1400; pub const UBYTE: u32 = 0x1401; pub const USHORT: u32 = 0x1403; pub const UINT: u32 = 0x1405; pub const FLOAT: u32 = 0x1406; pub const USHORT_4444: u32 = 0x8033; pub const UINT_8888_REV: u32 = 0x8367;
+pub const BYTE: u32 = 0x1400; pub const UBYTE: u32 = 0x1401; pub const USHORT: u32 = 0x1403; pub const FLOAT: u32 = 0x1406; pub const USHORT_4444: u32 = 0x8033; pub const UINT_8888_REV: u32 = 0x8367;
 
 pub fn format(gl: u32) -> F { match gl {
     0x8058 => F::R8G8B8A8_UNORM, 0x881A => F::R16G16B16A16_SFLOAT, 0x822F => F::R16G16_SFLOAT, 0x822E => F::R32_SFLOAT, 0x8229 => F::R8_UNORM, 0x822B => F::R8G8_UNORM,

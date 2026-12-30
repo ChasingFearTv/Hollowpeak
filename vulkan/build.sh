@@ -6,4 +6,5 @@ if [ -z "$SHADERC_CP" ]; then G="$HOME/.gradle/caches/modules-2/files-2.1/org.lw
 (cd vulkan && cargo build --release --locked --offline)
 mkdir -p vulkan/target/tool; "$JB/javac" -cp "$SHADERC_CP" -d vulkan/target/tool vulkan/shaders/SpirvBuild.java
 "$JB/java" --enable-native-access=ALL-UNNAMED -cp "$SHADERC_CP;vulkan/target/tool" SpirvBuild res/shaders vulkan/spirv vulkan/shaders/programs.txt | grep -v '^ok'
+cp vulkan/shaders/pipelines.txt vulkan/spirv/
 echo "Start the game with: -Dengine.backend=vulkan -Dengine.vulkan=vulkan/target/release/hpvulkan.dll -Dengine.spirv=vulkan/spirv"
