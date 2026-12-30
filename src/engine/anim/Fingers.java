@@ -48,9 +48,15 @@ public final class Fingers {
     /** Something in the hand (right, left) decides over its shape; null leaves it to the channels. */ public final double[][] held = new double[2][];
     public void reset() { fresh = true; }
     /** How bent the fingers of a hand are at the moment, for tests. */ public double bend(int side) { double s = 0; for (int i = 0; i < 4; i++) s += now[side][i]; return s / 4; }
+    private double[] state, turns;
+    private boolean moved(Pose p, double[] c, double dt, double size) {
+        Solver o = Solver.core; if (o == null) return false; if (state == null) { state = new double[45]; turns = new double[120]; } double[] v = state, a = new double[37]; int[] h = {p.rig.id("handR"), p.rig.id("handL")}; a[0] = dt; a[1] = size; System.arraycopy(p.wp[p.rig.id("chest")], 0, a, 2, 3);
+        for (int s = 0; s < 2; s++) { double[] d = held[s]; a[5 + s] = d == null ? 0 : 1; System.arraycopy(d == null ? c : d, d != null ? 0 : s == 0 ? Motion.HR : Motion.HL, a, 7 + s * N, N); System.arraycopy(p.wq[h[s]], 0, a, 23 + s * 4, 4); System.arraycopy(p.wp[h[s]], 0, a, 31 + s * 3, 3); System.arraycopy(now[s], 0, v, s * N, N); System.arraycopy(vel[s], 0, v, 16 + s * N, N); System.arraycopy(last[s], 0, v, 32 + s * 3, 3); System.arraycopy(sweep[s], 0, v, 38 + s * 2, 2); } v[42] = t; v[43] = fresh ? 1 : 0;
+        if (!o.hands(v, a, turns)) return false; t = v[42]; fresh = false; for (int s = 0; s < 2; s++) { System.arraycopy(v, s * N, now[s], 0, N); System.arraycopy(v, 16 + s * N, vel[s], 0, N); System.arraycopy(v, 32 + s * 3, last[s], 0, 3); System.arraycopy(v, 38 + s * 2, sweep[s], 0, 2); int b = p.rig.id(s == 0 ? "indexAR" : "indexAL"); for (int i = 0; i < 15; i++) p.q[b + i] = Solver.four(turns, (s * 15 + i) * 4); } return true;
+    }
     /** Moves the fingers on and writes them into the pose: call before Pose.solve, with the channels that went into Motion.solve. */
     public void update(Pose p, double[] c, double dt, double size) {
-        if (!p.rig.digits) return; dt = Math.min(dt, .05); t += dt; int chest = p.rig.id("chest");
+        if (!p.rig.digits || moved(p, c, dt, size)) return; dt = Math.min(dt, .05); t += dt; int chest = p.rig.id("chest");
         for (int s = 0; s < 2; s++) {
             int h = p.rig.id(s == 0 ? "handR" : "handL"), at = s == 0 ? Motion.HR : Motion.HL; double[] v = vel[s], o = now[s], hold = held[s]; double sd = s == 0 ? -1 : 1;
             /* how the hand sweeps through the air, as seen from the body: towards the thumb and towards the palm */

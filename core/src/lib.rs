@@ -1,6 +1,7 @@
 //! Systems of the game that used to be Java, called through src/hp/Core.java. Each one gives exactly the same result as
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
+mod anim;
 mod blocks;
 mod body;
 mod body_api;
@@ -56,7 +57,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    11
+    12
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.

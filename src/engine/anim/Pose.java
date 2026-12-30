@@ -15,13 +15,30 @@ public final class Pose {
     public void blend(Pose o, double t, double[] mask) { for (int i = 0; i < q.length; i++) { double w = mask == null ? t : t * mask[i]; if (w > 0) q[i] = Q.lerp(q[i], o.q[i], w); } double w = mask == null ? t : t * mask[0]; for (int i = 0; i < 3; i++) root[i] += (o.root[i] - root[i]) * w; }
     /** Places the skeleton in the world: position of the feet, facing (yaw) and size. */
     public void solve(double x, double y, double z, double[] face, double s) {
+        if (placed(x, y, z, face, s)) return;
         for (int i = 0; i < q.length; i++) { Rig.Bone b = rig.get(i); if (b.parent < 0) { wq[i] = Q.mul(face, q[i]); double[] o = Q.rot(face, (b.x + root[0]) * s, (b.y + root[1]) * s, (b.z + root[2]) * s); wp[i][0] = x + o[0]; wp[i][1] = y + o[1]; wp[i][2] = z + o[2]; } else { Rig.Bone p = rig.get(b.parent); double[] j = joint == null ? null : joint[i]; if (j == null) j = NONE; if (b.mid > 0) { half(i); continue; } if (b.twist > 0) { twist(i); continue; } double[] g = b.digit == 0 ? null : stretch == null ? girth == null ? null : girth[b.parent] : stretch[b.parent]; double[] o = Q.rot(wq[b.parent], (b.x - p.x + j[0]) * s * (g == null ? 1 : g[0]), (b.y - p.y + j[1]) * s * (g == null ? 1 : g[1]), (b.z - p.z + j[2]) * s * (g == null ? 1 : g[2])); for (int k = 0; k < 3; k++) wp[i][k] = wp[b.parent][k] + o[k]; wq[i] = Q.mul(wq[b.parent], q[i]); } }
+    }
+    /** Room for what goes to the solver and comes back. */ private double[] fq, fwq, fwp, fat, fjoint, fsize, fshape, fsway, fkept; double[] scratch;
+    private double[] turns() { return fq = Solver.flat(q, 4, fq); }
+    private boolean placed(double x, double y, double z, double[] face, double s) {
+        Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; if (fwq == null) { fwq = new double[q.length * 4]; fwp = new double[q.length * 3]; fat = new double[9]; }
+        fat[0] = x; fat[1] = y; fat[2] = z; System.arraycopy(face, 0, fat, 3, 4); fat[7] = s; fat[8] = quick; double[][] g = stretch == null ? girth : stretch; double[] j = joint == null ? null : (fjoint = Solver.flat(joint, 3, fjoint, NONE)), k = g == null || !rig.digits ? null : (fsize = Solver.flat(g, 3, fsize));
+        if (!o.place(r, turns(), root, fat, j, k, had, fwq, fwp)) return false; for (int i = 0; i < q.length; i++) { wq[i] = Solver.four(fwq, i * 4); System.arraycopy(fwp, i * 3, wp[i], 0, 3); } return true;
+    }
+    private boolean eased(double most) {
+        Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; fkept = Solver.flat(kept, 4, fkept); if (!o.ease(r, turns(), fkept, most)) return false;
+        for (int i = 0; i < q.length; i++) { double[] a = q[i]; int k = i * 4; if (a[0] != fq[k] || a[1] != fq[k + 1] || a[2] != fq[k + 2] || a[3] != fq[k + 3]) q[i] = Solver.four(fq, k); System.arraycopy(fkept, k, kept[i], 0, 4); } return true;
+    }
+    private boolean skinned(double cx, double cy, double cz, double s) {
+        Solver o = Solver.core; Object r = o == null ? null : o.of(rig); if (r == null) return false; double[][] g = stretch == null ? girth : stretch; int n = q.length; if (sway != null || swell != null) { if (fsway == null) fsway = new double[n * 4]; for (int i = 0; i < n; i++) { double[] w = sway == null || sway[i] == null ? NONE : sway[i]; System.arraycopy(w, 0, fsway, i * 4, 3); fsway[i * 4 + 3] = swell == null ? 1 : swell[i]; } }
+        return o.skin(r, fwq = Solver.flat(wq, 4, fwq), fwp = Solver.flat(wp, 3, fwp), new double[]{cx, cy, cz, s}, g == null ? null : (fsize = Solver.flat(g, 3, fsize)), shape == null ? null : (fshape = Solver.flat(shape, 6, fshape, 1, 1, 1, 0, 0, 0)), sway == null && swell == null ? null : fsway, mat);
     }
     /** The fastest any joint turns, in radians a second: quicker than the quickest blow, but never from one side to the other within a blink. */ private static final double QUICK = 45;
     private double quick; private double[][] kept;
     /** Call once a frame before solve: whatever a movement asks for, every joint gets there in a turn that can be seen, and none of them jumps. */
     public Pose ease(double dt) {
         quick = QUICK * dt; if (kept == null) { kept = new double[q.length][]; for (int i = 0; i < q.length; i++) kept[i] = q[i].clone(); quick = 0; return this; }
+        if (eased(quick)) return this;
         for (int i = 0; i < q.length; i++) { Rig.Bone b = rig.get(i); if (b.parent < 0 || b.soft || b.hang > 0 || b.digit > 0 || b.rides()) continue; q[i] = near(kept[i], q[i], quick); System.arraycopy(q[i], 0, kept[i], 0, 4); }
         return this;
     }
@@ -44,7 +61,7 @@ public final class Pose {
     public double[] point(int i, double x, double y, double z, double s) { Rig.Bone b = rig.get(i); double[] o = Q.rot(wq[i], (x - b.x) * s, (y - b.y) * s, (z - b.z) * s); return new double[]{wp[i][0] + o[0], wp[i][1] + o[1], wp[i][2] + o[2]}; }
     /** Skinning matrices relative to the camera. */
     /** Arms stand away from the body in the rest pose: how far the length of this bone leans from upright (cosine and sine), or null for all the others, which are measured along the axes. Flesh leans like the bone it sits on. */
-    private static double[] lean(Rig rig, Rig.Bone b) { if (b.flesh) b = rig.get(b.parent); if (!(b.name.startsWith("arm") || b.name.startsWith("fore"))) return null; double x = b.tx - b.x, y = b.ty - b.y, l = Math.hypot(x, y); return l < 1e-6 || Math.abs(x / l) < .03 ? null : new double[]{-y / l, x / l}; }
+    static double[] lean(Rig rig, Rig.Bone b) { if (b.flesh) b = rig.get(b.parent); if (!(b.name.startsWith("arm") || b.name.startsWith("fore"))) return null; double x = b.tx - b.x, y = b.ty - b.y, l = Math.hypot(x, y); return l < 1e-6 || Math.abs(x / l) < .03 ? null : new double[]{-y / l, x / l}; }
     /** Makes a vector wider around a leaning bone, not across the body. */ private static void widen(double[] n, double[] v, double kx, double ky, double kz) { if (n == null) { v[0] *= kx; v[1] *= ky; v[2] *= kz; return; } double a = v[0] * n[0] + v[1] * n[1], l = v[0] * n[1] - v[1] * n[0]; a *= kx; l *= ky; v[0] = a * n[0] + l * n[1]; v[1] = a * n[1] - l * n[0]; v[2] *= kz; }
     /** Like put, with the size given across and along a leaning bone. */
     private static void put(float[] m, int o, double[] q, double px, double py, double pz, double rx, double ry, double rz, double sx, double sy, double sz, double[] n) {
@@ -52,7 +69,7 @@ public final class Pose {
         double[][] c = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; double[] t = {px, py, pz}; for (int k = 0; k < 3; k++) { widen(n, c[k], sx, sy, sz); c[k] = Q.rot(q, c[k][0], c[k][1], c[k][2]); } for (int i = 0; i < 3; i++) { for (int k = 0; k < 3; k++) m[o + i * 4 + k] = (float) c[k][i]; m[o + i * 4 + 3] = (float) (t[i] - c[0][i] * rx - c[1][i] * ry - c[2][i] * rz); }
     }
     private double[][] leans; private double[] lean(int i) { if (leans == null) { leans = new double[rig.size()][]; for (int k = 0; k < leans.length; k++) leans[k] = lean(rig, rig.get(k)); } return leans[i]; }
-    public float[] matrices(double cx, double cy, double cz, double s) { double[][] stretch = this.stretch == null ? girth : this.stretch; for (int i = 0; i < q.length; i++) { Rig.Bone b = rig.get(i); if (b.flesh) { anchor(i, s, at); double[] h = shape == null ? null : shape[i], w = sway == null ? null : sway[i], k = stretch == null ? null : stretch[b.parent]; double u = s * (swell == null ? 1 : swell[i]); if (w == null) w = NONE; put(mat, i * 12, wq[b.parent], at[0] + w[0] - cx, at[1] + w[1] - cy, at[2] + w[2] - cz, b.x, b.y, b.z, u * (h == null ? 1 : h[0]) * (k == null ? 1 : k[0]), u * (h == null ? 1 : h[1]) * (k == null ? 1 : k[1]), u * (h == null ? 1 : h[2]) * (k == null ? 1 : k[2]), lean(i)); continue; } put(mat, i * 12, wq[i], wp[i][0] - cx, wp[i][1] - cy, wp[i][2] - cz, b.x, b.y, b.z, stretch == null ? s : s * stretch[i][0], stretch == null ? s : s * stretch[i][1], stretch == null ? s : s * stretch[i][2], lean(i)); } return mat; }
+    public float[] matrices(double cx, double cy, double cz, double s) { if (skinned(cx, cy, cz, s)) return mat; double[][] stretch = this.stretch == null ? girth : this.stretch; for (int i = 0; i < q.length; i++) { Rig.Bone b = rig.get(i); if (b.flesh) { anchor(i, s, at); double[] h = shape == null ? null : shape[i], w = sway == null ? null : sway[i], k = stretch == null ? null : stretch[b.parent]; double u = s * (swell == null ? 1 : swell[i]); if (w == null) w = NONE; put(mat, i * 12, wq[b.parent], at[0] + w[0] - cx, at[1] + w[1] - cy, at[2] + w[2] - cz, b.x, b.y, b.z, u * (h == null ? 1 : h[0]) * (k == null ? 1 : k[0]), u * (h == null ? 1 : h[1]) * (k == null ? 1 : k[1]), u * (h == null ? 1 : h[2]) * (k == null ? 1 : k[2]), lean(i)); continue; } put(mat, i * 12, wq[i], wp[i][0] - cx, wp[i][1] - cy, wp[i][2] - cz, b.x, b.y, b.z, stretch == null ? s : s * stretch[i][0], stretch == null ? s : s * stretch[i][1], stretch == null ? s : s * stretch[i][2], lean(i)); } return mat; }
     private static final double[] NONE = new double[3];
     /** Writes one 3x4 matrix: scale, turn by q, then move so that rest point (rx, ry, rz) lands on (px, py, pz). */
     public static void put(float[] m, int o, double[] q, double px, double py, double pz, double rx, double ry, double rz, double sx, double sy, double sz) {

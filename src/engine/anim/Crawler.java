@@ -35,7 +35,13 @@ public final class Crawler {
 
     private static double key(double t, double... k) { if (t <= k[0]) return k[1]; for (int i = 2; i < k.length; i += 2) if (t <= k[i]) { double u = (t - k[i - 2]) / (k[i] - k[i - 2]); return k[i - 1] + (k[i + 1] - k[i - 1]) * u * u * (3 - 2 * u); } return k[k.length - 1]; }
 
+    private boolean posed(Pose p, State s, double dt) {
+        Solver o = Solver.core; Object r = o == null ? null : o.of(p.rig); int n = 5 + 6 * pairs; if (r == null || p.rig.coreIds.length != n) return false; double[] t = p.scratch; if (t == null || t.length != n * 4 + 4) t = p.scratch = new double[n * 4 + 4];
+        double[] v = new double[23]; v[0] = s.phase; v[1] = s.time; v[2] = s.seed; v[3] = s.speed; v[4] = s.turn; v[5] = s.look; v[6] = s.rear; v[7] = s.attack; v[8] = s.hurt; v[9] = s.fold; v[10] = s.kind; System.arraycopy(s.lift, 0, v, 11, 12);
+        if (!o.crawl(r, new double[]{high, len, reach, fan}, v, dt, t)) return false; s.phase = v[0]; s.time = v[1]; Solver.give(p, n, t); System.arraycopy(t, n * 4, p.root, 0, 3); return true;
+    }
     public void pose(Pose p, State s, double dt) {
+        if (posed(p, s, dt)) return;
         Rig r = p.rig; s.time += dt; double t = s.time + s.seed, on = ss(.05, .5, s.speed / high), cyc = reach * .95, D = .62; s.phase = (s.phase + (s.speed + Math.abs(s.turn) * reach * .4) / cyc * dt) % 1;
         double y = Math.sin(t * 2.1) * .012 * high + Math.abs(Math.sin(s.phase * 4 * Math.PI)) * .03 * high * on, z = 0, pit = -s.rear * .42, roll = Math.sin(s.phase * 2 * Math.PI) * .03 * on, jaw = Math.sin(t * 1.3) * .12, hd = 0, bl = Math.sin(t * 1.7) * .05;
         y += s.rear * high * .16;
