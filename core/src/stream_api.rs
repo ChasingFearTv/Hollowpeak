@@ -18,8 +18,13 @@ pub struct Handle {
     list: Vec<i32>,
 }
 /// Java cannot catch what goes wrong here, so it is said and the game goes on.
-fn safe<R>(or: R, f: impl FnOnce() -> R) -> R {
+pub fn safe<R>(or: R, f: impl FnOnce() -> R) -> R {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or(or)
+}
+impl Handle {
+    pub fn world(&self) -> &Shared {
+        &self.shared
+    }
 }
 unsafe fn arc<T>(p: *const T) -> Arc<T> {
     unsafe {

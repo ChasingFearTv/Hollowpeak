@@ -56,6 +56,11 @@ pub struct Rules {
     /// half a corner further on a circle of five, and the four rings of a dome
     pub five: Vec<[f64; 2]>,
     pub ring: Vec<[f64; 2]>,
+    /// by block: is it a furnishing
+    pub prop: Vec<bool>,
+    /// what one bumps into, and which of these a voxel has
+    pub bumps: Vec<Vec<[f32; 6]>>,
+    pub bump: Vec<u16>,
 }
 
 struct Numbers<'a>(std::slice::Iter<'a, f64>);
@@ -144,6 +149,15 @@ impl Rules {
             round: (0..=32).map(|n| if n == 0 { Vec::new() } else { r.many(n + 1, pair) }).collect(),
             five: r.many(5, pair),
             ring: r.many(5, pair),
+            prop: r.many(256, |r| r.yes()),
+            bumps: {
+                let n = r.n();
+                r.many(n, |r| {
+                    let n = r.n();
+                    r.many(n, |r| std::array::from_fn(|_| r.f() as f32))
+                })
+            },
+            bump: r.many(VOX, |r| r.n() as u16),
         };
         assert!(r.0.next().is_none(), "rules are too long");
         rules

@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 10; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 11; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -116,7 +116,7 @@ final class Core {
     /** Changes with everything in the tables that is not fixed. */
     private static int stamp() {
         int h = System.identityHashCode(Blocks.solid()) * 31 + System.identityHashCode(Blocks.full()); h = h * 31 + java.util.Arrays.deepHashCode(Blocks.FACE); h = h * 31 + java.util.Arrays.deepHashCode(Blocks.MAT); h = h * 31 + java.util.Arrays.hashCode(Blocks.SEE); h = h * 31 + java.util.Arrays.hashCode(Blocks.TINT); h = h * 31 + java.util.Arrays.hashCode(Blocks.BODY);
-        h = h * 31 + java.util.Arrays.hashCode(Blocks.EMW); h = h * 31 + java.util.Arrays.hashCode(Blocks.EMC); h = h * 31 + java.util.Arrays.hashCode(Furniture.OWN); return (h * 31 + java.util.Arrays.hashCode(Furniture.MASS)) * 31 + Library.layers;
+        h = h * 31 + java.util.Arrays.hashCode(Blocks.EMW); h = h * 31 + java.util.Arrays.hashCode(Blocks.EMC); h = h * 31 + java.util.Arrays.hashCode(Furniture.OWN); return (h * 31 + java.util.Arrays.hashCode(Furniture.MASS)) * 31 + Library.layers * 2 + (Blocks.CUBIC ? 1 : 0);
     }
     /** In the order in which rules.rs reads them. */
     private static double[] numbers() {
@@ -130,7 +130,9 @@ final class Core {
         for (Shapes.Face[] s : Shapes.FACES) { o.p(s == null ? 0 : s.length); if (s != null) for (Shapes.Face f : s) { o.p(f.side(), f.lay(), f.p().length); for (int k = 0; k < f.p().length; k++) { o.p(f.p()[k]); o.p(f.n()[k]); o.p(f.t()[k]); } } }
         for (int i = 0; i < 256 + 16; i++) { Props.Prop q = i < 256 ? i == Props.SIGN ? null : Props.of(i) : Props.of(Props.SIGN | i - 256 << 10); o.p(q == null ? -1 : q.parts.size()); if (q != null) for (Props.Part a : q.parts) { o.p(a.kind(), a.n(), a.tex(), a.col(), a.glow(), a.dye(), a.p().length); o.p(a.p()); } }
         for (int c : Props.DYE) o.p(c); double turn = Math.PI * 2; for (int n = 1; n <= 32; n++) for (int i = 0; i <= n; i++) { double a = i * turn / n; o.p(Math.cos(a), Math.sin(a)); } // sine and cosine may differ by a bit between Java and Rust
-        for (int i = 0; i < 5; i++) { double a = (i + .5) * turn / 5; o.p(Math.cos(a), Math.sin(a)); } for (int j = 0; j <= 4; j++) { double a = j * Math.PI / 2 / 4; o.p(Math.cos(a), Math.sin(a)); } return java.util.Arrays.copyOf(o.a, o.n);
+        for (int i = 0; i < 5; i++) { double a = (i + .5) * turn / 5; o.p(Math.cos(a), Math.sin(a)); } for (int j = 0; j <= 4; j++) { double a = j * Math.PI / 2 / 4; o.p(Math.cos(a), Math.sin(a)); }
+        for (int i = 0; i < 256; i++) o.p(Props.is(i) ? 1 : 0); var kinds = new java.util.LinkedHashMap<java.util.List<Float>, Integer>(); double[] which = new double[65536]; for (int v = 0; v < 65536; v++) { var l = new java.util.ArrayList<Float>(); for (float[] b : Blocks.boxes(v)) for (float x : b) l.add(x); Integer k = kinds.putIfAbsent(l, kinds.size()); which[v] = k == null ? kinds.size() - 1 : k; }
+        o.p(kinds.size()); for (var l : kinds.keySet()) { o.p(l.size() / 6); for (float x : l) o.p(x); } for (double w : which) o.p(w); return java.util.Arrays.copyOf(o.a, o.n);
     }
     /** Builds meshes for one thread at a time, see Mesher.mesh. Its memory goes when nobody holds it any more. */
     static final class Builder {
@@ -169,7 +171,7 @@ final class Core {
 
     /** The chunks around the player as Rust makes and keeps them, see stream.rs. Only the main thread may use it, get apart. */
     static final class Stream {
-        private static MethodHandle make, free, close, look, open, get, cells, land, give, set, group, update, plan, taken, events, next, ask, list, again, counts, save, load;
+        private static MethodHandle make, free, close, look, open, get, cells, land, give, set, group, update, plan, taken, events, next, ask, list, again, counts, save, load, move, limp, ray, route;
         private static void link(SymbolLookup lib, Linker l, Linker.Option in) {
             AddressLayout P = ADDRESS; OfInt I = JAVA_INT; OfDouble D = JAVA_DOUBLE; var quick = Linker.Option.critical(false);
             java.util.function.BiFunction<String, FunctionDescriptor, MethodHandle> f = (n, d) -> l.downcallHandle(lib.find("hp_stream" + n).orElseThrow(), d);
@@ -177,6 +179,7 @@ final class Core {
             cells = l.downcallHandle(lib.find("hp_stream_cells").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P), in); land = l.downcallHandle(lib.find("hp_stream_land").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P, P, P, P, P, P, P, P, P), in); give = l.downcallHandle(lib.find("hp_stream_give").orElseThrow(), FunctionDescriptor.ofVoid(P, I, I, P, P, P, P, P, P, P, P, P, P, I, P, I), in);
             set = f.apply("_set", FunctionDescriptor.of(I, P, I, I, I, I, I)); group = f.apply("_group", FunctionDescriptor.of(I, P, I)); update = f.apply("_update", FunctionDescriptor.of(I, P, D, D, I)); plan = f.apply("_plan", FunctionDescriptor.of(I, P, D, D, I, I)); taken = f.apply("_taken", FunctionDescriptor.of(I, P, I, I));
             events = l.downcallHandle(lib.find("hp_stream_events").orElseThrow(), FunctionDescriptor.ofVoid(P, P, I), in); next = l.downcallHandle(lib.find("hp_stream_next").orElseThrow(), FunctionDescriptor.of(I, P, P), in); ask = f.apply("_ask", FunctionDescriptor.of(I, P, I)); list = l.downcallHandle(lib.find("hp_stream_list").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in);
+            move = l.downcallHandle(lib.find("hp_move").orElseThrow(), FunctionDescriptor.of(I, P, P, D, D, D), in); limp = l.downcallHandle(lib.find("hp_limp").orElseThrow(), FunctionDescriptor.of(I, P, P, I, P, I, I, P), in); ray = l.downcallHandle(lib.find("hp_ray").orElseThrow(), FunctionDescriptor.of(I, P, D, D, D, D, D, D, D, I, P), in); route = l.downcallHandle(lib.find("hp_route").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, P, I), in);
             again = f.apply("_again", FunctionDescriptor.ofVoid(P)); counts = l.downcallHandle(lib.find("hp_stream_counts").orElseThrow(), FunctionDescriptor.ofVoid(P, P, I), in); save = f.apply("_save", FunctionDescriptor.of(I, P, P, I, I, P)); load = f.apply("_load", FunctionDescriptor.of(I, P, P, I, I, P));
         }
         private final MemorySegment at; private Rules shown; private boolean cubic, opened; private final long[] four = new long[4], mesh = new long[23]; private final int[] five = new int[5];
@@ -189,6 +192,12 @@ final class Core {
         void close() { try { close.invokeExact(at); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** Any thread: voxel | density << 16, or -1 where there is no chunk. */
         int get(int x, int y, int z) { try { return (int) get.invokeExact(at, x, y, z); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        // any thread; what blocks look like has to be known, see ready
+        /** Moves a body, see Mover.numbers. */ boolean move(double[] m, double dt, double gravity, double terminal) { try { return (int) move.invokeExact(at, MemorySegment.ofArray(m), dt, gravity, terminal) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        boolean limp(double[] joints, double[] rods, int steps, double[] out) { try { return (int) limp.invokeExact(at, MemorySegment.ofArray(joints), joints.length / 7, MemorySegment.ofArray(rods), rods.length / 4, steps, MemorySegment.ofArray(out)) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        /** 1 when it hits, 0 when not, -1 when Java has to look. */ int ray(double ox, double oy, double oz, double dx, double dy, double dz, double max, boolean plants, double[] out) { try { return (int) ray.invokeExact(at, ox, oy, oz, dx, dy, dz, max, plants ? 1 : 0, MemorySegment.ofArray(out)); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        /** x y z of each cell of a way; empty when there is none, null when Java has to look. */
+        double[] route(double[] ends, int[] gates) { double[] o = new double[3 * 16384]; try { int n = (int) route.invokeExact(at, MemorySegment.ofArray(ends), of(gates), gates.length / 3, MemorySegment.ofArray(o), o.length / 3); return n < 0 ? null : java.util.Arrays.copyOf(o, n * 3); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** Asks where the cells of a chunk are. False when it is gone. */
         boolean cells(Chunk c) { try { if ((int) cells.invokeExact(at, c.cx, c.cz, MemorySegment.ofArray(four)) != 1) return false; c.tAt = four[0]; c.dAt = four[1]; c.lightAt = four[2]; return true; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** Everything about a new chunk but its cells. */

@@ -2,6 +2,8 @@
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
 mod blocks;
+mod body;
+mod body_api;
 mod build;
 mod chasms;
 mod chunk;
@@ -27,6 +29,7 @@ mod mesh_stage;
 mod mesher;
 mod noise;
 mod rivers;
+mod route;
 mod rules;
 mod spawn;
 mod stream;
@@ -53,7 +56,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    10
+    11
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.

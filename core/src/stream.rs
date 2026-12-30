@@ -52,6 +52,16 @@ enum Store {
     Warm(Cells),
     Cold(Box<[u8]>),
 }
+pub struct Held<'a>(std::sync::RwLockReadGuard<'a, Store>);
+impl std::ops::Deref for Held<'_> {
+    type Target = Cells;
+    fn deref(&self) -> &Cells {
+        match &*self.0 {
+            Store::Warm(c) => c,
+            Store::Cold(_) => unreachable!("held cells are never packed"),
+        }
+    }
+}
 /// A finished chunk. What belongs to its columns never changes.
 pub struct Plot {
     pub at: Cell,
@@ -84,6 +94,17 @@ impl Plot {
             store: RwLock::new(Store::Warm(Cells { t: c.t.as_slice().into(), d: c.d.as_slice().into(), light: None })),
             used: AtomicU8::new(0),
             writes: AtomicU32::new(0),
+        }
+    }
+    /// The cells, unchanged for as long as the answer lives. Whoever holds it must not ask for the same chunk again.
+    pub fn hold(&self) -> Held<'_> {
+        loop {
+            let g = self.store.read().unwrap_or_else(PoisonError::into_inner);
+            if let Store::Warm(_) = &*g {
+                return Held(g);
+            }
+            drop(g);
+            self.warm();
         }
     }
     /// Reads the cells, on any thread.
@@ -331,6 +352,13 @@ impl Shared {
     /// A finished chunk, for any thread.
     pub fn plot(&self, k: Cell) -> Option<Arc<Plot>> {
         self.plots.read().unwrap_or_else(PoisonError::into_inner).get(&k).cloned()
+    }
+    /// What blocks look like, and whether the ground is made of them.
+    pub fn shown(&self) -> Option<(Arc<Rules>, bool)> {
+        self.look.read().unwrap_or_else(PoisonError::into_inner).as_ref().map(|l| (l.rules.clone(), l.cubic))
+    }
+    pub fn hash(&self, a: i32, b: i32, c: i32) -> f64 {
+        self.world.get().map_or(0.5, |w| w.n.hash(a, b, c))
     }
     fn submit(&self, prio: i32, work: Work) {
         let mut t = lock(&self.tasks);
