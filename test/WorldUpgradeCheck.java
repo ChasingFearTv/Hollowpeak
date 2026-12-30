@@ -49,8 +49,7 @@ public final class WorldUpgradeCheck {
         if(g.seed!=seed || Log.errors!=0) throw new AssertionError("Save did not load");
         enter(g,w);
         System.out.println("World entered");
-        var edits=new HashMap<Long,HashMap<Integer,Integer>>();
-        g.world.edits.forEach((key,value)->edits.put(key,new HashMap<>(value)));
+        var edits=g.world.edits();
         var done=Set.copyOf(g.done);
         var items=inventory(g);
         var lands=g.lands;
@@ -69,7 +68,7 @@ public final class WorldUpgradeCheck {
         if (Log.errors!=0 || g.seed!=seed || g.lands!=lands || g.creative!=creative ||
                 g.world.shared.generation!=generation || g.world.shared.frontier!=frontier || g.day!=day || g.player.growth.level!=level ||
                 x!=g.player.a.m.x || y!=g.player.a.m.y || z!=g.player.a.m.z ||
-                !g.done.equals(done) || !g.world.edits.equals(edits) || !Arrays.equals(items,inventory(g)))
+                !g.done.equals(done) || !g.world.edits().equals(edits) || !Arrays.equals(items,inventory(g)))
             throw new AssertionError("World or character changed on reload");
         probe=new Chunk(-7,3);
         g.world.main.generate(probe);

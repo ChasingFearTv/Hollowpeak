@@ -520,9 +520,10 @@ public final class Gen {
     private Core.Filler filler;
     public void generate(Chunk ck) {
         if (Core.on) { if (filler == null) filler = new Core.Filler(); if (filler.fill(S, ck)) { ck.state = Chunk.READY; return; } }
-        inJava(ck, featuresNear(ck.cx * CS + CS / 2.0, ck.cz * CS + CS / 2.0, CS / 2.0 + 1, true));
+        inJava(ck);
     }
     /** chunk.rs does the same: change both. */
+    /** The same without Rust. */ void inJava(Chunk ck) { inJava(ck, featuresNear(ck.cx * CS + CS / 2.0, ck.cz * CS + CS / 2.0, CS / 2.0 + 1, true)); }
     private void inJava(Chunk ck, List<Feature> built) {
         if (lat[0] == null) for (int i = 0; i < 4; i++) lat[i] = new double[LN * LN * LY];
         short[] T = ck.T; byte[] D = ck.D; Arrays.fill(D, (byte) -127); int X0 = ck.cx * CS, Z0 = ck.cz * CS, W = CS + 2; double mh = 0; Noise N = this.N;

@@ -127,7 +127,7 @@ public class FrontierCheck {
         int seen=0;
         for(int biome=20;biome<31;biome++){
             boolean found=false;
-            for(int i=0;i<8 && !found;i++){
+            for(int i=0;i<(biome==24?400:8) && !found;i++){ // crystal ribs only stand at the rims of pools
                 Chunk ck=new Chunk(i,biome);
                 java.util.Arrays.fill(ck.bio,(byte)biome);
                 Gen.Col[] cols=new Gen.Col[(CS+2)*(CS+2)];

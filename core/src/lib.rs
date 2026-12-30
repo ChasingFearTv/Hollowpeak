@@ -16,6 +16,7 @@ mod frontier;
 mod gen_rng;
 mod ground;
 mod grove;
+mod gzip;
 mod isles;
 mod java_random;
 mod land;
@@ -28,6 +29,8 @@ mod noise;
 mod rivers;
 mod rules;
 mod spawn;
+mod stream;
+mod stream_api;
 mod terrain;
 mod trees;
 mod water_mesh;
@@ -41,7 +44,7 @@ use mesher::Mesher;
 use noise::Noise;
 use rules::Rules;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::ptr::null_mut;
+use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 use world::{Col, World};
@@ -85,14 +88,14 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
 
 /// A world: its noise and what Java knows about its kind, see land.rs. Lives until hp_world_free. Null when the numbers make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, facts: *const u8) -> *mut World {
+pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, facts: *const u8) -> *const World {
     let (n, style, facts) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize), from_raw_parts(facts, Facts::SIZE)) };
-    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), Facts::read(facts)))))).unwrap_or(null_mut())
+    catch_unwind(AssertUnwindSafe(|| Arc::into_raw(Arc::new(World::new(n, land::Style::read(style), Facts::read(facts)))))).unwrap_or(null())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_world_free(w: *mut World) {
-    drop(unsafe { Box::from_raw(w) });
+pub unsafe extern "C" fn hp_world_free(w: *const World) {
+    drop(unsafe { Arc::from_raw(w) });
 }
 
 /// The land at count places (x, z), Col::OUT numbers for each. With water: rivers, lakes and banks as well. 0 when it cannot be done.
@@ -128,14 +131,14 @@ pub unsafe extern "C" fn hp_falls(w: *const World, x0: i32, z0: i32, out: *mut f
 /// What blocks, shapes and furnishings look like: four tables of 65536 voxels, then numbers in the order of rules.rs.
 /// Null when they make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_rules(voxels: *const u8, numbers: *const f64, n: i32) -> *mut Rules {
+pub unsafe extern "C" fn hp_rules(voxels: *const u8, numbers: *const f64, n: i32) -> *const Rules {
     let (voxels, numbers) = unsafe { (from_raw_parts(voxels, 4 * rules::VOX), from_raw_parts(numbers, n as usize)) };
-    catch_unwind(|| Box::into_raw(Box::new(Rules::read(voxels, numbers)))).unwrap_or(null_mut())
+    catch_unwind(|| Arc::into_raw(Arc::new(Rules::read(voxels, numbers)))).unwrap_or(null())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_rules_free(r: *mut Rules) {
-    drop(unsafe { Box::from_raw(r) });
+pub unsafe extern "C" fn hp_rules_free(r: *const Rules) {
+    drop(unsafe { Arc::from_raw(r) });
 }
 
 /// Builds meshes for one thread at a time. Lives until hp_mesher_free.

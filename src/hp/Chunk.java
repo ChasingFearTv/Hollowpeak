@@ -7,12 +7,18 @@ public final class Chunk {
     public static final int EMPTY = 0, GENERATING = 1, READY = 2;
     public final int cx, cz;
     /* The generator writes these two directly; everyone else asks t() and d(), because chunks far from the hero are kept packed. */
-    volatile short[] T = new short[VOX];   // voxel: id | shape << 8 | PLACED
-    volatile byte[] D = new byte[VOX];     // density of the smooth ground, >0 inside, -128 = dug out by the player
+    volatile short[] T;   // voxel: id | shape << 8 | PLACED
+    volatile byte[] D;     // density of the smooth ground, >0 inside, -128 = dug out by the player
     private volatile short[] light;        // sky << 12 | warm << 8 | cool << 4 | open
     private volatile byte[] cold; /** Is somebody packing it right now (main thread)? */ boolean packing; /** Somebody looked into it lately. */ boolean used;
-    public short[] t() { for (;;) { short[] v = T; if (v != null) return v; warm(); } }
-    public byte[] d() { for (;;) { byte[] v = D; if (v != null) return v; warm(); } }
+    /** Who keeps the cells when Rust does, and where they are at the moment, see Core.Stream.cells. Main thread only. */ Core.Stream home; long tAt, dAt, lightAt;
+    /** One voxel, its density and its light; light is -1 as long as there is none. Main thread only. */
+    int cell(int i) { return home == null ? t()[i] & 0xffff : tAt != 0 || home.cells(this) ? Core.word(tAt + 2L * i) : BEDROCK | PLACED; }
+    int dens(int i) { return home == null ? d()[i] : dAt != 0 || home.cells(this) ? Core.octet(dAt + i) : 0; }
+    int lit(int i) { if (home == null) { short[] l = light(); return l == null ? -1 : l[i] & 0xffff; } return (tAt != 0 || home.cells(this)) && lightAt != 0 ? Core.word(lightAt + 2L * i) : -1; }
+    /** Is its light known? */ boolean bright() { return home == null ? light() != null : (tAt != 0 || home.cells(this)) && lightAt != 0; }
+    public short[] t() { if (home != null) { short[] a = new short[VOX]; for (int i = 0; i < VOX; i++) a[i] = (short) cell(i); return a; } for (;;) { short[] v = T; if (v != null) return v; warm(); } }
+    public byte[] d() { if (home != null) { byte[] a = new byte[VOX]; for (int i = 0; i < VOX; i++) a[i] = (byte) dens(i); return a; } for (;;) { byte[] v = D; if (v != null) return v; warm(); } }
     /** Light of every cell, or null before the chunk was meshed. */ public short[] light() { if (cold != null) warm(); return light; }
     void light(short[] l) { warm(); light = l; } public boolean cold() { return cold != null; } public int coldSize() { byte[] c = cold; return c == null ? 0 : c.length; }
     /** Unpacks the cells again; any thread may ask. */
@@ -39,8 +45,9 @@ public final class Chunk {
     /** Waterfalls that touch this chunk, FALL numbers each: middle of the lip x and z, direction x and z, half width, water level above and below, 1 when it falls free from an isle. */ public float[] falls = {}; public static final int FALL = 8;
     void water(int i, Gen.Col o) { if (o.wl < 0) { level[i] = 0; return; } level[i] = (short) Math.round(o.wl * 64); flowX[i] = (byte) Math.round(Noise.clamp(o.fx, -3.9, 3.9) * 32); flowZ[i] = (byte) Math.round(Noise.clamp(o.fz, -3.9, 3.9) * 32); foam[i] = (byte) Math.round(Noise.clamp(o.foam, 0, 1) * 255); }
     /** Level of the open water in a column, sea included; 0 when it is dry. */
-    float surface(int i) { return level[i] > 0 ? level[i] / 64f : (t()[i * H + SEA - 1] & 255) == WATER && (t()[i * H + SEA] & 255) != WATER ? SEA - .12f : 0; }
-    public Chunk(int cx, int cz) { this.cx = cx; this.cz = cz; }
+    float surface(int i) { return level[i] > 0 ? level[i] / 64f : (cell(i * H + SEA - 1) & 255) == WATER && (cell(i * H + SEA) & 255) != WATER ? SEA - .12f : 0; }
+    public Chunk(int cx, int cz) { this.cx = cx; this.cz = cz; T = new short[VOX]; D = new byte[VOX]; }
+    /** One whose cells stay in Rust. */ Chunk(int cx, int cz, Core.Stream home) { this.cx = cx; this.cz = cz; this.home = home; }
     public static int idx(int x, int y, int z) { return y + H * (x + CS * z); }
     public static long key(int cx, int cz) { return (long) cx << 32 | cz & 0xffffffffL; }
 }

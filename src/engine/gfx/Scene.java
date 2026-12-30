@@ -34,14 +34,14 @@ public final class Scene {
     public void beginFrame(long maxBytes) { budget = maxBytes; while (!fences.isEmpty()) { long[] f = fences.peek(); int r = glClientWaitSync(f[0], 0, 0); if (r == GL_TIMEOUT_EXPIRED) break; glDeleteSync(f[0]); tail = f[1]; fences.poll(); } }
     public void endFrame() { if (head != frameStart) { fences.add(new long[]{glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0), head}); frameStart = head; } }
     private long stage(long bytes) { bytes = bytes + 255 & ~255L; long h = head % ringSize; if (h + bytes > ringSize) head += ringSize - h; if (head + bytes - tail > ringSize) return -1; long o = head % ringSize; head += bytes; return o; }
-    public static long bytes(MeshData m) { return m.v.length * 4L + m.i.length * 4L + m.g.length * 4L + m.l.length * 4L; }
+    public static long bytes(MeshData m) { return 4L * (m.size(0) + m.size(1) + m.size(2) + m.size(3)); }
     /** Uploads a mesh. Returns its handle, or -1 when this frame's budget is spent (try again next frame). */
     public int add(MeshData m, int ox, int oy, int oz, float scaleXZ, int lod) { return budget <= 0 ? -1 : force(m, ox, oy, oz, scaleXZ, lod); }
     /** The same for a second part that has to appear in the same frame as the first one, whatever is left of the budget. */
     public int force(MeshData m, int ox, int oy, int oz, float scaleXZ, int lod) {
-        long b = bytes(m); if (freeIds.isEmpty()) return -1; long h0 = head, at = b == 0 ? 0 : stage(b); if (at < 0) { head = h0; return -1; } Obj o = new Obj(); o.nv = m.nv; o.glass = m.glass; o.wet = m.wetGlass; o.ni = m.i.length; o.ng = m.ng; o.nl = m.nl; o.v = verts.take(o.nv); o.i = index.take(o.ni); o.g = grass.take(o.ng); o.l = leaves.take(o.nl);
+        long b = bytes(m); if (freeIds.isEmpty()) return -1; long h0 = head, at = b == 0 ? 0 : stage(b); if (at < 0) { head = h0; return -1; } Obj o = new Obj(); o.nv = m.nv; o.glass = m.glass; o.wet = m.wetGlass; o.ni = m.size(1); o.ng = m.ng; o.nl = m.nl; o.v = verts.take(o.nv); o.i = index.take(o.ni); o.g = grass.take(o.ng); o.l = leaves.take(o.nl);
         if (o.v < 0 || o.i < 0 || o.g < 0 || o.l < 0) { if (o.v >= 0) verts.release(o.v, o.nv); if (o.i >= 0) index.release(o.i, o.ni); if (o.g >= 0) grass.release(o.g, o.ng); if (o.l >= 0) leaves.release(o.l, o.nl); if (!full) { full = true; engine.core.Log.error("geometry memory is full: " + usage(), null); } return -1; }
-        budget -= b; long p = at; p = put(m.v, p, verts, o.v); p = put(m.i, p, index, o.i); p = put(m.g, p, grass, o.g); put(m.l, p, leaves, o.l); int id = freeIds.pop(); objs[id] = o; high = Math.max(high, id + 1); count++;
+        budget -= b; long p = at; p = put(m, 0, p, verts, o.v); p = put(m, 1, p, index, o.i); p = put(m, 2, p, grass, o.g); put(m, 3, p, leaves, o.l); int id = freeIds.pop(); objs[id] = o; high = Math.max(high, id + 1); count++;
         float ext = lod == 0 ? 33.5f : lod == 1 ? 262 : lod == 2 ? 1030 : 4110; o.lod = lod; o.x = ox + ext / 2; o.z = oz + ext / 2;
         describe(id, o, m, ox, oy, oz, scaleXZ);
         return id;
@@ -55,7 +55,7 @@ public final class Scene {
         tmp.flip(); int[] ob = new int[OBJ / 4]; tmp.asIntBuffer().get(ob); Gpu.put(objBuf, (long) id * OBJ, ob); glClearNamedBufferSubData(visBuf, GL_R32UI, id * 4L, 4, GL_RED_INTEGER, GL_UNSIGNED_INT, (ByteBuffer) null);
     }
     private boolean full;
-    private long put(int[] a, long at, Heap h, long o) { if (a.length == 0) return at; ring.asIntBuffer().put((int) (at / 4), a); glCopyNamedBufferSubData(ringId, h.id, at, o * h.stride, a.length * 4L); return at + a.length * 4L; }
+    private long put(MeshData m, int k, long at, Heap h, long o) { int n = m.size(k); if (n == 0) return at; var b = ring.asIntBuffer(); if (m.raw != null) b.put((int) (at / 4), m.raw[k], 0, n); else b.put((int) (at / 4), k == 0 ? m.v : k == 1 ? m.i : k == 2 ? m.g : m.l); glCopyNamedBufferSubData(ringId, h.id, at, o * h.stride, n * 4L); return at + n * 4L; }
     public void remove(int id) {
         Obj o = objs[id]; if (o == null) return;
         verts.release(o.v, o.nv); index.release(o.i, o.ni); grass.release(o.g, o.ng); leaves.release(o.l, o.nl);

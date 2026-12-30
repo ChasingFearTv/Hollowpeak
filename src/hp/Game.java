@@ -93,7 +93,7 @@ public final class Game {
         } catch (IOException e) { throw new UncheckedIOException("Could not load terrain for "+name,e); }
     }
     /** What had been built before there were lairs, and before there were villages of lizard folk. */ private static final String[] BEFORE = {"before.txt", "before2.txt"};
-    private Set<Long> built(Path q) throws IOException { HashSet<Long> l = new HashSet<>(); if (Files.exists(q)) { for (String s : Files.readAllLines(q)) if (!s.isBlank()) l.add(Long.parseLong(s.trim())); return l; } l.addAll(world.edits.keySet()); List<String> t = new ArrayList<>(); for (long k : l) t.add(Long.toString(k)); Files.write(q, t); return l; }
+    private Set<Long> built(Path q) throws IOException { HashSet<Long> l = new HashSet<>(); if (Files.exists(q)) { for (String s : Files.readAllLines(q)) if (!s.isBlank()) l.add(Long.parseLong(s.trim())); return l; } l.addAll(world.edited()); List<String> t = new ArrayList<>(); for (long k : l) t.add(Long.toString(k)); Files.write(q, t); return l; }
     /** Stands before the number of the world when an older world holds blocks of the material library, so that versions which do not know them refuse it instead of misreading it. */ private static final int LIBRARY = 0x48505037;
     private void store(DataOutputStream file) throws IOException {
         ByteArrayOutputStream all = new ByteArrayOutputStream(); DataOutputStream o = new DataOutputStream(all); content(o); o.flush(); if (!world.shared.wilds && (world.library || Bag.library)) file.writeInt(LIBRARY); all.writeTo(file);
