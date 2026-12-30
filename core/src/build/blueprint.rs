@@ -1,5 +1,5 @@
 //! A building before it stands somewhere: Blueprint.java. The origin is the ground in front of the door, the building extends towards -z.
-use super::facts::Facts;
+use super::facts::{Facts, sh};
 use super::ids::*;
 use std::collections::HashMap;
 
@@ -140,6 +140,45 @@ impl Blueprint {
     pub fn door(&mut self, x: i32, y: i32, z: i32, side: i32) {
         self.set(x, y, z, DOOR | side << 8);
         self.set(x, y + 1, z, DOOR | (side | 8) << 8);
+    }
+    pub fn tower() -> Blueprint {
+        let mut b = Blueprint::default();
+        let rr: i32 = 3;
+        let cz = -4;
+        for y in -1..=13 {
+            for z in -rr..=rr {
+                for x in -rr..=rr {
+                    let d = x * x + z * z;
+                    let inside = d < 12;
+                    let wall = inside && (x.abs() == rr || z.abs() == rr || d >= 8);
+                    if !inside {
+                        continue;
+                    }
+                    let v = if y == -1 || y == 6 || y == 11 { if wall { BR_STONE } else { P_OAK } } else if y > 11 { if wall && y == 12 { if x + z & 1 == 0 { BR_STONE } else { sh(BR_STONE, S_SLAB) } } else { AIR } } else if wall { BR_STONE } else { AIR };
+                    b.set(x, y, cz + z, v);
+                }
+            }
+        }
+        for y in 0..=11 {
+            b.set(0, y, cz - 2, LADDER | 2 << 8);
+        }
+        b.door(0, 0, cz + rr, 3);
+        b.fill([-1, 0, 0], [1, 2, 1], AIR);
+        for y in [3, 8] {
+            b.set(rr, y, cz, sh(GLASS, S_PANEL_Z));
+            b.set(-rr, y, cz, sh(GLASS, S_PANEL_Z));
+            b.set(0, y, cz + rr, sh(GLASS, S_PANEL_X));
+        }
+        b.set(2, 0, cz, LANTERN);
+        b.set(2, 7, cz, LANTERN);
+        for x in [-2, 2] {
+            for z in [-2, 2] {
+                b.set(x, 12, cz + z, sh(LOG_OAK, S_PILLAR));
+                b.set(x, 13, cz + z, sh(LOG_OAK, S_PILLAR));
+                b.set(x, 14, cz + z, LANTERN);
+            }
+        }
+        b
     }
     pub fn well(f: &Facts) -> Blueprint {
         let mut b = Blueprint::default();

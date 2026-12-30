@@ -467,3 +467,122 @@ pub const LIBRARY: [&str; 108] = [
     "violet_glass",
     "frosted_glass",
 ];
+
+/// Job.java
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Job {
+    Elder,
+    Guard,
+    Scribe,
+    Smith,
+    Farmer,
+    Enchanter,
+    Innkeeper,
+    Merchant,
+    Baker,
+    Miller,
+    Tailor,
+    Carpenter,
+    Mason,
+    Herbalist,
+    Hunter,
+    Gunsmith,
+    Jeweller,
+    Fisher,
+    Miner,
+    Florist,
+    Painter,
+    Potter,
+    Bard,
+    Beekeeper,
+    Stargazer,
+    Candlemaker,
+    Dollmaker,
+    Child,
+    Villager,
+    Hewer,
+    Tender,
+    Keeper,
+    Kilner,
+    Echo,
+    Ruler,
+}
+impl Job {
+    pub const ALL: [Job; 35] = [Job::Elder, Job::Guard, Job::Scribe, Job::Smith, Job::Farmer, Job::Enchanter, Job::Innkeeper, Job::Merchant, Job::Baker, Job::Miller, Job::Tailor, Job::Carpenter, Job::Mason, Job::Herbalist, Job::Hunter, Job::Gunsmith, Job::Jeweller, Job::Fisher, Job::Miner, Job::Florist, Job::Painter, Job::Potter, Job::Bard, Job::Beekeeper, Job::Stargazer, Job::Candlemaker, Job::Dollmaker, Job::Child, Job::Villager, Job::Hewer, Job::Tender, Job::Keeper, Job::Kilner, Job::Echo, Job::Ruler];
+    /// Emblem on the sign, -1 for none.
+    pub fn sign(self) -> i32 {
+        const SIGN: [i32; Job::ALL.len()] = [-1, -1, -1, 0, 15, 2, 10, 15, 1, 15, 3, 15, 15, 6, 15, 15, 15, 12, 15, 13, 4, 5, 7, 8, 9, 11, 14, -1, -1, -1, -1, -1, -1, -1, -1];
+        SIGN[self as usize]
+    }
+    /// 0 found everywhere, 1 useful, 2 decorative, 3 no trade, 4 the lizard folk's own.
+    pub fn kind(self) -> i32 {
+        const KIND: [i32; Job::ALL.len()] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 0];
+        KIND[self as usize]
+    }
+}
+
+/// The furniture of Home.java
+pub mod home {
+    pub const HONEYCOMB_HUTCH: i32 = 198;
+    pub const ROSEHIP_RANGE: i32 = 199;
+    pub const PANTRY_CUPBOARD: i32 = 200;
+    pub const BUTTER_CHURN: i32 = 201;
+    pub const BAKERS_ISLAND: i32 = 202;
+    pub const INGLENOOK_HEARTH: i32 = 203;
+    pub const QUILTED_ROCKER: i32 = 204;
+    pub const ROUND_TEA_TABLE: i32 = 205;
+    pub const BOOK_NOOK: i32 = 206;
+    pub const WILLOW_LOVESEAT: i32 = 207;
+    pub const BRAIDED_FOOTSTOOL: i32 = 208;
+    pub const MEADOW_BED: i32 = 209;
+    pub const PINE_CRADLE: i32 = 210;
+    pub const ROSEWOOD_VANITY: i32 = 211;
+    pub const LAVENDER_PRESS: i32 = 212;
+    pub const COTTAGE_CLOCK: i32 = 213;
+    pub const SLIPPER_BENCH: i32 = 214;
+    pub const CLOVER_DESK: i32 = 215;
+    pub const SPINDLE_WHEEL: i32 = 216;
+    pub const HERBALISTS_TABLE: i32 = 217;
+    pub const APPLE_ARBOR: i32 = 218;
+    pub const WISHING_WELL: i32 = 219;
+    pub const GARDEN_SWING: i32 = 220;
+    pub const BEE_BATH: i32 = 221;
+    pub const BERRY_BARROW: i32 = 222;
+    pub const MOONFLOWER_LANTERN: i32 = 223;
+    pub const PIGEON_LOFT: i32 = 224;
+    pub const CAT_HEARTH_BASKET: i32 = 225;
+    pub const DUCK_HOUSE: i32 = 226;
+    pub const MOUSE_PANTRY: i32 = 227;
+    pub const SHEPHERDS_REST: i32 = 228;
+    pub const OTTER_DOCK: i32 = 229;
+    pub const PUMPKIN_CHAIR: i32 = 230;
+    pub const MOSSY_WASHSTAND: i32 = 231;
+    pub const ORCHARD_SIDEBOARD: i32 = 232;
+    pub const COPPER_SOAKING_TUB: i32 = 233;
+    pub const SUNBEAM_SCREEN: i32 = 234;
+    pub const PORRIDGE_BENCH: i32 = 235;
+    pub const APOTHECARY_DRAWERS: i32 = 236;
+    pub const RAVEN_BUREAU: i32 = 237;
+    pub const VESPER_WARDROBE: i32 = 238;
+    pub const MOURNING_SETTEE: i32 = 239;
+    pub const PILGRIM_COT: i32 = 240;
+    pub const VIGIL_KNEELER: i32 = 241;
+    pub const STILLROOM_BENCH: i32 = 242;
+    pub const IRON_COOKSTOVE: i32 = 243;
+    pub const TITHE_COFFER: i32 = 244;
+    pub const BONE_ALTAR: i32 = 245;
+    pub const SAINT_RELIQUARY: i32 = 246;
+    pub const OSSUARY_URN: i32 = 247;
+    pub const CRYPT_MIRROR: i32 = 248;
+    pub const FLETCHERS_RACK: i32 = 249;
+    pub const TANNERS_FRAME: i32 = 250;
+    pub const TAVERN_TAP: i32 = 251;
+    /// Pieces that need more than their own place.
+    pub const WIDE: [i32; 30] = [198, 199, 200, 203, 206, 207, 209, 215, 217, 218, 219, 220, 222, 227, 228, 229, 230, 232, 233, 234, 235, 236, 237, 238, 239, 242, 243, 245, 249, 250];
+}
+
+/// How many names there are to choose from.
+pub const NAMES: i32 = 60;
+pub const FIRST_NAMES: i32 = 44;
+/// Colours of dye, as 0xrrggbb.
+pub const DYE: [i32; 16] = [15787728, 13121850, 3105460, 15250492, 4165454, 7290782, 2854802, 14186284, 15637172, 3421247, 16448250, 8016438, 9226474, 9056074, 8359738, 9409951];

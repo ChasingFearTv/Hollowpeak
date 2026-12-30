@@ -2,6 +2,7 @@
 pub mod blueprint;
 pub mod dressing;
 pub mod facts;
+pub mod houses;
 pub mod ids;
 pub mod landmarks;
 pub mod plan;

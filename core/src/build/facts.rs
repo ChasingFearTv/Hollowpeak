@@ -25,6 +25,10 @@ impl Facts {
     pub fn block(&self, v: i32) -> u8 {
         self.kind[(v & 255) as usize]
     }
+    /// Kind of the block alone, as the K_ numbers have it.
+    pub fn k(&self, v: i32) -> i32 {
+        self.block(v) as i32
+    }
     /// Kind of the voxel: ground that somebody placed is a cube.
     pub fn kind(&self, v: i32) -> u8 {
         let k = self.block(v);
@@ -125,6 +129,11 @@ pub fn lib(v: i32) -> bool {
 /// The block or material a voxel is made of.
 pub fn what(v: i32) -> i32 {
     if lib(v) { LIB0 + (v >> 8 & 127) } else { v & 255 }
+}
+/// A block in a shape, for everything but the library's materials.
+pub fn sh(id: i32, shape: i32) -> i32 {
+    debug_assert!(id < LIB0 && !lib(id));
+    id | shape << 8 | if id < 30 { PLACED } else { 0 }
 }
 /// A furnishing that looks to a side, in a colour: Props.at.
 pub fn at(id: i32, side: i32, dye: i32) -> i32 {
