@@ -27,9 +27,15 @@ public final class Planet {
     /** Height above the coast in noise units: below -.1 is sea, above .12 dry land, about 1 deep inland. */
     double coast(double x, double z, double wx, double wz) {
         double k = inland(x + 700 * N.n2(x * .00021, z * .00021 + 61), z + 700 * N.n2(x * .00021 + 47, z * .00021)), fine = N.n2(wx * .0027 + 50, wz * .0027), mid = N.n2(wx * .00058, wz * .00058);
-        double c = 1.75 * k + .06 + mid * (k > 0 ? .62 - .25 * Math.min(1, k) : .40) + fine * .24 + .7 * Math.exp(-(x * x + z * z) / 1400000);
+        double c = 1.75 * k + .06 + mid * (k > 0 ? .62 - .25 * Math.min(1, k) : .40) + fine * .24 + .7 * StrictMath.exp(-(x * x + z * z) / 1400000);
         if (c < .5) { double i = isle(x, z, .45 * mid + .30 * fine); if (i > -.4) { double e = i * .85 + .05 + fine * .10, h = clamp(.5 + .5 * (e - c) / .2, 0, 1); c = lerp(c, e, h) + .2 * h * (1 - h); } }
         return c;
+    }
+    /** The continents and islands that decide about the coast between two corners, for Rust: first square and size of both into c, then their numbers. */
+    double[] cells(double x0, double z0, double x1, double z1, int[] c) {
+        c[0] = (int) Math.floor((x0 - 800) / CC + .5) - 1; c[1] = (int) Math.floor((z0 - 800) / CC + .5) - 1; c[2] = (int) Math.floor((x1 + 800) / CC + .5) + 2 - c[0]; c[3] = (int) Math.floor((z1 + 800) / CC + .5) + 2 - c[1];
+        c[4] = (int) Math.floor(x0 / IC) - 1; c[5] = (int) Math.floor(z0 / IC) - 1; c[6] = (int) Math.floor(x1 / IC) + 2 - c[4]; c[7] = (int) Math.floor(z1 / IC) + 2 - c[5]; double[] o = new double[c[2] * c[3] * 6 + c[6] * c[7] * 3]; int n = 0;
+        for (int j = 0; j < c[3]; j++) for (int i = 0; i < c[2]; i++) { Mass m = mass(c[0] + i, c[1] + j); o[n++] = m.x; o[n++] = m.z; o[n++] = m.r; o[n++] = m.c; o[n++] = m.s; o[n++] = m.w; } for (int j = 0; j < c[7]; j++) for (int i = 0; i < c[6]; i++) { Isle m = island(c[4] + i, c[5] + j); o[n++] = m.x; o[n++] = m.z; o[n++] = m.r; } return o;
     }
     private double warp(double x, double z, double o) { return 460 * N.n2(x * .00082 + o, z * .00082 - o) + 110 * N.n2(x * .0041 - o, z * .0041 + o); }
     private double jx(int i, int j) { return (i + .5 + .76 * (N.hash(i, j, 621) - .5)) * SC; } private double jz(int i, int j) { return (j + .5 + .76 * (N.hash(i, j, 622) - .5)) * SC; }

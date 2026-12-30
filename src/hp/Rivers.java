@@ -43,7 +43,7 @@ public final class Rivers {
         int bi = Math.floorDiv(i, BLOCK), bj = Math.floorDiv(j, BLOCK); long k = Chunk.key(bi, bj); float[] b = lastBlock;
         if (k != lastKey || b == null) {
             b = D.heights.get(k);
-            if (b == null) { b = new float[BLOCK * BLOCK]; for (int q = 0; q < b.length; q++) { int x = bi * BLOCK + q % BLOCK, z = bj * BLOCK + q / BLOCK; gen.land(px(x, z), pz(x, z), hc); b[q] = (float) hc.h; } D.heights.put(k, b); }
+            if (b == null) { b = new float[BLOCK * BLOCK]; double[] p = Gen.places(b.length); for (int q = 0; q < b.length; q++) { int x = bi * BLOCK + q % BLOCK, z = bj * BLOCK + q / BLOCK; p[q * 3] = px(x, z); p[q * 3 + 1] = pz(x, z); } gen.lands(b.length, null, b); D.heights.put(k, b); }
             lastBlock = b; lastKey = k;
         }
         return b[i - bi * BLOCK + (j - bj * BLOCK) * BLOCK];

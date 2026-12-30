@@ -61,20 +61,38 @@ public final class Gen {
             frontier=generation!=Generation.CLASSIC;
             wilds=generation==Generation.WILDS;
             ecology=wilds || generation==Generation.ECOLOGY;
-            this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n); }
+            this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
+            double[] a = new double[13 + BIO.length * 14]; int k = 13; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, BIO.length}) a[k++ - 13] = v;
+            k = 13; for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; numbers = a; }
+        /** What land.rs has to know about this kind of world, in the order in which it reads it. */ final double[] numbers;
     }
     private static final Object NONE_ = new Object();
     public final Shared S; public final Noise N; public final Rivers rivers; public final Isles isles; final Craters craters = new Craters(this);
-    private final double[] w = new double[BIO.length]; private final Col tC = new Col(), tC2 = new Col(); final Col cC = new Col();
+    private final double[] w = new double[BIO.length]; private final Col tC = new Col(), tC2 = new Col(), /** Only for lands. */ tC3 = new Col(); final Col cC = new Col();
     private final Col[] cols = new Col[34 * 34];
     public Gen(Shared s) { S = s; N = s.n; rivers = new Rivers(this, s.rivers); isles = new Isles(this); for (int i = 0; i < cols.length; i++) cols[i] = new Col(); }
 
     // ------------------------------------------------------------ climate and height
     /** The finished land at a point, with rivers and lakes worked in. */
-    public Col column(double x, double z, Col o) { land(x, z, o); if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o,S.wilds); return o; }
+    public Col column(double x, double z, Col o) { land(x, z, o); return water(x, z, o); }
+    /** Works rivers, lakes and their banks into the land. */
+    Col water(double x, double z, Col o) { if (o.land > .02) rivers.shape(x, z, o); else dry(o); if(S.ecology) Ecology.banks(o,S.wilds); return o; }
     static void dry(Col o) { o.scar = 0; o.wl = -1; o.edge = 99; o.fall = o.fx = o.fz = o.foam = o.near = o.ww = 0; }
     /** A mountain ridge with a slightly rounded crest. */ private static double crest(double n, double round) { return 1 - Math.sqrt(n * n + round) + Math.sqrt(round) * .5; }
-    /** The land as it would be without any fresh water. */
+    /** Room for lands, one for each thread: there are many generators, and they would hold a megabyte each. */ private static final class Room { double[] places = {}, found = {}; final Core.Survey survey = new Core.Survey(); }
+    private static final ThreadLocal<Room> ROOM = ThreadLocal.withInitial(Room::new);
+    /** Where the places for lands go: x, z and room for one more number each. */
+    static double[] places(int n) { Room r = ROOM.get(); if (r.places.length < n * Core.LAND_IN) r.places = new double[n * Core.LAND_IN]; return r.places; }
+    /** land() for the first n of the places, in Rust when it is there. Only the heights are kept when h is given. */
+    void lands(int n, Col[] o, float[] h) {
+        Room at = ROOM.get(); double[] p = at.places; if (Core.on) {
+            if (at.found.length < n * Core.LAND_OUT) at.found = new double[n * Core.LAND_OUT]; for (int i = 0; i < n; i++) p[i * 3 + 2] = Math.sin(p[i * 3 + 1] * 1.047e-4); double[] f = at.found;
+            if (at.survey.land(S, p, n, f)) { for (int i = 0, k = 0; i < n; i++, k += Core.LAND_OUT) { if (h != null) { h[i] = (float) f[k]; continue; } Col c = o[i]; c.h = f[k]; c.mm = f[k + 1]; c.T = f[k + 2]; c.Hu = f[k + 3]; c.V = f[k + 4]; c.wd = f[k + 5]; c.land = f[k + 6]; c.r = f[k + 7]; c.g = f[k + 8]; c.b = f[k + 9]; c.bio = (int) f[k + 13]; c.surfaceBio = (int) f[k + 14]; c.river = 0; settle(c, f[k + 10], f[k + 11], f[k + 12]); } return; }
+            engine.core.Log.info("land at " + p[0] + " " + p[1] + " is worked out with Java");
+        }
+        for (int i = 0; i < n; i++) if (h != null) h[i] = (float) land(p[i * 3], p[i * 3 + 1], tC3).h; else land(p[i * 3], p[i * 3 + 1], o[i]);
+    }
+    /** The land as it would be without any fresh water. land.rs does the same: change both. */
     Col land(double x, double z, Col o) {
         Noise N = this.N; double wx = x + 38 * N.n2(x * .0041 + 3.1, z * .0041), wz = z + 38 * N.n2(x * .0041, z * .0041 + 9.7);
         double c = S.planet.coast(x, z, wx, wz); Lands L = S.style;
@@ -86,7 +104,7 @@ public final class Gen {
         T = clamp(L.t0 + (T + .38 * Math.sin(z * 1.047e-4)) * L.t1, -1, 1); Hu = clamp(L.h0 + Hu * L.h1, -1, 1); V = clamp(L.v0 + V * L.v1, -1, 1); /* colder towards the north (-z), hotter towards the south */
         double sw = 0, best = -1, r = 0, g = 0, b = 0, tr = 0, lift = 0, a1 = 0, a2 = 0, a3 = 0, hi = 0, second = -1; int bi = 0, other = 0;
         for (int i = 0; i < (S.frontier?BIO.length:15); i++) {
-            double[] q = BIO[i], f = SHAPE[i]; double dt = T - q[0], dh = Hu - q[1], dv = V - q[2], e = Math.exp(-17 * (dt * dt + dh * dh * .85 + dv * dv * q[7])) + 1e-9;
+            double[] q = BIO[i], f = SHAPE[i]; double dt = T - q[0], dh = Hu - q[1], dv = V - q[2], e = StrictMath.exp(-17 * (dt * dt + dh * dh * .85 + dv * dv * q[7])) + 1e-9;
             w[i] = e; sw += e; if (e > best) { second=best; other=bi; best=e; bi=i; } else if(e>second){second=e; other=i;} r += q[3] * e; g += q[4] * e; b += q[5] * e; tr += q[6] * e; lift += f[0] * e; a1 += f[1] * e; a2 += f[2] * e; a3 += f[3] * e; hi += f[4] * e;
         }
         // Mix the two closest climates in continuous patches. The sign depends on
@@ -106,7 +124,7 @@ public final class Gen {
             double ux = x + 64 * N.n2(x * .0017 + 17, z * .0017) + 7 * N.n2(x * .0075, z * .0075 + 51), uz = z + 64 * N.n2(x * .0017, z * .0017 - 29) + 7 * N.n2(x * .0075 + 51, z * .0075);
             double a = crest(N.n2(ux * .0011 + 11, uz * .0011), .022), d = crest(N.n2(ux * .0031, uz * .0031 + 5), .036), e = crest(N.n2(ux * .0096 + 60, uz * .0096), .040), k = N.n2(ux * .026 + 7, uz * .026 - 3); a *= a; d *= d;
             double tall = .46 + .70 * ss(-.35, .30, N.n2(x * .00041 - 90, z * .00041 + 140)), top = ss(.50, .90, a), saddle = N.n2(wx * .0023 + 33, wz * .0023 - 71); // some ranges are giants, others only rocky hills
-            double v = .15 + a * (.54 + .20 * saddle) + d * (.09 + .15 * a) * (1 - .55 * top) + e * (.045 + .04 * a) * (1 - .90 * top) + k * .014 * (1 - .8 * top); if (v > .56) v = .56 + .36 * (1 - Math.exp((.56 - v) / .36));
+            double v = .15 + a * (.54 + .20 * saddle) + d * (.09 + .15 * a) * (1 - .55 * top) + e * (.045 + .04 * a) * (1 - .90 * top) + k * .014 * (1 - .8 * top); if (v > .56) v = .56 + .36 * (1 - StrictMath.exp((.56 - v) / .36));
             double sh = N.n2(ux * .0047 - 13, uz * .0047 + 88); h += mm * (18 + 400 * L.tall * tall * v + (ss(.02, .22, sh) * 26 + ss(.30, .50, sh) * 24) * tall * (1 - top * .8)); /* shoulders with cliffs below them */
         }
         double p = N.n2(wx * .0038 - 40, wz * .0038 + 12), pm = ss(-.2, .15, N.n2(x * .0016 + 9, z * .0016 - 31));
@@ -123,15 +141,17 @@ public final class Gen {
         double al = mm * .7; r = lerp(r, 112, al); g = lerp(g, 156, al); b = lerp(b, 80, al);
         double pt = N.n2(x * .021, z * .021) * .07 + N.n2(x * .006 + 9, z * .006) * .08; r *= 1 + pt * 1.2; g *= 1 + pt * .5; b *= 1 - pt;
         o.h = h; o.mm = mm; o.T = T; o.Hu = Hu; o.V = V; o.bio = bi; o.wd = wd; o.land = land; o.river = river; o.r = clamp(r, 0, 255); o.g = clamp(g, 0, 255); o.b = clamp(b, 0, 255);
-        double field=N.n2(x * .013 + 88, z * .013);
-        if(S.ecology) {
+        settle(o, N.n2(x * .013 + 88, z * .013), pt, tr); return o;
+    }
+    /** Habitat and woods, from the numbers of land(). */
+    private void settle(Col o, double field, double pt, double tr) {
+        Lands L = S.style; if(S.ecology) {
             int row=o.surfaceBio<9 ? o.surfaceBio : o.surfaceBio-5;
             Ecology.climate(o,field,pt,BIO[row][6]*L.trees,tr,L.trees,S.wilds);
         } else {
             o.habitat=null;
             o.tree = tr * ss(-.35, .3, field) * 1.25;
         }
-        return o;
     }
     double over(double x, double y, double z) { return N.n3(x * .023, y * .031, z * .023) * .84 + N.n3(x * .062, y * .075, z * .062) * .13; }
     /** Craggy detail of rock faces in metres: upright cracked columns broken by ledges. */
@@ -484,7 +504,7 @@ public final class Gen {
     public void generate(Chunk ck) {
         if (lat[0] == null) for (int i = 0; i < 4; i++) lat[i] = new double[LN * LN * LY];
         short[] T = ck.T; byte[] D = ck.D; Arrays.fill(D, (byte) -127); int X0 = ck.cx * CS, Z0 = ck.cz * CS, W = CS + 2; double mh = 0; Noise N = this.N;
-        for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) column(X0 + i - 1 + .5, Z0 + j - 1 + .5, cols[i + j * W]);
+        double[] at = places(W * W); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) { int k = (i + j * W) * 3; at[k] = X0 + i - 1 + .5; at[k + 1] = Z0 + j - 1 + .5; } lands(W * W, cols, null); for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) water(X0 + i - 1 + .5, Z0 + j - 1 + .5, cols[i + j * W]);
         List<Isles.Isle> isl = isles.near(X0 + CS / 2.0, Z0 + CS / 2.0, CS); for (Isles.Isle s : isl) if (s.brook && s.poolR > 0) for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) isles.pool(s, X0 + i - .5, Z0 + j - .5, cols[i + j * W]);
         double[] star = craters.near(X0 + CS / 2.0, Z0 + CS / 2.0, CS * .75); if (star != null) for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) craters.shape(star, X0 + i - .5, Z0 + j - .5, cols[i + j * W]);
         boolean[] bank = null; /* where two waters of different height would touch, the higher one gets a bank */

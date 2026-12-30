@@ -441,7 +441,8 @@ public final class Mesher extends MeshWriter {
     /** A coarse tile of distant land with n by n cells. step 4: single trees, step 16: a card per tree crown, step 64: only colours. */
     public MeshData lod(int x0, int z0, int step, int n, boolean trees) {
         int S = n + 3; if (lodC.length < S * S) { lodC = new Gen.Col[S * S]; for (int i = 0; i < lodC.length; i++) lodC[i] = new Gen.Col(); }
-        for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) { Gen.Col o = lodC[i + j * S]; double x = x0 + (i - 1) * step, z = z0 + (j - 1) * step; if (step > 16) { gen.land(x, z, o); Gen.dry(o); } else gen.column(x, z, o); if (o.edge < step * .55 && stream(o, step)) o.h = Math.min(o.h, o.near - .5); }
+        double[] at = Gen.places(S * S); for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) { at[(i + j * S) * 3] = x0 + (i - 1) * step; at[(i + j * S) * 3 + 1] = z0 + (j - 1) * step; } gen.lands(S * S, lodC, null);
+        for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) { Gen.Col o = lodC[i + j * S]; double x = x0 + (i - 1) * step, z = z0 + (j - 1) * step; if (step > 16) Gen.dry(o); else gen.water(x, z, o); if (o.edge < step * .55 && stream(o, step)) o.h = Math.min(o.h, o.near - .5); }
         parts = false; begin(n * step <= 260 ? 240 : n * step <= 1030 ? 60 : 15); double sink = step > 16 ? 5 : step > 4 ? 1.2 : .3;
         for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) {
             int k = i + 1 + (j + 1) * S; Gen.Col o = lodC[k]; double sx = (lodC[k + 1].h - lodC[k - 1].h) / (2 * step), sz = (lodC[k + S].h - lodC[k - S].h) / (2 * step), L = Math.sqrt(1 + sx * sx + sz * sz), ny = 1 / L; int t = gen.cover(o, ny * (step > 16 ? .86 : step > 4 ? .92 : 1), o.h, x0 + i * step, z0 + j * step); int[] M = MAT[t]; double r = M[0], gg = M[1], b = M[2]; if (t == GRASS) { r = o.r; gg = o.g; b = o.b; }

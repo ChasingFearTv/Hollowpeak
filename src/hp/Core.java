@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 5; private static MethodHandle noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 6; private static MethodHandle land, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -23,6 +23,7 @@ final class Core {
             mesher = l.downcallHandle(lib.find("hp_mesher").orElseThrow(), FunctionDescriptor.of(P)); mesherFree = l.downcallHandle(lib.find("hp_mesher_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             cover = l.downcallHandle(lib.find("hp_mesh_cover").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P), in); tile = l.downcallHandle(lib.find("hp_mesh_tile").orElseThrow(), FunctionDescriptor.of(I, P, I, P, P, P, P, P, P, P), in); start = l.downcallHandle(lib.find("hp_mesh_start").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, I), in);
             // the long one: no access to Java's arrays, so nobody waits for it
+            land = l.downcallHandle(lib.find("hp_land").orElseThrow(), FunctionDescriptor.of(I, P, P, I, P, P, P, I, P));
             mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
             sizes = l.downcallHandle(lib.find("hp_mesh_sizes").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in); take = l.downcallHandle(lib.find("hp_mesh_take").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P), in);
             on = true; return true;
@@ -39,6 +40,19 @@ final class Core {
     /** col: height, overhang, steepness, roughness, heart of the mountain, halls. mode: 1 caves reach the open, 2 they keep away from it. chasms: three numbers each. */
     static void column(Noise n, double[][] lat, double[] col, double[] chasms, int count, int x, int z, int ny, int yG, int mode, int hold, double[] raw, byte[] open) {
         try { column.invokeExact(n.core(), of(lat[0]), of(lat[1]), of(lat[2]), of(lat[3]), of(col), of(chasms), count, x, z, ny, yG, mode, hold, of(raw), MemorySegment.ofArray(open)); } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(n); }
+    }
+    /** Numbers for each place that goes into Gen.lands, and for each that comes out. */ static final int LAND_IN = 3, LAND_OUT = 15;
+    /** Works out the land at many places at once, for one thread at a time. */
+    static final class Survey {
+        private MemorySegment at = MemorySegment.NULL; private final int[] cells = new int[8];
+        /** p: x, z and the sine of the climate for each place. False when Java has to do it. */
+        boolean land(Gen.Shared s, double[] p, int n, double[] out) {
+            double x0 = p[0], x1 = x0, z0 = p[1], z1 = z0; for (int i = 1; i < n; i++) { double x = p[i * LAND_IN], z = p[i * LAND_IN + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+            double[] kind = s.numbers, planet = s.planet.cells(x0, z0, x1, z1, cells); long a = 64, b = a + kind.length * 8L, c = b + planet.length * 8L, d = c + n * LAND_IN * 8L, size = d + n * LAND_OUT * 8L; if (at.byteSize() < size) at = Arena.ofAuto().allocate(size + size / 4, 64);
+            MemorySegment.copy(cells, 0, at, JAVA_INT, 0, 8); MemorySegment.copy(kind, 0, at, JAVA_DOUBLE, a, kind.length); MemorySegment.copy(planet, 0, at, JAVA_DOUBLE, b, planet.length); MemorySegment.copy(p, 0, at, JAVA_DOUBLE, c, n * LAND_IN);
+            try { if ((int) land.invokeExact(s.n.core(), at.asSlice(a), kind.length, at, at.asSlice(b), at.asSlice(c), n, at.asSlice(d)) != 1) return false; } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(s); }
+            MemorySegment.copy(at, JAVA_DOUBLE, d, out, 0, n * LAND_OUT); return true;
+        }
     }
     private static MemorySegment of(int[] a) { return MemorySegment.ofArray(a); }
     private static MemorySegment of(byte[] a) { return MemorySegment.ofArray(a); }
