@@ -25,6 +25,7 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 | 2026-12-29 | Import the 100-material library, a 256/512/1024 texture setting and both world generation skills |
 | 2026-12-29 | A renderer of its own for glass, crystal and ice |
 | 2026-12-30 | Rust first: chunk building, then world generation, then gameplay. Bigger cities, the other bunker kinds and more puzzles come after that and are written in Rust only |
+| 2026-12-30 | Do steps 1 to 5 of the Rust order below, then stop. Arms have to hang naturally (done, `f2749d05`) |
 | Always | Merging to `main` and publishing need the owner's approval |
 
 ## Milestones and commits
@@ -42,8 +43,16 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 | Glass | Glass, crystal and ice | `57557bc9` | Done |
 | Rust | Light spreading, terrain density | `c7868a72` | Done |
 | Rust | Block faces, smooth ground, mesh finishing | `c76a936f` `0e79c7d6` `78b11a14` | Replaced by the next one |
-| Rust | The whole chunk mesh in one call | `659d2a99` | Done. The far land (`Mesher.lod`) is still Java |
-| Rust | Height and climate of the land | `4487cad7` | Done. Rivers and banks are still Java |
+| Rust | The whole chunk mesh in one call | `659d2a99` | Done |
+| Rust | Height and climate of the land | `4487cad7` | Done |
+| Rust | Rivers, lakes, falls, banks, woods, single places | `12774f2f` | Done |
+| Rust | Distant land | `8c5d3816` | Done |
+| Rust | Whole chunks: rock, caves, ore, plants, trees, buildings, towns, dungeons, the start | `997d647c` `df933544` `9716cd03` `7f238867` `7decf56b` `5091f2f9` `3b018e5c` | Done |
+| Rust | Chunk storage, streaming, saves | `35b5c530` | Done. Rust owns the chunks |
+| Rust | Collision, walking, rays, path-finding, limp bodies | `e8f15b48` | Done |
+| Fix | Arms hang at edges and when crouching | `f2749d05` | Done |
+| Rust | Skeletons, walking, played movements, the fighter, hair, capes, flesh, hit tests | `b3cea957` `3be75ede` `0513f7ab` | Done. `b3cea957` alone crashes at start, the next commit repairs it |
+| Rust | What creatures decide, damage, items | | **Not started, all Java** |
 | 10 | Integrated testing | | See [REGRESSION_TEST_RESULTS.md](REGRESSION_TEST_RESULTS.md#final-build-2026-12-30) |
 
 ## How the Vulkan renderer works
@@ -52,7 +61,7 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 - The game's shaders are the originals. `vulkan/shaders/SpirvBuild.java` translates and compiles them, 28 of 28. New programs go into `vulkan/shaders/programs.txt`, new blend modes into `pipelines.txt` and `text.rs`.
 - **One texture slot holds one texture.** OpenGL keeps a 2D array and a 3D texture side by side in the same slot, Vulkan does not. Bind whatever a pass reads right before it. The glass pass once read a fog texture as its normal map because of this.
 - Build with `bash vulkan/build.sh`. It prints the options that start the game with Vulkan.
-- Not there yet: live shader reload, primitive-count queries, packaging, tests on AMD and Intel, a run with Khronos validation layers (not installed here), vertical sync, resizing and full screen in a visible window.
+- Not there yet: live shader reload, primitive-count queries, packaging, tests on AMD and Intel, a run with Khronos validation layers (not installed here).
 
 ## Rust systems of the game
 
@@ -63,6 +72,17 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 | Height, climate and colour of the land, for whole grids: chunks, river heights, far tiles | `Gen.land`, `Planet.coast`, called through `Gen.lands` | `land.rs`, `exact.rs` | 1,000 places 1.6 to 1.9 ms, now 1.1 to 1.2 ms; generating chunks on all threads 20 to 50% faster |
 | Rock, caves, crags and chasms | grids and column loop of `Gen.generate` | `terrain.rs`, `noise.rs` | whole chunk 6.66 to 5.88 ms |
 | The mesh of a chunk: light, ground, blocks, shapes, water, falls, grass, plants, panes, furnishings | `Mesher.mesh`, `MeshWriter` | `mesher.rs` calls `light.rs`, `ground.rs`, `cube.rs`, `water_mesh.rs`, `mesh_detail.rs`, `mesh_finish.rs`; `writer.rs`, `rules.rs` | rebuilding a chunk 10.4 to 11.2 ms, now 7.9 to 8.6 ms; loading on all threads 12 to 20% faster |
+| Rivers, banks, woods | `Rivers`, `Ecology`, `Gen.column` | `rivers.rs`, `drainage.rs`, `ecology.rs`, `route.rs` | about a third less time |
+| Distant land | `Mesher.lod` | `far.rs`, `grove.rs`, `cover.rs` | a tile 565 to 354 ms while Java warms up |
+| Whole chunks and all buildings | `Gen`, `Blueprint`, `Houses`, `Town`, `Dungeon`, `Lair`, `Place`, `Summit`, `Deepwell`, `Forsaken` | `world.rs`, `chunk.rs`, `trees.rs`, `build/` | 729 chunks on all threads 737 to 346 ms |
+| Chunks, streaming, saves | `Chunk`, `World` | `stream.rs`, `stream_api.rs`, `gzip.rs` | see [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md) |
+| Collision, rays, paths, limp bodies | `Mover`, `Space`, `Ragdoll` | `body.rs`, `body_api.rs` | a move 2.3 to 1.6 us. **A ray 1.8 to 2.8 us, slower** |
+| Skeletons | `Pose`, `Quad`, `Crawler`, `Fingers`, `Motion.solve` | `anim/` | a body 7.6 to 6.6 us |
+| Walking, clips, fighter | `Motion.travel`, `Motion.Clip`, `Fighter` | `anim/walk.rs`, `channels.rs`, `fighter.rs` | **a fighter 0.68 to 0.81 us, slower** |
+| Hair, capes, tails, flesh | `Strand`, `Soft`, `Flesh` | `anim/soft.rs`, `flesh.rs` | a body 16.1 to 9.2 us |
+| What a blade or bullet touches | `Hits` | `anim/hits.rs` | **two tests 2.3 to 3.0 us, slower** |
+
+The three slower ones are single short calls whose numbers have to be copied each way. They stop being slower once Rust owns the creatures, because then nothing has to be copied.
 
 **Sums have to round alike.** Java's `Math.exp`, `sin`, `cos`, `pow`, `hypot` and `atan2` differ from Rust's in the last bit in 0.06 to 18% of cases, which would shift the land. Use `exact.rs` in Rust and `StrictMath` in Java, or let Java pass the value in. `Math.exp` in the land became `StrictMath.exp` for this reason. 1,600 chunks and the fingerprints of the released games did not change.
 
@@ -74,16 +94,17 @@ Start here to continue the work. Newest facts replace old ones; the history is i
 
 Measure with `MeshTest`, warmed up and on all threads: the averages of `hp.RustCheck` hide such losses.
 
-Order for the rest, each with a comparison like `RustCheck`:
+**Animation may differ in the last digit, the world may not.** `RustCheck` parts `bones`, `fights` and `swinging` allow 1e-6. Hair in contact makes a last digit grow ten billion times in 300 frames. Java nudged by 1e-15 drifts from itself just as fast, so the test starts hair afresh every 60 frames.
 
-1. Rivers (`Rivers.shape`, then `trace`), the banks and woods of `Ecology`, and the single places that still ask `Gen.column` in Java.
-2. The far land, `Mesher.lod`: its time goes into rivers and trees, not into its mesh.
-3. The rest of `Gen`: trees, plants, then buildings (`Blueprint`, `Houses`, `Town`, `Dungeon`).
-4. Chunk storage, saves and world streaming (`Chunk`, `World`, `Store`). Worlds from 1.0.5 have to stay readable.
-5. Movement, creatures, combat, items and the rules between them.
-6. Animation, sound, interface, window and start-up. After that Java is gone.
+**The engine may not know the game.** `engine.anim.Solver` is the door between the two. `hp.Bones` fills it when `Core` loads, null means Java.
 
-About 23,000 dense lines of Java are left. The land, terrain density and the chunk mesher are done, but their Java versions stay until the end as the reference. All gameplay is still Java.
+What is left, in order:
+
+1. **Rust owns the creatures and the items**, the way it owns the chunks since `35b5c530`. Do this first. `Actor`, `Mob`, `Fiend`, `Beasts`, `Wild`, `Herd`, `Folk`, `Tame`, `Pet`, `Items`, `Bag`, `Perks`, `Magic` and the rest are about 860 KB of Java in which nearly every line reads the player, sounds, quests, menus and saves. Moving single formulas out of it only makes a second copy of the rules. Give each creature a record in Rust and let Java read it, then move decisions, damage and item rules kind by kind.
+2. Skeleton shapes and clothing (`Sculpt`, `Models`, `Dress`, `Suit`, `Gear`), sound, interface, quests, window and start-up. After that Java is gone.
+3. Then the postponed world content, in Rust only: bigger cities, the other bunker kinds, more puzzles.
+
+By size, about a quarter of the game's Java has a Rust version in use. It stays as fallback and reference until the end. **Change both when you change a rule.**
 
 ## Glass, crystal and ice
 
@@ -93,6 +114,16 @@ About 23,000 dense lines of Java are left. The land, terrain density and the chu
 - The mesher leaves out faces between pieces of the same material.
 - Settings: Glass and ice (plain, refracting, coloured light) and Glass reflections (sky, screen, ray traced). Auto follows the quality preset.
 - Natural ice looks as before. Glass does not cast light from lamps in its own colour; only sunlight is coloured.
+
+## Before this can be released
+
+A push to `main` that touches the game builds and publishes a release by itself (`publish.yml`). "Check for updates" then replaces the whole game folder. Worlds and settings live elsewhere and stay. **Today such a release would play in Java and OpenGL**, because nothing packs or switches on the rest:
+
+1. `package.sh` and `tools/windows_release.py` have to add `hpcore.dll`, `hpvulkan.dll` and the compiled shaders and name them in the start options. The build machine needs a step that builds them.
+2. Decide whether Vulkan is the default or a setting. Fall back to OpenGL when it does not start.
+3. The download was 1.75 GiB for 1.0.5 and grows by about 0.24. GitHub allows 2 GiB. The release tool leaves out prepared pictures when space runs out, which makes the first start slower.
+4. A game inside a folder called `dist` reads the pictures of the project next to it (`Pictures.find`). The owner's own copy does, so that project has to be brought up to date as well, or the new materials are missing there.
+5. Changelog, the agreement of ItzAngel90, and the owner's test and approval.
 
 ## Generators and saves
 

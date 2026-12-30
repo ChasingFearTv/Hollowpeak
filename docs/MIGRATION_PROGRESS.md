@@ -23,6 +23,12 @@ Newest entry first. Record facts: commits, what ran, what failed, what was decid
 | 2026-12-29 | Do not import Material Library V2 |
 | Open | Strategy B with C, new build tools, pushing the archive tags |
 
+## 2026-12-30: world, streaming, movement and bodies in Rust
+
+- `12774f2f` to `0513f7ab`: rivers, distant land, all of world generation, chunk storage, saves, streaming, collision, path-finding, skeletons, fighting moves, soft bodies and hit tests.
+- `f2749d05` lets arms hang naturally. `c1d9bb70` repairs a crash of the Vulkan renderer.
+- Still Java: what creatures decide, damage and items. They need creatures and items that Rust owns first.
+
 ## 2026-12-30: chunk mesher and land in Rust
 
 - `659d2a99` builds whole chunk meshes in Rust, `4487cad7` works out the land there. Java stays as fallback and reference.

@@ -68,7 +68,18 @@ One to four runs each, so read small differences as noise. Generation did not ch
 | 121 tiles, 16 m steps | 1.20, 1.17 s | 0.86, 0.82 s |
 | 121 tiles, 4 m steps | 2.85, 2.64 s | 2.53, 2.49 s |
 
-The frame rate was **not** measured again after these changes.
+| 2560x1440, High, full resolution, Vulkan, new world. Two runs each, alternating | `4487cad7` | `0513f7ab` |
+| --- | --- | --- |
+| Town, mean | 8.3, 8.2 ms | 8.0, 8.3 ms |
+| Town, 1% slowest above | 14.6, 11.8 ms | 12.5, 12.5 ms |
+| Town, slowest frame | 42.6, 45.0 ms | 29.2, 36.9 ms |
+| Land, mean | 5.4, 5.4 ms | 5.5, 5.6 ms |
+| Land, 1% slowest above | 10.6, 11.6 ms | 13.3, 13.4 ms |
+| Land, slowest frame | 35.2, 35.5 ms | 21.2, 22.0 ms |
+
+Moving streaming, collision and bodies to Rust did not change the average. The longest pauses are shorter, but the slowest 1% on open land got about 2 ms worse. Not looked into yet.
+
+Saving a world with 20,000 changed blocks (`-Dtime=true Play save`), middle of nine: Java 42 ms, Rust 19 ms.
 
 `hp.RustCheck` prints averages that include Java's warm-up and flatter Rust. Use `MeshTest` to judge speed.
 

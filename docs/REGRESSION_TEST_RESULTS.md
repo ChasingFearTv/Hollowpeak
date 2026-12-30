@@ -82,12 +82,35 @@ The land (`4487cad7`) came after that run. With it these ran again: 10 scenes on
 | `hp.LegacyTerrainCheck`, with Java and with Rust | 90 chunks match the released games |
 | `hp.WorldUpgradeCheck` | 4 old worlds and 1 new world saved and opened again. The original files did not change |
 
+## After buildings, streaming, movement and bodies moved to Rust, 2026-12-30
+
+All 55 scene groups on Vulkan with `0513f7ab`: **609 of 636 checks passed.** No line says that Java had to step in. Three groups did worse than in the run before and were repeated:
+
+| Scene | Finding |
+| --- | --- |
+| `fight2 pets` | `they keep up on a run` depends on chance. Failed in 1 of 2 repeats with Rust and in 1 of 2 with Java |
+| `keys` | `Esc cancels` failed once, then passed 2 of 2 with Rust and with Java. It failed once in the original too |
+| `level cards title` | `the phoenix rises once` failed once, and the two checks after it because the hero was dead. **Not explained.** 14 repeats with Rust and 8 with Java passed. The check now prints the hero's state |
+
+| Check | Result |
+| --- | --- |
+| `hp.RustCheck bones` | 33 bodies, 23,100 frames, at most 4.5e-13 apart |
+| `hp.RustCheck fights` | Every weapon, 204,000 frames, 3,028 attacks, at most 5e-14 apart |
+| `hp.RustCheck swinging` | 21,000 frames of hair, capes and flesh, 42,000 blades and bullets, at most 1.2e-08 apart |
+| `hp.RustCheck bodies`, 4 generators | 230,400 moves, 64,000 rays, 640 ways, 480 limp bodies: 0 different |
+| `hp.RustCheck` for the world, `stream` | 0 different. 1,600 chunks match the build before |
+| `hp.LegacyTerrainCheck`, with Java and with Rust | 90 chunks match the released games |
+| `hp.WorldUpgradeCheck` on `c1d9bb70` | 4 old worlds and 1 new world saved and opened again. The original files did not change |
+| `StartupCheck` `StoryCheck` `GripCheck` `EcologyCheck` `LargeTownCheck` `FrontierCheck` `ArmTest` | Passed |
+| `hp.WindowCheck`, Vulkan in a visible window | Passed: waiting for the screen, resizing, minimizing, full screen at 2560x1440. One PC, NVIDIA |
+
+**Found and fixed:** changing about 20,000 blocks in one frame stopped the game on Vulkan, because uploads were kept without a limit (`c1d9bb70`). `save`, `siege` and `glass` passed afterwards. The full set has not been repeated on `c1d9bb70`.
+
 ## Not tested
 
 - Play by hand, on either version.
 - Sound by ear.
 - Old saves from other players. Four test worlds passed.
-- Vulkan in a visible window: vertical sync, resizing, full screen.
 - The packaged Windows game and a real update.
 - Hardware other than the development PC.
 - The 71 scenes that `playtest.sh` leaves out unless named.
