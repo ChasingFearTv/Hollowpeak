@@ -438,8 +438,9 @@ public final class Mesher extends MeshWriter {
 
     // ------------------------------------------------------------ distant terrain
     private Gen.Col[] lodC = {}; private static final java.util.Map<String, double[]> LT = java.util.Map.ofEntries(java.util.Map.entry("oak", new double[]{L_OAK, 2.6, 6.5}), java.util.Map.entry("autumn", new double[]{L_AUTUMN, 2.6, 6.5}), java.util.Map.entry("joak", new double[]{L_JUNGLE, 2.8, 8}), java.util.Map.entry("birch", new double[]{L_BIRCH, 1.9, 8}), java.util.Map.entry("cherry", new double[]{L_CHERRY, 3, 6}), java.util.Map.entry("acacia", new double[]{L_ACACIA, 3, 7}), java.util.Map.entry("jungle", new double[]{L_JUNGLE, 4, 16}), java.util.Map.entry("pine", new double[]{L_PINE, 2.2, 8}), java.util.Map.entry("palm", new double[]{L_JUNGLE, 2, 9}), java.util.Map.entry("willow", new double[]{L_WILLOW, 3.4, 7}), java.util.Map.entry("giant", new double[]{L_ELDER, 5.4, 25}));
-    /** A coarse tile of distant land with n by n cells. step 4: single trees, step 16: a card per tree crown, step 64: only colours. */
+    /** far.rs does the same: change both. A coarse tile of distant land with n by n cells. step 4: single trees, step 16: a card per tree crown, step 64: only colours. */
     public MeshData lod(int x0, int z0, int step, int n, boolean trees) {
+        if (Core.on) { var l = new java.util.ArrayList<Gen.Tree>(); if (trees) { int c = n * step / 16, cx0 = Math.floorDiv(x0, 16), cz0 = Math.floorDiv(z0, 16); for (int q = 0; q < c * c; q++) l.addAll(gen.treesFor(cx0 + q % c, cz0 + q / c)); } if (rust == null) rust = new Core.Builder(); MeshData m = rust.far(gen, x0, z0, step, n, l); if (m != null) return m; }
         int S = n + 3; if (lodC.length < S * S) { lodC = new Gen.Col[S * S]; for (int i = 0; i < lodC.length; i++) lodC[i] = new Gen.Col(); }
         double[] at = Gen.places(S * S); for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) { at[(i + j * S) * 2] = x0 + (i - 1) * step; at[(i + j * S) * 2 + 1] = z0 + (j - 1) * step; } gen.columns(S * S, lodC, step <= 16);
         for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) { Gen.Col o = lodC[i + j * S]; if (step > 16) Gen.dry(o); if (o.edge < step * .55 && stream(o, step)) o.h = Math.min(o.h, o.near - .5); }
@@ -463,14 +464,14 @@ public final class Mesher extends MeshWriter {
         }
         if (trees) { int c = n * step / 16, cx0 = Math.floorDiv(x0, 16), cz0 = Math.floorDiv(z0, 16); for (int q = 0; q < c * c; q++) for (Gen.Tree t : gen.treesFor(cx0 + q % c, cz0 + q / c)) {
             double[] s = LT.get(t.t); if (s == null) continue; boolean pine = t.t.equals("pine"); int m = pine ? 5 : 6, la = pine ? X_NEEDLE : t.t.equals("cherry") ? X_BLOSSOM : X_LEAF;
-            for (int k = 0; k < m; k++) { double a = k * 2.4 + t.seed, f = k / (double) m, dx, dy, dz, sz; if (pine) { dx = Math.cos(a) * .4; dz = Math.sin(a) * .4; dy = 2.5 + f * 11; sz = 5.4 * (1 - f * .72); } else { dx = k > 0 ? Math.cos(a) * s[1] * .62 : 0; dz = k > 0 ? Math.sin(a) * s[1] * .62 : 0; dy = s[2] - 1.4 + k % 3 * .9; sz = s[1] * 1.45; }
+            for (int k = 0; k < m; k++) { double a = k * 2.4 + t.seed, f = k / (double) m, dx, dy, dz, sz; if (pine) { dx = StrictMath.cos(a) * .4; dz = StrictMath.sin(a) * .4; dy = 2.5 + f * 11; sz = 5.4 * (1 - f * .72); } else { dx = k > 0 ? StrictMath.cos(a) * s[1] * .62 : 0; dz = k > 0 ? StrictMath.sin(a) * s[1] * .62 : 0; dy = s[2] - 1.4 + k % 3 * .9; sz = s[1] * 1.45; }
                 if(t.height>0) {
                     dy=pine ? 2+f*t.height : t.height+1-(1-f)*Math.max(1,t.height*.27);
                     double scale=t.crown/s[1];
                     dx*=scale; dz*=scale;
                     sz*=pine ? scale : .77*scale;
                 }
-                leaf(t.x - x0 + .5 + dx, t.y + dy, t.z - z0 + .5 + dz, pine ? Math.cos(a) * .7 : dx / s[1], .75, pine ? Math.sin(a) * .7 : dz / s[1], N.hash(t.x, t.z, k), t.snowy?snowy(leafColor((int) s[0],t.x,t.z,k),.65+.30*f):leafColor((int) s[0], t.x, t.z, k), la, Math.min(sz, 6), 1, 0, 0, .8 + .2 * f); } } }
+                leaf(t.x - x0 + .5 + dx, t.y + dy, t.z - z0 + .5 + dz, pine ? StrictMath.cos(a) * .7 : dx / s[1], .75, pine ? StrictMath.sin(a) * .7 : dz / s[1], N.hash(t.x, t.z, k), t.snowy?snowy(leafColor((int) s[0],t.x,t.z,k),.65+.30*f):leafColor((int) s[0], t.x, t.z, k), la, Math.min(sz, 6), 1, 0, 0, .8 + .2 * f); } } }
         return finish();
     }
     private static boolean stream(Gen.Col o, int step) { return o.ww > (step > 4 ? 2.4 : 0); }

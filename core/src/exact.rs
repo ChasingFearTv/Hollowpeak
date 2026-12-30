@@ -99,12 +99,12 @@ fn cosine(x: f64, y: f64) -> f64 {
     a - (hz - (z * r - x * y))
 }
 
-/// Takes quarter turns off an angle: how many, and what is left in two parts. For angles up to 800,000.
+/// Takes quarter turns off an angle: how many, and what is left in two parts. For angles up to 1.5 million.
 fn quarter(x: f64) -> (i32, f64, f64) {
     const INV: f64 = 0.6366197723675814;
     const P: [[f64; 2]; 3] = [[1.5707963267341256, 6.077100506506192e-11], [6.077100506303966e-11, 2.0222662487959506e-21], [2.0222662487111665e-21, 8.4784276603689e-32]];
     let size = high(x) & 0x7fff_ffff;
-    assert!(size <= 0x4139_21fb, "an angle beyond anything in a world");
+    assert!(size <= 0x4138_0000, "an angle beyond anything in a world");
     if size < 0x4002_d97c {
         let sign = if high(x) > 0 { 1. } else { -1. };
         let mut z = x.abs() - P[0][0];
@@ -142,7 +142,7 @@ fn quarter(x: f64) -> (i32, f64, f64) {
     if high(x) < 0 { (-n, -y, -rest) } else { (n, y, rest) }
 }
 
-/// StrictMath.sin for angles up to 800,000.
+/// StrictMath.sin for angles up to 1.5 million.
 pub fn sin(x: f64) -> f64 {
     if high(x) & 0x7fff_ffff <= 0x3fe9_21fb {
         return sine(x, 0., true);
@@ -156,7 +156,7 @@ pub fn sin(x: f64) -> f64 {
     }
 }
 
-/// StrictMath.cos for angles up to 800,000.
+/// StrictMath.cos for angles up to 1.5 million.
 pub fn cos(x: f64) -> f64 {
     if high(x) & 0x7fff_ffff <= 0x3fe9_21fb {
         return cosine(x, 0.);

@@ -1,7 +1,8 @@
-//! Geometry in the engine's packed formats, the same as MeshWriter.java with positions in steps of 1/1024.
+//! Geometry in the engine's packed formats, the same as MeshWriter.java.
 use super::ground::{oct, quant};
 use super::rules::Rules;
 
+pub const F_GROUND: u32 = 0;
 pub const SOLID: usize = 0;
 pub const CUT: usize = 1;
 pub const WATER: usize = 2;
@@ -35,6 +36,8 @@ pub struct Writer {
     pub lc: f64,
     /// 128 while something is written that only stands in for a model from afar
     pub stand: u32,
+    /// positions are stored in steps of 1/scale and reach from -4 to 65535 / scale - 4
+    pub scale: f64,
 }
 
 pub fn u8_(f: f64) -> u32 {
@@ -78,6 +81,7 @@ impl Writer {
         self.l.clear();
         self.cur = SOLID;
         self.stand = 0;
+        self.scale = 1024.;
     }
     pub fn next(&self) -> u32 {
         (self.v.len() / 7) as u32
@@ -85,8 +89,8 @@ impl Writer {
     pub fn vertex(&mut self, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64, flag: u32, col: u32, em: f64, layer: u32, mat: u32, light: [f64; 3], ao: f64, tu: f64, tv: f64) -> u32 {
         let n = self.next();
         self.v.extend_from_slice(&[
-            quant((x + 4.) * 1024.) | quant(if y > 0. { y } else { 0. } * 120.) << 16,
-            quant((z + 4.) * 1024.) | (flag | self.stand) << 16 | layer << 24,
+            quant((x + 4.) * self.scale) | quant(if y > 0. { y } else { 0. } * 120.) << 16,
+            quant((z + 4.) * self.scale) | (flag | self.stand) << 16 | layer << 24,
             col & 0xffffff | u8_(em) << 24,
             mat,
             u8_(light[0]) | u8_(light[1]) << 8 | u8_(light[2]) << 16 | u8_(ao) << 24,
@@ -109,8 +113,8 @@ impl Writer {
     }
     pub fn leaf(&mut self, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64, rnd: f64, col: u32, layer: u32, size: f64, ao: f64) {
         self.l.extend_from_slice(&[
-            quant((x + 4.) * 1024.) | quant(if y > 0. { y } else { 0. } * 120.) << 16,
-            quant((z + 4.) * 1024.) | u8_(rnd) << 16 | u8_(size / 6.) << 24,
+            quant((x + 4.) * self.scale) | quant(if y > 0. { y } else { 0. } * 120.) << 16,
+            quant((z + 4.) * self.scale) | u8_(rnd) << 16 | u8_(size / 6.) << 24,
             col & 0xffffff | layer << 24,
             u8_(self.ls) | u8_(self.lw) << 8 | u8_(self.lc) << 16 | u8_(ao) << 24,
             oct(nx, ny, nz),

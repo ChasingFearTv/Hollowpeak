@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 7; private static MethodHandle world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 8; private static MethodHandle far, world, worldFree, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -25,7 +25,7 @@ final class Core {
             // the long one: no access to Java's arrays, so nobody waits for it
             world = l.downcallHandle(lib.find("hp_world").orElseThrow(), FunctionDescriptor.of(P, P, P, I), in); worldFree = l.downcallHandle(lib.find("hp_world_free").orElseThrow(), FunctionDescriptor.ofVoid(P));
             columns = l.downcallHandle(lib.find("hp_columns").orElseThrow(), FunctionDescriptor.of(I, P, P, I, I, P)); falls = l.downcallHandle(lib.find("hp_falls").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P, I));
-            mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
+            far = l.downcallHandle(lib.find("hp_far").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I, P, I)); mesh = l.downcallHandle(lib.find("hp_mesh").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, I));
             sizes = l.downcallHandle(lib.find("hp_mesh_sizes").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in); take = l.downcallHandle(lib.find("hp_mesh_take").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P), in);
             on = true; return true;
         } catch (Throwable t) { engine.core.Log.error("the Rust library cannot be used: playing with Java", t); return false; }
@@ -104,11 +104,22 @@ final class Core {
                 float[] f = me.falls; start.invokeExact(at, of(me.bio), MemorySegment.ofArray(f), f.length); short[][] b = new short[9][]; for (int k = 0; k < 9; k++) { b[k] = ck[k].t(); cover.invokeExact(at, MemorySegment.ofArray(b[k]), MemorySegment.ofArray(ck[k].level)); }
                 for (int k = 0; k < 9; k++) { Chunk c = ck[k]; if ((int) tile.invokeExact(at, k, MemorySegment.ofArray(b[k]), of(c.d()), of(c.tint), MemorySegment.ofArray(c.level), of(c.flowX), of(c.flowZ), of(c.foam)) != 1) return null; }
                 if ((int) mesh.invokeExact(at, r.at, n.core(), me.cx, me.cz, Blocks.CUBIC ? 1 : 0, deep ? 1 : 0) != 1) return null;
-                int[] s = size; sizes.invokeExact(at, of(s)); var m = new engine.gfx.MeshData(); m.v = new int[s[0]]; m.i = new int[s[1]]; m.g = new int[s[4]]; m.l = new int[s[5]]; m.light = new short[Blocks.VOX]; var d = new engine.gfx.MeshData(); d.v = new int[s[2]]; d.i = new int[s[3]];
-                take.invokeExact(at, of(m.v), of(m.i), of(d.v), of(d.i), of(m.g), of(m.l), MemorySegment.ofArray(m.light)); float ys = engine.gfx.MeshWriter.YS;
+                return taken(true);
+            } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(n); }
+        }
+        /** A tile of distant land, or null when Java has to do it. See Mesher.lod. */
+        engine.gfx.MeshData far(Gen g, int x0, int z0, int step, int n, java.util.List<Gen.Tree> trees) {
+            Rules r = rules(); try (Arena a = Arena.ofConfined()) {
+                double[] d = new double[trees.size() * 8]; int k = 0; for (Gen.Tree t : trees) { d[k] = Grove.KINDS.indexOf(t.t); d[k + 1] = t.x; d[k + 2] = t.y; d[k + 3] = t.z; d[k + 4] = t.seed; d[k + 5] = t.snowy ? 1 : 0; d[k + 6] = t.height; d[k + 7] = t.crown; k += 8; }
+                MemorySegment s = a.allocateFrom(JAVA_DOUBLE, d); if ((int) far.invokeExact(at, g.S.core(), r.at, x0, z0, step, n, s, trees.size()) == 1) return taken(false); engine.core.Log.info("far land at " + x0 + " " + z0 + " is built with Java"); return null;
+            } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(g); }
+        }
+        /** The mesh that Rust has just finished. */
+        private engine.gfx.MeshData taken(boolean light) throws Throwable {
+                int[] s = size; sizes.invokeExact(at, of(s)); var m = new engine.gfx.MeshData(); m.v = new int[s[0]]; m.i = new int[s[1]]; m.g = new int[s[4]]; m.l = new int[s[5]]; if (light) m.light = new short[Blocks.VOX]; var d = new engine.gfx.MeshData(); d.v = new int[s[2]]; d.i = new int[s[3]];
+                MemorySegment glow = light ? MemorySegment.ofArray(m.light) : MemorySegment.NULL; take.invokeExact(at, of(m.v), of(m.i), of(d.v), of(d.i), of(m.g), of(m.l), glow); float ys = engine.gfx.MeshWriter.YS;
                 m.nv = s[0] / 7; m.nSolid = s[6]; m.nCut = s[7]; m.nWater = s[8]; m.glass = s[9]; m.wetGlass = s[10]; m.ng = s[4] / 4; m.nl = s[5] / 5; m.y0 = s[11] / ys; m.y1 = s[12] / ys; if (s[15] >= 0) m.y1 = Math.max(m.y1, s[15] / ys + 1.5f); m.y0 = Math.min(m.y0, m.y1); m.y1 += 1;
                 if (d.v.length > 0) { d.nv = s[2] / 7; d.nSolid = s[3]; d.dark = true; d.g = d.l = new int[0]; d.y0 = s[13] / ys; d.y1 = s[14] / ys + 1; m.deep = d; } return m;
-            } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(this); java.lang.ref.Reference.reachabilityFence(r); java.lang.ref.Reference.reachabilityFence(n); }
         }
     }
 }

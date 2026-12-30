@@ -7,6 +7,9 @@ import hp.Noise.Rng;
 
 /** World-space trees. All random draws are independent of the receiving chunk's clip rectangle. */
 final class Grove {
+    /** Everything a tree can be, in the order of Kind in ecology.rs. */
+    static final java.util.List<String> KINDS=java.util.List.of("oak","birch","autumn","cherry","cactus","acacia","joak","jungle","giant","pine","palm","willow","shroom",
+        "rock","mossrock","redrock","bush_oak","bush_autumn","bush_cherry","bush_acacia","bush_jungle","bush_willow");
     static void size(Tree t,int biome,double exposure,Noise n,int slot,boolean wilds) {
         t.slot=slot;
         t.rank=n.hash(t.x,t.z,6810+slot)+(slot<10 ? 1 : 0);

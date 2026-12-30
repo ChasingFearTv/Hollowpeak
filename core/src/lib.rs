@@ -1,10 +1,13 @@
 //! Systems of the game that used to be Java, called through src/hp/Core.java. Each one gives exactly the same result as
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
+mod blocks;
+mod cover;
 mod cube;
 mod drainage;
 mod ecology;
 mod exact;
+mod far;
 mod gen_rng;
 mod ground;
 mod land;
@@ -33,7 +36,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    7
+    8
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -162,6 +165,19 @@ pub unsafe extern "C" fn hp_mesh(m: *mut Mesher, rules: *const Rules, noise: *co
     catch_unwind(AssertUnwindSafe(|| m.mesh(rules, noise, cx, cz, cubic != 0, deep != 0))).unwrap_or(false) as i32
 }
 
+/// A tile of distant land, see far.rs, kept for hp_mesh_take. trees: count of them, eight numbers each: kind, place, seed, snow, height, crown.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_far(m: *mut Mesher, w: *const World, rules: *const Rules, x0: i32, z0: i32, step: i32, n: i32, trees: *const f64, count: i32) -> i32 {
+    let (m, w, rules, trees) = unsafe { (&mut *m, &*w, &*rules, from_raw_parts(trees, count as usize * 8)) };
+    let work = || {
+        let read = |t: &[f64; 8]| cover::Tree { kind: ecology::Kind::of(t[0] as usize), x: t[1] as i32, y: t[2] as i32, z: t[3] as i32, seed: t[4] as i32, snowy: t[5] != 0., height: t[6] as i32, crown: t[7] };
+        let trees: Vec<_> = trees.as_chunks().0.iter().map(read).collect();
+        far::tile(w, rules, &mut m.w, x0, z0, step, n as usize, &trees);
+        m.plain();
+    };
+    i32::from(catch_unwind(AssertUnwindSafe(work)).is_ok())
+}
+
 /// Lengths of the six lists, then the ten counts of mesher.rs.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hp_mesh_sizes(m: *const Mesher, out: *mut i32) {
@@ -172,12 +188,15 @@ pub unsafe extern "C" fn hp_mesh_sizes(m: *const Mesher, out: *mut i32) {
     out[6..].copy_from_slice(&d.counts);
 }
 
-/// Copies the finished lists into arrays of exactly those lengths, and the light of the chunk's own blocks.
+/// Copies the finished lists into arrays of exactly those lengths, and the light of the chunk's own blocks unless light is null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hp_mesh_take(m: *const Mesher, day_v: *mut u32, day_i: *mut u32, deep_v: *mut u32, deep_i: *mut u32, grass: *mut u32, leaves: *mut u32, light: *mut u16) {
     let d = unsafe { &(*m).done };
     for (from, to) in [(&d.day[0], day_v), (&d.day[1], day_i), (&d.deep[0], deep_v), (&d.deep[1], deep_i), (&d.grass, grass), (&d.leaves, leaves)] {
         unsafe { from_raw_parts_mut(to, from.len()) }.copy_from_slice(from);
+    }
+    if light.is_null() {
+        return;
     }
     let light = unsafe { from_raw_parts_mut(light, mesh_stage::LIGHT) };
     for (to, from) in light.chunks_exact_mut(mesh_stage::H).zip(d.light.chunks_exact(d.lid)) {

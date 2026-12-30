@@ -55,9 +55,9 @@ const X_CACTUS: u32 = 25;
 const X_P_OAK: u32 = 26;
 const X_BENCH_TOP: u32 = 43;
 const X_BENCH_SIDE: u32 = 44;
-const X_LEAF: u32 = 61;
-const X_NEEDLE: u32 = 62;
-const X_BLOSSOM: u32 = 63;
+pub const X_LEAF: u32 = 61;
+pub const X_NEEDLE: u32 = 62;
+pub const X_BLOSSOM: u32 = 63;
 const X_TALLGRASS: u32 = 64;
 const X_FL_RED: u32 = 65;
 const X_REED: u32 = 69;
@@ -129,7 +129,7 @@ struct Area {
 /// What Java asks for in one go: everything here belongs to one worker thread at a time.
 pub struct Mesher {
     area: Area,
-    w: Writer,
+    pub w: Writer,
     ed: Box<[f32; WINDOW]>,
     vi: Vec<i32>,
     ids: Vec<i32>,
@@ -275,16 +275,60 @@ impl Mesher {
         if !mesh_finish::emit(!deep, &w.v, lists, maps, k, [dv, ev], [di, ei]) {
             return false;
         }
-        std::mem::swap(&mut done.leaves, &mut w.l);
-        let span = |v: &[u32]| v.chunks_exact(7).fold((0xffff, 0), |(lo, hi), p| ((p[0] >> 16).min(lo), (p[0] >> 16).max(hi)));
-        let (day, dark) = (span(&done.day[0]), span(&done.deep[0]));
-        let leaf = done.leaves.chunks_exact(5).map(|l| (l[0] >> 16) as i32).max().unwrap_or(-1);
-        done.counts = [k[1] as i32, lists[1].len() as i32, lists[2].len() as i32, panes, wet_panes, day.0 as i32, day.1 as i32, dark.0 as i32, dark.1 as i32, leaf];
+        done.measure(w, [k[1] as i32, lists[1].len() as i32, lists[2].len() as i32], panes, wet_panes);
         true
+    }
+    /// Finishes a mesh that daylight reaches everywhere.
+    pub fn plain(&mut self) {
+        let Mesher { w, done, .. } = self;
+        std::mem::swap(&mut done.day[0], &mut w.v);
+        done.day[1] = w.lists.concat();
+        done.deep = Default::default();
+        done.grass.clear();
+        done.lid = 0;
+        done.measure(w, w.lists.each_ref().map(|l| l.len() as i32), 0, 0);
     }
 }
 
-fn snowy(color: u32, amount: f64) -> u32 {
+impl Finished {
+    /// Takes the leaves, and notes what the lists hold and how high everything reaches.
+    fn measure(&mut self, w: &mut Writer, [solid, cut, water]: [i32; 3], panes: i32, wet_panes: i32) {
+        std::mem::swap(&mut self.leaves, &mut w.l);
+        let span = |v: &[u32]| v.chunks_exact(7).fold((0xffff, 0), |(lo, hi), p| ((p[0] >> 16).min(lo), (p[0] >> 16).max(hi)));
+        let (day, dark) = (span(&self.day[0]), span(&self.deep[0]));
+        let leaf = self.leaves.chunks_exact(5).map(|l| (l[0] >> 16) as i32).max().unwrap_or(-1);
+        self.counts = [solid, cut, water, panes, wet_panes, day.0 as i32, day.1 as i32, dark.0 as i32, dark.1 as i32, leaf];
+    }
+}
+
+/// The colour of leaves of a kind at a place.
+pub fn leaf_color(t: &Rules, noise: &Noise, id: usize, x: i32, z: i32, y: i32) -> u32 {
+    let c = t.leaf[id];
+    let [mut r, mut g, mut b] = [c >> 16 & 255, c >> 8 & 255, c & 255].map(f64::from);
+    let t = noise.n2(x as f64 * 0.055 + 3., z as f64 * 0.055);
+    if id == L_AUTUMN {
+        let k = clamp(t * 0.9 + 0.5, 0., 1.);
+        r = 238. - 20. * k;
+        g = 178. - 104. * k;
+        b = 50. - 12. * k;
+    } else if id == L_CHERRY {
+        let k = clamp(t * 0.8 + 0.5, 0., 1.);
+        r = 255. - 10. * k;
+        g = 204. - 62. * k;
+        b = 222. - 36. * k;
+    } else if id == L_ANCIENT {
+        let k = clamp(t + 0.5 + (y & 7) as f64 * 0.03, 0., 1.);
+        r = 40. + 60. * k;
+        g = 178. + 30. * k;
+        b = 170. - 70. * k;
+    } else {
+        r += t * 26.;
+        g += t * 10.;
+    }
+    let m = 0.92 + noise.hash(x, z, y) * 0.16;
+    rgb(r * m, g * m, b * m)
+}
+pub fn snowy(color: u32, amount: f64) -> u32 {
     mix(color, rgb(235., 246., 255.), amount)
 }
 fn clamp(v: f64, a: f64, b: f64) -> f64 {
@@ -714,32 +758,6 @@ impl Job<'_> {
         }
         self.winter[q] > 0
     }
-    fn leaf_color(&self, id: usize, x: i32, z: i32, y: i32) -> u32 {
-        let c = self.t.leaf[id];
-        let [mut r, mut g, mut b] = [c >> 16 & 255, c >> 8 & 255, c & 255].map(f64::from);
-        let t = self.n.n2(x as f64 * 0.055 + 3., z as f64 * 0.055);
-        if id == L_AUTUMN {
-            let k = clamp(t * 0.9 + 0.5, 0., 1.);
-            r = 238. - 20. * k;
-            g = 178. - 104. * k;
-            b = 50. - 12. * k;
-        } else if id == L_CHERRY {
-            let k = clamp(t * 0.8 + 0.5, 0., 1.);
-            r = 255. - 10. * k;
-            g = 204. - 62. * k;
-            b = 222. - 36. * k;
-        } else if id == L_ANCIENT {
-            let k = clamp(t + 0.5 + (y & 7) as f64 * 0.03, 0., 1.);
-            r = 40. + 60. * k;
-            g = 178. + 30. * k;
-            b = 170. - 70. * k;
-        } else {
-            r += t * 26.;
-            g += t * 10.;
-        }
-        let m = 0.92 + self.hash(x, z, y) * 0.16;
-        rgb(r * m, g * m, b * m)
-    }
     fn leaves(&mut self, at: Spot, id: usize) {
         let Spot { x, y, z, i, wx, wz, .. } = at;
         if (0..6).all(|q| matches!(self.t.kind[self.near(i, q)], LEAF | SMOOTH)) {
@@ -768,7 +786,7 @@ impl Job<'_> {
         ny /= l;
         nz /= l;
         let pine = id == L_PINE;
-        let mut col = self.leaf_color(id, wx, wz, y);
+        let mut col = leaf_color(self.t, self.n, id, wx, wz, y);
         let la = if pine { X_NEEDLE } else if id == L_CHERRY { X_BLOSSOM } else { X_LEAF };
         if self.frost(at) {
             col = snowy(col, clamp(0.57 + 0.41 * ny + 0.12 * (self.hash(wx, wz, y) - 0.5), 0.16, 0.99));
@@ -796,7 +814,7 @@ impl Job<'_> {
         if open == 0 {
             return;
         }
-        let mut col = self.leaf_color(id, wx, wz, y);
+        let mut col = leaf_color(self.t, self.n, id, wx, wz, y);
         let h = seed(wx, y, wz);
         let (la, twig) = if id == L_PINE { (X_NEEDLEB, X_NEEDLE) } else if id == L_CHERRY { (X_BLOSSOMB, X_BLOSSOM) } else { (X_LEAFB, X_LEAF) };
         let frost = self.frost(at);
