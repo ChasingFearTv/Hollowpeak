@@ -10,6 +10,10 @@ import static hp.Blocks.*;
 public final class Live {
     static final boolean VERIFY=Boolean.getBoolean("hp.verify");
     static final boolean NATIVE_LAND=Boolean.getBoolean("hp.nativeLand");
+    // Diagnostic fallback: compare compact per-column output with the full batch.
+    static final boolean GROUND_BATCH=!Boolean.getBoolean("hp.columnGround");
+    static final boolean COLUMN_BATCH=!Boolean.getBoolean("hp.scalarColumns");
+    static final boolean NATIVE_DRAINAGE=COLUMN_BATCH&&!Boolean.getBoolean("hp.scalarDrainage");
     final Gen gen;
     final Mesher mesher;
     final Map<Long,Chunk> cache=new LinkedHashMap<>(128,.75f,true) {
@@ -156,33 +160,37 @@ public final class Live {
             out.writeByte(fallback);
         }
         out.flush();
+        Chunk[] area=new Chunk[9];
         while(true){
             int cx;
             try{cx=in.readInt();}catch(EOFException end){return;}
             int cz=in.readInt();
             // Drain the entire request before generation can request a lattice.
             edits.read(in, VOX);
-            Chunk[] area=new Chunk[9];
-            for(int k=0;k<9;k++){
-                int x=cx+k%3-1,z=cz+k/3-1;
-                Chunk c=area[k]=cache.computeIfAbsent(Chunk.key(x,z),key->{
-                    Chunk v=new Chunk(x,z); gen.generate(v); return v;
-                });
-                for(int j=0;j<edits.length(k);j+=2){
-                    int i=edits.word(k,j);
-                    c.t()[i]=(short)edits.word(k,j+1);
-                    c.d()[i]=(byte)(c.t()[i]>0 && c.t()[i]<30?70:c.t()[i]==WATER?0:-128);
+            try {
+                for(int k=0;k<9;k++){
+                    int x=cx+k%3-1,z=cz+k/3-1;
+                    area[k]=cache.computeIfAbsent(Chunk.key(x,z),key->{
+                        Chunk v=new Chunk(x,z); gen.generate(v); return v;
+                    });
                 }
+                // Apply only after all nine pristine chunks have been generated.
+                // A complete request is authoritative; omitted edits must not
+                // leak from a prior cached response.
+                for(int k=0;k<9;k++) edits.apply(k,area[k].t(),area[k].d());
+                MeshData m=mesher.mesh(area);
+                resolve(m,area);
+                writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
+                write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
+                out.writeBoolean(m.deep!=null);
+                if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
+                write(instances(area,m.light));
+                out.flush();
+            } finally {
+                for(int k=0;k<9;k++) if(area[k]!=null) edits.restore(k,area[k].t(),area[k].d());
+                edits.releaseLarge();
+                Arrays.fill(area,null);
             }
-            edits.releaseLarge();
-            MeshData m=mesher.mesh(area);
-            resolve(m,area);
-            writeChunk(area[4]);out.write(area[4].bio);out.writeBoolean(gen.townAt(cx*32+16,cz*32+16,34)!=null);
-            write(m.v);write(m.i);out.writeInt(m.nWater);write(m.g);write(m.l);
-            out.writeBoolean(m.deep!=null);
-            if(m.deep!=null){write(m.deep.v);write(m.deep.i);}
-            write(instances(area,m.light));
-            out.flush();
         }
     }
     public static void main(String[] args) throws IOException {

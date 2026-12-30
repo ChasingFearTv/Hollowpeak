@@ -10,14 +10,23 @@ rustc --edition 2024 -O --crate-type cdylib native/src/kernels.rs -o "$dir/kerne
 if ($LASTEXITCODE) { throw 'Rust kernel compilation failed' }
 $interp=@($source | Where-Object { $_.Contains('double[] A = lat[q], f = F[q]') })
 if ($interp.Count -ne 1) { throw 'Review interpolation adapter' }
-$hook='if (Live.VERIFY) { ' + $lattice[0] + ' } kernels.generate(S.seed,X0,Z0,ny);'
+$hook='boolean groundBatch=Live.GROUND_BATCH&&isl.isEmpty(); if (Live.VERIFY) { ' + $lattice[0] + ' } if(Live.VERIFY||!groundBatch) kernels.generate(S.seed,X0,Z0,ny);'
 $copy='if (Live.VERIFY) { ' + $interp[0] + ' kernels.copy(ci,ny,F); }'
-$gen=($source -join "`n").Replace($lattice[0],$hook).Replace($interp[0],$copy)
+$gen=($source -join "`n").Replace($lattice[0],$hook).Replace($interp[0],$copy).Replace('if (lat[0] == null)', 'if (Live.VERIFY && lat[0] == null)')
 $start=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Trim() -eq 'for (int y = 0; y <= yG; y++) {'})
 if($start -lt 0 -or !$source[$start+4].Contains('raw[y] = d;') -or $source[$start+5].Trim() -ne '}'){throw 'Review Gen.generate density adapter'}
 $loop=$source[$start..($start+5)] -join "`n"
 $gen=$gen.Replace($loop,'if(Live.VERIFY){'+$loop+'}
  kernels.density(S.seed,wx,wz,ci,ny,yG,o.h,o.A,inv,rough,open,tight,heart,halls,hold==null?0:hold[ci],chs,raw,ext);')
+# CP39: a complete padded climate grid and tile-aligned river row segments.
+# Default production stays on original scalar land/river; verification compares
+# the candidate but retains the original column state for subsequent stages.
+$sample=@($source | Where-Object { $_.Contains('column(X0 + i - 1 + .5, Z0 + j - 1 + .5, cols[i + j * W]);') })
+if($sample.Count -ne 1 -or !$gen.Contains($sample[0])){throw 'Review terrain window sampling anchor'}
+$gen=$gen.Replace($sample[0],'if(Live.NATIVE_LAND&&Live.COLUMN_BATCH&&!Live.VERIFY){kernels.columnGrid(this,X0,Z0,cols);}else{
+'+$sample[0]+'
+if(Live.VERIFY&&Live.NATIVE_LAND&&Live.COLUMN_BATCH)kernels.verifyColumnGrid(this,X0,Z0,cols);
+}')
 # Port bank marking, shore containment and slope preparation as one ordered stage.
 $bankStart=@($source | Where-Object { $_.TrimStart().StartsWith('boolean[] bank = null;') })
 $bankEnd=@($source | Where-Object { $_.Contains('mh = Math.max(Math.max(mh, o.h + o.A)') })
@@ -46,7 +55,15 @@ $oreReplacement='{
  if(Live.VERIFY){'+$oreOriginal+'
  if(!Arrays.equals(T,oreOutput))throw new AssertionError("ore stage mismatch");}
 }'
-$gen=$gen.Replace($oreOriginal,$oreReplacement)
+# Wrap the complete terrestrial loop after selecting the native candidate.
+# Verification executes the original path and compares full arrays before ores.
+$groundStart=@($source | Where-Object { $_.Contains('double[] raw = new double[H + 2]') })
+if($groundStart.Count -ne 1 -or !$gen.Contains($groundStart[0])){throw 'Review ground batch start'}
+$gen=$gen.Replace($groundStart[0],$groundStart[0]+'
+ int batchWalls=groundBatch?kernels.groundChunk(S.seed,X0,Z0,yG,ny,cols,hold,chs,ck,walls):0;
+ if(!groundBatch||Live.VERIFY){')
+$gen=$gen.Replace($oreOriginal,'} if(groundBatch){if(Live.VERIFY)kernels.verifyGroundChunk(ck,walls,wn);else wn=batchWalls;}
+'+$oreReplacement)
 # Final cubic bank repair occurs after structures and trees; retain that order.
 $sealFirst=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Contains('if (hold != null) for (int z = 0;')})
 $sealLast=[array]::FindIndex([string[]]$source,[Predicate[string]]{param($line) $line.Contains('ck.falls = Isles.falls')})-1
@@ -322,6 +339,7 @@ if($maskLines.Count -ne 1){throw 'Review fluid mask adapter'}
 $maskOriginal=$maskLines[0].Trim()
 if(!$adaptedMesh.Contains($maskOriginal)){throw 'Fluid mask anchor missing'}
 $adaptedMesh=$adaptedMesh.Replace($maskOriginal,'Kernels.waterSurfaces(CUBIC,R,RD,top,LV,FX,FZ,FO,waterPrepared,fluidPrepared);
+        Kernels.waterEmit(R,sky,warm,cool,waterPrepared,waterWords,waterCoords,waterLast);
         byte[] hasW=fluidPrepared;
         if(Live.VERIFY){
             '+$maskOriginal.Replace('byte[] hasW','byte[] originalMask').Replace('hasW[y]','originalMask[y]')+'
@@ -331,19 +349,27 @@ $surfaceSignature='private void surface(int x, int z) {'
 if(!$adaptedMesh.Contains($surfaceSignature)){throw 'Review water surface adapter'}
 $adaptedMesh=$adaptedMesh.Replace($surfaceSignature,'private final double[] waterPrepared=new double[CS*CS*16];
 private final byte[] fluidPrepared=new byte[H];
+private final int[] waterWords=new int[CS*CS*28];
+private final float[] waterCoords=new float[CS*CS*24];
+private final double[] waterLast=new double[CS*CS*3];
 private void surface(int x,int z){
-    int o=(x+z*CS)*16;
-    if(Live.VERIFY){int before=v.n;originalSurface(x,z);if((v.n!=before)!=(waterPrepared[o]!=0))throw new AssertionError("water surface presence mismatch");return;}
+    int column=x+z*CS,o=column*16,base=v.n/7;
+    if(scale!=1024||stand!=0)throw new AssertionError("water packing state");
+    if(Live.VERIFY){
+        int before=v.n,idx=wi.n;originalSurface(x,z);
+        if((v.n!=before)!=(waterPrepared[o]!=0))throw new AssertionError("water surface presence mismatch");
+        if(v.n!=before){
+            if(v.n-before!=28||wi.n-idx!=6||!Arrays.equals(v.a,before,v.n,waterWords,column*28,column*28+28)||!Arrays.equals(vf,base*6,base*6+24,waterCoords,column*24,column*24+24))throw new AssertionError("water vertex mismatch "+x+","+z);
+            int[] order={0,1,2,0,2,3};for(int k=0;k<6;k++)if(wi.a[idx+k]!=base+order[k])throw new AssertionError("water index mismatch");
+            if(Double.doubleToRawLongBits(ls)!=Double.doubleToRawLongBits(waterLast[column*3])||Double.doubleToRawLongBits(lw)!=Double.doubleToRawLongBits(waterLast[column*3+1])||Double.doubleToRawLongBits(lc)!=Double.doubleToRawLongBits(waterLast[column*3+2]))throw new AssertionError("water light state mismatch");
+        }
+        return;
+    }
     if(waterPrepared[o]==0)return;
-    double h0=waterPrepared[o],h1=waterPrepared[o+4],h2=waterPrepared[o+8],h3=waterPrepared[o+12];
-    double nx=(h0+h3-h1-h2)/2,nz=(h2+h3-h0-h1)/2;
-    int p0=surfaceVertex(x,z,o,0,nx,nz),p1=surfaceVertex(x,z,o,1,nx,nz),p2=surfaceVertex(x,z,o,2,nx,nz),p3=surfaceVertex(x,z,o,3,nx,nz);
-    Buf keep=cur;cur=wi;quad(p0,p1,p2,p3);cur=keep;
-}
-private int surfaceVertex(int x,int z,int o,int k,double nx,double nz){
-    int cx=x+(k==1||k==2?1:0),cz=z+(k<2?1:0),j=o+k*4;
-    double h=waterPrepared[j];lightAt(cx,h+1.1,cz);
-    return V(cx,h,cz,nx,1,nz,F_WATER,0xffffff,waterPrepared[j+3],0,0,ls,lw,lc,1,1+waterPrepared[j+1]*.2,1+waterPrepared[j+2]*.2);
+    v.need(28);if(vf.length<(base+4)*6)vf=Arrays.copyOf(vf,Math.max(vf.length*2,(base+4)*6));
+    System.arraycopy(waterWords,column*28,v.a,v.n,28);System.arraycopy(waterCoords,column*24,vf,base*6,24);v.n+=28;
+    ls=waterLast[column*3];lw=waterLast[column*3+1];lc=waterLast[column*3+2];
+    Buf keep=cur;cur=wi;quad(base,base+1,base+2,base+3);cur=keep;
 }
 private void originalSurface(int x, int z) {')
 $surfaceAnchor='double nx = (h[0] + h[3] - h[1] - h[2]) / 2'
@@ -373,9 +399,154 @@ private void ground(int yMax) {')
 # Rivers.shape uses the vanilla sorted tile. Leave source tracing and joins
 # unchanged. New floating point code stays on the candidate path.
 $rivers=Get-Content -Raw -Encoding UTF8 src/hp/Rivers.java
+# Native-base cold drainage cache blocks: preserve original jitter, narrowing
+# and cache insertion order. The default and scalar diagnostic paths stay unchanged.
+$heightLoop='for (int q = 0; q < b.length; q++) { int x = bi * BLOCK + q % BLOCK, z = bj * BLOCK + q / BLOCK; gen.land(px(x, z), pz(x, z), hc); b[q] = (float) hc.h; }'
+if(!$rivers.Contains($heightLoop)){throw 'Review drainage cache block anchor'}
+$rivers=$rivers.Replace('private float[] lastBlock;','private float[] lastBlock, verifyHeightBlock;')
+$rivers=$rivers.Replace($heightLoop,'if(Live.NATIVE_LAND&&Live.COLUMN_BATCH&&!Live.VERIFY){Kernels.drainageHeights(gen,bi,bj,b);}else{
+'+$heightLoop+'
+if(Live.VERIFY&&Live.NATIVE_LAND&&Live.COLUMN_BATCH){
+    if(verifyHeightBlock==null)verifyHeightBlock=new float[BLOCK*BLOCK];
+    Kernels.drainageHeights(gen,bi,bj,verifyHeightBlock);
+    if(!Arrays.equals(b,verifyHeightBlock))throw new AssertionError("drainage block mismatch "+bi+","+bj+" index "+Arrays.mismatch(b,verifyHeightBlock));
+}
+}')
+# CP40: bounded worker-only caches, and reusable native priority-flood search.
+$cacheDecl='final ConcurrentHashMap<Long, float[]> heights = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, Edge> edges = new ConcurrentHashMap<>();'
+$cacheDecl2='final ConcurrentHashMap<Long, List<Seg>> rivers = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, Seg[]> tiles = new ConcurrentHashMap<>();'
+if(!$rivers.Contains($cacheDecl) -or !$rivers.Contains($cacheDecl2)){throw 'Review original drainage cache declarations'}
+$rivers=$rivers.Replace($cacheDecl,'final Map<Long,float[]> heights=DrainageCache.bounded(256); final Map<Long,Edge> edges=DrainageCache.bounded(32768);')
+$rivers=$rivers.Replace($cacheDecl2,'final Map<Long,List<Seg>> rivers=DrainageCache.bounded(1024); final Map<Long,Seg[]> tiles=DrainageCache.bounded(512);')
+$next='private Edge next(int i, int j) {'
+if(!$rivers.Contains($next)){throw 'Review original priority-flood entry point'}
+$rivers=$rivers.Replace($next,'private int[] drainageWords;
+private Edge next(int i,int j){
+    if(!Live.NATIVE_LAND||!Live.NATIVE_DRAINAGE)return originalNext(i,j);
+    long key=Chunk.key(i,j); Edge known=D.edges.get(key);if(known!=null)return known;
+    if(drainageWords==null)drainageWords=new int[Kernels.DRAINAGE_WORDS];
+    Kernels.drainageNext(gen,i,j,drainageWords);
+    Edge candidate=new Edge();candidate.flooded=drainageWords[1];candidate.to=Chunk.key(drainageWords[2],drainageWords[3]);candidate.end=candidate.to==key;
+    if(!candidate.end)candidate.cells=Arrays.copyOfRange(drainageWords,5,5+2*drainageWords[4]);
+    if(Live.VERIFY){
+        Edge original=originalNext(i,j);
+        if(original.to!=candidate.to||original.end!=candidate.end||original.flooded!=candidate.flooded||!Arrays.equals(original.cells,candidate.cells))
+            throw new AssertionError("native drainage edge mismatch "+i+","+j);
+        return original;
+    }
+    D.edges.put(key,candidate);return candidate;
+}
+private Edge originalNext(int i, int j) {')
+# Select all potential spring grid points using the same canonical eligibility rules.
+# Candidate trace success is still decided by the unchanged original tracing loop.
+$springStart='        double tx = 0, tz = 0, th = 0;'
+$springEnd='            // resting points and the ways between them'
+$sa=$rivers.IndexOf($springStart); $sb=$rivers.IndexOf($springEnd,$sa)
+if($sa -lt 0 -or $sb -lt $sa){throw 'Review original spring selection anchors'}
+$springLoop=@'
+        prepareSprings(gx,gz);
+        spring: for(int springIndex=0;springIndex<springWords[0];springIndex++){
+            int i=springWords[1+2*springIndex],j=springWords[2+2*springIndex];
+'@
+$rivers=$rivers.Substring(0,$sa)+$springLoop+"`n"+$rivers.Substring($sb)
+$trace='private List<Seg> trace(int gx, int gz) {'
+if(!$rivers.Contains($trace)){throw 'Review trace adapter anchor'}
+$springMethods=@'
+private int[] springWords,springVerify;
+private void prepareSprings(int gx,int gz){
+    if(springWords==null)springWords=new int[Kernels.SPRING_WORDS];
+    if(!Live.NATIVE_LAND||!Live.NATIVE_DRAINAGE){originalSprings(gx,gz,springWords);return;}
+    Kernels.springCandidates(gen,gx,gz,springWords);
+    if(Live.VERIFY){
+        if(springVerify==null)springVerify=new int[Kernels.SPRING_WORDS];
+        originalSprings(gx,gz,springVerify);
+        if(springWords[0]!=springVerify[0]||!Arrays.equals(springWords,0,1+2*springWords[0],springVerify,0,1+2*springVerify[0]))
+            throw new AssertionError("spring candidate mismatch "+gx+","+gz);
+    }
+}
+private void originalSprings(int gx,int gz,int[] out){
+    int count=0;
+        double tx = 0, tz = 0, th = 0; for (int q = 0; q < 14; q++) { double x = (gx + N.hash(gx * 16 + q, gz, 815)) * SPRINGS, z = (gz + N.hash(gx, gz * 16 + q, 816)) * SPRINGS; gen.land(x, z, hc); if (hc.mm > .3 && hc.h > SEA + 60 && hc.h < SEA + 260 && hc.h > th) { th = hc.h; tx = x; tz = z; } } // melt water high in the mountains
+        for (int t = th > 0 ? -1 : 0; t < 3; t++) {
+            double x = t < 0 ? tx : (gx + N.hash(gx, gz, 810 + t)) * SPRINGS, z = t < 0 ? tz : (gz + N.hash(gx, gz, 820 + t)) * SPRINGS; int i = (int) Math.round(x / STEP), j = (int) Math.round(z / STEP); gen.land(px(i, j), pz(i, j), hc);
+            if (hc.h < SEA + 9 || hc.land < .98 || hc.h > SEA + 280) continue; double wet = gen.S.style.wet * (hc.wd > .4 ? .10 : hc.bio == 7 ? .30 : hc.bio == 5 ? .34 : .74); if (t >= 0 && N.hash(gx, gz, 830 + t) > wet) break;
+            out[1+2*count]=i;out[2+2*count]=j;count++;
+        }
+        out[0]=count;
+}
+'@
+$rivers=$rivers.Replace($trace,$springMethods+"`n"+$trace)
+# CP42: original waterfall/gorge planning, native-base candidate only. Keep
+# Java's Math.hypot polyline lengths and segment emission unchanged.
+$profileStart='            int nodes = level.size();'
+$profileEnd='            double gone = 0; Seg cliff = null;'
+$pa=$rivers.IndexOf($profileStart); $pb=$rivers.IndexOf($profileEnd,$pa)
+if($pa -lt 0 -or $pb -lt $pa){throw 'Review river profile anchors'}
+$profileOriginal=$rivers.Substring($pa,$pb-$pa)
+$profileDecl='int nodes = level.size(); double[] great = new double[nodes], wide = new double[nodes], along = new double[nodes];'
+if(!$profileOriginal.Contains($profileDecl)){throw 'Review river profile declarations'}
+$profileLoop=$profileOriginal.Replace($profileDecl,'')
+$profileNative=@'
+            int nodes = level.size(); double[] great = new double[nodes], wide = new double[nodes], along = new double[nodes];
+            boolean nativeProfile=Live.NATIVE_LAND&&Live.NATIVE_DRAINAGE&&nodes<=Kernels.RIVER_PROFILE_MAX;
+            double[] candidateLevel=null,candidateGreat=null,candidateWide=null,candidateAlong=null;
+            if(nativeProfile){
+                long[] profileIds=new long[nodes];candidateLevel=new double[nodes];candidateGreat=Live.VERIFY?new double[nodes]:great;candidateWide=Live.VERIFY?new double[nodes]:wide;candidateAlong=Live.VERIFY?new double[nodes]:along;
+                for(int k=0;k<nodes;k++){profileIds[k]=ids.get(k);candidateLevel[k]=level.get(k);}
+                Kernels.riverProfile(gen.S.seed,profileIds,len,candidateLevel,candidateGreat,candidateWide,candidateAlong);
+            }
+            if(!nativeProfile||Live.VERIFY){
+'@
+$profileFinish=@'
+                if(nativeProfile){
+                    for(int k=0;k<nodes;k++)if(Double.doubleToLongBits(level.get(k))!=Double.doubleToLongBits(candidateLevel[k]))throw new AssertionError("river profile level "+k);
+                    if(!Arrays.equals(great,candidateGreat)||!Arrays.equals(wide,candidateWide)||!Arrays.equals(along,candidateAlong))throw new AssertionError("river profile arrays");
+                }
+            }else{
+                for(int k=0;k<nodes;k++)level.set(k,candidateLevel[k]);
+                great=candidateGreat;wide=candidateWide;along=candidateAlong;
+            }
+'@
+$rivers=$rivers.Substring(0,$pa)+$profileNative+"`n"+$profileLoop+"`n"+$profileFinish+"`n"+$rivers.Substring($pb)
+# CP43: emit the ordered segment batch; retain exact Java fallback and oracle.
+$segmentStart='            double gone = 0; Seg cliff = null;'
+$segmentEnd='            for (double[] k : lakes)'
+$sa=$rivers.IndexOf($segmentStart);$sb=$rivers.IndexOf($segmentEnd,$sa)
+if($sa -lt 0 -or $sb -lt $sa){throw 'Review river segment anchors'}
+$segmentOriginal=$rivers.Substring($sa,$sb-$sa)
+$segmentNative=@'
+            List<Seg> candidateSegments=null;
+            if(Live.NATIVE_LAND&&Live.NATIVE_DRAINAGE)candidateSegments=segmentEmitter.emit(N,id,pts,ids,level,len,great,wide);
+            if(candidateSegments==null||Live.VERIFY){
+'@
+$segmentFinish=@'
+                if(candidateSegments!=null)RiverSegments.verify(out,candidateSegments);
+            }else out.addAll(candidateSegments);
+'@
+$rivers=$rivers.Substring(0,$sa)+$segmentNative+"`n"+$segmentOriginal+"`n"+$segmentFinish+"`n"+$rivers.Substring($sb)
+$rivers=$rivers.Replace('private final Gen gen;','private final RiverSegments segmentEmitter=new RiverSegments(); private final Gen gen;')
+# Cache completed traces with an order-preserving spatial index. The original
+# exact segment predicate still runs for every candidate in intersecting groups.
+$riverTrace='D.rivers.computeIfAbsent(key, k -> trace(gx, gz))'
+$riverScan='for (Seg s : river(i, j)) { double r = s.w; if (Math.max(s.x0, s.x1) + r < x0 || Math.min(s.x0, s.x1) - r > x1 || Math.max(s.z0, s.z1) + r < z0 || Math.min(s.z0, s.z1) - r > z1) continue; all.add(s); }'
+if(!$rivers.Contains($riverTrace) -or !$rivers.Contains($riverScan)){throw 'Review river index anchors'}
+$rivers=$rivers.Replace($riverTrace,'D.rivers.computeIfAbsent(key, k -> new RiverIndex(trace(gx, gz)))')
+$rivers=$rivers.Replace($riverScan,'RiverIndex.append(river(i,j),all,x0,z0,x1,z1);')
 $shape='void shape(double x, double z, Gen.Col o) {'
 if(!$rivers.Contains($shape)){throw 'Review Rivers.shape adapter'}
 $rivers=$rivers.Replace($shape,'private final Kernels.RiverTile riverTile=new Kernels.RiverTile();
+void shapeGrid(int x0,int z0,Gen.Col[] cols,double[] base){
+    for(Gen.Col o:cols)Gen.dry(o);
+    for(int j=0;j<GridRows.WIDTH;j++)for(int i=0;i<GridRows.WIDTH;){
+        int end=GridRows.end(x0,i,TILE),start=i+j*GridRows.WIDTH,active=i;
+        while(active<end&&cols[active+j*GridRows.WIDTH].land<=.02)active++;
+        if(active<end){
+            Seg[] segments=near(GridRows.coordinate(x0,active),GridRows.coordinate(z0,j));
+            if(segments.length!=0)riverTile.sampleGrid(gen.S.seed,x0,z0,start,end-i,segments,base,cols);
+        }
+        i=end;
+    }
+}
 void shape(double x,double z,Gen.Col o){
     if(!Live.VERIFY&&!Live.NATIVE_LAND){originalShape(x,z,o);return;}
     Gen.dry(o);
@@ -387,7 +558,7 @@ void shape(double x,double z,Gen.Col o){
 }
 private void originalShape(double x,double z,Gen.Col o){')
 [IO.File]::WriteAllText((Join-Path (Get-Location).Path "$dir/Rivers.java"), $rivers, $utf8)
-javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/EditRequest.java native/Kernels.java native/CollisionTables.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
+javac -encoding UTF-8 -d $dir -cp 'out;out-test;lib/*' native/Live.java native/EditRequest.java native/Kernels.java native/CollisionTables.java native/GridRows.java native/DrainageCache.java native/RiverSegments.java native/RiverIndex.java "$dir/Gen.java" "$dir/Mesher.java" "$dir/Rivers.java"
 if ($LASTEXITCODE) { throw 'Generator bridge compilation failed' }
 
 

@@ -2,7 +2,7 @@
 //! is the first provider, not a requirement of the controller. Static dispatch
 //! keeps the hot path allocation-free. Dynamic bodies are not implemented yet.
 use crate::{smooth_contact::Contact, world::{World, key}};
-use glam::{DVec3, IVec3, Vec3};
+use glam::{DVec3, Vec3};
 
 pub(crate) trait MotionScene {
     fn body_blocked(&self, lo: DVec3, hi: DVec3) -> bool;
@@ -12,7 +12,7 @@ pub(crate) trait MotionScene {
     fn has_smooth_terrain(&self) -> bool;
     fn terraced(&self, lo: DVec3, hi: DVec3) -> bool;
     fn loaded_at(&self, point: Vec3) -> bool;
-    fn water_at(&self, cell: IVec3) -> bool;
+    fn water_at_point(&self, point: Vec3) -> bool;
     fn floor_surface(&self, point: Vec3, depth: i32) -> Option<Vec3>;
     fn solid_at(&self, point: DVec3) -> bool;
 }
@@ -41,7 +41,7 @@ impl MotionScene for World {
         point.is_finite() && self.chunks.contains_key(&key(point.floor().as_ivec3()))
     }
     #[inline]
-    fn water_at(&self, cell: IVec3) -> bool { self.get(cell) == 30 }
+    fn water_at_point(&self, point: Vec3) -> bool { World::water_at_point(self, point) }
     #[inline]
     fn solid_at(&self, point: DVec3) -> bool { World::solid_at(self, point) }
     #[inline]

@@ -38,6 +38,7 @@ struct Batch {
     grass: u32,
     leaves: u32,
 }
+type VisibleBatch<'a> = Option<(&'a Batch, f32, i32, i32)>;
 pub struct Gpu {
     pub clouds: crate::clouds::Clouds,
     graphics: Graphics,
@@ -65,6 +66,10 @@ pub struct Gpu {
     camera: Buffer,
     group: BindGroup,
     depth: TextureView,
+    depth_texture: Texture,
+    water_scene: crate::water_scene::WaterScene,
+    water_layout: BindGroupLayout,
+    water_snapshots: u64,
     chunks: std::collections::HashMap<Key, Batch>,
     origins: BindGroupLayout,
     neutral_origin: BindGroup,
@@ -98,7 +103,7 @@ fn remesh_capacity_policy() {
     assert!(reuse_capacity(4*1024*1024, 1024*1024));
     assert!(!reuse_capacity(4*1024*1024, 1024));
 }
-fn depth(d: &Device, c: &SurfaceConfiguration) -> TextureView {
+fn depth(d: &Device, c: &SurfaceConfiguration, copy: bool) -> Texture {
     d.create_texture(&TextureDescriptor {
         label: Some("depth"),
         size: Extent3d {
@@ -110,10 +115,9 @@ fn depth(d: &Device, c: &SurfaceConfiguration) -> TextureView {
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: TextureFormat::Depth32Float,
-        usage: TextureUsages::RENDER_ATTACHMENT,
+        usage: TextureUsages::RENDER_ATTACHMENT | if copy { TextureUsages::COPY_SRC } else { TextureUsages::empty() },
         view_formats: &[],
     })
-    .create_view(&Default::default())
 }
 
 impl Gpu {
@@ -166,12 +170,25 @@ impl Gpu {
         if bench {
             assert_eq!((size.width, size.height), (2560, 1440))
         }
-        if (bench || smoke) && caps.usages.contains(TextureUsages::COPY_SRC) {
+        let depth_usages = adapter.get_texture_format_features(TextureFormat::Depth32Float).allowed_usages;
+        let color_usages = adapter.get_texture_format_features(config.format).allowed_usages;
+        let refraction = graphics.water_refraction && caps.usages.contains(TextureUsages::COPY_SRC)
+            && depth_usages.contains(TextureUsages::COPY_SRC | TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING)
+            && color_usages.contains(TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING);
+        if graphics.water_refraction && !refraction { eprintln!("Water refraction unavailable: required texture copy usage unavailable; using column-depth water"); }
+        if (bench || smoke || refraction) && caps.usages.contains(TextureUsages::COPY_SRC) {
             config.usage |= TextureUsages::COPY_SRC;
         }
         surface.configure(&device, &config);
-        let depth = depth(&device, &config);
-        let shader = device.create_shader_module(include_wgsl!("terrain.wgsl"));
+        let depth_texture = depth(&device, &config, refraction);
+        let depth = depth_texture.create_view(&Default::default());
+        let water_layout = crate::water_scene::WaterScene::layout(&device);
+        let water_scene = crate::water_scene::WaterScene::new(&device, &water_layout, &config, refraction);
+        println!("Depth-aware water refraction: {refraction}");
+        let shader = device.create_shader_module(ShaderModuleDescriptor {
+            label: Some("Hollowpeak scene shaders"),
+            source: ShaderSource::Wgsl(concat!(include_str!("terrain.wgsl"), "\n", include_str!("atmosphere.wgsl"), "\n", include_str!("water.wgsl")).into()),
+        });
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
             size: 336,
@@ -342,7 +359,7 @@ impl Gpu {
                 sheet(6),
                 sky_tex(8),
                 sky_tex(9),
-                BindGroupLayoutEntry { visibility:ShaderStages::VERTEX, ..sky_tex(10) },
+                BindGroupLayoutEntry { visibility:ShaderStages::VERTEX_FRAGMENT, ..sky_tex(10) },
                 BindGroupLayoutEntry {
                     binding: 7,
                     visibility: ShaderStages::VERTEX,
@@ -531,6 +548,11 @@ impl Gpu {
             bind_group_layouts: &[&layout, &origins, &shadow_layout],
             push_constant_ranges: &[],
         });
+        let water_pl = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("Water pipeline"),
+            bind_group_layouts: &[&layout, &origins, &shadow_layout, &water_layout],
+            push_constant_ranges: &[],
+        });
         let pipeline = |entry: &str, stride: u64, attributes: &[VertexAttribute]| {
             let hud = entry == "hud" || entry == "sky";
             let shadow = entry.starts_with("caster");
@@ -568,7 +590,7 @@ impl Gpu {
             }];
             device.create_render_pipeline(&RenderPipelineDescriptor {
                 label: None,
-                layout: Some(if shadow { &shadow_pl } else { &pl }),
+                layout: Some(if shadow { &shadow_pl } else if entry == "water" { &water_pl } else { &pl }),
                 vertex: VertexState {
                     module: &shader,
                     entry_point: Some(entry),
@@ -671,6 +693,10 @@ impl Gpu {
             queue,
             config,
             depth,
+            depth_texture,
+            water_scene,
+            water_layout,
+            water_snapshots: 0,
             surface,
             chunks: Default::default(),
             origins,
@@ -690,7 +716,9 @@ impl Gpu {
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
-        self.depth = depth(&self.device, &self.config);
+        self.depth_texture = depth(&self.device, &self.config, self.water_scene.enabled);
+        self.depth = self.depth_texture.create_view(&Default::default());
+        self.water_scene = crate::water_scene::WaterScene::new(&self.device, &self.water_layout, &self.config, self.water_scene.enabled);
     }
     pub fn chunk_count(&self) -> usize { self.chunks.len() }
     /// Allocated terrain vertex/index/vegetation buffers only; not total VRAM.
@@ -700,6 +728,8 @@ impl Gpu {
     pub fn actor_draw_counts(&self) -> (usize, usize) {
         self.fauna.counts()
     }
+    pub fn water_refraction_enabled(&self) -> bool { self.water_scene.enabled }
+    pub fn water_snapshot_count(&self) -> u64 { self.water_snapshots }
     pub fn has_water(&self) -> bool {
         self.chunks.values().any(|b| b.end > b.indices)
     }
@@ -778,8 +808,32 @@ impl Gpu {
     pub fn viewport(&self) -> glam::Vec2 {
         glam::vec2(self.config.width as f32, self.config.height as f32)
     }
+    fn draw_water_and_ui(&self, pass: &mut RenderPass<'_>, visible: &[VisibleBatch<'_>], crosshair: bool, icon_count: u32) {
+        if visible.iter().flatten().any(|(b, _, _, _)| b.end > b.indices) {
+            pass.set_pipeline(&self.water);
+            pass.set_bind_group(3, &self.water_scene.group, &[]);
+            for &(b, _, _, _) in visible.iter().rev().flatten() {
+                if b.end == b.indices {
+                    continue;
+                }
+                pass.set_bind_group(1, &b.origin, &[]);
+                pass.set_vertex_buffer(0, b.v.slice(..));
+                pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
+                pass.draw_indexed(b.indices..b.end, 0, 0..1);
+            }
+        }
+        if crosshair {
+            pass.set_pipeline(&self.hud);
+            pass.draw(0..3, 0..1);
+        }
+        if icon_count != 0 {
+            pass.set_pipeline(&self.slots);
+            pass.set_vertex_buffer(0, self.icons.slice(..));
+            pass.draw(0..6, 0..icon_count);
+        }
+    }
     pub fn draw(&mut self, fauna: &crate::fauna::Fauna, scene: FrameView<'_>) -> Result<(), SurfaceError> {
-        let FrameView { authoritative_eye, sight, actor, target, seconds, sky_time, cloud_time, crosshair, icons, capture } = scene;
+        let FrameView { authoritative_eye, sight, actor, target, seconds, sky_time, cloud_time, crosshair, underwater, icons, capture } = scene;
         let eye = actor.eye;
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&Default::default());
@@ -801,7 +855,7 @@ impl Gpu {
                 vp.y_axis,
                 vp.z_axis,
                 vp.w_axis,
-                eye.extend(1.),
+                eye.extend(u32::from(underwater) as f32),
                 hit.extend(if target.is_none() { -1. } else { 1. }),
                 glam::vec4(width, height, seconds as f32, sky.day),
                 sun_vp.x_axis,
@@ -817,7 +871,7 @@ impl Gpu {
                 previous_cloud_view.z_axis,
                 previous_cloud_view.w_axis,
                 (actor.player-Vec3::Y*1.7).extend(self.graphics.grass.max(1) as f32 + 6.),
-                glam::vec4(self.graphics.fog_scale(), u32::from(self.graphics.shadows) as f32, u32::from(self.graphics.clouds) as f32, 0.),
+                glam::vec4(self.graphics.fog_scale(), u32::from(self.graphics.shadows) as f32, u32::from(self.graphics.clouds) as f32, if self.water_scene.enabled {2.} else if self.graphics.water_detail {1.} else {0.}),
             ]),
         );
         if self.graphics.clouds { self.clouds.record_view(eye, vp); }
@@ -873,6 +927,7 @@ impl Gpu {
             crate::draw_order::compare((da,ax,az),(db,bx,bz))
         });
         let casters = &casters[..caster_count];
+        let snapshot = self.water_scene.enabled && visible.iter().flatten().any(|(b, _, _, _)| b.end > b.indices);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if self.graphics.clouds { self.clouds.render(&mut encoder, self.config.width, self.config.height); }
         if self.graphics.shadows {
@@ -932,7 +987,7 @@ impl Gpu {
                     view: &self.depth,
                     depth_ops: Some(Operations {
                         load: LoadOp::Clear(1.),
-                        store: StoreOp::Discard,
+                        store: if snapshot { StoreOp::Store } else { StoreOp::Discard },
                     }),
                     stencil_ops: None,
                 }),
@@ -980,25 +1035,23 @@ impl Gpu {
             self.fauna.draw(&mut pass);
             pass.set_pipeline(&self.models);
             self.furniture.draw(&mut pass);
-            pass.set_pipeline(&self.water);
-            for &(b, _, _, _) in visible.iter().rev().flatten() {
-                if b.end == b.indices {
-                    continue;
-                }
-                pass.set_bind_group(1, &b.origin, &[]);
-                pass.set_vertex_buffer(0, b.v.slice(..));
-                pass.set_index_buffer(b.i.slice(..), IndexFormat::Uint32);
-                pass.draw_indexed(b.indices..b.end, 0, 0..1);
-            }
-            if crosshair {
-                pass.set_pipeline(&self.hud);
-                pass.draw(0..3, 0..1);
-            }
-            if !icons.is_empty() {
-                pass.set_pipeline(&self.slots);
-                pass.set_vertex_buffer(0, self.icons.slice(..));
-                pass.draw(0..6, 0..icons.len() as u32);
-            }
+            if !snapshot { self.draw_water_and_ui(&mut pass, visible, crosshair, icons.len() as u32); }
+        }
+        if snapshot {
+            self.water_scene.copy(&mut encoder, &frame.texture, &self.depth_texture);
+            self.water_snapshots = self.water_snapshots.saturating_add(1);
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Water and interface"),
+                color_attachments: &[Some(RenderPassColorAttachment { view: &view, resolve_target: None,
+                    ops: Operations { load: LoadOp::Load, store: StoreOp::Store } })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &self.depth,
+                    depth_ops: Some(Operations { load: LoadOp::Load, store: StoreOp::Discard }), stencil_ops: None }),
+                occlusion_query_set: None, timestamp_writes: None,
+            });
+            pass.set_bind_group(0, &self.group, &[]);
+            pass.set_bind_group(1, &self.neutral_origin, &[]);
+            pass.set_bind_group(2, &self.shadow_group, &[]);
+            self.draw_water_and_ui(&mut pass, visible, crosshair, icons.len() as u32);
         }
         // Capture the actual drawable extent, including row padding. Never
         // allocate a fixed 1440p buffer for a differently sized surface.

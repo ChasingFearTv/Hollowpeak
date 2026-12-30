@@ -9,6 +9,8 @@ pub struct Graphics {
     radius: i32,
     fov: u32,
     pub shadows: bool,
+    pub water_refraction: bool,
+    pub water_detail: bool,
     pub clouds: bool,
     pub grass: u32,
     pub shadow_size: u32,
@@ -19,7 +21,7 @@ pub struct Graphics {
 }
 impl Default for Graphics {
     fn default() -> Self {
-        Self { radius: DEFAULT_RADIUS, fov: 68, shadows: true, clouds: true, grass: 119,
+        Self { radius: DEFAULT_RADIUS, fov: 68, shadows: true, water_refraction: false, water_detail: true, clouds: true, grass: 119,
             shadow_size: 2048, texture_skip: 0, anisotropy: 1, width: 1280, height: 720 }
     }
 }
@@ -47,12 +49,15 @@ impl Graphics {
                 s.width = w.parse().map_err(|_| "Invalid width")?;
                 s.height = h.parse().map_err(|_| "Invalid height")?;
                 if !(640..=3840).contains(&s.width) || !(360..=2160).contains(&s.height) { return Err("Resolution outside 640x360..3840x2160".into()); }
-            } else if arg == "--no-shadows" { s.shadows = false; }
+            } else if arg == "--water-refraction" { s.water_refraction = true; }
+            else if arg == "--simple-water" { s.water_detail = false; }
+            else if arg == "--no-shadows" { s.shadows = false; }
             else if arg == "--no-clouds" { s.clouds = false; }
             else if ["--render-distance", "--fov", "--grass", "--shadow-size", "--resolution", "--terrain-textures", "--anisotropy"].contains(&arg) {
                 return Err(format!("{arg} requires =VALUE"));
             }
         }
+        if s.water_refraction && !s.water_detail { return Err("Choose either simple water or depth-aware refraction".into()); }
         Ok(s)
     }
     pub fn radius(self) -> i32 { self.radius }
@@ -64,9 +69,9 @@ impl Graphics {
     pub fn chunk_limit(self) -> usize { ((self.radius * 2 + 1).pow(2)) as usize }
     pub fn grass_next(&mut self) { self.grass = match self.grass {0=>60,60=>119,119=>160,_=>0}; }
     pub fn description(self) -> String {
-        format!("RD {} ({} chunks) | FOV {} | Shadows {} | Clouds {} | Grass {}",
+        format!("RD {} ({} chunks) | FOV {} | Shadows {} | Clouds {} | Grass {} | Water {}",
             self.radius,self.chunk_limit(),self.fov,if self.shadows {"on"} else {"off"},
-            if self.clouds {"on"} else {"off"},self.grass)
+            if self.clouds {"on"} else {"off"},self.grass,if self.water_refraction {"depth-aware requested"} else if self.water_detail {"detailed"} else {"fast"})
     }
 }
 #[cfg(test)]
@@ -75,7 +80,10 @@ mod tests {
     #[test]
     fn defaults_and_bounds() {
         let mut g=Graphics::parse(["--bench"]).unwrap();
-        assert_eq!(g,Graphics::default()); assert_eq!(g.chunk_limit(),49);
+        assert_eq!(g,Graphics::default());
+        assert!(Graphics::parse(["--water-refraction"]).unwrap().water_refraction);
+        assert!(!Graphics::parse(["--simple-water"]).unwrap().water_detail);
+        assert!(Graphics::parse(["--simple-water","--water-refraction"]).is_err()); assert_eq!(g.chunk_limit(),49);
         assert_eq!(g.fog_scale(),1.); assert_eq!(g.far(),180.);
         for r in -100..=100 {
             g.set_radius(r);

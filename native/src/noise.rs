@@ -55,7 +55,7 @@ impl Noise {
         ];
         let skew = (x + y + z) * (1. / 3.);
         let [i, j, k] = [x, y, z].map(|a| (a + skew).floor() as i32);
-        let unskew = f64::from(i + j + k) * (1. / 6.);
+        let unskew = f64::from(i.wrapping_add(j).wrapping_add(k)) * (1. / 6.);
         let (x, y, z) = (
             x - i as f64 + unskew,
             y - j as f64 + unskew,
@@ -98,8 +98,8 @@ impl Noise {
     pub fn lattice(&self, x0: i32, z0: i32, ny: usize, dst: &mut [[f64; 4]]) {
         for lz in 0..9 {
             for lx in 0..9 {
-                let x = f64::from(x0 + lx * 4);
-                let z = f64::from(z0 + lz * 4);
+                let x = f64::from(x0.wrapping_add(lx * 4));
+                let z = f64::from(z0.wrapping_add(lz * 4));
                 for k in 0..ny {
                     let y = (k * 4) as f64;
                     let over = if y > 90. {

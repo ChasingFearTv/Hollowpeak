@@ -436,7 +436,7 @@ impl Survival {
         if impact > 14. {
             self.hurt((impact - 14.) * 1.1)
         }
-        if w.get(eye.floor().as_ivec3()) == 30 {
+        if w.water_at_point(eye) {
             self.breath -= dt;
             if self.breath < 0. {
                 self.breath = 1.;

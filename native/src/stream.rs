@@ -1,219 +1,24 @@
+pub use crate::chunk_wire::Mesh;
+#[cfg(test)]
+use std::{sync::mpsc, time::Duration};
+use crate::chunk_wire::{WorkerHello, encode_request};
+use crate::java_worker::{JavaWorker, WORKER_TIMEOUT};
+use crate::graphics::{DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS};
+#[cfg(test)]
+use crate::java_worker::{REQUEST_RETAIN_BYTES, recycle_request, wait_worker};
+#[cfg(test)]
+use crate::chunk_wire::{handshake, receive, merge_deep, merge_deep_before_water, validate_mesh, words};
 use crate::{
-    collision::CollisionTable,
     journal::Journal,
-    ray::RayRules,
-    world::{Chunk, Key, World, key},
+    world::{Key, World, key},
 };
 use glam::{IVec3, Vec3};
 use std::{
     collections::{HashMap, HashSet},
-    io::{self, BufReader, BufWriter, ErrorKind::InvalidData, Read, Write},
-    process::{Child, Command, Stdio},
-    sync::mpsc::{self, Receiver, SyncSender},
-    thread::JoinHandle,
-    time::{Duration, Instant},
+    io,
+    time::Instant,
 };
 
-pub struct Mesh {
-    // HPL8 sends daylight/cutout, water, then underground-only geometry.
-    // Preserve the daylight range through the combined upload.
-    pub shadow_indices: u32,
-    pub water: u32,
-    pub furniture: Vec<u32>,
-    pub heights: (f32, f32),
-    pub v: Vec<u32>,
-    pub i: Vec<u32>,
-    pub grass: Vec<u32>,
-    pub leaves: Vec<u32>,
-}
-struct Packet {
-    chunk: Chunk,
-    mesh: Mesh,
-    received: Option<Instant>,
-    request_buffer: Vec<u8>,
-}
-fn number(r: &mut impl Read) -> io::Result<u32> {
-    let mut b = [0; 4];
-    r.read_exact(&mut b)?;
-    Ok(u32::from_be_bytes(b))
-}
-fn words(r: &mut impl Read, stride: usize) -> io::Result<Vec<u32>> {
-    let n = number(r)? as usize;
-    if n > 16 * 1024 * 1024 || !n.is_multiple_of(stride) {
-        return Err(InvalidData.into());
-    }
-    let mut data = Vec::new();
-    data.try_reserve_exact(n).map_err(io::Error::other)?;
-    data.resize(n, 0u32);
-    r.read_exact(bytemuck::cast_slice_mut(&mut data))?;
-    // HPL8 word payloads are little-endian, irrespective of host endian.
-    #[cfg(target_endian = "big")]
-    for word in &mut data {
-        *word = u32::from_le(*word);
-    }
-    Ok(data)
-}
-fn validate_mesh(v: &[u32], i: &[u32]) -> io::Result<()> {
-    if !v.len().is_multiple_of(7) || !i.len().is_multiple_of(3) || i.iter().any(|&j| j as usize >= v.len() / 7) {
-        return Err(InvalidData.into());
-    }
-    Ok(())
-}
-fn merge_deep(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Vec<u32>, di: Vec<u32>) -> io::Result<()> {
-    // Validate each mesh in its own index space before merging. Checking only
-    // the combined mesh could allow invalid shallow indices into deep vertices.
-    validate_mesh(v, i)?;
-    validate_mesh(&dv, &di)?;
-    let base = u32::try_from(v.len() / 7).map_err(|_| io::ErrorKind::InvalidData)?;
-    let count = v.len().checked_add(dv.len()).ok_or(InvalidData)? / 7;
-    if u32::try_from(count).is_err() { return Err(InvalidData.into()); }
-    v.try_reserve_exact(dv.len()).map_err(io::Error::other)?;
-    i.try_reserve_exact(di.len()).map_err(io::Error::other)?;
-    v.extend(dv);
-    i.extend(di.into_iter().map(|j| j + base));
-    Ok(())
-}
-fn merge_deep_before_water(v: &mut Vec<u32>, i: &mut Vec<u32>, dv: Vec<u32>, di: Vec<u32>, water: usize) -> io::Result<()> {
-    if water > i.len() || !water.is_multiple_of(3) { return Err(InvalidData.into()); }
-    let dry = i.len() - water;
-    merge_deep(v, i, dv, di)?;
-    // The wire puts shallow water last. Deep opaque triangles must precede it.
-    // Rotate only when both spans exist; the common no-deep path does no copy.
-    i[dry..].rotate_left(water);
-    Ok(())
-}
-fn receive(r: &mut impl Read, data: &mut Vec<u8>) -> io::Result<Packet> {
-    let n = number(r)? as usize;
-    if n > 4 * 1024 * 1024 {
-        return Err(InvalidData.into());
-    }
-    // Reuse the compressed chunk staging buffer across requests. The decoded
-    // chunk owns its arrays, so no packet borrows the scratch storage.
-    data.try_reserve(n.saturating_sub(data.len())).map_err(io::Error::other)?;
-    data.resize(n, 0);
-    r.read_exact(data)?;
-    let mut src = &data[..];
-    let mut chunk = Chunk::decode(&mut src)?;
-    r.read_exact(&mut chunk.bio)?;
-    let mut farm = [0];
-    r.read_exact(&mut farm)?;
-    chunk.farm = farm[0] != 0;
-    if farm[0] > 1 || !src.is_empty() {
-        return Err(InvalidData.into());
-    }
-    let mut v = words(r, 7)?;
-    let mut i = words(r, 3)?;
-    validate_mesh(&v, &i)?;
-    let water = number(r)?;
-    if water as usize > i.len() || !water.is_multiple_of(3) {
-        return Err(InvalidData.into());
-    }
-    let shadow_indices = i.len() as u32 - water;
-    let grass = words(r, 4)?;
-    let leaves = words(r, 5)?;
-    let mut deep = [0];
-    r.read_exact(&mut deep)?;
-    match deep[0] {
-        0 => (),
-        1 => merge_deep_before_water(&mut v, &mut i, words(r, 7)?, words(r, 3)?, water as usize)?,
-        _ => return Err(InvalidData.into()),
-    }
-    if !grass.len().is_multiple_of(4) || !leaves.len().is_multiple_of(5) {
-        return Err(InvalidData.into());
-    }
-    let furniture = words(r, 6)?;
-    if !furniture.len().is_multiple_of(6) {
-        return Err(InvalidData.into());
-    }
-    let mut lo = u32::MAX;
-    let mut hi = 0;
-    for pos in v
-        .iter()
-        .step_by(7)
-        .chain(grass.iter().step_by(4))
-        .chain(leaves.iter().step_by(5))
-    {
-        let y = pos >> 16;
-        lo = lo.min(y);
-        hi = hi.max(y);
-    }
-    Ok(Packet {
-        chunk,
-        received: None,
-        request_buffer: Vec::new(),
-        mesh: Mesh {
-            shadow_indices,
-            water,
-            furniture,
-            heights: (lo.min(hi) as f32 / 120., hi as f32 / 120.),
-            v,
-            i,
-            grass,
-            leaves,
-        },
-    })
-}
-// Keep process ownership in Stream, not the blocking pipe reader thread.
-// Dropping a Stream kills/reaps its disposable generation worker, including
-// when a request is still outstanding or the startup handshake fails.
-// The worker owns its process, pipe thread and only request sender. Close the
-// request channel before terminating the child, then join the pipe thread.
-// This also covers startup failures after the thread was spawned.
-struct WorkerChild {
-    child: Child,
-    tx: Option<SyncSender<Vec<u8>>>,
-    thread: Option<JoinHandle<()>>,
-}
-impl Drop for WorkerChild {
-    fn drop(&mut self) {
-        self.tx.take();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-// Retain ordinary edit requests, but do not pin the largest historical
-// neighborhood after a large construction or terrain edit.
-const REQUEST_RETAIN_BYTES: usize = 512 * 1024;
-fn recycle_request(mut buffer: Vec<u8>) -> Vec<u8> {
-    if buffer.capacity() > REQUEST_RETAIN_BYTES {
-        return Vec::new();
-    }
-    buffer.clear();
-    buffer
-}
-use crate::graphics::{DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS};
-// A generous watchdog bounds a hung child, not the per-frame processing budget.
-// Normal streaming remains nonblocking. The worker is reaped on failure/drop.
-const WORKER_TIMEOUT: Duration = Duration::from_secs(180);
-fn wait_worker<T>(rx: &Receiver<io::Result<T>>, timeout: Duration) -> io::Result<T> {
-    match rx.recv_timeout(timeout) {
-        Ok(result) => result,
-        Err(mpsc::RecvTimeoutError::Timeout) => Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
-        Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::new(io::ErrorKind::BrokenPipe, "Generator stopped")),
-    }
-}
-struct WorkerHello {
-    start: Vec3,
-    solid_ids: [u8; 256],
-    collision: CollisionTable,
-    ray_rules: RayRules,
-}
-fn handshake(r: &mut impl Read, seed: i32) -> io::Result<WorkerHello> {
-    let mut magic = [0; 4];
-    r.read_exact(&mut magic)?;
-    if magic != *b"HPL8" { return Err(InvalidData.into()); }
-    let x = f32::from_bits(number(r)?);
-    let z = f32::from_bits(number(r)?);
-    let mut solid_ids = [0; 256];
-    r.read_exact(&mut solid_ids)?;
-    if !x.is_finite() || !z.is_finite() || solid_ids.iter().any(|&v| v > 1) { return Err(InvalidData.into()); }
-    let collision = CollisionTable::read(r)?;
-    let rules = RayRules::read(r, seed)?;
-    Ok(WorkerHello { start: Vec3::new(x, 0., z), solid_ids, collision, ray_rules: rules })
-}
 #[derive(Default)]
 struct StreamTelemetry {
     started: Option<Instant>,
@@ -245,8 +50,7 @@ pub(crate) fn in_radius(key: Key, center: Key, radius: i32) -> bool {
 }
 pub struct Stream {
     request_buffer: Vec<u8>,
-    rx: Receiver<io::Result<Packet>>,
-    _child: WorkerChild,
+    worker: JavaWorker,
     pending: Option<Key>,
     deadline: Option<Instant>,
     stale: bool,
@@ -269,75 +73,12 @@ impl Stream {
         Self::start_backend(seed, bench, log, verify, false, false)
     }
     fn start_backend(seed: i32, bench: bool, log: Journal, verify: bool, native_base: bool, smooth: bool) -> io::Result<(Self, World)> {
-        let root = crate::paths::root().parent().unwrap();
-        let mut child = WorkerChild { child: Command::new("java")
-            .current_dir(root)
-            .args([
-                "-Xmx2g",
-                "--enable-native-access=ALL-UNNAMED",
-                if verify {
-                    "-Dhp.verify=true"
-                } else {
-                    "-Dhp.verify=false"
-                },
-                if native_base { "-Dhp.nativeLand=true" } else { "-Dhp.nativeLand=false" },
-                if smooth { "-Dcubic=false" } else { "-Dcubic=true" },
-                "-Dhp.made=test-home/made",
-                "-cp",
-                if cfg!(windows) {
-                    "native/target/bridge;out;out-test;lib/*"
-                } else {
-                    "native/target/bridge:out:out-test:lib/*"
-                },
-                "hp.Live",
-                &seed.to_string(),
-                &bench.to_string(),
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()?, tx: None, thread: None };
-        let mut r = BufReader::new(child.child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?);
-        let mut w = BufWriter::new(child.child.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?);
-        let (tx, requests) = mpsc::sync_channel::<Vec<u8>>(1);
-        child.tx = Some(tx);
-        let (results, rx) = mpsc::channel();
-        let (ready, ready_rx) = mpsc::sync_channel(1);
         let profiling = std::env::args().any(|a| a == "--profile" || a == "--bench");
-        // Exactly one outstanding chunk. Re-evaluate priority after every reply.
-        child.thread = Some(std::thread::Builder::new().name("hollowpeak-generator".into()).spawn(move || {
-            let initial = handshake(&mut r, seed);
-            let ok = initial.is_ok();
-            if ready.send(initial).is_err() || !ok { return; }
-            let mut scratch = Vec::new();
-            for request in requests {
-                let reply = w
-                    .write_all(&request)
-                    .and_then(|_| w.flush())
-                    .and_then(|_| receive(&mut r, &mut scratch))
-                    .map(|mut packet| {
-                        if profiling { packet.received = Some(Instant::now()); }
-                        packet.request_buffer = recycle_request(request);
-                        packet
-                    });
-                let failed = reply.is_err();
-                if results.send(reply).is_err() || failed {
-                    break;
-                }
-            }
-            drop(w);
-            drop(r);
-        })?);
-        let WorkerHello { start, solid_ids, collision, ray_rules } = wait_worker(&ready_rx, WORKER_TIMEOUT).map_err(|e| {
-            io::Error::new(e.kind(), format!("Generator HPL8 startup seed={seed} reference={bench} verify={verify} native_base={native_base} smooth={smooth}: {e}"))
-        })?;
-        if ray_rules.cubic_mode()==smooth {
-            return Err(io::Error::new(InvalidData,"Generator returned the wrong terrain mode"));
-        }
+        let (worker, WorkerHello { start, solid_ids, collision, ray_rules }) = JavaWorker::start(seed, bench, verify, native_base, smooth, profiling)?;
         Ok((
             Self {
                 request_buffer: Vec::new(),
-                rx,
-                _child: child,
+                worker,
                 pending: None,
                 deadline: None,
                 stale: false,
@@ -358,7 +99,7 @@ impl Stream {
         ))
     }
     pub(crate) fn report_working_set(&self){
-        crate::working_set::report(&self._child.child);
+        self.worker.report_working_set();
         print!("{}", self.profile_report());
     }
     pub(crate) fn profile_report(&self) -> String {
@@ -367,39 +108,10 @@ impl Stream {
     fn request(&mut self, k: Key) -> io::Result<()> {
         if self.pending.is_some() { return Err(io::Error::other("Generator already has a pending request")); }
         let serialize_start = self.telemetry.as_ref().map(|_| Instant::now());
-        // Exact wire size: coordinates, nine counts, six bytes per edit.
-        let mut size = 44usize;
-        for z in -1..=1 {
-            for x in -1..=1 {
-                let count = self.log.edits.get(&(k + Key::new(x, z))).map_or(0, HashMap::len);
-                if count > 32 * 32 * 512 { return Err(InvalidData.into()); }
-                size = size.checked_add(count * 6).ok_or(InvalidData)?;
-            }
-        }
         let mut msg = std::mem::take(&mut self.request_buffer);
-        msg.clear();
-        msg.try_reserve_exact(size).map_err(io::Error::other)?;
-        msg.extend(k.x.to_be_bytes());
-        msg.extend(k.y.to_be_bytes());
-        for z in -1..=1 {
-            for x in -1..=1 {
-                let edits = self.log.edits.get(&(k + Key::new(x, z)));
-                msg.extend((edits.map_or(0, HashMap::len) as u32).to_be_bytes());
-                if let Some(edits) = edits {
-                    for (&i, &b) in edits {
-                        msg.extend((i as u32).to_be_bytes());
-                        msg.extend(b.to_be_bytes())
-                    }
-                }
-            }
-        }
-        debug_assert_eq!(msg.len(), size);
+        encode_request(k, &self.log.edits, &mut msg)?;
         let now = Instant::now();
-        let tx = self._child.tx.as_ref().ok_or(io::ErrorKind::BrokenPipe)?;
-        tx.try_send(msg).map_err(|e| match e {
-            mpsc::TrySendError::Full(_) => io::Error::other("Generator request queue unexpectedly full"),
-            mpsc::TrySendError::Disconnected(_) => io::ErrorKind::BrokenPipe.into(),
-        })?;
+        self.worker.send(msg)?;
         self.pending = Some(k);
         self.deadline = Some(now + WORKER_TIMEOUT);
         if let Some(t) = &mut self.telemetry {
@@ -502,13 +214,12 @@ impl Stream {
         if let Some(k) = self.pending {
             let remaining = self.deadline.ok_or_else(|| io::Error::other("Missing generator deadline"))?.saturating_duration_since(Instant::now());
             let packet = if wait {
-                wait_worker(&self.rx, remaining)?
+                self.worker.wait(remaining)?
             } else {
-                match self.rx.try_recv() {
-                    Ok(r) => r?,
-                    Err(mpsc::TryRecvError::Empty) if remaining.is_zero() => return Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
-                    Err(mpsc::TryRecvError::Empty) => return Ok(false),
-                    Err(_) => return Err(io::ErrorKind::BrokenPipe.into()),
+                match self.worker.poll()? {
+                    Some(packet) => packet,
+                    None if remaining.is_zero() => return Err(io::Error::new(io::ErrorKind::TimedOut, "Generator deadline exceeded")),
+                    None => return Ok(false),
                 }
             };
             self.pending = None;
@@ -621,7 +332,7 @@ fn live_reference() {
     assert!(table.boxes(80 | (14 << 8))[0][4] > 1.);
     let k = key(world.start.floor().as_ivec3());
     s.request(k).unwrap();
-    let packet = wait_worker(&s.rx, WORKER_TIMEOUT).unwrap();
+    let packet = s.worker.wait(WORKER_TIMEOUT).unwrap();
     s.pending = None;
     let expected = &fixture.chunks[&Key::splat(3)];
     assert_same_slice(&packet.chunk.cells, &expected.cells, "forest blocks", 5, k);
@@ -632,7 +343,7 @@ fn live_reference() {
     let p = world.start.floor().as_ivec3() - IVec3::Y;
     s.edit(&mut world, p, 80).unwrap();
     s.request(k).unwrap();
-    let changed = wait_worker(&s.rx, WORKER_TIMEOUT).unwrap();
+    let changed = s.worker.wait(WORKER_TIMEOUT).unwrap();
     assert_eq!(changed.chunk.cells[crate::world::index(p)], 80);
     // Exercise the actual HPL8 material/shape metadata, not merely the synthetic
     // ray fixture. All edits here are in-memory on a disposable reference world.
@@ -651,7 +362,7 @@ fn live_reference() {
     s.edit_plan(&mut world,&plan,None).unwrap();
     s.pending=None;
     s.request(k).unwrap();
-    let packet=wait_worker(&s.rx,WORKER_TIMEOUT).unwrap();
+    let packet=s.worker.wait(WORKER_TIMEOUT).unwrap();
     assert_eq!(packet.chunk.cells[crate::world::index(p)],77|0x0400);
     assert_eq!(packet.chunk.cells[crate::world::index(q)],77|0x0c00);
     let table=world.collision.as_ref().unwrap();
@@ -659,7 +370,7 @@ fn live_reference() {
     assert_eq!(table.boxes(77|0x0400),table.boxes(77|0x0c00));
     let (mut other, _) = Stream::start(-123, false, Journal::default()).unwrap();
     other.request(Key::new(-4, -5)).unwrap();
-    assert!(!wait_worker(&other.rx, WORKER_TIMEOUT).unwrap().mesh.v.is_empty());
+    assert!(!other.worker.wait(WORKER_TIMEOUT).unwrap().mesh.v.is_empty());
 }
 
 // Verify the production branch too: the existing live_reference test enables
@@ -670,11 +381,11 @@ fn live_column_production() {
     for (seed, k) in [(5, Key::new(65, 58)), (-123, Key::new(-4, -5))] {
         let (mut oracle, _) = Stream::start_mode(seed, false, Journal::default(), true).unwrap();
         oracle.request(k).unwrap();
-        let expected = wait_worker(&oracle.rx, WORKER_TIMEOUT).unwrap().chunk;
+        let expected = oracle.worker.wait(WORKER_TIMEOUT).unwrap().chunk;
         drop(oracle);
         let (mut production, _) = Stream::start_mode(seed, false, Journal::default(), false).unwrap();
         production.request(k).unwrap();
-        let actual = wait_worker(&production.rx, WORKER_TIMEOUT).unwrap().chunk;
+        let actual = production.worker.wait(WORKER_TIMEOUT).unwrap().chunk;
         assert_same_slice(&actual.cells, &expected.cells, "blocks", seed, k);
         assert_same_slice(&actual.density, &expected.density, "density", seed, k);
         assert_same_slice(&actual.bio, &expected.bio, "biomes", seed, k);
@@ -728,11 +439,11 @@ fn live_native_base_production() {
     for (seed, k) in [(5, Key::new(65, 58)), (-123, Key::new(-4, -5)), (1337, Key::new(150, -122)), (67, Key::new(-310, 262))] {
         let (mut oracle, _) = Stream::start_backend(seed, false, Journal::default(), true, false, false).unwrap();
         oracle.request(k).unwrap();
-        let expected = wait_worker(&oracle.rx, WORKER_TIMEOUT).unwrap();
+        let expected = oracle.worker.wait(WORKER_TIMEOUT).unwrap();
         drop(oracle);
         let (mut candidate, _) = Stream::start_backend(seed, false, Journal::default(), false, true, false).unwrap();
         candidate.request(k).unwrap();
-        let actual = wait_worker(&candidate.rx, WORKER_TIMEOUT).unwrap();
+        let actual = candidate.worker.wait(WORKER_TIMEOUT).unwrap();
         assert_same_slice(&actual.chunk.cells, &expected.chunk.cells, "blocks", seed, k);
         assert_same_slice(&actual.chunk.density, &expected.chunk.density, "density", seed, k);
         assert_same_slice(&actual.chunk.bio, &expected.chunk.bio, "biome", seed, k);
@@ -756,7 +467,7 @@ fn live_smooth_mode_uses_density_and_canonical_mesh() {
     for z in -1..=1 { for x in -1..=1 {
         let neighbor=k+Key::new(x,z);
         s.request(neighbor).unwrap();
-        let packet=wait_worker(&s.rx,WORKER_TIMEOUT).unwrap();
+        let packet=s.worker.wait(WORKER_TIMEOUT).unwrap();
         s.pending=None;
         s.deadline=None;
         if neighbor==k { assert!(!packet.mesh.v.is_empty()); }
@@ -905,7 +616,7 @@ fn headless_residency_edit_and_inflight_shrink() {
 fn worker_word_lengths_checked_before_payload() {
     for (count, stride) in [(8u32, 7usize), (4, 3), (16 * 1024 * 1024 + 1, 1)] {
         let bytes = count.to_be_bytes();
-        assert_eq!(words(&mut &bytes[..], stride).unwrap_err().kind(), InvalidData);
+        assert_eq!(words(&mut &bytes[..], stride).unwrap_err().kind(), io::ErrorKind::InvalidData);
     }
     let mut bytes = 3u32.to_be_bytes().to_vec();
     for v in [1u32, 0xabcdef01, 7] { bytes.extend(v.to_le_bytes()); }

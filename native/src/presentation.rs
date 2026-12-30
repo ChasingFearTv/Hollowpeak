@@ -25,6 +25,7 @@ pub struct FrameView<'a> {
     pub sky_time: f64,
     pub cloud_time: f64,
     pub crosshair: bool,
+    pub underwater: bool,
     pub icons: &'a [[f32;4]],
     pub capture: bool,
 }
@@ -68,7 +69,7 @@ impl Presentation {
             authoritative_eye: input.authoritative_eye, sight,
             actor: ActorView { eye, player, direction:dir, look, alpha:input.alpha, wear, hide_mask },
             target: world.pick_at(input.authoritative_eye,dir,game.reach()).map(|p| p.0.as_vec3()),
-            seconds, sky_time, cloud_time, crosshair: !game.open, icons: &self.icons, capture:input.capture,
+            seconds, sky_time, cloud_time, crosshair: !game.open, underwater: world.water_at_point(eye), icons: &self.icons, capture:input.capture,
         }
     }
 }
@@ -83,7 +84,7 @@ fn benchmark_frame_does_not_mutate_game_or_emit_hidden_slots() {
     let mut p=Presentation::new(true);
     let eye=Vec3::new(1.,10.,1.);
     let f=p.prepare(&game,&w,size,FrameInput::still(eye,Vec3::X,false));
-    assert!(f.icons.is_empty()); assert!(f.crosshair); assert_eq!(f.sky_time,0.42);
+    assert!(!f.underwater); assert!(f.icons.is_empty()); assert!(f.crosshair); assert_eq!(f.sky_time,0.42);
     assert_eq!(f.actor.eye,eye); assert_eq!(f.actor.player,eye); assert_eq!(f.authoritative_eye,eye);
     assert_eq!(f.sight,Vec3::X); assert_eq!(f.target,None);
     game.open=true;

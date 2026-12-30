@@ -1,5 +1,5 @@
 //! Isles.hill, side, column and at for the generator's rough, loose-inclusive pass.
-use super::{FIELD, crag, noise::Noise, ss};
+use super::{FIELD, density_field::{crag, ss}, noise::Noise};
 #[repr(C)]
 struct Island {
     x: f64,

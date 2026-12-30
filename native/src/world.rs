@@ -139,6 +139,13 @@ impl World {
         if !(0..512).contains(&p.y) { return None; }
         self.chunks.get(&key(p)).map(|c| c.cells[index(p)])
     }
+    pub(crate) fn water_at_point(&self, eye: Vec3) -> bool {
+        if !eye.is_finite() || !(0.0..512.0).contains(&eye.y) { return false; }
+        let p = eye.floor().as_ivec3();
+        if self.get(p) != 30 { return false; }
+        let fraction = eye.y - eye.y.floor();
+        crate::water_view::submerged(true, fraction > 0.88 && self.get(p + IVec3::Y) == 30, fraction)
+    }
     pub fn can_edit(&self, p: IVec3) -> bool {
         (1..512).contains(&p.y) && self.chunks.contains_key(&key(p)) && self.get(p) != 21
     }

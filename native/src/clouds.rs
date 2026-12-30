@@ -43,8 +43,11 @@ impl Clouds {
     pub fn new(d: &Device, q: &Queue, camera: &Buffer, sampler: &Sampler) -> Self {
         let data = read_weather_pack(&crate::paths::root().join("target/clouds.hp1"))
         .expect("Run hp.WeatherMaps");
-        let mut bytes = data.as_slice();
-        let mut texture = |n: u32, depth: u32, levels: u32, format: TextureFormat, bpp: u32| {
+        let (old_red, mut bytes) = data.split_at(crate::paint_pack::RED_BYTES);
+        let paint = crate::paint_pack::load(&crate::paths::root().join("target/paint.hp1")).expect("Run hp.WaterPaint");
+        assert!(crate::paint_pack::red_matches(&paint, old_red), "Paint and weather packs disagree; rerun native preparation");
+        let mut paint_bytes = &paint[4..];
+        let texture = |bytes: &mut &[u8], n: u32, depth: u32, levels: u32, format: TextureFormat, bpp: u32| {
             let size = Extent3d {
                 width: n,
                 height: n,
@@ -66,8 +69,8 @@ impl Clouds {
             });
             for i in 0..levels {
                 let n = n >> i;
-                let (src, rest) = bytes.split_at((n * n * depth * bpp) as usize);
-                bytes = rest;
+                let (src, rest) = (*bytes).split_at((n * n * depth * bpp) as usize);
+                *bytes = rest;
                 q.write_texture(
                     TexelCopyTextureInfo {
                         texture: &tex,
@@ -90,9 +93,9 @@ impl Clouds {
             }
             tex.create_view(&Default::default())
         };
-        let map = texture(512, 1, 10, TextureFormat::R8Unorm, 1);
-        let volume = texture(64, 64, 1, TextureFormat::Rg8Unorm, 2);
-        assert!(bytes.is_empty());
+        let map = texture(&mut paint_bytes, 512, 1, 10, TextureFormat::Rgba8Unorm, 4);
+        let volume = texture(&mut bytes, 64, 64, 1, TextureFormat::Rg8Unorm, 2);
+        assert!(bytes.is_empty() && paint_bytes.is_empty());
         let out = |w, h| {
             d.create_texture(&TextureDescriptor {
                 label: None,

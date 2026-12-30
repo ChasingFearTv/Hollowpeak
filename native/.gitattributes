@@ -1,0 +1,16 @@
+# Native source uses LF for deterministic installer hashes on all platforms.
+# auto preserves legacy already-committed CRLF blobs; no bulk renormalization.
+# Rules do not alter original Java/assets or root Git LFS attributes.
+.gitattributes text eol=lf
+*.rs text=auto eol=lf
+*.wgsl text=auto eol=lf
+*.java text=auto eol=lf
+*.md text=auto eol=lf
+*.ps1 text=auto eol=lf
+*.py text=auto eol=lf
+*.txt text=auto eol=lf
+*.toml text=auto eol=lf
+Cargo.lock text=auto eol=lf
+*.cmd text=auto eol=lf
+# Existing Windows launcher is intentionally CRLF.
+Play.cmd text=auto eol=crlf

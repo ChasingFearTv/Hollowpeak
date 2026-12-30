@@ -1,9 +1,9 @@
 //! Rivers.shape. Segment coordinates, direction and levels are originally
 //! Java floats. Subtract endpoints in f32 before widening, as in the game.
-use super::{FIELD, noise::Noise, ss};
+use super::{FIELD, density_field::ss, noise::Noise};
 
 #[repr(C)]
-struct Segment {
+pub(super) struct Segment {
     x: f32,
     z: f32,
     end_x: f32,
@@ -25,7 +25,7 @@ struct Segment {
     cdz: f32,
 }
 
-fn shape(
+pub(super) fn shape(
     n: &Noise,
     x: f64,
     z: f64,
@@ -187,4 +187,36 @@ unsafe extern "C" fn river_shape(
         }
         unsafe { *out = shape(&cache.as_ref().unwrap().1, x, z, h, mm, river, segs) }
     });
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    use crate::column_grid;
+    #[test]
+    fn mixed_dry_river_and_lake_rows_keep_scalar_outputs() {
+        let n=Noise::new(-123);
+        let mut tile=Vec::new();
+        for i in 0..3 {
+            let lake=i==2;
+            tile.push(Segment{x:-12.+i as f32*9.,z:3.,end_x:if lake{6.}else{9.},end_z:if lake{3.}else{18.},
+                level:119.+i as f32,end_level:119.+i as f32,width:4.+i as f32,slope:0.09,up:if i==0{125.}else{0.},
+                depth:2.,dx:0.8,dz:0.6,side:0.52,lake:if lake{1.}else{0.},cliff:0.,cx:0.,cz:0.,cdx:0.,cdz:0.});
+        }
+        let mut wet=0;
+        for j in 0..34 {
+            let rows:[[f64;14];34]=std::array::from_fn(|i|{let mut r=[0.;14];r[0]=126.+i as f64*0.13;r[1]=0.3;r[7]=if i%5==0{0.02}else{0.9};r[8]=0.13;r});
+            let mut out=[[0.;10];34];
+            for segs in [&tile[..],&[][..]] {
+                column_grid::rivers(&n,[-16,0],j*34,&rows,segs,&mut out);
+                for (i,result) in out.iter().enumerate(){
+                    let row=rows[i];let [x,z]=column_grid::point([-16,0],j*34+i);
+                    let want=if row[7]>0.02&&!segs.is_empty(){shape(&n,x,z,row[0],row[1],row[8],segs)}else{[row[0],row[8],-1.,99.,0.,0.,0.,0.,0.,0.]};
+                    assert_eq!(result.map(f64::to_bits),want.map(f64::to_bits));
+                    wet+=usize::from(result[2]>=0.);
+                }
+            }
+        }
+        assert!(wet>0);
+    }
 }

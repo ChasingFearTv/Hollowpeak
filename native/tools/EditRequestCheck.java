@@ -41,6 +41,32 @@ public final class EditRequestCheck {
         reject(r,new byte[]{-1,-1,-1,-1});
         reject(r,new byte[]{0,8,0,1});
         reject(r,new byte[]{0,0,0,1,-1,-1,-1,-1,0,0});
+        // The cache must be exactly pristine after every request, including
+        // duplicate edits, empty snapshots, and large reusable buffers.
+        short[] cells=new short[VOX]; byte[] density=new byte[VOX];
+        for(int i=0;i<VOX;i++){cells[i]=(short)rng.nextInt();density[i]=(byte)rng.nextInt();}
+        short[] base=cells.clone(); byte[] baseDensity=density.clone();
+        long overlayEdits=0;
+        for(int trial=0;trial<240;trial++){
+            ByteArrayOutputStream buf=new ByteArrayOutputStream();
+            DataOutputStream out=new DataOutputStream(buf);
+            short[] expected=base.clone(); byte[] expectedDensity=baseDensity.clone();
+            for(int k=0;k<9;k++){
+                int count=k==4?(trial%5==0?0:trial%7==0?9000:120):0;
+                out.writeInt(count);
+                for(int j=0;j<count;j++){
+                    int i=rng.nextInt(97);short word=(short)(j%4==0?30:j%4==1?5:j%4==2?0:0x8050);
+                    out.writeInt(i);out.writeShort(word);overlayEdits++;
+                    expected[i]=word;expectedDensity[i]=(byte)(word>0&&word<30?70:word==30?0:-128);
+                }
+            }
+            r.read(new DataInputStream(new ByteArrayInputStream(buf.toByteArray())),VOX);
+            r.apply(4,cells,density);
+            check(java.util.Arrays.equals(cells,expected));check(java.util.Arrays.equals(density,expectedDensity));
+            r.restore(4,cells,density);r.releaseLarge();
+            check(java.util.Arrays.equals(cells,base));check(java.util.Arrays.equals(density,baseDensity));
+        }
+        System.out.println("PASS: 240 complete overlay snapshots, "+overlayEdits+" edits, exact pristine cache restoration");
         System.out.println("PASS: 200 reusable HPL8 requests, "+entries+" edits, 203 malformed cases");
     }
 }

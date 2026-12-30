@@ -219,7 +219,7 @@ impl Player {
             // Mover.medium samples relative to the feet. Player.move uses hysteresis at the surface.
             let mut wet = 0.;
             for (h, weight) in [(0.15, 0.3), (1.70 * 0.55, 0.4), (1.70 * 0.85, 0.3)] {
-                if w.water_at((self.eye - Vec3::Y * (1.7 - h)).floor().as_ivec3()) {
+                if w.water_at_point(self.eye - Vec3::Y * (1.7 - h)) {
                     wet += weight;
                 }
             }
@@ -498,7 +498,7 @@ mod scene_tests {
         fn has_smooth_terrain(&self) -> bool { false }
         fn terraced(&self, _: DVec3, _: DVec3) -> bool { false }
         fn loaded_at(&self, _: Vec3) -> bool { true }
-        fn water_at(&self, _: IVec3) -> bool { false }
+        fn water_at_point(&self, _: Vec3) -> bool { false }
         fn floor_surface(&self, _: Vec3, _: i32) -> Option<Vec3> { None }
         fn solid_at(&self, p: DVec3) -> bool {
             self.boxes.iter().any(|&(a,b)| p.cmpge(a).all() && p.cmple(b).all())

@@ -4,28 +4,22 @@ mod column_prep;
 mod terrain_finish;
 mod terrain_material;
 
-// SAFETY: Kernels.java checks all buffer sizes and pins distinct arrays for the call.
+mod density_field;
+mod ground_chunk;
+// Reject mixed bridge/DLL versions before an incompatible buffer layout is used.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn columns(seed: i32, x: i32, z: i32, h: i32, out: *mut f64) {
-    let h = h as usize;
-    let dst = unsafe { std::slice::from_raw_parts_mut(out, 1024 * 4 * h) };
-    let mut nodes = vec![[0.; 4]; 81 * h];
-    noise::Noise::new(seed).lattice(x, z, h, &mut nodes);
-    for (c, column) in dst.chunks_exact_mut(4 * h).enumerate() {
-        let (x, z) = (c % 32, c / 32);
-        let u = ((x % 4) as f64 + 0.5) / 4.;
-        let v = ((z % 4) as f64 + 0.5) / 4.;
-        let b = (x / 4 + z / 4 * 9) * h;
-        for k in 0..h {
-            let i = b + k;
-            for q in 0..4 {
-                column[q * h + k] = nodes[i][q] * ((1. - u) * (1. - v))
-                    + nodes[i + h][q] * (u * (1. - v))
-                    + nodes[i + 9 * h][q] * ((1. - u) * v)
-                    + nodes[i + 10 * h][q] * (u * v);
-            }
-        }
-    }
+extern "C" fn kernel_abi() -> i32 { 43 }
+// Java adapter owns the compact lattice buffer. No expanded chunk-sized field array.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn compact_columns(seed:i32,x:i32,z:i32,h:i32,out:*mut [f64;4]) {
+    let h=h as usize;
+    let nodes=unsafe{std::slice::from_raw_parts_mut(out,density_field::LATTICE_NODES*h)};
+    noise::Noise::new(seed).lattice(x,z,h,nodes);
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn column_fields(ci:i32,h:i32,nodes:*const [f64;4],out:*mut f64) {
+    let h=h as usize;
+    unsafe { density_field::interpolate(std::slice::from_raw_parts(nodes,density_field::LATTICE_NODES*h),h,ci as usize,std::slice::from_raw_parts_mut(out,4*h)); }
 }
 
 // hp.Mesher.spread, with the same six-neighbour order and padded 64x512x64 region.
@@ -181,26 +175,13 @@ unsafe extern "C" fn illuminate(
     }
 }
 
-fn ss(a: f64, b: f64, x: f64) -> f64 {
-    let t = ((x - a) / (b - a)).clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
-fn crag(n: &noise::Noise, x: f64, y: f64, z: f64) -> f64 {
-    let a = n.n3(x * 0.105, y * 0.022, z * 0.105).abs();
-    let b = n.n3(x * 0.21 + 40., y * 0.060, z * 0.21).abs();
-    let w = n.n3(x * 0.019, y * 0.013, z * 0.019 + 70.);
-    let ly = (y + 9. * w) * (0.135 + 0.02 * w);
-    let f = ly - ly.floor();
-    let on = ss(-0.12, 0.30, n.n3(x * 0.027 + 140., y * 0.031, z * 0.027));
-    (0.30 - a.min(0.42)) * 3.4 + (0.20 - b.min(0.32)) * 1.5 + (ss(0., 0.22, f) - f) * 1.5 * on
-}
 thread_local! {
  static FIELD:std::cell::RefCell<Option<(i32,noise::Noise)>>=const{std::cell::RefCell::new(None)};
 }
 // Gen.generate, up to the separate floating island union. Kernels.java pins
 // buffers for the call and checks the column, field and output dimensions.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn density(
+unsafe extern "C" fn compact_density(
     seed: i32,
     x: i32,
     z: i32,
@@ -214,81 +195,36 @@ unsafe extern "C" fn density(
     out: *mut f64,
     ext: *mut u8,
 ) {
-    let (h, count) = (h as usize, count as usize);
-    let f = unsafe { std::slice::from_raw_parts(fields.add(ci as usize * 4 * h), 4 * h) };
-    let [
-        height,
-        amplitude,
-        inv,
-        rough,
-        open,
-        tight,
-        heart,
-        halls,
-        hold,
-    ] = unsafe { *params.cast::<[f64; 9]>() };
-    let chs = unsafe { std::slice::from_raw_parts(chasms, nchs as usize * 3) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    let ext = unsafe { std::slice::from_raw_parts_mut(ext, count) };
-    let (x, z) = (x as f64, z as f64);
+    let (h,count)=(h as usize,count as usize);
+    let mut f=[0.;4*density_field::MAX_NY];
+    let f=&mut f[..4*h];
+    let nodes=unsafe{std::slice::from_raw_parts(fields.cast::<[f64;4]>(),density_field::LATTICE_NODES*h)};
+    density_field::interpolate(nodes,h,ci as usize,f);
     FIELD.with_borrow_mut(|cache| {
-        if cache.as_ref().map(|v| v.0) != Some(seed) {
-            *cache = Some((seed, noise::Noise::new(seed)))
-        }
-        let n = &cache.as_ref().unwrap().1;
-        for i in 0..count {
-            let y = i as f64 + 0.5;
-            let t = ((i & 3) as f64 + 0.5) / 4.;
-            let sample = |q: usize| {
-                let k = q * h + (i >> 2);
-                f[k] + (f[k + 1] - f[k]) * t
-            };
-            let dep = height - y;
-            let mut d = (dep + amplitude * sample(0)) * inv;
-            if rough > 0.05 && d > -3. && d < 3. {
-                d += crag(n, x, y, z) * rough
-            }
-            ext[i] = u8::from(d <= 0.);
-            if d > 0. {
-                let att = if open != 0. {
-                    1.
-                } else if tight != 0. {
-                    ss(7., 17., dep)
-                } else {
-                    ss(3., 12., dep)
-                };
-                let (a, b) = (sample(1), sample(2));
-                let dc =
-                    ((a * a + b * b).sqrt() - 0.125 * att * ss(3., 8., y)) * 21. + (1. - att) * 8.;
-                let thr = 0.40
-                    + (1. - ss(6., 22., y)) * 0.5
-                    + ss(108., 174., y) * (0.32 - 0.26 * heart * ss(14., 34., dep))
-                    - halls * ss(20., 40., dep)
-                    + (1. - ss(7., 20., dep)) * 1.2;
-                d = d.min(dc.min((thr - sample(3)) * 24.));
-            }
-            for c in chs.chunks_exact(3) {
-                let (px, pz) = (x + 0.5, z + 0.5);
-                let dx = px - c[0];
-                let dz = pz - c[1];
-                let dd = (dx * dx + dz * dz).sqrt();
-                d = d.min(99.);
-                if dd > 64. {
-                    continue;
-                }
-                let wob = n.n3(px * 0.06, y * 0.05, pz * 0.06) * 2.6;
-                if y > 54. {
-                    d = d.min(dd - (c[2] + wob + ss(119., 148., y) * 3.))
-                }
-                let ey = (y - 64.) / if y > 64. { 22. } else { 17. };
-                let er = dd / 46.;
-                d = d.min(((er * er + ey * ey).sqrt() - 1.) * 14. + wob * 1.6);
-            }
-            if i < 3 || (y < hold && y >= hold - 4. && y < height) {
-                d = d.max(1.)
-            }
-            out[i] = d;
-        }
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,noise::Noise::new(seed)));}
+        unsafe{density_field::fill(&cache.as_ref().unwrap().1,x,z,h,f,&*params.cast::<[f64;9]>(),
+            std::slice::from_raw_parts(chasms.cast::<[f64;3]>(),nchs as usize),
+            std::slice::from_raw_parts_mut(out,count),std::slice::from_raw_parts_mut(ext,count));}
+    });
+}
+
+// One complete terrestrial chunk, with caller-owned outputs. Java validates all
+// buffer extents before entering the ABI. This uses the same pure functions as
+// the island fallback, not a second density/material algorithm.
+thread_local! {
+    static GROUND:std::cell::RefCell<ground_chunk::Scratch>=std::cell::RefCell::new(ground_chunk::Scratch::default());
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ground_chunk_stage(seed:i32,x:i32,z:i32,yg:i32,ny:i32,nchs:i32,
+    params:*const [f64;20],flow:*const [f64;2],hold:*const i32,chs:*const [f64;3],t:*mut u16,d:*mut i8,
+    map:*mut u8,walls:*mut i32,mat:*const i32,tint:*mut u8,bio:*mut u8,level:*mut i16,
+    fx:*mut i8,fz:*mut i8,foam:*mut u8,count:*mut i32) {
+    GROUND.with_borrow_mut(|scratch| unsafe {
+        use std::slice::{from_raw_parts as read,from_raw_parts_mut as write};
+        *count=scratch.generate(ground_chunk::Input{seed,origin:[x,z],top:yg as usize,ny:ny as usize,
+            columns:read(params,1024),flow:read(flow,1024),hold:read(hold,1024),chasms:read(chs,nchs as usize),mat:read(mat,768)},
+            ground_chunk::Output{cells:write(t,524288),density:write(d,524288),map:write(map,3072),walls:write(walls,8192),
+            tint:write(tint,3072),bio:write(bio,1024),level:write(level,1024),flow_x:write(fx,1024),flow_z:write(fz,1024),foam:write(foam,1024)}) as i32;
     });
 }
 
@@ -336,6 +272,12 @@ unsafe extern "C" fn classify_stage(seed:i32,x:i32,z:i32,yg:i32,ytop:i32,p:*cons
 // CP05 pure base-land and mesh preparation. Java validates all extents and
 // pins disjoint arrays. The base-land backend is still a qualification option.
 mod terrain_base;
+mod column_grid;
+mod drainage;
+mod drainage_cache;
+mod river_profile;
+mod river_segments;
+mod springs;
 mod world_hash;
 mod mesh_stage;
 mod ground;
@@ -350,6 +292,60 @@ unsafe extern "C" fn base_land(seed:i32,x:f64,z:f64,style:i32,frontier:i32,out:*
         if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
         let a=cache.as_mut().unwrap().1.land(x,z,style as usize,frontier!=0);
         unsafe{*out.cast::<[f64;14]>()=a;}
+    });
+}
+// Java validates the fixed output window, row slices and segment layout.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn base_land_grid(seed:i32,x:i32,z:i32,style:i32,frontier:i32,out:*mut [[f64;14];column_grid::COUNT]) {
+    BASE_LAND.with_borrow_mut(|cache| {
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
+        column_grid::base(&mut cache.as_mut().unwrap().1,[x,z],style as usize,frontier!=0,unsafe{&mut *out});
+    });
+}
+#[derive(Default)]
+struct DrainageState { search: drainage::Search, heights: drainage_cache::HeightCache }
+thread_local! {
+    static DRAINAGE: std::cell::RefCell<DrainageState> = std::cell::RefCell::new(DrainageState::default());
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn drainage_height_block(seed:i32,bx:i32,bz:i32,style:i32,frontier:i32,out:*mut [f32;column_grid::DRAIN_COUNT]) {
+    BASE_LAND.with_borrow_mut(|cache| {
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
+        DRAINAGE.with_borrow_mut(|d| {
+            let block=d.heights.block(&mut cache.as_mut().unwrap().1,(seed,style as usize,frontier!=0),[bx,bz]);
+            unsafe { (*out).copy_from_slice(block); }
+        });
+    });
+}
+// Same prepared-height provider as drainage_height_block, no JNI callbacks or retained pointers.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn drainage_search(seed:i32,x:i32,z:i32,style:i32,frontier:i32,out:*mut [i32;drainage::WORDS]) {
+    BASE_LAND.with_borrow_mut(|cache| {
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
+        let land=&mut cache.as_mut().unwrap().1;
+        DRAINAGE.with_borrow_mut(|state| {
+            let DrainageState {search,heights}=state;
+            search.run([x,z], |p| heights.height(land,(seed,style as usize,frontier!=0),p),unsafe{&mut *out});
+        });
+    });
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn spring_candidates(seed:i32,gx:i32,gz:i32,style:i32,frontier:i32,out:*mut [i32;springs::WORDS]) {
+    BASE_LAND.with_borrow_mut(|cache| {
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,terrain_base::BaseLand::new(seed)));}
+        springs::select(&mut cache.as_mut().unwrap().1,seed,gx,gz,style as usize,frontier!=0,unsafe{&mut *out});
+    });
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn river_shape_grid(seed:i32,x:i32,z:i32,start:i32,count:i32,segments:i32,
+                                      tile:*const river::Segment,base:*const [f64;14],out:*mut [f64;10]) {
+    let (tile,base,out)=unsafe{(
+        std::slice::from_raw_parts(tile,segments as usize),
+        std::slice::from_raw_parts(base,count as usize),
+        std::slice::from_raw_parts_mut(out,count as usize))};
+    FIELD.with_borrow_mut(|cache| {
+        if cache.as_ref().map(|v|v.0)!=Some(seed){*cache=Some((seed,noise::Noise::new(seed)));}
+        column_grid::rivers(&cache.as_ref().unwrap().1,[x,z],start as usize,base,tile,out);
     });
 }
 #[unsafe(no_mangle)]
@@ -495,4 +491,29 @@ unsafe extern "C" fn mesh_finish_emit(shallow: i32, v: *const u32, vn: i32, s: *
         if q[0] > max/7 || q[2] > max/7 || q[1] > max || q[3] > max || q[1]+n[2]+n[3] > max { return 0; }
         i32::from(mesh_finish::emit(shallow != 0,finish_read(v,n[0]),[finish_read(s,n[1]),finish_read(c,n[2]),finish_read(w,n[3])],finish_read(maps,2*(n[0]/7)),p,[finish_write(dv,q[0]*7),finish_write(ev,q[2]*7)],[finish_write(di,q[1]+n[2]+n[3]),finish_write(ei,q[3])]))
     }
+}
+
+mod water_emit;
+// SAFETY: Java validates fixed array extents and disjoint mutable buffers.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn mesh_water_emit(blocks:*const u16, opaque:*const u8, sky:*const u8, warm:*const u8, cool:*const u8, surfaces:*const f64, words:*mut u32, coords:*mut f32, last:*mut f64) -> i32 {
+    unsafe {
+        use std::slice::{from_raw_parts as read, from_raw_parts_mut as write};
+        i32::from(water_emit::emit(read(blocks,N),read(opaque,65536),[read(sky,N),read(warm,N),read(cool,N)],read(surfaces,16384),write(words,water_emit::WORDS),write(coords,water_emit::COORDS),write(last,water_emit::LIGHTS)))
+    }
+}
+
+// The Java adapter validates finite, disjoint arrays and the node count before pinning.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn river_profile_plan(seed:i32,count:i32,ids:*const i64,len:*const f64,level:*mut f64,great:*mut f64,wide:*mut f64,along:*mut f64) {
+    let n=count as usize;
+    if n==0 || n>river_profile::MAX_NODES { return; }
+    unsafe { river_profile::plan(seed,std::slice::from_raw_parts(ids,n),std::slice::from_raw_parts(len,n),std::slice::from_raw_parts_mut(level,n),std::slice::from_raw_parts_mut(great,n),std::slice::from_raw_parts_mut(wide,n),std::slice::from_raw_parts_mut(along,n)); }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn river_segment_emit(edges:i32,cap:i32,input:*const f64,out:*mut i32) {
+    let n=edges as usize;let c=cap as usize;
+    if n>river_segments::MAX_EDGES || c>river_segments::MAX_SEGMENTS || input.is_null() || out.is_null() {return;}
+    unsafe {river_segments::emit(std::slice::from_raw_parts(input,n*river_segments::INPUT),std::slice::from_raw_parts_mut(out,1+c*river_segments::OUTPUT));}
 }

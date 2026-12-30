@@ -20,6 +20,9 @@ mod home;
 mod trees;
 mod furniture;
 mod gpu;
+mod water_scene;
+mod water_view;
+mod paint_pack;
 mod graphics;
 mod texture_plan;
 mod journal;
@@ -29,6 +32,8 @@ mod sky;
 mod smooth_contact;
 mod storage;
 mod stream;
+mod chunk_wire;
+mod java_worker;
 mod survival;
 mod travel;
 mod timing;
@@ -106,6 +111,9 @@ fn main() {
     });
     if std::env::args().any(|s| s == "--check-ui-packs") {
         println!("PASS: prepared HPI2 / HPB1 / HPM3 packs"); return;
+    }
+    if let Err(e) = paint_pack::check(&root.join("target/paint.hp1")) {
+        eprintln!("Paint data: {e}. Run native preparation or VALIDATE.cmd."); std::process::exit(1);
     }
     if let Err(e) = clouds::check_weather_pack(&root.join("target/clouds.hp1")) {
         eprintln!("Invalid prepared weather pack: {e}");
@@ -339,6 +347,23 @@ fn main() {
         assert_eq!(world.get(p), 80);
         assert_eq!(world.get(pool), 30);
         assert!(gpu.has_water());
+        if std::env::args().any(|a| a == "--water-smoke") {
+            let inside = pool.as_vec3() + Vec3::splat(0.5);
+            let above = inside + Vec3::Y * 1.0 + Vec3::Z * 0.25;
+            assert!(world.water_at_point(inside));
+            assert!(!world.water_at_point(pool.as_vec3() + Vec3::new(0.5, 0.95, 0.5)));
+            assert!(!world.water_at_point(above));
+            let snapshots_before = gpu.water_snapshot_count();
+            draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation,
+                FrameInput::still(above, (inside-above).normalize(), false)).unwrap();
+            draw_frame(&mut gpu, &world, &fauna, &creative, &mut presentation,
+                FrameInput::still(inside, Vec3::new(0., 0.3, -1.).normalize(), false)).unwrap();
+            gpu.wait();
+            let snapshots = gpu.water_snapshot_count() - snapshots_before;
+            assert_eq!(snapshots > 0, gpu.water_refraction_enabled());
+            println!("PASS: above/below-water rendering; scene snapshot enabled={}, copies={snapshots}", gpu.water_refraction_enabled());
+        }
+
         if std::env::args().any(|a| a == "--graphics-smoke") {
             // Establish a small settled neighborhood, then widen and shrink
             // while an outer request is in flight.

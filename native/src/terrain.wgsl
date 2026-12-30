@@ -34,6 +34,7 @@ struct Vertex {
     @location(4) light:vec4f,
     @location(5) @interpolate(flat) layer:u32,
     @location(6) @interpolate(flat) flag:u32,
+    @location(7) emission:f32,
 }
 fn position(a:vec4u)->vec3f{
     let packed=vec3u(a.x&65535u,a.x>>16u,a.y&65535u);
@@ -62,9 +63,19 @@ fn mesh_vertex(a:vec4u,b:vec3u)->Vertex {
     }else if flag==5u{
         p.y+=0.019*sin(dot(p.xz,vec2f(1.12,0.82))-t*1.05)+0.012*sin(dot(p.xz,vec2f(-0.93,1.54))-t*0.78);
     }else if flag==6u{
-        p.x+=unpack4x8unorm(a.w).x*0.04*sin(t*2.1+p.x);
+        // Original mesh.vert: wind texture, per-vertex flexibility and player contact.
+        let flex=unpack4x8unorm(a.w).x;
+        if flex>0. {
+            let air=wind();
+            let gust=textureSampleLevel(paint,linear_sampler,p.xz*.012-air.xy*t*.035,0.).r;
+            let delta=p.xz-cam.player.xz;
+            let d=length(vec3f(delta.x,p.y-cam.player.y,delta.y));
+            let sway=air.xy*flex*(gust-.3)*.5*air.z+flex*.04*vec2f(sin(t*2.1+p.x),cos(t*1.8+p.z));
+            let push=delta/max(length(delta),.0001)*max(0.,1.1-d)*.5*flex;
+            p+=vec3f(sway.x+push.x,0.,sway.y+push.y);
+        }
     }
-    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),uv,n,unpack4x8unorm(b.x),a.y>>24u,flag);
+    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),uv,n,unpack4x8unorm(b.x),a.y>>24u,flag,unpack4x8unorm(a.z).a);
 }
 // Reuse the red channel of the original Paint.paint baked for weather.
 @group(0) @binding(10) var paint:texture_2d<f32>;
@@ -86,7 +97,7 @@ fn leaf_vertex(vi:u32,a:vec4u,normal:u32,casting:bool)->Vertex {
     let gust=textureSampleLevel(paint,linear_sampler,p.xz*0.01-airflow.xy*t*0.035,0.).r;
     let sway=airflow.xy*(gust-0.35)*0.5*airflow.z;
     p+=vec3f(sway.x,0.,sway.y)+vec3f(sin(t*1.7+r*30.),cos(t*1.4+r*50.),sin(t*1.9+r*20.))*0.035*airflow.z+offset*size*0.5;
-    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),q*0.5+0.5,normalize(oct(normal)+offset*0.28),unpack4x8unorm(a.w),a.z>>24u,9u);
+    return Vertex(cam.vp*vec4f(p,1),p,lin(a.z),q*0.5+0.5,normalize(oct(normal)+offset*0.28),unpack4x8unorm(a.w),a.z>>24u,9u,0.);
 }
 @vertex fn vs(@location(0) a:vec4u,@location(1) b:vec3u)->Vertex{return mesh_vertex(a,b);}
 @vertex fn leaves(@builtin(vertex_index) vi:u32,@location(0) a:vec4u,@location(1) normal:u32)->Vertex{return leaf_vertex(vi,a,normal,false);}
@@ -155,12 +166,17 @@ fn visibility(p:vec3f,n:vec3f)->f32{
     let nn=unpack4x8snorm(a.y).zw;
     let n=normalize(vec3f(nn.x,sqrt(max(1.-dot(nn,nn),0.05)),nn.y)+vec3f(f.x,0,f.y)*0.16);
     let light=unpack4x8unorm(a.w);
-    return Vertex(cam.vp*vec4f(p,1),p,c,vec2f(0),n,vec4f(light.xyz,light.w*mix(0.74,1.,t)),0u,10u);
+    return Vertex(cam.vp*vec4f(p,1),p,c,vec2f(0),n,vec4f(light.xyz,light.w*mix(0.74,1.,t)),0u,10u,0.);
 }
 @fragment fn fs(i:Vertex)->@location(0) vec4f {
     let d=distance(i.world,cam.eye.xyz);
-    let n=normalize(i.normal);
+    var n=normalize(i.normal);
     var color=i.color;
+    let face=cross(dpdx(i.world),dpdy(i.world));
+    if i.flag==2u && dot(face,face)>1e-12 {
+        let f=normalize(face);
+        n=normalize(mix(n,select(f,-f,dot(f,i.world-cam.eye.xyz)>0.),.75));
+    }
     let dx=dpdx(i.uv);
     let dy=dpdy(i.uv);
     let gx=dpdx(i.world)*0.36;
@@ -177,10 +193,12 @@ fn visibility(p:vec3f,n:vec3f)->f32{
         let p=i.world*0.36;
         let weights=pow(abs(n),vec3f(4.));
         let w=weights/max(0.001,dot(weights,vec3f(1.)));
-        let tx=sample_tile(p.zy,i.layer,gx.zy,gy.zy);
-        let ty=sample_tile(p.xz,i.layer,gx.xz,gy.xz);
-        let tz=sample_tile(p.xy,i.layer,gx.xy,gy.xy);
-        let ground=tx*w.x+ty*w.y+tz*w.z;
+        var ground=vec4f(0.);
+        // Explicit gradients are computed before the material branches.
+        // Axis-aligned faces do not pay for zero-weight texture reads.
+        if w.x>0. {ground+=sample_tile(p.zy,i.layer,gx.zy,gy.zy)*w.x;}
+        if w.y>0. {ground+=sample_tile(p.xz,i.layer,gx.xz,gy.xz)*w.y;}
+        if w.z>0. {ground+=sample_tile(p.xy,i.layer,gx.xy,gy.xy)*w.z;}
         color*=pow(ground.rgb,vec3f(1./2.2))*2.;
     }else if i.flag==7u||i.flag==8u{
         color=vec3f(0.05,0.29,0.42);
@@ -190,13 +208,19 @@ fn visibility(p:vec3f,n:vec3f)->f32{
     let ambient=mix(cam.ground.xyz,cam.ambient.xyz,n.y*0.5+0.5);
     let direct=sun*cam.sun_color.xyz*visibility(i.world,n)*smoothstep(0.42,1.,lt.x);
     let lamps=lt.y*lt.y*vec3f(1.6,0.8,0.35)+lt.z*lt.z*vec3f(0.38,0.83,1.55);
+    let albedo=color;
     color*=0.025+(ambient*lt.x+direct+lamps)*lt.w;
     if i.flag==5u{color+=vec3f(1.,0.19,0.01);}
+    else if i.emission>0. {
+        // Restore packed emissive strength (torches, crystals, glowcaps).
+        // Bloom/HDR and texture-authored emissive channels are separate work.
+        color+=albedo*i.emission*select(4.6,3.4,i.flag==2u)*(1.+.12*sin(cam.size.z*1.6+i.world.x+i.world.z));
+    }
     let q=abs(i.world-cam.hit.xyz-0.5);
     let m=max(q.x,max(q.y,q.z));
     let mid=q.x+q.y+q.z-m-min(q.x,min(q.y,q.z));
     if cam.hit.w>0. && m<0.515 {color=mix(color,vec3f(1.,0.97,0.82),smoothstep(0.44,0.49,mid)*0.55);}
-    return vec4f(mix(color,horizon(),smoothstep(28.*cam.graphics.x,96.*cam.graphics.x,d)),1.);
+    return vec4f(scene_haze(color,d,lt.x),1.);
 }
 @vertex fn hud(@builtin(vertex_index) vi:u32)->@builtin(position) vec4f{
     let xy=vec2f(select(-1.,3.,vi==1u),select(-1.,3.,vi==2u));
@@ -206,31 +230,6 @@ fn visibility(p:vec3f,n:vec3f)->f32{
     let d=abs(p.xy-cam.size.xy*0.5);
     if min(d.x,d.y)>1. || max(d.x,d.y)>5. {discard;}
     return vec4f(1.);
-}
-fn horizon()->vec3f{return mix(vec3f(0.046,0.086,0.185),cam.ambient.xyz*1.75,cam.size.w);}
-struct SkyPoint{@builtin(position) clip:vec4f,@location(0) ray:vec3f}
-@vertex fn sky(@builtin(vertex_index) vi:u32)->SkyPoint{
-    let xy=vec2f(select(-1.,3.,vi==1u),select(-1.,3.,vi==2u));
-    let axes=transpose(cam.vp);
-    let d=axes[3].xyz+axes[0].xyz*xy.x/dot(axes[0].xyz,axes[0].xyz)+axes[1].xyz*xy.y/dot(axes[1].xyz,axes[1].xyz);
-    return SkyPoint(vec4f(xy,1,1),d);
-}
-@fragment fn atmosphere(i:SkyPoint)->@location(0) vec4f{
-    if cam.graphics.z<0.5 { return vec4f(sky_color(normalize(i.ray)),1.); }
-    let capacity=vec2f(textureDimensions(cloud_sky));
-    let dims=min(ceil(cam.size.xy*.5),capacity);
-    let uv=clamp(i.clip.xy/cam.size.xy*dims,vec2f(.5),dims-.5)/capacity;
-    let cloud=textureSampleLevel(cloud_sky,linear_sampler,uv,0.);
-    return vec4f(cloud.rgb+cloud.a*sky_color(normalize(i.ray)),1.);
-}
-fn sky_color(ray:vec3f)->vec3f{
-    let mu=dot(cam.sun.xyz,ray);
-    let zenith=mix(vec3f(0.011,0.024,0.080),cam.ambient.xyz*vec3f(0.22,0.46,0.86),cam.size.w);
-    let clear=mix(horizon(),zenith,sqrt(clamp(ray.y*1.45,0.,1.)));
-    let disk=smoothstep(0.99994,0.99998,mu);
-    let g=0.78;
-    let phase=0.119366*(1.-g*g)*(1.+mu*mu)/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5));
-    return clear+cam.sun_color.xyz*(disk+phase*0.09);
 }
 @group(0) @binding(4) var ui:texture_2d<f32>;
 struct Quad{@builtin(position) clip:vec4f,@location(0) uv:vec2f}
@@ -259,7 +258,7 @@ fn object_vertex(i:ObjectIn)->Vertex{
     let uv=vec2f(vec2u(i.packed.y&65535u,i.packed.y>>16u))/16384.;
     let l=i.instance_data.y;
     let light=vec4f(vec4u(l>>12u,(l>>8u)&15u,(l>>4u)&15u,15u))/15.;
-    return Vertex(cam.vp*vec4f(p,1),p,vec3f(1),uv,n,light,i.packed.z,11u);
+    return Vertex(cam.vp*vec4f(p,1),p,vec3f(1),uv,n,light,i.packed.z,11u,0.);
 }
 @vertex fn model(i:ObjectIn)->Vertex{return object_vertex(i);}
 @vertex fn caster_model(i:ObjectIn)->Vertex{
@@ -286,33 +285,8 @@ fn object_vertex(i:ObjectIn)->Vertex{
     let sky=mix(cam.ground.xyz,cam.ambient.xyz,n.y*0.5+0.5)*i.light.x;
     let lamp=vec3f(1.6,0.8,0.35)*i.light.y*i.light.y+vec3f(0.38,0.83,1.55)*i.light.z*i.light.z;
     let c=a.rgb*(sky+lamp+0.025+sun*max(0.,dot(n,cam.sun.xyz))+a.a)+sun*spec;
-    return vec4f(mix(c,horizon(),smoothstep(28.*cam.graphics.x,96.*cam.graphics.x,distance(i.world,cam.eye.xyz))),1.);
+    return vec4f(scene_haze(c,distance(i.world,cam.eye.xyz),i.light.x),1.);
 }
-@vertex fn water(@location(0) a:vec4u,@location(1) b:vec3u)->Vertex{
-    var v=mesh_vertex(a,b);
-    v.color=vec3f(f32(a.w&255u),unpack4x8unorm(a.z).a,0.);
-    return v;
-}
-// water.frag sky fallback with column depth instead of resolved scene depth.
-@fragment fn liquid(i:Vertex)->@location(0) vec4f{
-    let ray=normalize(i.world-cam.eye.xyz);
-    let normal=normalize(i.normal);
-    let th=max(0.1,i.color.x-0.12)/max(0.15,abs(ray.y));
-    let sh=visibility(i.world,vec3f(0,1,0));
-    let light=cam.sun_color.rgb*sh*0.42+cam.ambient.rgb*i.light.x*i.light.x+
-        vec3f(1.6,0.8,0.35)*i.light.y*i.light.y*0.6+vec3f(0.38,0.83,1.55)*i.light.z*i.light.z*0.8+0.006;
-    let body=mix(vec3f(0.035,0.30,0.36),vec3f(0.012,0.12,0.24),clamp(th*0.07,0.,1.))*light;
-    let r=reflect(ray,normal);
-    let f=0.03+0.8*pow(1.-clamp(dot(normal,-ray),0.,1.),4.6);
-    let sky=sky_color(vec3f(r.x,abs(r.y),r.z))*max(i.light.x,0.04);
-    let spec=pow(max(0.,dot(normal,normalize(cam.sun.xyz-ray))),340.);
-    let opacity=1.-exp(-0.12*th)*(1.-f);
-    let color=mix(body,sky,f/opacity)+cam.sun_color.xyz*smoothstep(0.2,0.6,spec)*sh*1.6;
-    let foam=select(i.color.y,0.65,i.flag==8u);
-    return vec4f(mix(color,light,foam),mix(opacity,1.,foam));
-}
-
-
 @group(0) @binding(7) var<storage,read> bones:array<vec4f>;
 struct Skin{
  @location(0) pos:vec3f,
@@ -342,7 +316,7 @@ fn skin(i:Skin)->Vertex{
  let rgb=u32(select(sc.z,sc.w,dye==2u));
  c*=vec3f(vec3u(rgb>>16u,(rgb>>8u)&255u,rgb&255u))/255.;
  }
- return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,select(0u,7u,hidden));
+ return Vertex(cam.vp*vec4f(world,1),world,c,vec2f(0),rot*n,vec4f(org.w),0u,select(0u,7u,hidden),0.);
 }
 @vertex fn animal(i:Skin)->Vertex{return skin(i);}
 @vertex fn caster_animal(i:Skin)->Vertex{
@@ -354,5 +328,5 @@ fn skin(i:Skin)->Vertex{
  let sky=mix(cam.ground.xyz,cam.ambient.xyz,n.y*.5+.5);
  let sun=cam.sun_color.xyz*visibility(i.world,n)*max(dot(n,cam.sun.xyz),0.);
  let c=i.color*(sky+sun)+i.light.x*vec3f(.65,.08,.05);
- return vec4f(mix(c,horizon(),smoothstep(28.*cam.graphics.x,96.*cam.graphics.x,distance(i.world,cam.eye.xyz))),1.);
+ return vec4f(scene_haze(c,distance(i.world,cam.eye.xyz),1.),1.);
 }
