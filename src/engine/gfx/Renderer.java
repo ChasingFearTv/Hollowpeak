@@ -1,5 +1,5 @@
 package engine.gfx;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import engine.core.*; import engine.ui.Ui; import java.nio.*;
 
 /**

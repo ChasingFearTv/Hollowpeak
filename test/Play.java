@@ -236,9 +236,9 @@ public class Play {
             on("Model materials: "+k+"K");
             step(4);
             if (k == 2) shot("materials_settings");
-            int id = org.lwjgl.opengl.GL46C.glGetIntegeri(org.lwjgl.opengl.GL46C.GL_TEXTURE_BINDING_2D,32);
+            int id = engine.gfx.Gl.glGetIntegeri(engine.gfx.Gl.GL_TEXTURE_BINDING_2D,32);
             ok(k+"K material active", id != 0 && g.R.q.materialSize() == k*1024 &&
-                org.lwjgl.opengl.GL46C.glGetTextureLevelParameteri(id,0,org.lwjgl.opengl.GL46C.GL_TEXTURE_WIDTH) == k*1024);
+                engine.gfx.Gl.glGetTextureLevelParameteri(id,0,engine.gfx.Gl.GL_TEXTURE_WIDTH) == k*1024);
             on("Done");
             tap(GLFW_KEY_ESCAPE);
             step(16);
@@ -868,7 +868,7 @@ public class Play {
     /** The graphics card runs frames behind, as it does with everything turned up: the person must stay in their box. */
     static void lagging() {
         arena(); g.mobs.clear(); g.hud(true); g.time = .4; Mob m = foe(Actor.Kind.FOLK, 1.8); Tested.folk(m, Job.MILLER, 5); step(60); g.trade(m); step(30); double good = Tested.figure(g), low = 1, high = 0; int off = 0, n = 0; long end = System.nanoTime() + 30_000_000_000L;
-        while (System.nanoTime() < end && n < 400) { for (int i = 0; i < 10; i++) { g.frame(DT); Tested.keep(g, i); org.lwjgl.opengl.GL11C.glFlush(); } for (int i = 0; i < 10; i++) { double f = Tested.kept(i); n++; low = Math.min(low, f); high = Math.max(high, f); if (Math.abs(f - good) > .06) off++; } w.swap(); w.poll(); }
+        while (System.nanoTime() < end && n < 400) { for (int i = 0; i < 10; i++) { g.frame(DT); Tested.keep(g, i); engine.gfx.Gl.glFlush(); } for (int i = 0; i < 10; i++) { double f = Tested.kept(i); n++; low = Math.min(low, f); high = Math.max(high, f); if (Math.abs(f - good) > .06) off++; } w.swap(); w.poll(); }
         ok("the box shows the same person in " + (n - off) + " of " + n + " looks (" + good + ", " + low + " to " + high + ")", off == 0); g.menu.close(); step(5);
     }
     /** Small animals at the feet, from the eyes and from behind, with every kind of thing in hand: a click near them hurts them and leaves the ground alone. */

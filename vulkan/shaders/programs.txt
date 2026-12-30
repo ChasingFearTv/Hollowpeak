@@ -1,0 +1,27 @@
+|surfaces.comp
+|airlut.comp
+|fogvol.comp
+|cull.comp
+|hiz.comp
+|mesh.vert gbuf.frag
+|mesh.vert water.frag
+GRASS|foliage.vert foliage.frag
+LEAF|foliage.vert foliage.frag
+|body.vert body.frag
+SHADOW|mesh.vert shadow.frag
+SHADOW LEAF|foliage.vert foliage.frag
+SHADOW|body.vert body.frag
+|fs.vert light.frag
+|clouds.comp
+|fs.vert cloudsh.frag
+|ao.comp
+|rt.comp
+|atrous.comp
+|fx.vert fx.frag
+|taa.comp
+|bloom.comp
+|fs.vert post.frag
+ICON|body.vert icon.frag
+PORTRAIT|body.vert body.frag
+|brick.comp
+|ui.vert ui.frag

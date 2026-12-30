@@ -100,7 +100,7 @@ public class BiomeGallery extends Play {
     private static void finishUpload() {
         // No draw while blind. Fence the transfer ring just as Renderer does after a draw.
         g.R.scene.endFrame();
-        org.lwjgl.opengl.GL11.glFlush();
+        engine.gfx.Gl.glFlush();
     }
     static void open(int seed,int style) {
         g.open("s"+seed+"p"+style,seed,Lands.of(style),false,false);

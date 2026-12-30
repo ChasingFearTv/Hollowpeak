@@ -1,7 +1,7 @@
 package hp;
 
 import static hp.Blocks.*;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 import engine.gfx.Gpu;
 import java.io.*;

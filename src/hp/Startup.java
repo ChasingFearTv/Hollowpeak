@@ -8,7 +8,7 @@ import java.nio.file.*;
 import java.util.Locale;
 import javax.swing.*;
 import org.lwjgl.opengl.GL;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 /** Independent of GLFW and game assets, so even a cold driver or shader cache has a responsive UI. */
 final class Startup implements AutoCloseable {
@@ -82,9 +82,9 @@ final class Startup implements AutoCloseable {
 
     void graphics(Quality q,boolean fresh,boolean safe) {
         String gpu=glGetString(GL_RENDERER);
-        int mb=GL.getCapabilities().GL_NVX_gpu_memory_info
+        int mb=VULKAN || GL.getCapabilities().GL_NVX_gpu_memory_info
             ? glGetInteger(org.lwjgl.opengl.NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX)/1024 : 0;
-        Log.info("OpenGL "+glGetString(GL_VERSION)+" / "+glGetString(GL_VENDOR)+" / "+gpu
+        Log.info((VULKAN?"":"OpenGL ")+glGetString(GL_VERSION)+" / "+glGetString(GL_VENDOR)+" / "+gpu
             +(mb>0 ? " / "+mb+" MiB dedicated" : " / VRAM unknown"));
         if(safe || fresh) configure(q,safe?0:tier(gpu,mb,Runtime.getRuntime().availableProcessors()),safe);
         Log.info((safe?"Safe mode":fresh?"Automatic":"Saved")+" preset "+q.preset+" / scale "+q.renderScale+"% / RT "+q.rtPreset+" / fullscreen "+q.fullscreen);

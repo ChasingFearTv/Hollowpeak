@@ -2,7 +2,7 @@ package hp;
 
 import static hp.Blocks.*;
 import static hp.Noise.*;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 import engine.gfx.Gpu;
 import java.nio.ByteBuffer;

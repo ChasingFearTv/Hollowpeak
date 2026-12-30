@@ -1,5 +1,5 @@
 package engine.ui;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import engine.gfx.Gpu; import java.awt.*; import java.awt.font.*; import java.awt.image.BufferedImage; import java.nio.*; import java.util.*;
 
 /** Immediate-mode 2D drawing: rounded panels, text at any size, icons, soft shadows. Coordinates are pixels from the top left, scaled by scale. */

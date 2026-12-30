@@ -1,5 +1,5 @@
 package hp;
-import static hp.Blocks.*; import static org.lwjgl.opengl.GL46C.*;
+import static hp.Blocks.*; import static engine.gfx.Gl.*;
 import engine.core.Store; import engine.gfx.Gpu; import engine.gfx.Paint; import engine.gfx.Renderer; import java.awt.*; import java.awt.geom.*; import java.awt.image.BufferedImage; import java.nio.*; import java.util.Random; import java.util.stream.IntStream;
 
 /** Paints every block texture at startup. Opaque layers keep a height value in alpha for relief; cut-out layers keep opacity there. */

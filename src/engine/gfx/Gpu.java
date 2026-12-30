@@ -1,5 +1,5 @@
 package engine.gfx;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import engine.core.Log; import java.io.*; import java.nio.*; import java.nio.file.*; import java.util.*;
 
 /** Thin OpenGL 4.6 helpers: shader programs with #include and live reload, textures, framebuffers and pass timing. */
@@ -10,6 +10,7 @@ public final class Gpu {
         final String defs; final String[] files; int id; final HashMap<String, Integer> loc = new HashMap<>(); long stamp;
         Prog(String d, String[] f) { defs = d; files = f; build(true); }
         void build(boolean must) {
+            if (VULKAN) { if (id == 0) id = Gl.program(defs, files); if (id == 0 && must && !lenient) throw new RuntimeException("shader failed: " + String.join("+", files)); return; }
             int p = glCreateProgram(); boolean ok = true; List<Integer> sh = new ArrayList<>(); long st = 0;
             for (String f : files) { int type = f.endsWith(".vert") ? GL_VERTEX_SHADER : f.endsWith(".frag") ? GL_FRAGMENT_SHADER : GL_COMPUTE_SHADER, s = glCreateShader(type); ArrayList<String> names = new ArrayList<>(); long[] t = {0}; StringBuilder b = new StringBuilder("#version 460 core\n"); for (String d : defs.split(" ")) if (!d.isBlank()) b.append("#define ").append(d.replace('=', ' ')).append('\n'); include(f, b, new HashSet<>(), names, t); st = Math.max(st, t[0]);
                 glShaderSource(s, b); glCompileShader(s); if (glGetShaderi(s, GL_COMPILE_STATUS) == 0) { ok = false; Log.error("shader " + f + " [" + defs + "] files " + names + "\n" + glGetShaderInfoLog(s), null); } glAttachShader(p, s); sh.add(s); }

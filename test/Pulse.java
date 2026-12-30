@@ -1,5 +1,5 @@
 import engine.core.Window;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 /** Clears an empty window for some seconds and lists every pause: shows pauses that come from outside the game. */
 public class Pulse {

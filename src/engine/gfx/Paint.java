@@ -1,5 +1,5 @@
 package engine.gfx;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import java.nio.*; import java.util.stream.IntStream;
 
 /** Tileable noise textures the shaders paint with. */

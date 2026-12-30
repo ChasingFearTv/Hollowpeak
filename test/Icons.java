@@ -7,7 +7,7 @@ import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.List;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 /** Paints the icon of every item, writes them to shots/icons_*.png on the colour of an inventory slot, and names the ones that are empty, cut off or hard to see. ./run-test.sh Icons */
 public class Icons {

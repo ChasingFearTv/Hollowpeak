@@ -1,6 +1,6 @@
 package hp;
 
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 
 import engine.combat.*;
 import engine.gfx.*;

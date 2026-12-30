@@ -1,5 +1,5 @@
 package engine.gfx;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import java.nio.*; import java.util.*;
 
 /** The 256 x 512 x 256 voxel window the ray tracer reads. It wraps, so moving only uploads the chunks that enter it. Chunks are 32 x 512 x 32 with y fastest, then x, then z. */

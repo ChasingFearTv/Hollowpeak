@@ -4,7 +4,7 @@ import engine.gfx.Gpu;
 import engine.ui.Ui;
 import engine.gfx.Pictures;
 import java.nio.ByteBuffer;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import static hp.Hud.*;
 
 /** One layer per painting. Each has its own mip chain so adjacent pictures never bleed together. */

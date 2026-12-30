@@ -1,5 +1,5 @@
 package engine.gfx;
-import static org.lwjgl.opengl.GL46C.*;
+import static engine.gfx.Gl.*;
 import java.nio.*; import java.util.*;
 
 /** All static geometry, kept in a few large GPU buffers and drawn with GPU-generated commands. */
