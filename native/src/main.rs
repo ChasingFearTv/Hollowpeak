@@ -42,6 +42,7 @@ mod profile;
 mod presentation;
 mod ui_pack;
 mod world;
+mod world_id;
 mod working_set;
 mod ray;
 mod world_hash;
@@ -74,6 +75,13 @@ fn residency_report(world: &world::World, gpu: &gpu::Gpu) -> String {
     let bytes: usize = world.chunks.values().map(|c| c.cells.capacity()*std::mem::size_of::<u16>()+c.density.capacity()).sum();
     format!("Residency: {} CPU / {} GPU chunks; CPU voxel capacity {:.1} MiB; GPU chunk mesh buffer capacity {:.1} MiB (not total RAM or VRAM)",
         world.chunks.len(),gpu.chunk_count(),bytes as f64/1048576.,gpu.chunk_mesh_capacity() as f64/1048576.)
+}
+
+/// Exit codes the launcher explains to the player: 3 for a world from another
+/// version, 4 for one that is damaged, locked or unreadable.
+fn cannot_open<T>(e: std::io::Error) -> T {
+    eprintln!("Cannot open this world: {e}");
+    std::process::exit(if e.kind() == std::io::ErrorKind::Unsupported { 3 } else { 4 });
 }
 
 fn main() {
@@ -149,7 +157,7 @@ fn main() {
                 seed,
                 Some(game.encode()),
             )
-            .expect("Cannot open survival save");
+            .unwrap_or_else(cannot_open);
             game.restore(log.state.unwrap()).expect("Invalid survival save; preserve it for recovery");
             if let Some(w) = log.worn {
                 game.worn = w;
@@ -160,7 +168,7 @@ fn main() {
             log
         } else {
             journal::Journal::open(&root.join("saves").join(paths::save_name(seed,false,smooth)), seed)
-                .expect("Cannot safely open native edit journal")
+                .unwrap_or_else(cannot_open)
         }
     };
     let (mut stream, mut world) =

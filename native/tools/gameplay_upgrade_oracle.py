@@ -91,7 +91,7 @@ out.append('// END GENERATED UPGRADE DATA'); fragment='\n'.join(out)+'\n'
 if len(sys.argv)>2:
     assert sys.argv[2]=='--write'; pathlib.Path(sys.argv[3]).write_text(fragment)
 else:
-    rust=read(pathlib.Path(__file__).resolve().parent.parent/'Changes/native/src/bag.rs'); assert fragment in rust, 'generated tables differ'
+    rust=read(src/'native/src/bag.rs'); assert fragment in rust, 'generated tables differ'
 print(f'Original Tree executed: 67 edge lists, 456 price rows, {len(prices)} unique costs, 2 ingredient-group expansions. Exact generated fragment verified.')
 
 # Compare exact layouts of Java Bag.has/take against an independent model of

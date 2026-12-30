@@ -73,32 +73,31 @@ impl Journal {
             .truncate(false)
             .open(path)?;
         f.try_lock().map_err(io::Error::other)?;
-        let header = [
-            if state.is_some() { *b"HPS1" } else { *b"HPE1" },
-            seed.to_le_bytes(),
-        ]
-        .concat();
-        if f.metadata()?.len() == 0 {
+        let header = crate::world_id::encode(seed, state.is_some());
+        let mut head = [0; crate::world_id::HEADER];
+        let got = read_prefix(&mut f, &mut head)?;
+        // Finish a new or interrupted creation. No record can follow a short
+        // header, so nothing is lost. Any other content is left untouched.
+        let start = if got < header.len() && header.starts_with(&head[..got]) {
+            f.rewind()?;
             f.write_all(&header)?;
             f.sync_all()?;
-        }
-        f.rewind()?;
+            header.len()
+        } else {
+            crate::world_id::check(&head[..got], seed, state.is_some())?
+        } as u64;
+        f.seek(io::SeekFrom::Start(start))?;
         let mut log = Self {
             garden:crate::garden::Garden::new(seed),
             state,
             ..Default::default()
         };
         let base = if state.is_some() { 184 } else { 16 };
-        let mut valid_end = 8u64;
+        let mut valid_end = start;
         let incomplete;
         {
             // Bound replay scratch space independently of historical journal size.
             let mut reader = BufReader::new(&mut f);
-            let mut stored_header = [0; 8];
-            reader.read_exact(&mut stored_header)?;
-            if stored_header.as_slice() != header.as_slice() {
-                return Err(InvalidData.into());
-            }
             let mut record = [0; TX_SIZE];
             loop {
                 let got = read_prefix(&mut reader, &mut record[..base])?;
@@ -494,12 +493,50 @@ fn read_prefix(reader: &mut impl Read, mut out: &mut [u8]) -> io::Result<usize> 
     }
     Ok(count)
 }
-fn checksum(data: &[u8]) -> [u8; 4] {
+pub(crate) fn checksum(data: &[u8]) -> [u8; 4] {
     data.iter()
         .fold(2166136261u32, |a, b| {
             (a ^ u32::from(*b)).wrapping_mul(16777619)
         })
         .to_le_bytes()
+}
+#[cfg(test)]
+use crate::world_id::HEADER;
+
+#[test]
+fn worlds_keep_their_version_and_refusals_change_nothing() {
+    let path = std::env::temp_dir().join(format!("hp-world-id-{}-{}.hps", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let open = || Journal::load(&path, 21, Some([0; 168]));
+    let mut j = open().unwrap();
+    j.append(IVec3::ONE, 80).unwrap();
+    drop(j);
+    let new = std::fs::read(&path).unwrap();
+    assert_eq!(new[..HEADER], crate::world_id::encode(21, true));
+    // A CP47 world opens, keeps its header and accepts further records.
+    let old = [&b"HPS1"[..], &21i32.to_le_bytes(), &new[HEADER..]].concat();
+    std::fs::write(&path, &old).unwrap();
+    let mut j = open().unwrap();
+    assert_eq!(j.edits[&Key::ZERO][&index(IVec3::ONE)], 80);
+    j.append(IVec3::ONE, 0).unwrap();
+    drop(j);
+    assert!(std::fs::read(&path).unwrap().starts_with(&old));
+    assert_eq!(open().unwrap().edits[&Key::ZERO][&index(IVec3::ONE)], 0);
+    // Creation interrupted at any byte of the header is completed.
+    for n in 0..HEADER {
+        std::fs::write(&path, &new[..n]).unwrap();
+        drop(open().unwrap());
+        assert_eq!(std::fs::read(&path).unwrap(), new[..HEADER]);
+    }
+    // A world from another terrain version is refused, even with a torn tail.
+    let mut other = new.clone();
+    other[8] ^= 2;
+    let sum = checksum(&other[..28]);
+    other[28..32].copy_from_slice(&sum);
+    other.extend([1, 2, 3]);
+    std::fs::write(&path, &other).unwrap();
+    assert_eq!(open().err().unwrap().kind(), io::ErrorKind::Unsupported);
+    assert_eq!(std::fs::read(&path).unwrap(), other);
+    std::fs::remove_file(path).unwrap();
 }
 #[test]
 fn recover() {
@@ -589,9 +626,9 @@ fn journal_replay_is_bounded_and_corruption_is_not_repaired() {
     assert!(log.append(pos, 81).is_err());
     drop(log);
     let valid = std::fs::read(&path).unwrap();
-    let record = &valid[8..];
+    let record = &valid[HEADER..];
     // Replay many historical overwrites but retain a single live edit.
-    let mut history = valid[..8].to_vec();
+    let mut history = valid[..HEADER].to_vec();
     for _ in 0..4096 { history.extend_from_slice(record); }
     std::fs::write(&path, &history).unwrap();
     let log = Journal::open(&path, 8).unwrap();
@@ -607,7 +644,7 @@ fn journal_replay_is_bounded_and_corruption_is_not_repaired() {
         assert_eq!(std::fs::read(&path).unwrap(), valid);
     }
     let mut bad = valid.clone();
-    bad[12] ^= 1;
+    bad[HEADER + 4] ^= 1;
     std::fs::write(&path, &bad).unwrap();
     assert!(Journal::open(&path, 8).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), bad);
@@ -622,7 +659,7 @@ fn journal_short_extended_records_recover() {
     j.equipment([(0, 0); 6]).unwrap();
     drop(j);
     let all = std::fs::read(&path).unwrap();
-    let end = 8 + 184;
+    let end = HEADER + 184;
     for n in [1, 9, 10, 183, 184, 185, 303] {
         std::fs::write(&path, &all[..end+n]).unwrap();
         let recovered = Journal::load(&path, 2, Some([0; 168])).unwrap();
@@ -782,14 +819,14 @@ fn tree_recovery_and_corruption() {
         j.batch(&edits,after).unwrap();
         drop(j);
         let all=std::fs::read(&path).unwrap();
-        for n in [9,23,24,25,191,192,215,all.len()-1] {
+        for n in [1,15,16,17,183,184,207,all.len()-1-HEADER].map(|n|n+HEADER) {
             std::fs::write(&path,&all[..n]).unwrap();
             let j=Journal::load(&path,31,before).unwrap();
             assert!(j.edits.is_empty());
             assert_eq!(j.state,before);
-            assert_eq!(std::fs::metadata(&path).unwrap().len(),8);
+            assert_eq!(std::fs::metadata(&path).unwrap().len(),HEADER as u64);
         }
-        for at in [8,12,21,225,all.len()-1] {
+        for at in [0,4,13,217,all.len()-1-HEADER].map(|n|n+HEADER) {
             let mut damaged=all.clone();
             damaged[at]^=1;
             std::fs::write(&path,&damaged).unwrap();

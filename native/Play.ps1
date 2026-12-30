@@ -96,6 +96,11 @@ function Get-WorldInfo([string]$name){
         [pscustomobject]@{Seed=$Matches[3];Mode=$(if($Matches[1] -eq 'survival'){'Survival'}else{'Creative'});Smooth=[bool]$Matches[2]}
     }
 }
+# Exit codes come from cannot_open in src/main.rs.
+function Get-WorldProblem([int]$code){
+    if($code -eq 3){return "This world was made with a different version of Hollowpeak and cannot be opened here.`n`nIts file has not been changed. To play this version, start a new world with a different seed."}
+    if($code -eq 4){return "This world could not be opened. It may be open in another window, or its file may be damaged.`n`nIts file has not been changed. The console window shows the details."}
+}
 $worlds=@(Get-ChildItem -LiteralPath "$PSScriptRoot/saves" -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | ForEach-Object {
         $entry=Get-WorldInfo $_.Name
@@ -119,6 +124,7 @@ if($Check){
     if((ConvertTo-WorldSeed 'test') -ne 3556498 -or (ConvertTo-WorldSeed '-42') -ne -42 -or (ConvertTo-WorldSeed 'abcdef') -ne -1424385949){throw 'Seed mismatch'}
     $a=Get-WorldInfo 'survival-smooth--42.hps';$b=Get-WorldInfo 'wild-5.hpe'
     if(!$a.Smooth -or $a.Seed -ne '-42' -or $a.Mode -ne 'Survival' -or $b.Smooth -or $b.Mode -ne 'Creative' -or (Get-WorldInfo 'survival-5.hpe')){throw 'World mode mismatch'}
+    if((Get-WorldProblem 0) -or (Get-WorldProblem 1) -or (Get-WorldProblem 3) -notmatch 'new world' -or (Get-WorldProblem 4) -notmatch 'damaged'){throw 'World problem message mismatch'}
     $defaultArgs=@(Get-GraphicsOptions)
     foreach($expected in '--render-distance=3','--fov=68','--resolution=1280x720','--shadow-size=2048','--grass=normal','--terrain-textures=full','--anisotropy=1'){
         if($expected -notin $defaultArgs){throw "Missing default graphics argument: $expected"}
@@ -153,5 +159,13 @@ if($choice){
     $options+=$graphicsArgs
     if($Profile){$options+='--profile'}
     & "$PSScriptRoot/target/release/hollowpeak.exe" @options
-    exit $LASTEXITCODE
+    $code=$LASTEXITCODE
+    $problem=Get-WorldProblem $code
+    if($problem){
+        $null=[Windows.Forms.MessageBox]::Show($problem,'Hollowpeak','OK','Information')
+        # Return to the launcher so the player can start another world.
+        & $PSCommandPath -Profile:$Profile
+        exit $LASTEXITCODE
+    }
+    exit $code
 }
