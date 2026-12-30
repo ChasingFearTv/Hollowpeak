@@ -9,6 +9,7 @@ pub const MOOR: i32 = 15;
 pub const ELDER: i32 = 16;
 pub const BADLANDS: i32 = 17;
 pub const GLADE: i32 = 18;
+pub const FIELDS: i32 = 19;
 
 /// Leaf colour seen from far away.
 pub fn leaf(o: &Col) -> u16 {

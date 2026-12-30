@@ -193,6 +193,6 @@ final class Deepwell {
         deck(13, 13, -10, -8, 99); steps(10, -14, 0, LEDGE, 0, -1, 1); deck(9, 13, -19, -18, 99); for (int k = 9; k <= 13; k++) for (int z = -19; z <= -18; z++) for (int y = 0; y < LEDGE - 1; y++) b.set(k, y, z, BR_SLATE); rail(12, -17); rail(13, -17); for (int z = -19; z <= -18; z++) { rail(14, z); rail(8, z); }
         wayIn(); grow(); colours(); p.chest0 = new int[]{24, LEDGE, -17}; b.set(24, LEDGE, -17, CHEST);
         for (int[] q : new int[][]{{0, 3}, {-2, 10}, {3, 10}, {-5, 13}, {5, 14}, {0, -4}, {7, -6}, {-7, -5}, {9, 6}, {13, 6}, {-8, 9}, {-12, 11}, {0, 17}, {-16, 3}}) p.spots0.add(new double[]{q[0], 0, q[1], 0}); for (int[] q : new int[][]{{-20, -6}, {-20, 7}, {20, 1}}) p.spots0.add(new double[]{q[0], LEDGE, q[1], 0}); p.spots0.add(new double[]{0, DOOR_Y, 25, 0});
-        p.page = "Five stones, five hands.\nThe mason's is black, the tender's is alive, the keeper's is wet, the potter's is warm. The fifth is mine, and it is only a stone that has listened for a long time.\n\nWe did not come down here to hide. We followed the water. It was singing, and nobody up there had asked it to.\n\nWhoever comes in peace may drink. Whoever raises a hand against one of us raises it against the well.";
+        p.words();
     }
 }

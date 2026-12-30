@@ -64,23 +64,8 @@ public final class Gen {
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
             double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 6]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
             for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; a[k + 2] = style.ruins; a[k + 3] = style.giants; a[k + 4] = style.spires; a[k + 5] = style.villages; numbers = a; }
-        /** What Rust calls when it has a question, see answer(). */ java.lang.foreign.MemorySegment answers;
         /** What land.rs has to know about this kind of world, in the order in which it reads it. */ private final double[] numbers; private volatile java.lang.foreign.MemorySegment core;
-        /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) core = c = Core.world(this, numbers); } return c; }
-    }
-    private static final ThreadLocal<java.lang.ref.WeakReference<Gen>> ASKED = new ThreadLocal<>();
-    /** What Rust has to know about towns, buildings and dungeons, see ask.rs. */
-    static boolean answer(Shared s, int what, double x, double z, double r, java.lang.foreign.MemorySegment out) {
-        var kept = ASKED.get(); Gen g = kept == null ? null : kept.get(); if (g == null || g.S != s) ASKED.set(new java.lang.ref.WeakReference<>(g = new Gen(s, true)));
-        switch (what) {
-            case 0: return g.clear(x, z, r);
-            case 1: return !g.doorsNear(x, z, r).isEmpty();
-            case 2: return g.built((int) x, (int) z, (int) r);
-            case 3: for (Feature f : g.featuresNear(x, z, 26, false)) if (f.taken((int) x, (int) z)) return true; return false;
-            case 4: Town.Site t = g.site((int) x, (int) z); if (t == null) return false; var d = java.lang.foreign.ValueLayout.JAVA_DOUBLE; out.setAtIndex(d, 0, t.x); out.setAtIndex(d, 1, t.z); out.setAtIndex(d, 2, t.seed); return true;
-            case 5: return g.vacant((int) x, (int) z);
-            default: throw new IllegalArgumentException("question " + what);
-        }
+        /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) { c = Core.world(this, numbers); if (bare || !old.isEmpty() || !older.isEmpty()) Core.before(c, old, older, bare); core = c; } } return c; }
     }
     private static final Object NONE_ = new Object();
     public final Shared S; public final Noise N; public final Rivers rivers; public final Isles isles; final Craters craters = new Craters(this);

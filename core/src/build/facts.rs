@@ -10,15 +10,19 @@ pub struct Facts {
     /// By material of the library: does it stand as a thin pane?
     pane: [bool; 128],
     shape: Box<[u8]>,
+    /// By voxel, eight to a byte: does it fill its place and hide what lies behind?
+    full: Box<[u8]>,
+    /// Which furniture of the lizard folk has its model.
+    ready: [bool; 64],
 }
 
 impl Facts {
-    pub const SIZE: usize = 4 * 256 + 128 + 65536;
+    pub const SIZE: usize = 4 * 256 + 128 + 65536 + 8192 + 64;
 
     /// In the order of Core.facts.
     pub fn read(b: &[u8]) -> Facts {
         let yes = |k: usize| std::array::from_fn(|i| b[k * 256 + i] != 0);
-        Facts { kind: std::array::from_fn(|i| b[i]), solid: yes(1), hangs: yes(2), prop: yes(3), pane: std::array::from_fn(|i| b[1024 + i] != 0), shape: b[1024 + 128..].into() }
+        Facts { kind: std::array::from_fn(|i| b[i]), solid: yes(1), hangs: yes(2), prop: yes(3), pane: std::array::from_fn(|i| b[1024 + i] != 0), shape: b[1024 + 128..][..65536].into(), full: b[66688..][..8192].into(), ready: std::array::from_fn(|i| b[74880 + i] != 0) }
     }
 
     /// Kind of the block alone.
@@ -49,6 +53,12 @@ impl Facts {
     /// Is it a furnishing?
     pub fn prop(&self, v: i32) -> bool {
         self.prop[(v & 255) as usize]
+    }
+    pub fn full(&self, v: i32) -> bool {
+        self.full[(v & 0xffff) as usize >> 3] >> (v & 7) & 1 != 0
+    }
+    pub fn ready(&self, t: Thing) -> bool {
+        self.ready[t as usize]
     }
     pub fn shape(&self, v: i32) -> i32 {
         self.shape[(v & 0xffff) as usize] as i32

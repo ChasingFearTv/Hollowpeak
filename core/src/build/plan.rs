@@ -3,6 +3,7 @@ use super::blueprint::Blueprint;
 use super::dressing::{self, Look};
 use super::facts::Facts;
 use super::ids::*;
+use super::place::Place;
 use super::settle;
 use super::summit::Summit;
 use super::town::Town;
@@ -65,6 +66,7 @@ pub enum About {
     Landmark,
     Summit(Summit),
     Town(Town),
+    Place(Place),
 }
 
 pub struct Plan {
@@ -126,6 +128,7 @@ impl Plan {
             About::Landmark => (),
             About::Summit(s) => s.numbers(&mut o),
             About::Town(t) => t.numbers(&mut o),
+            About::Place(t) => t.numbers(&mut o),
         }
         o
     }

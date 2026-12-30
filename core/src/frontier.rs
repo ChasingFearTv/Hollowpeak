@@ -114,7 +114,7 @@ impl World {
             if ecology {
                 (x, z) = (8 + 16 * (i % 2), 8 + 16 * (i / 2));
                 bio = c.bio[(x + 32 * z) as usize] as i32;
-                if !self.planned(x0 + x, z0 + z, bio) || !self.clear((x0 + x) as f64, (z0 + z) as f64, 7.) {
+                if !self.planned(x0 + x, z0 + z, bio) || !self.clear(m, (x0 + x) as f64, (z0 + z) as f64, 7.) {
                     continue;
                 }
             } else if bio < 20

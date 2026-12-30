@@ -2,7 +2,8 @@
 //! about them. Quick, because whatever stands in the land asks first whether one of them is near.
 use super::houses::{self, Style};
 use super::ids::*;
-use super::plan::Gen;
+use super::plan::{About, Gen, Plan};
+use super::{deepwell, lair, place, summit};
 use crate::chasms::cave;
 use crate::cover::{BADLANDS, ELDER, GLADE, MARSH};
 use crate::exact::{cos, hypot, sin};
@@ -56,6 +57,8 @@ pub struct Den {
 }
 /// Size of a cell with an old place in the open land, and with one under the ground.
 const WILD: i32 = 640;
+/// How far a dungeon may reach from its entrance: Dungeon.REACH.
+const REACH: f64 = 78.;
 const CAVES: i32 = 560;
 
 const STATE: f64 = 3700.;
@@ -157,6 +160,99 @@ impl World {
     pub fn near_site(&self, m: &mut Walker, x: f64, z: f64, margin: f64) -> bool {
         let [a, b] = cells(x, z, (self.town_reach() + 10) as f64, self.spacing());
         a.into_iter().any(|i| b.clone().any(|j| self.site(m, (i, j)).is_some_and(|s| hypot(s.x as f64 - x, s.z as f64 - z) < s.radius + margin)))
+    }
+}
+
+/// Size of a cell by kind of plan: Gen.FC. Towns have their own, see spacing().
+pub const CELLS: [i32; 11] = [900, 170, 210, 240, 900, WILD, CAVES, summit::CELL, place::CELL, lair::CELL, deepwell::CELL];
+
+impl World {
+    pub fn cell(&self, t: i32) -> i32 {
+        if t == 0 { self.spacing() } else { CELLS[t as usize] }
+    }
+    /// Does a summit, a building or a lair stand within rad? Gen.placesNear and summitsNear.
+    pub fn stands(&self, m: &mut Walker, t: i32, x: f64, z: f64, rad: f64) -> bool {
+        let [a, b] = cells(x, z, rad, self.cell(t));
+        a.into_iter().any(|i| b.clone().any(|j| self.plan(m, t, (i, j)).is_some_and(|p| hypot(p.at[0] as f64 - x, p.at[2] as f64 - z) < rad)))
+    }
+    /// Does a cavern of the lizard folk or its arch lie within rad? Gen.wellsNear.
+    fn well(&self, m: &mut Walker, x: f64, z: f64, rad: f64) -> bool {
+        let [a, b] = cells(x, z, rad + deepwell::FAR as f64, deepwell::CELL);
+        let near = |x0: i32, z0: i32| hypot(x0 as f64 - x, z0 as f64 - z) < rad;
+        a.into_iter().any(|i| {
+            b.clone().any(|j| {
+                self.plan(m, 10, (i, j)).is_some_and(|p| near(p.at[0], p.at[2]) || matches!(&p.about, About::Place(q) if near(q.site.x, q.site.z)))
+            })
+        })
+    }
+    /// Is there no town, no dungeon and no other building where a landmark wants to stand?
+    pub fn vacant(&self, m: &mut Walker, x: f64, z: f64) -> bool {
+        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.)
+    }
+    /// Every plan that touches a square of this half width: Gen.featuresNear. deep: dungeons too.
+    pub fn plans_near(&self, m: &mut Walker, x: f64, z: f64, rad: f64, deep: bool) -> Vec<Arc<Plan>> {
+        let mut out = vec![];
+        if self.before.get().is_some_and(|b| b.2) {
+            return out;
+        }
+        let mut take = |p: Option<Arc<Plan>>| {
+            if let Some(p) = p
+                && x + rad >= p.reach[0] as f64
+                && x - rad <= p.reach[1] as f64
+                && z + rad >= p.reach[2] as f64
+                && z - rad <= p.reach[3] as f64
+            {
+                out.push(p);
+            }
+        };
+        if deep {
+            for s in self.dens_near(m, x, z, rad + REACH, 3) {
+                take(self.plan(m, s.cell[0], (s.cell[1], s.cell[2])));
+            }
+        }
+        for t in [0, 1, 2, 3, 7, 8, 9, 10] {
+            let far = match t {
+                0 => self.town_reach(),
+                1..=3 => 20,
+                7 => 26,
+                10 => deepwell::FAR,
+                _ => 36,
+            };
+            let [a, b] = cells(x, z, rad + far as f64, self.cell(t));
+            for i in a {
+                for j in b.clone() {
+                    if t == 0 {
+                        let side = |v: i32, o: f64| ((v as f64 - o).abs() - rad).max(0.);
+                        if self.site(m, (i, j)).is_none_or(|s| hypot(side(s.x, x), side(s.z, z)) > s.radius + 34.) {
+                            continue;
+                        }
+                    }
+                    take(self.plan(m, t, (i, j)));
+                }
+            }
+        }
+        out
+    }
+    /// Does a building or town keep a tree of this reach away? Gen.built.
+    pub fn built(&self, m: &mut Walker, x: i32, z: i32, r: i32) -> bool {
+        self.plans_near(m, x as f64, z as f64, (r + 12) as f64, false).iter().any(|p| match p.about {
+            About::Town(_) => ((x - r) >> 1..=(x + r) >> 1).any(|i| ((z - r) >> 1..=(z + r) >> 1).any(|j| p.busy.contains(&(i, j)))),
+            _ => {
+                let [x0, x1, z0, z1] = p.reach;
+                p.clear > 0. && hypot((x - p.at[0]) as f64, (z - p.at[2]) as f64) < p.clear + r as f64 || x + r >= x0 && x - r <= x1 && z + r >= z0 && z - r <= z1
+            }
+        })
+    }
+    /// The same for the first worlds, which only look at the trunk.
+    pub fn taken(&self, m: &mut Walker, x: i32, z: i32) -> bool {
+        self.plans_near(m, x as f64, z as f64, 26., false).iter().any(|p| match p.about {
+            About::Town(_) => p.busy.contains(&(x >> 1, z >> 1)),
+            _ => p.clear > 0. && hypot((p.at[0] - x) as f64, (p.at[2] - z) as f64) < p.clear,
+        })
+    }
+    /// Nothing big stands here: Gen.clear.
+    pub fn clear(&self, m: &mut Walker, x: f64, z: f64, rad: f64) -> bool {
+        self.plans_near(m, x, z, rad, false).is_empty() && !self.door(m, x, z, rad + 20.)
     }
 }
 

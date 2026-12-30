@@ -295,7 +295,7 @@ impl World {
                 }
                 d = hi - lo;
                 pl = if lo.floor() + 0.5 > lo - 0.05 { lo - 0.2 } else { lo - 0.1 };
-                if d > 2.6 || d >= best_d || !self.clear(px, pz, 20.) {
+                if d > 2.6 || d >= best_d || !self.clear(m, px, pz, 20.) {
                     continue;
                 }
             }

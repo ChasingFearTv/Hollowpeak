@@ -1,7 +1,6 @@
 //! Systems of the game that used to be Java, called through src/hp/Core.java. Each one gives exactly the same result as
 //! the Java it replaces: test/RustCheck.java compares them bit for bit.
 //! Every pointer comes from Core.java, which passes whole Java arrays of the sizes named here.
-mod ask;
 mod blocks;
 mod build;
 mod chasms;
@@ -83,11 +82,11 @@ pub unsafe extern "C" fn hp_column(n: *const Noise, a: *const f64, b: *const f64
     terrain::column(unsafe { &*n }, &lat, &col, chasms, x, z, ny as usize, yg as usize, raw, open);
 }
 
-/// A world: its noise and what Java knows about its kind, see land.rs. java answers the questions of ask.rs. Lives until hp_world_free. Null when the numbers make no sense.
+/// A world: its noise and what Java knows about its kind, see land.rs. Lives until hp_world_free. Null when the numbers make no sense.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, facts: *const u8, java: ask::Ask) -> *mut World {
+pub unsafe extern "C" fn hp_world(n: *const Noise, style: *const f64, numbers: i32, facts: *const u8) -> *mut World {
     let (n, style, facts) = unsafe { ((*n).clone(), from_raw_parts(style, numbers as usize), from_raw_parts(facts, Facts::SIZE)) };
-    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), Facts::read(facts), java))))).unwrap_or(null_mut())
+    catch_unwind(AssertUnwindSafe(|| Box::into_raw(Box::new(World::new(n, land::Style::read(style), Facts::read(facts)))))).unwrap_or(null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -198,12 +197,21 @@ pub unsafe extern "C" fn hp_far(m: *mut Mesher, w: *const World, rules: *const R
 /// A plan as Java reads it: its numbers, see plan.rs, and its box of voxels.
 pub struct Shown(Arc<Plan>, Vec<f64>);
 
+/// Tells a world about its past, before anybody asks it for land: the chunks (x, z) changed before there were lairs, then those from
+/// before the lizard folk came. bare: nothing is built at all.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_world_before(w: *const World, chunks: *const i32, old: i32, older: i32, bare: i32) {
+    let (w, l) = unsafe { (&*w, from_raw_parts(chunks.cast::<(i32, i32)>(), (old + older) as usize)) };
+    let (a, b) = l.split_at(old as usize);
+    let _ = w.before.set((a.iter().copied().collect(), b.iter().copied().collect(), bare != 0));
+}
+
 /// What stands in a cell, by the numbers of Gen.FC. Null when there is nothing; size[0] is -1 when it cannot be done, otherwise
 /// how many numbers and voxels there are. Lives until hp_plan_free.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hp_plan(w: *const World, t: i32, gx: i32, gz: i32, size: *mut i32) -> *mut Shown {
     let (w, size) = unsafe { (&*w, from_raw_parts_mut(size, 2)) };
-    let Ok(plan) = catch_unwind(AssertUnwindSafe(|| w.plan(t, (gx, gz)))) else {
+    let Ok(plan) = catch_unwind(AssertUnwindSafe(|| w.walk(|m| w.plan(m, t, (gx, gz))))) else {
         size[0] = -1;
         return null_mut();
     };

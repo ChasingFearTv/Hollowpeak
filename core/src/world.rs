@@ -1,5 +1,4 @@
 //! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
-use crate::ask::Ask;
 use crate::build::facts::Facts;
 use crate::build::plan::{Gen, Plan};
 use crate::build::sites::{Den, Site};
@@ -12,7 +11,7 @@ use crate::land::{Around, Style};
 use crate::noise::Noise;
 use crate::rivers::{Edge, Seg};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
@@ -120,7 +119,9 @@ pub struct World {
     /// By kind and cell. Whoever asks first works it out, the others wait for it.
     pub plans: Table<Arc<OnceLock<Option<Arc<Plan>>>>>,
     pub facts: Facts,
-    pub java: Ask,
+    /// Chunks somebody had changed before there were lairs, and before the lizard folk came: such buildings keep away from
+    /// them. And whether nothing at all is built, for surveys of the land alone.
+    pub before: OnceLock<(HashSet<Cell>, HashSet<Cell>, bool)>,
 }
 
 /// What one thread keeps at hand while it walks through a world.
@@ -135,7 +136,7 @@ pub struct Walker {
 }
 
 impl World {
-    pub fn new(n: Noise, style: Style, facts: Facts, java: Ask) -> World {
+    pub fn new(n: Noise, style: Style, facts: Facts) -> World {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         World {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
@@ -154,7 +155,7 @@ impl World {
             dens: Table::new(),
             plans: Table::new(),
             facts,
-            java,
+            before: OnceLock::new(),
         }
     }
 
@@ -172,19 +173,20 @@ impl World {
     }
 
     /// What stands in a cell, by the numbers of Gen.FC: Gen.feature.
-    pub fn plan(&self, t: i32, k: Cell) -> Option<Arc<Plan>> {
+    pub fn plan(&self, m: &mut Walker, t: i32, k: Cell) -> Option<Arc<Plan>> {
         let key = (k.0 * 16 + t, k.1);
         let once = self.plans.get(key).unwrap_or_else(|| self.plans.put(key, Arc::default(), 32 * 256));
-        let make = || {
-            self.walk(|m| {
-                let mut g = Gen::new(self, m);
-                match t {
-                    1..=3 => g.landmark(t, k),
-                    0 => g.town(k),
-                    7 => g.summit(k),
-                    _ => None,
-                }
-            })
+        let mut make = || {
+            let mut g = Gen::new(self, m);
+            match t {
+                1..=3 => g.landmark(t, k),
+                0 => g.town(k),
+                7 => g.summit(k),
+                8 => g.place(k),
+                9 => g.lair_place(k),
+                10 => g.deepwell(k),
+                _ => None,
+            }
         };
         once.get_or_init(|| make().map(Arc::new)).clone()
     }

@@ -42,7 +42,7 @@ impl Gen<'_> {
             let z = ((gz as f64 + 0.12 + 0.76 * r.next()) * size).floor() as i32;
             let (fx, fz) = (x as f64, z as f64);
             let c = *self.column(fx, fz);
-            if c.h < SEA + 3. || c.edge < 12. || !w.vacant(fx, fz) {
+            if c.h < SEA + 3. || c.edge < 12. || !w.vacant(self.m, fx, fz) {
                 continue;
             }
             if w.chasms_near(self.m, fx, fz, 70.).iter().any(|q| hypot(q[0] - fx, q[1] - fz) < q[2] + 22.) {

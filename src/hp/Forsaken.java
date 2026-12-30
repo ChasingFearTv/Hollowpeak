@@ -26,11 +26,7 @@ final class Forsaken {
                 way(g, f, s, x, z, yards); if (held && built % 2 == 0) p.foes.add(new double[]{s.x + x + .5 - Integer.signum(x) * 2, g.groundY(s.x + x - Integer.signum(x) * 2 + .5, s.z + z - Integer.signum(z) * 2 + .5) + 1, s.z + z + .5 - Integer.signum(z) * 2, r.next() * 6.28}); built++; break; }
         }
         p.houses = built; square(p, r); if (p.chest == null) { p.b.set(4, 0, 1, CHEST); p.b.set(4, -1, 1, COBBLE); p.chest0 = new int[]{4, 0, 1}; } if (held && !p.foes.isEmpty()) p.foe(3, 0, 3, 0);
-        String who = Mob.NAMES[r.next(Mob.NAMES.length)], other = Mob.NAMES[r.next(Mob.NAMES.length)]; p.page = switch (r.next(4)) {
-            case 0 -> "The well gave sand on the ninth day of summer. " + who + " dug for a week and found a dry stair going down, and nobody wanted to know where it led.\nWe are going to the river. If you are thirsty, so were we.";
-            case 1 -> "They came three winters in a row. The first winter we fought. The second we paid. This winter there is nothing left to pay with, and " + who + " says a door is only wood.\nTake what you need from my house. Somebody should.";
-            case 2 -> "The last to leave shuts the gate, that was the rule. But " + who + " would not go without " + other + ", and " + other + " would not go without the goat.\nSo nobody shut the gate. I hope the goat is well.";
-            default -> "They are founding a great town a few days from here, with ring roads and every trade there is. " + who + " went first, to look. Then the baker went. You cannot keep a village without a baker.\nWe were happy here. Please do not think it was a sad place."; };
+        p.words(r.next(Mob.NAMES.length), r.next(Mob.NAMES.length), r.next(4));
     }
     /** Overgrown square with the old well, a bench and a stand with what the last one wrote. */
     private static void square(Place p, Rng r) {

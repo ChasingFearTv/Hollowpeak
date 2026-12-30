@@ -657,6 +657,137 @@ impl Den {
     pub const MADE: [(bool, [i32; 3]); 12] = [(true, [3, 2, 0]), (false, [93, 118, 95]), (false, [90, 118, 85]), (true, [3, 2, 87]), (false, [92, 95, 96]), (true, [8, 8, 0]), (true, [10, 5, 0]), (false, [94, 118, 117]), (true, [9, 2, 0]), (false, [95, 81, 94]), (true, [29, 2, 0]), (false, [94, 90, 114])];
 }
 
+/// Furniture of the lizard folk: Den.java
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Thing {
+    Chair,
+    Bench,
+    Bed,
+    Chest,
+    Partition,
+    Block,
+    Fountain,
+    Seat,
+    Loom,
+    Chimes,
+    Vent,
+    Reservoir,
+    Pantry,
+    Beads,
+    Stall,
+    Pool,
+    Table,
+    Kiln,
+    Sconce,
+    Lamp,
+    Beacon,
+    Basin,
+    Nursery,
+    Arch,
+    QuarryFlag,
+    NurseryFlag,
+    SpringFlag,
+    KilnFlag,
+    CouncilFlag,
+    CommonsFlag,
+    QuarryRug,
+    NurseryRug,
+    SpringRug,
+    KilnRug,
+    CouncilRug,
+    CommonsRug,
+    QuarryPic,
+    NurseryPic,
+    SpringPic,
+    KilnPic,
+    CouncilPic,
+    CommonsPic,
+}
+impl Thing {
+    /// What stands there while it has no model, 0 for nothing.
+    pub fn instead(self) -> i32 {
+        const L: [i32; 42] = [132, 132, 0, 130, 196, 128, 0, 148, 135, 0, 0, 0, 138, 130, 129, 0, 131, 0, 0, 0, 0, 164, 142, 0, 141, 141, 141, 141, 141, 141, 149, 149, 149, 149, 149, 149, 0, 0, 0, 0, 0, 0];
+        L[self as usize]
+    }
+    pub fn voxel(self, side: i32) -> i32 {
+        const L: [i32; 42] = [254, 1278, 2302, 3326, 4350, 5374, 6398, 7422, 8446, 9470, 10494, 11518, 12542, 13566, 14590, 15614, 255, 1279, 2303, 3327, 4351, 5375, 6399, 7423, 174, 1198, 2222, 3246, 4270, 5294, 6318, 7342, 8366, 9390, 10414, 11438, 12462, 13486, 14510, 15534, 175, 1199];
+        L[self as usize] | side << 8
+    }
+}
+
+/// Place.Type
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    Castle,
+    Fallen,
+    Watch,
+    Light,
+    Farm,
+    Inn,
+    Shroom,
+    Villa,
+    Shrine,
+    Hearth,
+    Stone,
+    Maze,
+    Strong,
+    Hollow,
+    Mire,
+    Mound,
+    Grove,
+    Toll,
+    Tomb,
+    Cloister,
+    Crag,
+    Belfry,
+    Briar,
+    Wreck,
+    Rime,
+    Moonring,
+    Acre,
+    Rags,
+    Chapel,
+    Deepwell,
+    Forsaken,
+}
+impl Place {
+    pub const ALL: [Place; 31] = [Place::Castle, Place::Fallen, Place::Watch, Place::Light, Place::Farm, Place::Inn, Place::Shroom, Place::Villa, Place::Shrine, Place::Hearth, Place::Stone, Place::Maze, Place::Strong, Place::Hollow, Place::Mire, Place::Mound, Place::Grove, Place::Toll, Place::Tomb, Place::Cloister, Place::Crag, Place::Belfry, Place::Briar, Place::Wreck, Place::Rime, Place::Moonring, Place::Acre, Place::Rags, Place::Chapel, Place::Deepwell, Place::Forsaken];
+    /// File name of its looks, how far it reaches, how rough the land may be, who rules it, where, and how many names there are for it.
+    pub const FACTS: [(&str, i32, f64, Option<Kind>, &[i32], i32); 31] = [
+        ("CASTLE", 30, 5.0, None, &[], 1),
+        ("FALLEN", 30, 5.0, None, &[], 1),
+        ("WATCH", 7, 4.0, None, &[], 1),
+        ("LIGHT", 7, 5.0, None, &[], 1),
+        ("FARM", 19, 2.4, None, &[], 1),
+        ("INN", 14, 2.4, None, &[], 1),
+        ("SHROOM", 10, 2.6, None, &[], 1),
+        ("VILLA", 16, 2.6, None, &[], 1),
+        ("SHRINE", 14, 4.0, None, &[], 1),
+        ("HEARTH", 12, 3.0, Some(Kind::Ogre), &[0, 1, 2, 5, 19], 3),
+        ("STONE", 12, 4.0, Some(Kind::Troll), &[1, 2, 7, 8, 15], 3),
+        ("MAZE", 13, 2.6, Some(Kind::Bull), &[0, 3, 19], 3),
+        ("STRONG", 10, 3.0, Some(Kind::Widow), &[2, 5, 8, 17], 3),
+        ("HOLLOW", 13, 4.0, Some(Kind::Basilisk), &[4, 17], 3),
+        ("MIRE", 13, 2.4, Some(Kind::Toad), &[14, 6], 3),
+        ("MOUND", 14, 4.0, Some(Kind::Wraith), &[0, 5, 15, 19], 3),
+        ("GROVE", 13, 4.0, Some(Kind::Colossus), &[1, 16, 6], 3),
+        ("TOLL", 13, 2.6, Some(Kind::Tollkeeper), &[0, 2, 5, 3], 3),
+        ("TOMB", 13, 3.0, Some(Kind::Lich), &[2, 15, 18, 8], 3),
+        ("CLOISTER", 14, 2.8, Some(Kind::Hydra), &[1, 6, 14], 3),
+        ("CRAG", 13, 5.0, Some(Kind::Manticore), &[4, 5, 17], 3),
+        ("BELFRY", 12, 4.0, Some(Kind::Drake), &[0, 8, 9, 19], 3),
+        ("BRIAR", 12, 3.0, Some(Kind::Hag), &[1, 14, 16], 3),
+        ("WRECK", 14, 3.0, Some(Kind::Salt), &[10], 3),
+        ("RIME", 13, 4.0, Some(Kind::Lynx), &[7, 9], 3),
+        ("MOONRING", 13, 2.8, Some(Kind::Moon), &[3, 18, 16], 3),
+        ("ACRE", 14, 2.6, Some(Kind::Sexton), &[0, 2, 15, 19], 3),
+        ("RAGS", 12, 3.0, Some(Kind::Gutter), &[5, 19, 3, 2], 3),
+        ("CHAPEL", 13, 3.0, Some(Kind::Wax), &[3, 8, 2, 18], 3),
+        ("DEEPWELL", 30, 5.0, None, &[], 6),
+        ("FORSAKEN", 27, 6.5, None, &[], 1),
+    ];
+}
+
 /// How many names there are to choose from.
 pub const NAMES: i32 = 60;
 pub const FIRST_NAMES: i32 = 44;

@@ -44,7 +44,7 @@ impl World {
                     lo = lo.min(c.h);
                     hi = hi.max(c.h);
                 }
-                if hi - lo > 3.2 || !self.clear(x, z, r * 2. + 6.) || self.in_pool(m, x, z) {
+                if hi - lo > 3.2 || !self.clear(m, x, z, r * 2. + 6.) || self.in_pool(m, x, z) {
                     continue;
                 }
                 found = Some(Crater { x, z, r, h });
