@@ -427,7 +427,7 @@ fn towns() {
                 let bad: Vec<String> = o.lots.iter().filter(|l| l.p.rooms > 0 && !l.p.sound).map(|l| format!("{:?}", l.p.job)).collect();
                 let idle = p.folk.iter().filter(|f| f[4] < 0 && f[7] != Job::Child as i32 && f[7] != Job::Guard as i32).count();
                 let ok = r.buildings as usize >= lo && r.buildings as usize <= hi;
-                lines.lock().unwrap().push((s.size, format!("{} size {} folk {} at {} {}: {} buildings, {} rooms, {} people, {idle} idle, {} stalls, gates {}, unsound {bad:?}, {ms} ms, {} cells{}", SEEDS[i], s.size, s.folk, s.x, s.z, r.buildings, r.rooms, p.folk.len(), o.lots.iter().filter(|l| l.p.rooms == 0 && l.p.work.is_some()).count(), o.ward.as_ref().map_or(-1, |w| w.gates.len() as i32), p.cells.len(), if ok { "" } else { " WRONG" })));
+                lines.lock().unwrap().push((s.size, format!("{} size {} folk {} at {} {}: {} buildings, {} rooms, {} people, {idle} idle, {} stalls, {} traders, gates {}, unsound {bad:?}, {ms} ms, {} cells{}", SEEDS[i], s.size, s.folk, s.x, s.z, r.buildings, r.rooms, p.folk.len(), o.lots.iter().filter(|l| l.p.rooms == 0 && l.p.work.is_some()).count(), p.folk.iter().filter(|f| f[7] == Job::Merchant as i32).count(), o.ward.as_ref().map_or(-1, |w| w.gates.len() as i32), p.cells.len(), if ok { "" } else { " WRONG" })));
             }
         }
     });

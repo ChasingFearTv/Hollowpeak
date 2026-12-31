@@ -128,8 +128,8 @@ impl<'a> Gen<'a> {
     }
 }
 
-/// What a settlement needs, by quarter.
-fn wants(tier: i32, folk: i32, r: &mut Random) -> Vec<(i32, Want)> {
+/// What a settlement needs, by quarter. trade: a merchant lives in every village, as in worlds before the realms.
+fn wants(tier: i32, folk: i32, trade: bool, r: &mut Random) -> Vec<(i32, Want)> {
     use Civic::*;
     use Job::*;
     let mut l: Vec<(i32, Want)> = vec![];
@@ -146,6 +146,9 @@ fn wants(tier: i32, folk: i32, r: &mut Random) -> Vec<(i32, Want)> {
             put(GREEN, &[Public(Hall), Public(Inn), Public(Second), Shop(Smith), Shop(own), Home, Home]);
             let mut more = [Baker, Herbalist, Carpenter, Tailor, Potter, Merchant, Enchanter];
             r.shuffle(&mut more);
+            if trade && let Some(i) = more.iter().position(|&j| j == Merchant) {
+                more.swap(0, i);
+            }
             put(GREEN, &[Shop(more[0]), Home, Home]);
             put(FIELDS, &[Shop(Farmer), Shop(Farmer), Home, Home, Home, Home]);
             if r.yes() {
@@ -835,11 +838,13 @@ impl<'a> Lay<'a, '_> {
         }
     }
     fn build(&mut self) {
-        let mut all = wants(self.tier, self.d.t.site.folk, &mut self.r);
+        let mut all = wants(self.tier, self.d.t.site.folk, self.d.g.w.style.vast, &mut self.r);
         // public buildings choose first, then the workshops
+        let trade = self.d.g.w.style.vast && self.tier == VILLAGE;
         all.sort_by_key(|w| match w.1 {
             Public(Civic::Great | Civic::Second) => 0,
             Public(_) => 1,
+            Shop(Job::Merchant) if trade => 0,
             Shop(_) => 2,
             Home => 3,
         });

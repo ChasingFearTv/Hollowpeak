@@ -13,6 +13,8 @@ New worlds use the `VAST` generation, save number `0x48505039` (HPP9): the settl
 | Trail between settlements | 570 | | 14 |
 | Broken road to a ruin | 1060 | | 15 |
 
+Every village, town and large town has a merchant. In worlds from before 1.1.0 (`Generation.REALMS`) only some villages do.
+
 | File | What it does |
 | --- | --- |
 | `region.rs` | Where places lie and who keeps clear of whom |

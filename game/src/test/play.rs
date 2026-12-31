@@ -4951,6 +4951,14 @@ impl Play {
         Play::pass(30.);
         println!("{}", &cat!("        at work ", Play::folk_at(Folk::WORK)));
         Play::shot(&s!("village2"));
+        if !Play::st().g.peek().mobs.clone().any_match(|o: &Ref<Mob>| !o.life.peek().is_null() && o.life.peek().job.get() == Job::MERCHANT) {
+            // a large place is not all awake at once: go to where the merchant lives
+            let n: Arr<i32> = crate::test::town_test::TownTest::lives(&Play::st().g.get(), &q, Job::MERCHANT);
+            if !n.is_null() {
+                Play::put((n[0] + 2) as f64, (n[2] + 2) as f64);
+                Play::step(150);
+            }
+        }
         let m: Ref<Mob> = Play::st().g.peek().mobs.clone().filter(|o: &Ref<Mob>| !o.life.peek().is_null()
             && o.life.peek().job.get() == Job::MERCHANT).find_first().unwrap_or_else(|| Ref::NULL);
         Play::ok(&s!("there is a merchant"), !m.is_null());
@@ -7117,6 +7125,8 @@ impl Play {
         Play::ok(&s!("thorns strike back"), m.hp() < was);
         q.forget();
         Play::st().g.peek().mobs.clear();
+        Play::st().g.peek().day.add(1);
+        // "title" may have opened a world where the card was used today
         q.give(Perk::PHOENIX);
         a.set_hp(2.);
         Play::harm(50.);
@@ -8029,6 +8039,7 @@ impl Play {
         let a: Ref<Actor> = p.a.clone();
         a.set_max(a.set_hp(400.));
         Play::st().g.peek().time.set(0.45);
+        let home: Arr<f64> = arr![a.m.x(), a.m.z()];
         let t: Ref<Fiend> = Play::fiend(actor::Kind::TROLL, 9.);
         Play::pass(1.2);
         Play::ok(&s!("the sun turns a troll to stone"), t.stone.get() && !t.foe());
@@ -8049,7 +8060,8 @@ impl Play {
         hp = t.hp();
         Play::pass(2.);
         Play::ok(&s!("but not while it burns"), t.hp() < hp);
-        a.m.set_x(a.m.x() - 30.);
+        Play::st().g.peek().mobs.clear();
+        Play::put(home[0], home[1]);
         Play::st().g.peek().time.set(0.45);
         Play::st().g.peek().mobs.clear();
         Play::pass(1.);
@@ -10698,7 +10710,8 @@ impl Play {
             Play::shot(&cat!("bare_", i, "b"));
             Play::st().g.peek().menu.close();
             Play::step(5);
-            println!("{}", &cat!(q.name.get(), " woman ", q.person.peek().female.get(), " ", q.person.peek().under.get()));
+            println!("{}", &cat!(q.name.get(), if q.person.peek().is_null() { s!(" lizard") } else { cat!(" woman ", q.person.peek().female.get(), " ",
+                q.person.peek().under.get()) }));
             Play::st().g.peek().mobs.remove(&q);
         }
     }

@@ -16,6 +16,10 @@ public class TownTest {
     /** A leaf is found, or a place is put right in peace. */ public static void leaf(Game g, boolean peace) { if (peace) g.leaves.peace(); else g.leaves.leaf(); }
 
     /** Tries the way from every bed of a loaded village to the place of work and to the square: {found, tried}. */
+    /** The record of the first one with this job in a settlement: bed, work, job. */
+    public static int[] lives(Game g, Town.Site q, Job j) {
+        for (int[] n : g.world.main.feature(0, Math.floorDiv(q.x, g.world.main.spacing()), Math.floorDiv(q.z, g.world.main.spacing())).npcs) if (Job.of(n[7]) == j) return n; return null;
+    }
     public static int[] ways(Game g, Town.Site q) {
         Gen.Feature f = g.world.main.feature(0, Math.floorDiv(q.x, g.world.main.spacing()), Math.floorDiv(q.z, g.world.main.spacing())); double[] square = f.town.spots.get(0); int bad = 0, n = 0; long t0 = System.nanoTime(), cells = 0;
         for (int[] p : f.npcs) {

@@ -42,7 +42,15 @@ impl TownTest {
     pub fn leaf(g: &Ref<Game>, peace: bool) {
         if peace { g.leaves.peace(); } else { g.leaves.leaf(); }
     }
-    /// Tries the way from every bed of a loaded village to the place of work and to the square: {found, tried}.
+    // Tries the way from every bed of a loaded village to the place of work and to the square: {found, tried}.
+    /// The record of the first one with this job in a settlement: bed, work, job.
+    pub fn lives(g: &Ref<Game>, q: &Ref<town::Site>, j: Job) -> Arr<i32> {
+        for n in g.world.peek().main.feature(0, floor_div(q.x.get(), g.world.peek().main.spacing()), floor_div(q.z.get(),
+            g.world.peek().main.spacing())).npcs.look() {
+            if Job::of(n[7]) == j { return n.clone(); }
+        }
+        Arr::NULL
+    }
     pub fn ways(g: &Ref<Game>, q: &Ref<town::Site>) -> Arr<i32> {
         let f: Ref<gen_::Feature> = g.world.peek().main.feature(0, floor_div(q.x.get(), g.world.peek().main.spacing()), floor_div(q.z.get(),
             g.world.peek().main.spacing()));
