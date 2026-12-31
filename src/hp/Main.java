@@ -67,7 +67,9 @@ public final class Main {
                     g.frame(1.0/60); w.swap();
                     if (!hidden) {
                         Installer.afterRestart();
+                        Backend.started(); // whoever closes the launcher now has not seen Vulkan fail
                         boot.awaitPlay();
+                        Backend.starting(); // the window is still to come
                     }
                     if(sized)w.size(q.windowWidth,q.windowHeight);
                     w.reveal(q.fullscreen);

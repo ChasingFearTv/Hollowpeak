@@ -27,10 +27,12 @@ final class Backend {
         int want = safe ? 2 : chosen; boolean vulkan = there && (want == 1 || want == 0 && !failed);
         System.setProperty("engine.backend", vulkan ? "vulkan" : "opengl");
         Log.info("Renderer: " + (vulkan ? "Vulkan" : "OpenGL") + (safe ? ", safe mode" : !there ? ", Vulkan is not packed along" : want == 0 && failed ? ", because Vulkan did not start last time" : ""));
-        if (vulkan) try { Files.createDirectories(home); Files.writeString(note, version()); } catch (IOException e) { Log.info("no note about Vulkan: " + e); } else note = null;
+        if (vulkan) starting(); else note = null;
     }
-    /** The title is there: whatever happens now is not the start. */
-    static void started() { if (note != null) try { Files.deleteIfExists(note); } catch (IOException e) { Log.info("the note about Vulkan stays: " + e); } note = null; }
+    /** Vulkan is about to do something that could end the game. */
+    static void starting() { if (note != null) try { Files.createDirectories(note.toAbsolutePath().getParent()); Files.writeString(note, version()); } catch (IOException e) { Log.info("no note about Vulkan: " + e); } }
+    /** It went well. */
+    static void started() { if (note != null) try { Files.deleteIfExists(note); } catch (IOException e) { Log.info("the note about Vulkan stays: " + e); } }
     /** Vulkan could not start. Starts the game once more, which then uses OpenGL. False when that cannot be done or would not help. */
     static boolean again(String[] args, Path settings) {
         if (note == null || wanted(settings) == 1) return false; Optional<String> exe = ProcessHandle.current().info().command();
