@@ -688,6 +688,35 @@ impl<T: Key + 'static> Set<T> {
         self.iter().next().unwrap_or_else(|| crate::fail(crate::ExKind::Runtime, "an empty set has no first"))
     }
 }
+/// Two tables are the same when they hold the same, as in Java.
+impl<K: Key + 'static, V: Key + 'static> Key for Map<K, V> {
+    fn hash(&self) -> i32 {
+        self.pairs().iter().fold(0i32, |h, (k, v)| h.wrapping_add(k.hash() ^ v.hash()))
+    }
+    fn same(&self, o: &Self) -> bool {
+        self.equals(o)
+    }
+    fn order(&self, _: &Self) -> i32 {
+        0
+    }
+}
+impl<T: Key + 'static> Key for Set<T> {
+    fn hash(&self) -> i32 {
+        self.iter().fold(0i32, |h, k| h.wrapping_add(k.hash()))
+    }
+    fn same(&self, o: &Self) -> bool {
+        self.equals(o)
+    }
+    fn order(&self, _: &Self) -> i32 {
+        0
+    }
+}
+impl<K: Key + 'static, V: Key + 'static> Map<K, V> {
+    /// The same keys with values that are the same.
+    pub fn equals(&self, o: &Map<K, V>) -> bool {
+        self == o || !o.is_null() && self.size() == o.size() && o.pairs().iter().all(|(k, v)| self.find(k).is_some_and(|q| q.same(v)))
+    }
+}
 impl<K: Key + crate::Say + 'static, V: Clone + crate::Say + 'static> crate::Say for Map<K, V> {
     fn say_to(&self, to: &mut String) {
         if self.is_null() {

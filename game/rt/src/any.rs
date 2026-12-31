@@ -264,7 +264,7 @@ macro_rules! odd { ($([$($g:tt)*] $t:ty, $null:expr, $gone:expr, $s:ident => $sa
 odd!([] i8, |_: &i8| false, crate::shared::null(), s => s.to_string(); [] i16, |_: &i16| false, crate::shared::null(), s => s.to_string(); [] i64, |_: &i64| false, crate::shared::null(), s => s.to_string();
     [] u16, |_: &u16| false, crate::shared::null(), s => Str::char(*s).to_string(); [] f32, |_: &f32| false, crate::shared::null(), s => crate::text::float(*s);
     [T: Clone + 'static] Arr<T>, |s: &Arr<T>| s.is_null(), Arr::NULL, _s => "array".to_string(); [T: Key + Say + 'static] List<T>, |s: &List<T>| s.is_null(), List::NULL, s => crate::cat!(s).to_string();
-    [K: Key + 'static, V: Clone + 'static] Map<K, V>, |s: &Map<K, V>| s.is_null(), Map::NULL, _s => "table".to_string(); [T: Key + 'static] Set<T>, |s: &Set<T>| s.is_null(), Set::NULL, _s => "set".to_string();
+    [K: Key + 'static, V: Key + 'static] Map<K, V>, |s: &Map<K, V>| s.is_null(), Map::NULL, _s => "table".to_string(); [T: Key + 'static] Set<T>, |s: &Set<T>| s.is_null(), Set::NULL, _s => "set".to_string();
     [T: ?Sized + 'static] crate::Fun<T>, |s: &crate::Fun<T>| s.is_null(), crate::Fun::NULL, _s => "function".to_string(); [T: 'static] crate::Task<T>, |_: &crate::Task<T>| false, Default::default(), _s => "task".to_string();
     [T: 'static] crate::Weak<T>, |_: &crate::Weak<T>| false, Default::default(), _s => "weak".to_string());
 /// What a table gives, put into a value that may be nothing.

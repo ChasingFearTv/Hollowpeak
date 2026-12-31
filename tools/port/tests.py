@@ -67,6 +67,19 @@ fix("model_test.rs", 'todo!("port") /* w.println("v " + p[i * 3] + " " + p[i * 3
 fix("model_test.rs", 'todo!("port") /* w.println("f " + (c.m.i[i] + 1) + " " + (c.m.i[i + 1] + 1) + " " + (c.m.i[i + 2] + 1)) */;', 'w.append(&cat!("f ", c.m.i.peek()[i] + 1, " ", c.m.i.peek()[i + 1] + 1, " ", c.m.i.peek()[i + 2] + 1, "\\n"));')
 fix("model_test.rs", "w.close();", 'Files::write_string(&d.resolve(&cat!(&c.name, ".obj")), &w.to_str());')
 fix("model_test.rs", "&im.save(&png);", "png.write(&Arr::from_vec(im.png().into_iter().map(|b| b as i8).collect()));")
+for _ in range(2): fix("realm_play.rs", 'todo!("port") /* e.printStackTrace(System.out) */;', 'println!("{}", e.trace());')
+fix("world_upgrade_check.rs", 'todo!("port") /* Path.of(args[0]).toRealPath() */', "Path::of(&args[0]).to_absolute_path()")
+fix("world_upgrade_check.rs", 'todo!("port") /* Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) */', "Files::is_regular_file(&f)")
+fix("ecology_check.rs", 'todo!("port") /* Executors.newFixedThreadPool(4) */', "Pool::new(4)")
+fix("ecology_check.rs", 'for p in points.iter() { parallel.add(todo!("port") /* pool.submit(()->make(new Gen(fresh), p[0], p[1])) */); }', """for p in points.iter() {
+                        let task = Task::of({ let fresh = fresh.clone(); fun!(move || EcologyCheck::make(&Gen::new(&fresh), p[0], p[1])) });
+                        pool.execute(&{ let task = task.clone(); fun!(move || task.run()) });
+                        parallel.add(task);
+                    }""")
+fix("ecology_bench.rs", 'say!(&todo!("port") /* Locale.ROOT */, s!(', "say!(&s!(")
+fix("ecology_bench.rs", 'todo!("port") /* Arrays.stream(sample).average().orElseThrow() */', "(sample.iter().sum::<i64>() as f64 / sample.len() as f64)")
+T["ecology_check.rs"] = re.sub(r"\.equals_\(&Any::of\((expected\.get\(.*?\]\)\))\)\)", r".equals(&\1)", text("ecology_check.rs"))
+fix("ecology_check.rs", "pool.close();", "// everything it was given has been waited for")
 for f in ["gen_test.rs", "river_test.rs"]: fix(f, "cat!(Any::of(sb.clone()))", "sb.to_str()")
 for f in ["play.rs", "place_test.rs", "town_test.rs", "dungeon_test.rs"]: T[f] = re.sub(r"cat!\(Any::of\((\w)\.clone\(\)\)\)", r"cat!(\1)", text(f))
 fix("dungeon_test.rs", "Any::of(o.clone())", "Any::of(o.to_str())")

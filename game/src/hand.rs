@@ -210,6 +210,8 @@ pub fn age() -> i64 {
 }
 /// How much memory the game itself uses, in bytes: what Java's own heap was in the original. The graphics driver comes on top in both.
 pub fn memory() -> i64 { rt::heap::taken() as i64 - rt::heap::BUFFERS.load(std::sync::atomic::Ordering::Relaxed) as i64 }
+/// The same among the temporary files of this computer.
+pub fn temp_folder(name: &Str) -> Path { own_folder(&Path::of(&Str::from(std::env::temp_dir().to_string_lossy().as_ref())), name) }
 /// A new folder of its own below this one.
 pub fn own_folder(p: &Path, name: &Str) -> Path {
     let q = p.resolve(&cat!(name, nano_time()));

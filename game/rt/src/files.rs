@@ -154,8 +154,9 @@ impl Files {
         }
         io(std::fs::write(p.real(), o), p)
     }
-    pub fn create_directories(p: &Path) {
-        io(std::fs::create_dir_all(p.real()), p)
+    pub fn create_directories(p: &Path) -> Path {
+        io(std::fs::create_dir_all(p.real()), p);
+        p.clone()
     }
     pub fn delete_if_exists(p: &Path) -> bool {
         match if p.real().is_dir() { std::fs::remove_dir(p.real()) } else { std::fs::remove_file(p.real()) } {

@@ -31,6 +31,11 @@ pub mod ore_test;
 pub mod isle_test;
 pub mod model_test;
 pub mod legacy_terrain_check;
+pub mod realm_play;
+pub mod world_upgrade_check;
+pub mod ecology_check;
+pub mod ecology_bench;
+pub mod startup_check;
 /// Runs one of them by its name.
 pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
     match name {
@@ -55,6 +60,11 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "IsleTest" => isle_test::IsleTest::main(args),
         "ModelTest" => model_test::ModelTest::main(args),
         "LegacyTerrainCheck" => legacy_terrain_check::LegacyTerrainCheck::main(args),
+        "RealmPlay" => realm_play::RealmPlay::main(args),
+        "WorldUpgradeCheck" => world_upgrade_check::WorldUpgradeCheck::main(args),
+        "EcologyCheck" => ecology_check::EcologyCheck::main(args),
+        "EcologyBench" => ecology_bench::EcologyBench::main(args),
+        "StartupCheck" => startup_check::StartupCheck::main(args),
         _ => panic!("no check is called {name}"),
     }
 }

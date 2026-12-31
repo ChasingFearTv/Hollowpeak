@@ -108,7 +108,7 @@ macro_rules! by_pointer { ($([$($g:tt)*] $t:ty),* $(,)?) => { $(impl<$($g)*> Key
     fn hash(&self) -> i32 { 0 }
     fn same(&self, o: &Self) -> bool { self == o }
 })* }; }
-by_pointer!([K, V] crate::Map<K, V>, [T] crate::Set<T>, [T] crate::Deque<T>, [T: ?Sized] crate::Fun<T>, [T] crate::Task<T>, [] crate::Random, [T] crate::Weak<T>, [] crate::Ex);
+by_pointer!([T] crate::Deque<T>, [T: ?Sized] crate::Fun<T>, [T] crate::Task<T>, [] crate::Random, [T] crate::Weak<T>, [] crate::Ex);
 impl<T: Key> Key for Option<T> {
     fn hash(&self) -> i32 {
         self.as_ref().map_or(0, |v| v.hash())
