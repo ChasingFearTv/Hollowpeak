@@ -36,6 +36,15 @@ pub struct MeshData {
 }
 impl rt::Obj for MeshData {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 102, name: "engine.gfx.MeshData", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.i, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.l, to);
+        rt::cycles::see(&self.raw, to);
+        rt::cycles::see(&self.deep, to);
+        rt::cycles::see(&self.light, to);
+    }
 }
 #[allow(dead_code)]
 impl MeshData {

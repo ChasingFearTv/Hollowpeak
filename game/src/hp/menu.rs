@@ -111,6 +111,30 @@ pub struct Menu {
 }
 impl rt::Obj for Menu {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 316, name: "hp.Menu", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.chooser, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.u, to);
+        rt::cycles::see(&self.hand, to);
+        rt::cycles::see(&self.other, to);
+        rt::cycles::see(&self.furnace, to);
+        rt::cycles::see(&self.worlds, to);
+        rt::cycles::see(&self.choice, to);
+        rt::cycles::see(&self.journal, to);
+        rt::cycles::see(&self.fallen, to);
+        rt::cycles::see(&self.maker, to);
+        rt::cycles::see(&self.deck, to);
+        rt::cycles::see(&self.spots, to);
+        rt::cycles::see(&self.rolled, to);
+        rt::cycles::see(&self.epitaph, to);
+        rt::cycles::see(&self.chart, to);
+        rt::cycles::see(&self.settings, to);
+        rt::cycles::see(&self.guide, to);
+        rt::cycles::see(&self.tip_q, to);
+        rt::cycles::see(&self.sitter, to);
+        rt::cycles::see(&self.doll_at, to);
+        rt::cycles::see(&self.better, to);
+    }
 }
 /// What all of `Menu` share.
 #[derive(Default)]

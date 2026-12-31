@@ -37,6 +37,18 @@ pub struct Scene {
 }
 impl rt::Obj for Scene {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 111, name: "engine.gfx.Scene", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.verts, to);
+        rt::cycles::see(&self.index, to);
+        rt::cycles::see(&self.grass, to);
+        rt::cycles::see(&self.leaves, to);
+        rt::cycles::see(&self.keys, to);
+        rt::cycles::see(&self.objs, to);
+        rt::cycles::see(&self.free_ids, to);
+        rt::cycles::see(&self.ring, to);
+        rt::cycles::see(&self.fences, to);
+        rt::cycles::see(&self.tmp, to);
+    }
 }
 #[allow(dead_code)]
 impl Scene {
@@ -283,6 +295,7 @@ pub struct Heap {
 }
 impl rt::Obj for Heap {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 112, name: "engine.gfx.Scene$Heap", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.free, to); }
 }
 #[allow(dead_code)]
 impl Heap {

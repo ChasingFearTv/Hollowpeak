@@ -27,6 +27,17 @@ pub struct Weather {
 }
 impl rt::Obj for Weather {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 433, name: "hp.Weather", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.w, to);
+        rt::cycles::see(&self.R, to);
+        rt::cycles::see(&self.N, to);
+        self.ready.see(to);
+        rt::cycles::see(&self.falls, to);
+        rt::cycles::see(&self.nearest, to);
+        rt::cycles::see(&self.deep, to);
+        rt::cycles::see(&self.rnd, to);
+    }
 }
 #[allow(dead_code)]
 impl Weather {

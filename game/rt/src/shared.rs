@@ -18,6 +18,12 @@ pub struct Class {
 /// Everything that can lie behind a `Ref`. The default is the state before the constructor has run.
 pub trait Obj: Default + 'static {
     const CLASS: Class;
+    /// Such objects end up in rings that hold themselves, see cycles.rs.
+    const WATCHED: bool = false;
+    /// 1: a whole world hangs on it, 2: the whole game.
+    const WALL: u8 = 0;
+    /// Shows all pointers it holds. What it leaves out only makes objects stay.
+    fn trace_(&self, _to: &mut crate::cycles::Trace) {}
     /// Equality and hash by value, for records. Others are only equal to themselves.
     fn same_(&self, _o: &Self) -> Option<bool> {
         None
@@ -30,8 +36,12 @@ pub trait Obj: Default + 'static {
     }
 }
 
-struct Info {
-    class: Class,
+pub(crate) struct Info {
+    pub class: Class,
+    pub wall: u8,
+    pub trace: unsafe fn(*const u8, &mut crate::cycles::Trace),
+    /// Lets go of all it holds, and is as before its constructor ran.
+    pub clear: unsafe fn(*mut u8),
     layout: Layout,
     at: usize,
     drop: unsafe fn(*mut u8),
@@ -43,12 +53,21 @@ struct Of<T>(PhantomData<T>);
 impl<T: Obj> Of<T> {
     const INFO: Info = Info {
         class: T::CLASS,
+        wall: crate::cycles::high::<T>(),
+        trace: |p, to| unsafe { (*(p as *const T)).trace_(to) },
+        clear: |p| unsafe { drop(std::ptr::replace(p as *mut T, T::default())) },
         layout: match Layout::from_size_align(16 + size_of::<T>(), 16) {
             Ok(l) => l,
             Err(_) => panic!(),
         },
         at: 16,
-        drop: |p| unsafe { std::ptr::drop_in_place(p as *mut T) },
+        drop: |p| unsafe {
+            crate::census::count(std::any::type_name::<T>(), -1, 16 + size_of::<T>());
+            if T::WATCHED {
+                crate::cycles::unwatch(p as usize)
+            }
+            std::ptr::drop_in_place(p as *mut T)
+        },
         same: |a, b| unsafe { (*(a as *const T)).same_(&*(b as *const T)) },
         hash: |a| unsafe { (*(a as *const T)).hash_() },
         say: |a| unsafe { (*(a as *const T)).say_() },
@@ -136,6 +155,8 @@ impl<T> Ref<T> {
     pub unsafe fn of(t: &T) -> Ref<T> {
         let r = Ref(t as *const T);
         r.head().count.fetch_add(1, Relaxed);
+        #[cfg(feature = "census")]
+        crate::census::hands::taken(r.head().info.class.name);
         r
     }
 }
@@ -148,8 +169,12 @@ impl<T: Obj> Ref<T> {
                 handle_alloc_error(info.layout)
             }
             (p as *mut Head).write(Head { info, count: AtomicU32::new(1), told: AtomicU32::new(0) });
+            crate::census::count(std::any::type_name::<T>(), 1, info.layout.size());
             let v = p.add(info.at) as *mut T;
             v.write(T::default());
+            if T::WATCHED {
+                crate::cycles::watch(v as usize)
+            }
             Ref(v)
         }
     }
@@ -162,6 +187,7 @@ impl<T: Obj> Ref<T> {
                 handle_alloc_error(info.layout)
             }
             (p as *mut Head).write(Head { info, count: AtomicU32::new(1), told: AtomicU32::new(0) });
+            crate::census::count(std::any::type_name::<T>(), 1, info.layout.size());
             let v = p.add(info.at) as *mut T;
             v.write(t);
             Ref(v)
@@ -349,6 +375,8 @@ impl<T> Clone for Ref<T> {
     fn clone(&self) -> Self {
         if !self.0.is_null() {
             self.head().count.fetch_add(1, Relaxed);
+            #[cfg(feature = "census")]
+            crate::census::hands::taken(self.head().info.class.name);
         }
         Ref(self.0)
     }
@@ -361,6 +389,21 @@ impl<T> Drop for Ref<T> {
             unsafe { free(self.0 as *mut u8) }
         }
     }
+}
+unsafe fn head_of<'a>(at: usize) -> &'a Head {
+    unsafe { &*((at - 16) as *const Head) }
+}
+pub(crate) unsafe fn info(at: usize) -> &'static Info {
+    unsafe { head_of(at).info }
+}
+pub(crate) unsafe fn held(at: usize) -> u32 {
+    unsafe { head_of(at).count.load(Relaxed) }
+}
+pub(crate) unsafe fn keep(at: usize) {
+    unsafe { head_of(at).count.fetch_add(1, Relaxed) };
+}
+pub(crate) unsafe fn let_go(at: usize) {
+    drop(Ref::<Blank>(at as *const Blank))
 }
 #[cold]
 #[inline(never)]
@@ -594,6 +637,9 @@ impl<T: Default> Default for Vol<T> {
     }
 }
 impl<T: Clone> Vol<T> {
+    pub fn see(&self, to: &mut crate::cycles::Trace) {
+        self.with(|v| crate::cycles::see(v, to))
+    }
     #[inline]
     fn with<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
         let mut n = 0;
@@ -650,6 +696,9 @@ impl<T: ?Sized> Fun<T> {
     }
     pub fn is_null(&self) -> bool {
         self.0.is_none()
+    }
+    pub(crate) fn counted(&self) -> Option<&Arc<T>> {
+        self.0.as_ref()
     }
 }
 impl<T: ?Sized> Clone for Fun<T> {

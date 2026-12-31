@@ -14,6 +14,13 @@ pub struct Grounds {
 }
 impl rt::Obj for Grounds {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 248, name: "hp.Grounds", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.h, to);
+        rt::cycles::see(&self.rnd, to);
+    }
 }
 #[allow(dead_code)]
 impl Grounds {

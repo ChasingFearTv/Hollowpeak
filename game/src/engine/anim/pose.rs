@@ -49,6 +49,36 @@ pub struct Pose {
 }
 impl rt::Obj for Pose {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 33, name: "engine.anim.Pose", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.root, to);
+        rt::cycles::see(&self.wq, to);
+        rt::cycles::see(&self.wp, to);
+        rt::cycles::see(&self.mat, to);
+        rt::cycles::see(&self.stretch, to);
+        rt::cycles::see(&self.girth, to);
+        rt::cycles::see(&self.shape, to);
+        rt::cycles::see(&self.joint, to);
+        rt::cycles::see(&self.sway, to);
+        rt::cycles::see(&self.swell, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.fq, to);
+        rt::cycles::see(&self.fwq, to);
+        rt::cycles::see(&self.fwp, to);
+        rt::cycles::see(&self.fat, to);
+        rt::cycles::see(&self.fjoint, to);
+        rt::cycles::see(&self.fsize, to);
+        rt::cycles::see(&self.fshape, to);
+        rt::cycles::see(&self.fsway, to);
+        rt::cycles::see(&self.fkept, to);
+        rt::cycles::see(&self.scratch, to);
+        rt::cycles::see(&self.kept, to);
+        rt::cycles::see(&self.had, to);
+        rt::cycles::see(&self.slant, to);
+        rt::cycles::see(&self.thick, to);
+        rt::cycles::see(&self.leans, to);
+    }
 }
 /// What all of `Pose` share.
 #[derive(Default)]

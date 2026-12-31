@@ -874,6 +874,14 @@ pub struct Tool {
 }
 impl rt::Obj for Tool {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 279, name: "hp.Items$Tool", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.type_, to);
+        rt::cycles::see(&self.rarity, to);
+        rt::cycles::see(&self.power, to);
+        rt::cycles::see(&self.power2, to);
+        rt::cycles::see(&self.weapon, to);
+        rt::cycles::see(&self.charms, to);
+    }
 }
 #[allow(dead_code)]
 impl Tool {
@@ -962,6 +970,10 @@ pub struct Stack {
 }
 impl rt::Obj for Stack {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 280, name: "hp.Items$Stack", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.tool, to);
+        rt::cycles::see(&self.wear, to);
+    }
 }
 #[allow(dead_code)]
 impl Stack {
@@ -1017,6 +1029,7 @@ pub struct Recipe {
 }
 impl rt::Obj for Recipe {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 281, name: "hp.Items$Recipe", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.in_, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.out, &o.out) && rt::Key::same(&self.n, &o.n) && rt::Key::same(&self.in_, &o.in_) && rt::Key::same(&self.bench, &o.bench))
     }

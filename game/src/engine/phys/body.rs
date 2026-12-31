@@ -78,6 +78,8 @@ impl Body {
 
 /// Hands out empty records and takes them back. Core puts Rust in this place.
 pub trait Maker {
+    /// Shows what it holds, see cycles.rs.
+    fn seen_(&self, _to: &mut rt::cycles::Trace) {}
     fn make(&self) -> i64;
     fn give(&self, at: i64);
 }
@@ -94,8 +96,13 @@ pub struct Pages {
 }
 impl rt::Obj for Pages {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 120, name: "engine.phys.Body$Pages", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.free, to); }
 }
-impl Maker for Ref<Pages> { fn make(&self) -> i64 { (**self).make() } fn give(&self, at: i64) { (**self).give(at) } }
+impl Maker for Ref<Pages> {
+    fn seen_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(self, to) }
+    fn make(&self) -> i64 { (**self).make() }
+    fn give(&self, at: i64) { (**self).give(at) }
+}
 #[allow(dead_code)]
 impl Pages {
     pub fn new(numbers: i32) -> Ref<Pages> {

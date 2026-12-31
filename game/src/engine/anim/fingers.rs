@@ -23,6 +23,15 @@ pub struct Fingers {
 }
 impl rt::Obj for Fingers {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 8, name: "engine.anim.Fingers", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.now, to);
+        rt::cycles::see(&self.vel, to);
+        rt::cycles::see(&self.last, to);
+        rt::cycles::see(&self.sweep, to);
+        rt::cycles::see(&self.held, to);
+        rt::cycles::see(&self.state, to);
+        rt::cycles::see(&self.turns, to);
+    }
 }
 /// What all of `Fingers` share.
 #[derive(Default)]

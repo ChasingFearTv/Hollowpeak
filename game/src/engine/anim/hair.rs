@@ -52,6 +52,14 @@ pub struct Hair {
 }
 impl rt::Obj for Hair {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 13, name: "engine.anim.Hair", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.head, to);
+        rt::cycles::see(&self.line, to);
+        rt::cycles::see(&self.bones, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.made, to);
+    }
 }
 #[allow(dead_code)]
 impl Hair {

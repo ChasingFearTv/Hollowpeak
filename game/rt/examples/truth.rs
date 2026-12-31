@@ -4,7 +4,7 @@ use rt::text::{Say, Str, format, s};
 use rt::text::Parted;
 use rt::*;
 thread_local!(static O: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) });
-macro_rules! p { ($($v:expr),* $(,)?) => { O.with(|o| { let mut o = o.borrow_mut(); $( Say::say(&$v, &mut o); o.push(' '); )* o.push('\n'); }) }; }
+macro_rules! p { ($($v:expr),* $(,)?) => { O.with(|o| { let mut o = o.borrow_mut(); $( Say::say_to(&$v, &mut o); o.push(' '); )* o.push('\n'); }) }; }
 fn arr(a: Arr<Str>) -> String {
     format!("[{}]", a.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", "))
 }

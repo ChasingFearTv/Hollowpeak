@@ -18,6 +18,12 @@ pub struct Wear {
 }
 impl rt::Obj for Wear {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 429, name: "hp.Wear", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.slot, to);
+        rt::cycles::see(&self.rarity, to);
+        rt::cycles::see(&self.boon, to);
+        rt::cycles::see(&self.charms, to);
+    }
 }
 /// What all of `Wear` share.
 #[derive(Default)]

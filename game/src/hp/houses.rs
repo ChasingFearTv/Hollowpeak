@@ -28,6 +28,13 @@ pub struct Houses {
 }
 impl rt::Obj for Houses {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 264, name: "hp.Houses", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.own, to);
+    }
 }
 /// What all of `Houses` share.
 #[derive(Default)]
@@ -1832,6 +1839,15 @@ pub struct Style {
 }
 impl rt::Obj for Style {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 266, name: "hp.Houses$Style", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.posts, to);
+        rt::cycles::see(&self.walls, to);
+        rt::cycles::see(&self.bases, to);
+        rt::cycles::see(&self.floors, to);
+        rt::cycles::see(&self.roofs, to);
+        rt::cycles::see(&self.shapes, to);
+        rt::cycles::see(&self.hall, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.town, &o.town) && rt::Key::same(&self.posts, &o.posts) && rt::Key::same(&self.walls, &o.walls) && rt::Key::same(&self.bases,
             &o.bases) && rt::Key::same(&self.floors, &o.floors) && rt::Key::same(&self.roofs, &o.roofs) && rt::Key::same(&self.shapes, &o.shapes)
@@ -1876,6 +1892,16 @@ pub struct Plan {
 }
 impl rt::Obj for Plan {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 267, name: "hp.Houses$Plan", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.job, to);
+        rt::cycles::see(&self.work, to);
+        rt::cycles::see(&self.beds, to);
+        rt::cycles::see(&self.folk, to);
+        rt::cycles::see(&self.posts, to);
+        rt::cycles::see(&self.smoke, to);
+        rt::cycles::see(&self.bars, to);
+    }
 }
 #[allow(dead_code)]
 impl Plan {

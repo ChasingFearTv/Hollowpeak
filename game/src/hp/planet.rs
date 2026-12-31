@@ -13,6 +13,12 @@ pub struct Planet {
 }
 impl rt::Obj for Planet {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 343, name: "hp.Planet", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.masses, to);
+        rt::cycles::see(&self.islands, to);
+        rt::cycles::see(&self.states, to);
+    }
 }
 /// What all of `Planet` share.
 #[derive(Default)]

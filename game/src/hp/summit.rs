@@ -33,6 +33,20 @@ pub struct Summit {
 }
 impl rt::Obj for Summit {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 393, name: "hp.Summit", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.site, to);
+        rt::cycles::see(&self.vol, to);
+        rt::cycles::see(&self.chest, to);
+        rt::cycles::see(&self.altar, to);
+        rt::cycles::see(&self.book, to);
+        rt::cycles::see(&self.bed, to);
+        rt::cycles::see(&self.posts, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.T, to);
+        rt::cycles::see(&self.owner, to);
+    }
 }
 #[allow(dead_code)]
 impl Summit {
@@ -570,6 +584,7 @@ pub struct Site {
 }
 impl rt::Obj for Site {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 395, name: "hp.Summit$Site", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.type_, to); }
 }
 #[allow(dead_code)]
 impl Site {

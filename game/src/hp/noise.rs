@@ -15,6 +15,13 @@ pub struct Noise {
 }
 impl rt::Obj for Noise {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 324, name: "hp.Noise", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.gx, to);
+        rt::cycles::see(&self.gy, to);
+        rt::cycles::see(&self.g3, to);
+        self.core.see(to);
+    }
 }
 /// What all of `Noise` share.
 #[derive(Default)]

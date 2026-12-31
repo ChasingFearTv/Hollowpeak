@@ -45,6 +45,30 @@ pub struct Mesher {
 impl std::ops::Deref for Mesher { type Target = MeshWriter; #[inline] fn deref(&self) -> &MeshWriter { &self.base } }
 impl rt::Obj for Mesher {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 317, name: "hp.Mesher", above: &[103] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::Obj::trace_(&self.base, to);
+        rt::cycles::see(&self.gen_, to);
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.R, to);
+        rt::cycles::see(&self.RD, to);
+        rt::cycles::see(&self.sky, to);
+        rt::cycles::see(&self.warm, to);
+        rt::cycles::see(&self.cool, to);
+        rt::cycles::see(&self.ED, to);
+        rt::cycles::see(&self.VI, to);
+        rt::cycles::see(&self.rust, to);
+        rt::cycles::see(&self.top, to);
+        rt::cycles::see(&self.low, to);
+        rt::cycles::see(&self.Q, to);
+        rt::cycles::see(&self.tints, to);
+        rt::cycles::see(&self.LV, to);
+        rt::cycles::see(&self.FX, to);
+        rt::cycles::see(&self.FZ, to);
+        rt::cycles::see(&self.FO, to);
+        rt::cycles::see(&self.gq, to);
+        rt::cycles::see(&self.winter, to);
+        rt::cycles::see(&self.lod_c, to);
+    }
 }
 /// What all of `Mesher` share.
 #[derive(Default)]

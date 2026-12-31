@@ -184,6 +184,10 @@ pub struct Prog {
 }
 impl rt::Obj for Prog {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 100, name: "engine.gfx.Gpu$Prog", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.files, to);
+        rt::cycles::see(&self.loc, to);
+    }
 }
 #[allow(dead_code)]
 impl Prog {
@@ -238,6 +242,10 @@ pub struct Stream {
 }
 impl rt::Obj for Stream {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 101, name: "engine.gfx.Gpu$Stream", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.map, to);
+        rt::cycles::see(&self.fence, to);
+    }
 }
 #[allow(dead_code)]
 impl Stream {

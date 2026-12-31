@@ -24,6 +24,13 @@ pub struct Isles {
 }
 impl rt::Obj for Isles {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 272, name: "hp.Isles", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.act, to);
+        rt::cycles::see(&self.rel, to);
+    }
 }
 /// What all of `Isles` share.
 #[derive(Default)]
@@ -816,6 +823,11 @@ pub struct Isle {
 }
 impl rt::Obj for Isle {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 274, name: "hp.Isles$Isle", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.lobes, to);
+        rt::cycles::see(&self.rim, to);
+        rt::cycles::see(&self.trees, to);
+    }
 }
 #[allow(dead_code)]
 impl Isle {

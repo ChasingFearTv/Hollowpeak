@@ -7,6 +7,7 @@ use crate::prelude::*;
 pub struct Textures { pub px: Fin<Arr<Arr<i8>>>, }
 impl rt::Obj for Textures {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 402, name: "hp.Textures", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.px, to); }
 }
 /// What all of `Textures` share.
 #[derive(Default)]

@@ -469,6 +469,7 @@ pub struct Task {
 }
 impl rt::Obj for Task {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 133, name: "hp.Art$Task", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.file, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.layer, &o.layer) && rt::Key::same(&self.ground, &o.ground) && rt::Key::same(&self.file, &o.file) && rt::Key::same(&self.how,
             &o.how))

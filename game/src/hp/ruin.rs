@@ -22,6 +22,11 @@ pub struct Ruin {
 }
 impl rt::Obj for Ruin {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 367, name: "hp.Ruin", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.prize, to);
+        rt::cycles::see(&self.book, to);
+        rt::cycles::see(&self.start, to);
+    }
 }
 /// What all of `Ruin` share.
 #[derive(Default)]

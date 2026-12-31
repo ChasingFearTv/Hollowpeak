@@ -27,6 +27,13 @@ pub struct Pet {
 impl std::ops::Deref for Pet { type Target = Mob; #[inline] fn deref(&self) -> &Mob { &self.base } }
 impl rt::Obj for Pet {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 338, name: "hp.Pet", above: &[319, 126] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::Obj::trace_(&self.base, to);
+        rt::cycles::see(&self.card, to);
+        rt::cycles::see(&self.load, to);
+        rt::cycles::see(&self.wanted, to);
+        rt::cycles::see(&self.given, to);
+    }
 }
 #[allow(dead_code)]
 impl Pet {

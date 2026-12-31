@@ -44,6 +44,20 @@ pub struct Sky {
 }
 impl rt::Obj for Sky {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 114, name: "engine.gfx.Sky", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.sun, to);
+        rt::cycles::see(&self.sun_real, to);
+        rt::cycles::see(&self.sun_col, to);
+        rt::cycles::see(&self.amb, to);
+        rt::cycles::see(&self.gnd, to);
+        rt::cycles::see(&self.zen, to);
+        rt::cycles::see(&self.hor, to);
+        rt::cycles::see(&self.glow, to);
+        rt::cycles::see(&self.spray, to);
+        rt::cycles::see(&self.spray_density, to);
+        rt::cycles::see(&self.sc, to);
+        rt::cycles::see(&self.sk, to);
+    }
 }
 /// What all of `Sky` share.
 #[derive(Default)]

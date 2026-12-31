@@ -35,6 +35,17 @@ pub struct Maker {
 }
 impl rt::Obj for Maker {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 299, name: "hp.Maker", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.who, to);
+        rt::cycles::see(&self.skills, to);
+        rt::cycles::see(&self.clothes, to);
+        rt::cycles::see(&self.before, to);
+        rt::cycles::see(&self.old, to);
+        rt::cycles::see(&self.hsv, to);
+        rt::cycles::see(&self.kept, to);
+    }
 }
 /// What all of `Maker` share.
 #[derive(Default)]
@@ -1000,6 +1011,10 @@ pub struct Preset {
 }
 impl rt::Obj for Preset {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 301, name: "hp.Maker$Preset", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.woman, to);
+        rt::cycles::see(&self.man, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.woman, &o.woman) && rt::Key::same(&self.man, &o.man) && rt::Key::same(&self.skin,
             &o.skin) && rt::Key::same(&self.hair_color, &o.hair_color) && rt::Key::same(&self.eyes, &o.eyes) && rt::Key::same(&self.lashes, &o.lashes)

@@ -30,6 +30,18 @@ pub struct Route {
 }
 impl rt::Obj for Route {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 366, name: "hp.Route", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.way, to);
+        rt::cycles::see(&self.w, to);
+        rt::cycles::see(&self.seen, to);
+        rt::cycles::see(&self.y, to);
+        rt::cycles::see(&self.cost, to);
+        rt::cycles::see(&self.cx, to);
+        rt::cycles::see(&self.cz, to);
+        rt::cycles::see(&self.from, to);
+        rt::cycles::see(&self.shut, to);
+        rt::cycles::see(&self.open, to);
+    }
 }
 #[allow(dead_code)]
 impl Route {

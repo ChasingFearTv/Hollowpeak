@@ -14,6 +14,13 @@ pub struct Mover {
 }
 impl rt::Obj for Mover {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 121, name: "engine.phys.Mover", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.body, to);
+        rt::cycles::see_face(&*self.s, to, |f, to| f.seen_(to));
+        rt::cycles::see(&self.cu, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.out, to);
+    }
 }
 #[allow(dead_code)]
 impl Mover {
@@ -349,6 +356,8 @@ impl Mover {
 
 /// What the world must answer. Boxes are written as x0 y0 z0 x1 y1 z1 in world coordinates.
 pub trait Space {
+    /// Shows what it holds, see cycles.rs.
+    fn seen_(&self, _to: &mut rt::cycles::Trace) {}
     /// Writes solid boxes that touch the given range into out and returns how many.
     fn boxes(&self, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64, out: &Arr<f64>) -> i32;
     /// Smooth ground: positive inside.

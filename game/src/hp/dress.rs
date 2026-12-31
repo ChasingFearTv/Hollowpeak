@@ -20,6 +20,13 @@ pub struct Dress {
 }
 impl rt::Obj for Dress {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 190, name: "hp.Dress", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.hull, to);
+    }
 }
 /// What all of `Dress` share.
 #[derive(Default)]
@@ -1204,6 +1211,7 @@ pub struct Fit {
 }
 impl rt::Obj for Fit {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 191, name: "hp.Dress$Fit", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.b, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.b, &o.b) && rt::Key::same(&self.cy, &o.cy) && rt::Key::same(&self.cx, &o.cx) && rt::Key::same(&self.ch, &o.ch)
             && rt::Key::same(&self.cz, &o.cz) && rt::Key::same(&self.wy, &o.wy) && rt::Key::same(&self.wx, &o.wx) && rt::Key::same(&self.wh, &o.wh)

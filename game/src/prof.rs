@@ -200,3 +200,25 @@ unsafe fn tell(seen: &HashMap<Vec<u64>, u32>) {
     }
     println!("---- end");
 }
+
+/// The name of what lies at an address of the program itself.
+#[cfg(feature = "census")]
+pub fn name_of(at: usize) -> Option<String> {
+    unsafe {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        let p = GetCurrentProcess();
+        ONCE.call_once(|| {
+            SymSetOptions(0x16);
+            let dir = std::env::current_exe().unwrap().parent().unwrap().to_string_lossy().into_owned() + "\0";
+            SymInitialize(p, dir.as_ptr(), 1);
+        });
+        let here = name_of as usize;
+        if at < here - (64 << 20) || at > here + (64 << 20) {
+            return None;
+        }
+        let mut s: Sym = std::mem::zeroed();
+        (s.size, s.max) = (88, 1000);
+        let mut off = 0;
+        (SymFromAddr(p, at as u64, &mut off, &mut s) != 0).then(|| format!("<{}+{off:x}>", std::ffi::CStr::from_ptr(s.name.as_ptr() as _).to_string_lossy()))
+    }
+}

@@ -49,6 +49,32 @@ pub struct Dungeon {
 }
 impl rt::Obj for Dungeon {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 194, name: "hp.Dungeon", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.acts, to);
+        rt::cycles::see(&self.halls, to);
+        rt::cycles::see(&self.exit, to);
+        rt::cycles::see(&self.answer, to);
+        rt::cycles::see(&self.stairs, to);
+        rt::cycles::see(&self.site, to);
+        rt::cycles::see(&self.dwellers, to);
+        rt::cycles::see(&self.rooms, to);
+        rt::cycles::see(&self.locks, to);
+        rt::cycles::see(&self.heart, to);
+        rt::cycles::see(&self.book, to);
+        rt::cycles::see(&self.vault, to);
+        rt::cycles::see(&self.door, to);
+        rt::cycles::see(&self.pages, to);
+        rt::cycles::see(&self.vol, to);
+        rt::cycles::see(&self.links, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.type_, to);
+        rt::cycles::see(&self.hollow, to);
+        rt::cycles::see(&self.breed, to);
+        rt::cycles::see(&self.owner, to);
+        rt::cycles::see(&self.reach, to);
+    }
 }
 /// What all of `Dungeon` share.
 #[derive(Default)]
@@ -2469,6 +2495,12 @@ pub struct Site {
 }
 impl rt::Obj for Site {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 197, name: "hp.Dungeon$Site", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.type_, to);
+        rt::cycles::see(&self.foe, to);
+        rt::cycles::see(&self.town, to);
+        rt::cycles::see(&self.cell, to);
+    }
 }
 #[allow(dead_code)]
 impl Site {
@@ -2522,6 +2554,10 @@ pub struct Room {
 }
 impl rt::Obj for Room {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 199, name: "hp.Dungeon$Room", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.use_, to);
+        rt::cycles::see(&self.doors, to);
+    }
 }
 #[allow(dead_code)]
 impl Room {
@@ -2546,6 +2582,10 @@ pub struct Link {
 }
 impl rt::Obj for Link {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 200, name: "hp.Dungeon$Link", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.a, to);
+        rt::cycles::see(&self.b, to);
+    }
 }
 #[allow(dead_code)]
 impl Link {
@@ -2576,6 +2616,10 @@ pub struct Dweller {
 }
 impl rt::Obj for Dweller {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 201, name: "hp.Dungeon$Dweller", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.kind, to);
+        rt::cycles::see(&self.breed, to);
+    }
 }
 #[allow(dead_code)]
 impl Dweller {
@@ -2595,6 +2639,7 @@ pub struct Lock {
 }
 impl rt::Obj for Lock {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 202, name: "hp.Dungeon$Lock", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.bars, to); }
 }
 #[allow(dead_code)]
 impl Lock {
@@ -2614,6 +2659,10 @@ pub struct Act {
 }
 impl rt::Obj for Act {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 203, name: "hp.Dungeon$Act", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.stand, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.at, &o.at) && rt::Key::same(&self.stand, &o.stand) && rt::Key::same(&self.word, &o.word))
     }
@@ -2669,6 +2718,10 @@ pub struct Vol {
 }
 impl rt::Obj for Vol {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 205, name: "hp.Dungeon$Vol", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.r, to);
+    }
 }
 #[allow(dead_code)]
 impl Vol {

@@ -21,6 +21,13 @@ pub struct Deepwell {
 }
 impl rt::Obj for Deepwell {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 183, name: "hp.Deepwell", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.stands, to);
+    }
 }
 /// What all of `Deepwell` share.
 #[derive(Default)]

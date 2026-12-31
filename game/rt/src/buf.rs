@@ -9,6 +9,11 @@ pub struct BufIn {
     at: Var<usize>,
     big: Var<bool>,
 }
+impl Drop for BufIn {
+    fn drop(&mut self) {
+        crate::heap::BUFFERS.fetch_sub(self.v.peek().len() * 8, std::sync::atomic::Ordering::Relaxed);
+    }
+}
 impl crate::Obj for BufIn {
     const CLASS: crate::Class = crate::Class { id: u32::MAX - 6, name: "java.nio.ByteBuffer", above: &[] };
 }
@@ -54,6 +59,7 @@ impl Buf {
     pub fn new(n: i32) -> Buf {
         let m = Ref::<BufIn>::alloc();
         m.v.set(vec![0; (n as usize).div_ceil(8)]);
+        crate::heap::BUFFERS.fetch_add(m.v.peek().len() * 8, std::sync::atomic::Ordering::Relaxed);
         m.at.set(m.v.peek().as_ptr() as usize);
         Buf::over(m, 0, n)
     }

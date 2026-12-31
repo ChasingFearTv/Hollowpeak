@@ -18,6 +18,13 @@ pub struct Minds {
 }
 impl rt::Obj for Minds {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 318, name: "hp.Minds", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.mobs, to);
+        rt::cycles::see(&self.drops, to);
+        rt::cycles::see(&self.room, to);
+        rt::cycles::see(&self.mine, to);
+    }
 }
 /// What all of `Minds` share.
 #[derive(Default)]

@@ -1019,6 +1019,13 @@ pub struct Clip {
 }
 impl rt::Obj for Clip {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 28, name: "engine.anim.Motion$Clip", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.t, to);
+        rt::cycles::see(&self.k, to);
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.core, to);
+        rt::cycles::see(&self.core_of, to);
+    }
 }
 #[allow(dead_code)]
 impl Clip {
@@ -1113,6 +1120,12 @@ pub struct Flow {
 }
 impl rt::Obj for Flow {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 29, name: "engine.anim.Motion$Flow", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.out, to);
+        rt::cycles::see(&self.off, to);
+        rt::cycles::see(&self.vel, to);
+        rt::cycles::see(&self.prev, to);
+    }
 }
 #[allow(dead_code)]
 impl Flow {

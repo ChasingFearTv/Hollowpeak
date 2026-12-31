@@ -26,6 +26,7 @@ pub struct Tunes {
 }
 impl rt::Obj for Tunes {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 417, name: "hp.Tunes", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.g, to); }
 }
 #[allow(dead_code)]
 impl Tunes {

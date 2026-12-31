@@ -208,24 +208,8 @@ pub fn began() {
 pub fn age() -> i64 {
     BEGAN.get_or_init(std::time::Instant::now).elapsed().as_millis() as i64
 }
-/// How much memory the program has asked for, in bytes: what Java's own heap was in the original.
-pub fn memory() -> i64 {
-    #[repr(C)]
-    #[derive(Default)]
-    struct Counters {
-        size: u32,
-        faults: u32,
-        sizes: [usize; 9],
-    }
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetCurrentProcess() -> isize;
-        fn K32GetProcessMemoryInfo(p: isize, c: *mut Counters, n: u32) -> i32;
-    }
-    let mut c = Counters { size: size_of::<Counters>() as u32, ..Default::default() };
-    unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, size_of::<Counters>() as u32) };
-    c.sizes[8] as i64 // PrivateUsage
-}
+/// How much memory the game itself uses, in bytes: what Java's own heap was in the original. The graphics driver comes on top in both.
+pub fn memory() -> i64 { rt::heap::taken() as i64 - rt::heap::BUFFERS.load(std::sync::atomic::Ordering::Relaxed) as i64 }
 /// A new folder of its own below this one.
 pub fn own_folder(p: &Path, name: &Str) -> Path {
     let q = p.resolve(&cat!(name, nano_time()));

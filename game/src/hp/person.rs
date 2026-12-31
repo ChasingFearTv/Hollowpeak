@@ -57,6 +57,11 @@ pub struct Person {
 }
 impl rt::Obj for Person {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 336, name: "hp.Person", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.worn, to);
+        rt::cycles::see(&self.part, to);
+        rt::cycles::see(&self.head, to);
+    }
 }
 /// What all of `Person` share.
 #[derive(Default)]

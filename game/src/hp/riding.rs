@@ -21,6 +21,14 @@ pub struct Riding {
 }
 impl rt::Obj for Riding {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 358, name: "hp.Riding", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.mount, to);
+        rt::cycles::see(&self.left, to);
+        rt::cycles::see(&self.right, to);
+        rt::cycles::see(&self.balance, to);
+    }
 }
 #[allow(dead_code)]
 impl Riding {

@@ -36,6 +36,9 @@ impl<T> Default for ListIn<T> {
 }
 impl<T: 'static> crate::Obj for ListIn<T> {
     const CLASS: crate::Class = crate::Class { id: u32::MAX - 2, name: "java.util.ArrayList", above: &[] };
+    fn trace_(&self, to: &mut crate::cycles::Trace) {
+        self.lock.with(|| crate::cycles::see_all(self.v.peek().iter(), to))
+    }
 }
 pub struct List<T>(Ref<ListIn<T>>);
 impl<T> Clone for List<T> {
@@ -328,6 +331,9 @@ impl<T> Default for DequeIn<T> {
 }
 impl<T: 'static> crate::Obj for DequeIn<T> {
     const CLASS: crate::Class = crate::Class { id: u32::MAX - 3, name: "java.util.ArrayDeque", above: &[] };
+    fn trace_(&self, to: &mut crate::cycles::Trace) {
+        self.lock.with(|| crate::cycles::see_all(self.v.peek().iter(), to))
+    }
 }
 pub struct Deque<T>(Ref<DequeIn<T>>);
 impl<T> Clone for Deque<T> {

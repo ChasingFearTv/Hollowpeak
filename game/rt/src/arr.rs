@@ -1,5 +1,6 @@
 //! Arrays: a fixed number of values that everybody who holds the array sees and changes.
-use crate::ex::{Kind, fail};
+use crate::cycles::{Kind, look_all};
+use crate::ex::fail;
 use crate::key::Key;
 use std::alloc::{Layout, alloc, dealloc, handle_alloc_error};
 use std::ops::Index;
@@ -9,7 +10,16 @@ use std::sync::atomic::{AtomicU32, Ordering::*, fence};
 struct Head {
     count: AtomicU32,
     len: i32,
-    _pad: u64,
+    kind: &'static Kind,
+}
+pub(crate) unsafe fn kind(at: usize) -> &'static Kind {
+    unsafe { (*((at - 16) as *const Head)).kind }
+}
+pub(crate) unsafe fn length(at: usize) -> i32 {
+    unsafe { (*((at - 16) as *const Head)).len }
+}
+pub(crate) unsafe fn held(at: usize) -> u32 {
+    unsafe { (*((at - 16) as *const Head)).count.load(Relaxed) }
 }
 /// The head and then the values, or null.
 #[repr(transparent)]
@@ -20,7 +30,7 @@ unsafe impl<T> Sync for Arr<T> {}
 #[cold]
 #[inline(never)]
 pub(crate) fn outside(i: i32, n: i32) -> ! {
-    fail(Kind::Index, &format!("Index {i} out of bounds for length {n}"))
+    fail(crate::ex::Kind::Index, &format!("Index {i} out of bounds for length {n}"))
 }
 fn layout<T>(n: usize) -> Layout {
     Layout::from_size_align(16 + n * size_of::<T>(), 16).expect("array too large")
@@ -42,7 +52,8 @@ impl<T> Arr<T> {
             if p.is_null() {
                 handle_alloc_error(l)
             }
-            (p as *mut Head).write(Head { count: AtomicU32::new(1), len: n as i32, _pad: 0 });
+            (p as *mut Head).write(Head { count: AtomicU32::new(1), len: n as i32, kind: const { &Kind { look: look_all::<T>, plain: !std::mem::needs_drop::<T>() } } });
+            crate::census::count(std::any::type_name::<Arr<T>>(), 1, l.size());
             p.add(16) as *mut T
         }
     }
@@ -69,7 +80,7 @@ impl<T> Arr<T> {
     }
     pub fn make(n: i32, mut f: impl FnMut(i32) -> T) -> Arr<T> {
         if n < 0 {
-            fail(Kind::Index, &format!("array of {n}"))
+            fail(crate::ex::Kind::Index, &format!("array of {n}"))
         }
         let p = Self::room(n as usize);
         for i in 0..n {
@@ -173,7 +184,7 @@ impl<T: Clone> Arr<T> {
     /// System.arraycopy, also within one array.
     pub fn copy_to(&self, from: i32, to: &Arr<T>, at: i32, n: i32) {
         if from < 0 || at < 0 || n < 0 || from + n > self.len() || at + n > to.len() {
-            fail(Kind::Index, &format!("copy {from}..{} of {} to {at} of {}", from + n, self.len(), to.len()))
+            fail(crate::ex::Kind::Index, &format!("copy {from}..{} of {} to {at} of {}", from + n, self.len(), to.len()))
         }
         if self.0 == to.0 && from < at {
             for i in (0..n).rev() {
@@ -207,6 +218,10 @@ impl<T: Key> Arr<T> {
             }
         }
         self.len() - o.len()
+    }
+    /// The last one first, in place.
+    pub fn reverse(&self) {
+        unsafe { self.slice_mut() }.reverse()
     }
     pub fn sort(&self) {
         unsafe { self.slice_mut() }.sort_by(|a, b| a.order(b).cmp(&0));
@@ -294,6 +309,7 @@ impl<T> Drop for Arr<T> {
             fence(Acquire);
             unsafe {
                 let n = self.head().len as usize;
+                crate::census::count(std::any::type_name::<Arr<T>>(), -1, layout::<T>(n).size());
                 if std::mem::needs_drop::<T>() {
                     std::ptr::drop_in_place(std::ptr::slice_from_raw_parts_mut(self.0, n));
                 }

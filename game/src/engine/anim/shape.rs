@@ -17,6 +17,10 @@ pub struct Shape {
 }
 impl rt::Obj for Shape {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 57, name: "engine.anim.Shape", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.q, to);
+    }
 }
 #[allow(dead_code)]
 impl Shape {

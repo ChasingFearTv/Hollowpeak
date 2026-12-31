@@ -202,6 +202,14 @@ impl<K, V> Default for MapIn<K, V> {
 }
 impl<K: 'static, V: 'static> crate::Obj for MapIn<K, V> {
     const CLASS: crate::Class = crate::Class { id: u32::MAX - 5, name: "java.util.HashMap", above: &[] };
+    fn trace_(&self, to: &mut crate::cycles::Trace) {
+        self.lock.with(|| {
+            if let Some(t) = self.t.peek() {
+                crate::cycles::see_all(t.nodes.iter().filter_map(|n| n.kv.as_ref()).map(|e| &e.0).chain(t.sorted.iter().map(|e| &e.0)), to);
+                crate::cycles::see_all(t.nodes.iter().filter_map(|n| n.kv.as_ref()).map(|e| &e.1).chain(t.sorted.iter().map(|e| &e.1)), to);
+            }
+        })
+    }
 }
 pub struct Map<K, V>(Ref<MapIn<K, V>>);
 impl<K, V> Clone for Map<K, V> {

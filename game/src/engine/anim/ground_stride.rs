@@ -134,6 +134,11 @@ pub struct Samples {
 }
 impl rt::Obj for Samples {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 12, name: "engine.anim.GroundStride$Samples", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.left, to);
+        rt::cycles::see(&self.right, to);
+        rt::cycles::see(&self.temp, to);
+    }
 }
 #[allow(dead_code)]
 impl Samples {

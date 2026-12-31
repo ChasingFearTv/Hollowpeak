@@ -59,6 +59,33 @@ pub struct Place {
 }
 impl rt::Obj for Place {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 339, name: "hp.Place", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.site, to);
+        rt::cycles::see(&self.chest, to);
+        rt::cycles::see(&self.book, to);
+        rt::cycles::see(&self.scope, to);
+        rt::cycles::see(&self.gate, to);
+        rt::cycles::see(&self.fall, to);
+        rt::cycles::see(&self.spots, to);
+        rt::cycles::see(&self.gate0, to);
+        rt::cycles::see(&self.fall0, to);
+        rt::cycles::see(&self.spots0, to);
+        rt::cycles::see(&self.told, to);
+        rt::cycles::see(&self.foes, to);
+        rt::cycles::see(&self.seat, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.arch, to);
+        rt::cycles::see(&self.folk, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.chest0, to);
+        rt::cycles::see(&self.book0, to);
+        rt::cycles::see(&self.scope0, to);
+        rt::cycles::see(&self.seat0, to);
+        rt::cycles::see(&self.foes0, to);
+    }
 }
 #[allow(dead_code)]
 impl Place {
@@ -1682,6 +1709,10 @@ pub struct Site {
 }
 impl rt::Obj for Site {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 341, name: "hp.Place$Site", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.type_, to);
+        rt::cycles::see(&self.state, to);
+    }
 }
 #[allow(dead_code)]
 impl Site {

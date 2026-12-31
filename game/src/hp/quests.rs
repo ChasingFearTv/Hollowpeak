@@ -17,6 +17,14 @@ pub struct Quests {
 }
 impl rt::Obj for Quests {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 353, name: "hp.Quests", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.open, to);
+        rt::cycles::see(&self.past, to);
+        rt::cycles::see(&self.tracked, to);
+        rt::cycles::see(&self.later, to);
+        rt::cycles::see(&self.offers, to);
+    }
 }
 #[allow(dead_code)]
 impl Quests {
@@ -486,6 +494,7 @@ pub struct Quest {
 }
 impl rt::Obj for Quest {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 354, name: "hp.Quests$Quest", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.ask, to); }
 }
 #[allow(dead_code)]
 impl Quest {

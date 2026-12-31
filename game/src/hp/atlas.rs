@@ -22,6 +22,12 @@ pub struct Atlas {
 }
 impl rt::Obj for Atlas {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 136, name: "hp.Atlas", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        self.ready.see(to);
+        rt::cycles::see(&self.of, to);
+        rt::cycles::see(&self.labels, to);
+        rt::cycles::see(&self.towns, to);
+    }
 }
 #[allow(dead_code)]
 impl Atlas {
@@ -348,6 +354,7 @@ pub struct Label {
 }
 impl rt::Obj for Label {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 137, name: "hp.Atlas$Label", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.state, to); }
 }
 #[allow(dead_code)]
 impl Label {
@@ -371,6 +378,11 @@ pub struct Done {
 }
 impl rt::Obj for Done {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 138, name: "hp.Atlas$Done", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.pix, to);
+        rt::cycles::see(&self.labels, to);
+        rt::cycles::see(&self.towns, to);
+    }
 }
 #[allow(dead_code)]
 impl Done {

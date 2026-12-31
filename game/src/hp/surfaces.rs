@@ -427,6 +427,11 @@ pub struct Tile {
 }
 impl rt::Obj for Tile {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 397, name: "hp.Surfaces$Tile", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.color, to);
+        rt::cycles::see(&self.height, to);
+        rt::cycles::see(&self.mean, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.color, &o.color) && rt::Key::same(&self.height, &o.height) && rt::Key::same(&self.mean, &o.mean))
     }

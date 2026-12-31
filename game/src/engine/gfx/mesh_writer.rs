@@ -32,6 +32,17 @@ pub struct MeshWriter {
 }
 impl rt::Obj for MeshWriter {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 103, name: "engine.gfx.MeshWriter", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.si, to);
+        rt::cycles::see(&self.ci, to);
+        rt::cycles::see(&self.wi, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.l, to);
+        rt::cycles::see(&self.vf, to);
+        rt::cycles::see(&self.cur, to);
+        rt::cycles::see(&self.co, to);
+    }
 }
 /// What all of `MeshWriter` share.
 #[derive(Default)]
@@ -558,6 +569,7 @@ pub struct Buf {
 }
 impl rt::Obj for Buf {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 104, name: "engine.gfx.MeshWriter$Buf", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.a, to); }
 }
 #[allow(dead_code)]
 impl Buf {

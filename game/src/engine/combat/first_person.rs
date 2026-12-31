@@ -43,6 +43,16 @@ pub struct FirstPerson {
 }
 impl rt::Obj for FirstPerson {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 74, name: "engine.combat.FirstPerson", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.edge, to);
+        rt::cycles::see(&self.flow, to);
+        rt::cycles::see(&self.push, to);
+        rt::cycles::see(&self.v_push, to);
+        rt::cycles::see(&self.tip, to);
+        rt::cycles::see(&self.over, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.last_act, to);
+    }
 }
 /// What all of `FirstPerson` share.
 #[derive(Default)]

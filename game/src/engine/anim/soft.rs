@@ -25,6 +25,17 @@ pub struct Soft {
 }
 impl rt::Obj for Soft {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 59, name: "engine.anim.Soft", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.ids, to);
+        rt::cycles::see(&self.tip, to);
+        rt::cycles::see(&self.old, to);
+        rt::cycles::see(&self.was, to);
+        rt::cycles::see(&self.strands, to);
+        rt::cycles::see(&self.core, to);
+        rt::cycles::see(&self.core_of, to);
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.moves, to);
+    }
 }
 #[allow(dead_code)]
 impl Soft {

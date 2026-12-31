@@ -21,6 +21,7 @@ pub struct Tame {
 }
 impl rt::Obj for Tame {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 399, name: "hp.Tame", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.m, to); }
 }
 #[allow(dead_code)]
 impl Tame {
@@ -443,6 +444,7 @@ pub struct Love {
 }
 impl rt::Obj for Love {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 400, name: "hp.Tame$Love", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.food, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.food, &o.food) && rt::Key::same(&self.times, &o.times) && rt::Key::same(&self.why, &o.why))
     }
@@ -466,6 +468,11 @@ pub struct All {
 }
 impl rt::Obj for All {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 401, name: "hp.Tame$All", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.list, to);
+        rt::cycles::see(&self.away, to);
+    }
 }
 #[allow(dead_code)]
 impl All {

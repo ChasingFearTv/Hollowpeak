@@ -32,6 +32,17 @@ pub struct Journal {
 }
 impl rt::Obj for Journal {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 283, name: "hp.Journal", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.shown, to);
+        rt::cycles::see(&self.pot, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.slab, to);
+        rt::cycles::see(&self.pick_p, to);
+        rt::cycles::see(&self.pick_b, to);
+        rt::cycles::see(&self.pick, to);
+        rt::cycles::see(&self.said_by, to);
+    }
 }
 /// What all of `Journal` share.
 #[derive(Default)]
@@ -1207,6 +1218,7 @@ pub struct Row {
 }
 impl rt::Obj for Row {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 284, name: "hp.Journal$Row", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.of, to); }
 }
 #[allow(dead_code)]
 impl Row {

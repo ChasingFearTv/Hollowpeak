@@ -55,6 +55,24 @@ pub struct Chunk {
 }
 impl rt::Obj for Chunk {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 166, name: "hp.Chunk", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        self.T.see(to);
+        self.D.see(to);
+        self.light.see(to);
+        self.cold.see(to);
+        rt::cycles::see(&self.home, to);
+        rt::cycles::see(&self.tint, to);
+        rt::cycles::see(&self.bio, to);
+        rt::cycles::see(&self.map, to);
+        self.fixed.see(to);
+        rt::cycles::see(&self.npcs, to);
+        rt::cycles::see(&self.lights, to);
+        rt::cycles::see(&self.level, to);
+        rt::cycles::see(&self.flow_x, to);
+        rt::cycles::see(&self.flow_z, to);
+        rt::cycles::see(&self.foam, to);
+        rt::cycles::see(&self.falls, to);
+    }
 }
 #[allow(dead_code)]
 impl Chunk {

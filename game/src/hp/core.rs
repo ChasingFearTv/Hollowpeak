@@ -371,6 +371,7 @@ pub struct Numbers {
 }
 impl rt::Obj for Numbers {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 169, name: "hp.Core$Numbers", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.a, to); }
 }
 /// What all of `Numbers` share.
 #[derive(Default)]
@@ -431,6 +432,11 @@ pub struct Plan {
 }
 impl rt::Obj for Plan {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 170, name: "hp.Core$Plan", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.n, to);
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.r, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.n, &o.n) && rt::Key::same(&self.v, &o.v) && rt::Key::same(&self.r, &o.r))
     }
@@ -459,6 +465,10 @@ pub struct Filler {
 }
 impl rt::Obj for Filler {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 171, name: "hp.Core$Filler", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.counts, to);
+    }
 }
 #[allow(dead_code)]
 impl Filler {
@@ -518,6 +528,11 @@ pub struct Room {
 }
 impl rt::Obj for Room {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 172, name: "hp.Core$Room", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.places, to);
+        rt::cycles::see(&self.found, to);
+        rt::cycles::see(&self.at, to);
+    }
 }
 #[allow(dead_code)]
 impl Room {
@@ -583,6 +598,7 @@ pub struct Rules {
 }
 impl rt::Obj for Rules {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 173, name: "hp.Core$Rules", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.at, to); }
 }
 #[allow(dead_code)]
 impl Rules {
@@ -598,6 +614,10 @@ pub struct Builder {
 }
 impl rt::Obj for Builder {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 175, name: "hp.Core$Builder", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.size, to);
+    }
 }
 #[allow(dead_code)]
 impl Builder {
@@ -719,6 +739,13 @@ pub struct Stream {
 }
 impl rt::Obj for Stream {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 176, name: "hp.Core$Stream", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.shown, to);
+        rt::cycles::see(&self.four, to);
+        rt::cycles::see(&self.mesh, to);
+        rt::cycles::see(&self.five, to);
+    }
 }
 #[allow(dead_code)]
 impl Stream {
@@ -1009,6 +1036,7 @@ pub struct Next {
 }
 impl rt::Obj for Next {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 177, name: "hp.Core$Stream$Next", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.m, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.lod, &o.lod) && rt::Key::same(&self.x, &o.x) && rt::Key::same(&self.z, &o.z) && rt::Key::same(&self.m, &o.m))
     }

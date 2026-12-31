@@ -28,6 +28,21 @@ pub struct Gear {
 }
 impl rt::Obj for Gear {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 232, name: "hp.Gear", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.made, to);
+        rt::cycles::see(&self.R, to);
+        rt::cycles::see(&self.icons, to);
+        rt::cycles::see(&self.own, to);
+        rt::cycles::see(&self.tools, to);
+        rt::cycles::see(&self.cast, to);
+        rt::cycles::see(&self.link, to);
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.owner, to);
+        rt::cycles::see(&self.used, to);
+        rt::cycles::see(&self.painted, to);
+        rt::cycles::see(&self.jobs, to);
+        rt::cycles::see(&self.queue, to);
+    }
 }
 /// What all of `Gear` share.
 #[derive(Default)]
@@ -2065,6 +2080,10 @@ pub struct Look {
 }
 impl rt::Obj for Look {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 233, name: "hp.Gear$Look", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.mesh, to);
+        rt::cycles::see(&self.far, to);
+    }
 }
 #[allow(dead_code)]
 impl Look {
@@ -2091,6 +2110,10 @@ pub struct Job {
 }
 impl rt::Obj for Job {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 234, name: "hp.Gear$Job", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.what, to);
+        rt::cycles::see(&self.art, to);
+    }
 }
 #[allow(dead_code)]
 impl Job {

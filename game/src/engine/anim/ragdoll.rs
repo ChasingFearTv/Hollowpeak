@@ -35,6 +35,26 @@ pub struct Ragdoll {
 }
 impl rt::Obj for Ragdoll {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 39, name: "engine.anim.Ragdoll", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.x, to);
+        rt::cycles::see(&self.y, to);
+        rt::cycles::see(&self.z, to);
+        rt::cycles::see(&self.ox, to);
+        rt::cycles::see(&self.oy, to);
+        rt::cycles::see(&self.oz, to);
+        rt::cycles::see(&self.rad, to);
+        rt::cycles::see(&self.inv, to);
+        rt::cycles::see(&self.head, to);
+        rt::cycles::see(&self.tip_p, to);
+        rt::cycles::see(&self.rods, to);
+        rt::cycles::see(&self.wq, to);
+        rt::cycles::see(&self.rel_dir, to);
+        rt::cycles::see(&self.has, to);
+        rt::cycles::see(&self.joints, to);
+        rt::cycles::see(&self.rod_list, to);
+        rt::cycles::see(&self.knock, to);
+    }
 }
 #[allow(dead_code)]
 impl Ragdoll {
@@ -452,6 +472,8 @@ impl Ragdoll {
 }
 
 pub trait Ground {
+    /// Shows what it holds, see cycles.rs.
+    fn seen_(&self, _to: &mut rt::cycles::Trace) {}
     /// Depth of (x, y, z) inside something solid with radius r: writes the outward normal and returns the depth, or 0.
     fn push(&self, x: f64, y: f64, z: f64, r: f64, n: &Arr<f64>) -> f64;
     /// 1 when the point is in water.

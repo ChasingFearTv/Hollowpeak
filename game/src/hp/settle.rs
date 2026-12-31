@@ -150,6 +150,8 @@ impl Settle {
 
 /// Voxel access, so the same code works on the live world and on a chunk that is still being generated.
 pub trait Land {
+    /// Shows what it holds, see cycles.rs.
+    fn seen_(&self, _to: &mut rt::cycles::Trace) {}
     fn get(&self, x: i32, y: i32, z: i32) -> i32;
     fn raw(&self, x: i32, y: i32, z: i32) -> i32;
     /// Does the ground end at whole blocks?

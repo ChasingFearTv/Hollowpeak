@@ -43,6 +43,19 @@ pub struct Ui {
 }
 impl rt::Obj for Ui {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 123, name: "engine.ui.Ui", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.buf, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.glyphs, to);
+        rt::cycles::see(&self.metrics, to);
+        rt::cycles::see(&self.probe, to);
+        rt::cycles::see(&self.fonts, to);
+        rt::cycles::see(&self.clip, to);
+        rt::cycles::see(&self.family, to);
+        rt::cycles::see(&self.batches, to);
+        rt::cycles::see(&self.parts, to);
+    }
 }
 #[allow(dead_code)]
 impl Ui {

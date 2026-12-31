@@ -391,6 +391,7 @@ pub struct State {
 }
 impl rt::Obj for State {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 38, name: "engine.anim.Quad$State", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.lift, to); }
 }
 #[allow(dead_code)]
 impl State {

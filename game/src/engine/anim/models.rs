@@ -1414,6 +1414,20 @@ pub struct Raw {
 }
 impl rt::Obj for Raw {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 19, name: "engine.anim.Models$Raw", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.col, to);
+        rt::cycles::see(&self.mat, to);
+        rt::cycles::see(&self.tri, to);
+        rt::cycles::see(&self.skin, to);
+        rt::cycles::see(&self.bone, to);
+        rt::cycles::see(&self.pull, to);
+        rt::cycles::see(&self.part, to);
+        rt::cycles::see(&self.names, to);
+        rt::cycles::see(&self.add, to);
+        rt::cycles::see(&self.size, to);
+        rt::cycles::see(&self.joints, to);
+    }
 }
 #[allow(dead_code)]
 impl Raw {
@@ -1446,6 +1460,13 @@ pub struct Surface {
 }
 impl rt::Obj for Surface {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 20, name: "engine.anim.Models$Surface", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.base, to);
+        rt::cycles::see(&self.normal, to);
+        rt::cycles::see(&self.rough, to);
+        rt::cycles::see(&self.light, to);
+        rt::cycles::see(&self.shines, to);
+    }
 }
 #[allow(dead_code)]
 impl Surface {
@@ -1470,6 +1491,7 @@ pub struct Pic {
 }
 impl rt::Obj for Pic {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 21, name: "engine.anim.Models$Pic", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.file, to); }
 }
 #[allow(dead_code)]
 impl Pic {
@@ -1523,6 +1545,12 @@ pub struct Pile {
 }
 impl rt::Obj for Pile {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 22, name: "engine.anim.Models$Pile", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.col, to);
+        rt::cycles::see(&self.mat, to);
+        rt::cycles::see(&self.tri, to);
+    }
 }
 #[allow(dead_code)]
 impl Pile {
@@ -1608,6 +1636,11 @@ pub struct Made {
 }
 impl rt::Obj for Made {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 26, name: "engine.anim.Models$Made", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.near, to);
+        rt::cycles::see(&self.far, to);
+        rt::cycles::see(&self.box_, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.near, &o.near) && rt::Key::same(&self.far, &o.far) && rt::Key::same(&self.box_, &o.box_))
     }

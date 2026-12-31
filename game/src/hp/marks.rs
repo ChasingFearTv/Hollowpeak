@@ -21,6 +21,15 @@ pub struct Marks {
 }
 impl rt::Obj for Marks {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 302, name: "hp.Marks", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.own, to);
+        rt::cycles::see(&self.graves, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.killer, to);
+        rt::cycles::see(&self.safe, to);
+        rt::cycles::see(&self.trip, to);
+        rt::cycles::see(&self.goal_col, to);
+    }
 }
 /// What all of `Marks` share.
 #[derive(Default)]
@@ -620,6 +629,11 @@ pub struct Grave {
 impl std::ops::Deref for Grave { type Target = Mark; #[inline] fn deref(&self) -> &Mark { &self.base } }
 impl rt::Obj for Grave {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 304, name: "hp.Marks$Grave", above: &[303] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::Obj::trace_(&self.base, to);
+        rt::cycles::see(&self.bag, to);
+        rt::cycles::see(&self.kept, to);
+    }
 }
 #[allow(dead_code)]
 impl Grave {
@@ -648,6 +662,10 @@ pub struct Trip {
 }
 impl rt::Obj for Trip {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 305, name: "hp.Marks$Trip", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.to, to);
+        rt::cycles::see(&self.at, to);
+    }
 }
 #[allow(dead_code)]
 impl Trip {

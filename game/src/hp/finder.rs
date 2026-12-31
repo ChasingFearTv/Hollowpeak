@@ -13,6 +13,10 @@ pub struct Finder {
 }
 impl rt::Obj for Finder {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 218, name: "hp.Finder", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.to, to);
+    }
 }
 /// What all of `Finder` share.
 #[derive(Default)]

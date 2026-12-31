@@ -21,6 +21,16 @@ pub struct Bare {
 }
 impl rt::Obj for Bare {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 141, name: "hp.Bare", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.ys, to);
+        rt::cycles::see(&self.ws, to);
+        rt::cycles::see(&self.ds, to);
+        rt::cycles::see(&self.above, to);
+    }
 }
 /// What all of `Bare` share.
 #[derive(Default)]

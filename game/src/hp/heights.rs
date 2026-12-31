@@ -21,6 +21,14 @@ pub struct Heights {
 }
 impl rt::Obj for Heights {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 258, name: "hp.Heights", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.here, to);
+        rt::cycles::see(&self.near, to);
+        self.close.see(to);
+        rt::cycles::see(&self.shown, to);
+        rt::cycles::see(&self.shown_of, to);
+    }
 }
 #[allow(dead_code)]
 impl Heights {

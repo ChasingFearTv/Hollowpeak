@@ -125,6 +125,13 @@ impl Any {
             _ => Ref::NULL,
         }
     }
+    /// Where the object in it lies.
+    pub(crate) fn held(&self) -> Option<usize> {
+        match &self.0 {
+            In::Obj(a) => Some(a.ref_id()),
+            _ => None,
+        }
+    }
     pub fn ref_id(&self) -> usize {
         match &self.0 {
             In::Obj(a) => a.ref_id(),

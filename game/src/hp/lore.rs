@@ -20,6 +20,14 @@ pub struct Lore {
 }
 impl rt::Obj for Lore {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 294, name: "hp.Lore", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.brews, to);
+        rt::cycles::see(&self.powers, to);
+        rt::cycles::see(&self.boons, to);
+        rt::cycles::see(&self.books, to);
+        rt::cycles::see(&self.left, to);
+    }
 }
 /// What all of `Lore` share.
 #[derive(Default)]

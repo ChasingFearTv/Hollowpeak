@@ -58,8 +58,41 @@ pub struct World {
 }
 impl rt::Obj for World {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 437, name: "hp.World", above: &[] };
+    const WATCHED: bool = true;
+    const WALL: u8 = 1;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.shared, to);
+        rt::cycles::see(&self.jobs, to);
+        rt::cycles::see(&self.R, to);
+        rt::cycles::see(&self.chunks, to);
+        rt::cycles::see(&self.main, to);
+        rt::cycles::see(&self.done, to);
+        rt::cycles::see(&self.tiles, to);
+        rt::cycles::see(&self.wait, to);
+        rt::cycles::see(&self.tile_wait, to);
+        rt::cycles::see(&self.tile_obj, to);
+        rt::cycles::see(&self.order, to);
+        rt::cycles::see(&self.in_gen, to);
+        rt::cycles::see(&self.in_mesh, to);
+        rt::cycles::see(&self.groups, to);
+        rt::cycles::see(&self.held, to);
+        rt::cycles::see(&self.edits, to);
+        rt::cycles::see(&self.S, to);
+        rt::cycles::see(&self.home, to);
+        rt::cycles::see(&self.last, to);
+        rt::cycles::see(&self.gates, to);
+        rt::cycles::see(&self.pending, to);
+        rt::cycles::see(&self.builders, to);
+        rt::cycles::see(&self.idle, to);
+        rt::cycles::see(&self.packed, to);
+        rt::cycles::see(&self.borders, to);
+        rt::cycles::see(&self.later, to);
+        rt::cycles::see(&self.todo, to);
+        rt::cycles::see(&self.flying, to);
+    }
 }
 impl settle::Land for Ref<World> {
+    fn seen_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(self, to) }
     fn get(&self, x: i32, y: i32, z: i32) -> i32 { (**self).get(x, y, z) }
     fn raw(&self, x: i32, y: i32, z: i32) -> i32 { (**self).raw(x, y, z) }
 }
@@ -1180,6 +1213,11 @@ pub struct Done {
 }
 impl rt::Obj for Done {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 438, name: "hp.World$Done", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.lights, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.c, &o.c) && rt::Key::same(&self.m, &o.m) && rt::Key::same(&self.version, &o.version) && rt::Key::same(&self.lights, &o.lights)
             && rt::Key::same(&self.group, &o.group) && rt::Key::same(&self.deep, &o.deep))
@@ -1207,6 +1245,7 @@ pub struct Tile {
 }
 impl rt::Obj for Tile {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 439, name: "hp.World$Tile", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.m, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.key, &o.key) && rt::Key::same(&self.m, &o.m) && rt::Key::same(&self.lod, &o.lod) && rt::Key::same(&self.x, &o.x)
             && rt::Key::same(&self.z, &o.z))
@@ -1230,6 +1269,10 @@ pub struct Cold {
 }
 impl rt::Obj for Cold {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 440, name: "hp.World$Cold", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.z, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.c, &o.c) && rt::Key::same(&self.z, &o.z) && rt::Key::same(&self.version, &o.version))
     }

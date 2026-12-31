@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 
 # What the translated game stands on: shared objects, lists and tables, numbers, text, files.
+[features]
+# Counts what is alive, by type: see census.rs
+census = []
+
 [dependencies]
 hollowpeak-core = { path = "../../core" }
 

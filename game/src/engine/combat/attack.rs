@@ -26,6 +26,10 @@ pub struct Attack {
 }
 impl rt::Obj for Attack {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 71, name: "engine.combat.Attack", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.clip, to);
+        rt::cycles::see(&self.limb, to);
+    }
 }
 #[allow(dead_code)]
 impl Attack {

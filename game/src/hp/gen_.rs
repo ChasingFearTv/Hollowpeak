@@ -22,6 +22,22 @@ pub struct Gen {
 }
 impl rt::Obj for Gen {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 235, name: "hp.Gen", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.S, to);
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.rivers, to);
+        rt::cycles::see(&self.isles, to);
+        rt::cycles::see(&self.craters, to);
+        rt::cycles::see(&self.w, to);
+        rt::cycles::see(&self.t_c, to);
+        rt::cycles::see(&self.t_c2, to);
+        rt::cycles::see(&self.c_c, to);
+        rt::cycles::see(&self.cols, to);
+        rt::cycles::see(&self.lat, to);
+        rt::cycles::see(&self.filler, to);
+        rt::cycles::see(&self.shade, to);
+    }
 }
 /// What all of `Gen` share.
 #[derive(Default)]
@@ -1783,6 +1799,10 @@ impl Gen {
                 let land: Fun<dyn settle::Land> = {
                     struct Own243 { outer: Ref<Gen>, ck: Ref<Chunk>, X0: i32, Z0: i32, }
                     impl settle::Land for Own243 {
+                        fn seen_(&self, to: &mut rt::cycles::Trace) {
+                            let _ = &to; rt::cycles::see(&self.outer, to); rt::cycles::see(&self.ck, to); rt::cycles::see(&self.X0,
+                                to); rt::cycles::see(&self.Z0, to);
+                        }
                         fn get(&self, x: i32, y: i32, z: i32) -> i32 {
                             if y < 0 { Blocks::BEDROCK } else if y >= Blocks::H { Blocks::AIR } else { self.ck.T.get()[y + Blocks::H * (x - self.X0
                                 + Blocks::CS * (z - self.Z0))] as i32 & 0xffff }
@@ -2119,6 +2139,7 @@ pub struct Col {
 }
 impl rt::Obj for Col {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 236, name: "hp.Gen$Col", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.habitat, to); }
 }
 #[allow(dead_code)]
 impl Col {
@@ -2225,6 +2246,27 @@ pub struct Shared {
 }
 impl rt::Obj for Shared {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 240, name: "hp.Gen$Shared", above: &[] };
+    const WALL: u8 = 1;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.generation, to);
+        rt::cycles::see(&self.n, to);
+        rt::cycles::see(&self.chasms, to);
+        rt::cycles::see(&self.isles, to);
+        rt::cycles::see(&self.feats, to);
+        rt::cycles::see(&self.sites, to);
+        rt::cycles::see(&self.deeps, to);
+        rt::cycles::see(&self.craters, to);
+        rt::cycles::see(&self.trees, to);
+        rt::cycles::see(&self.candidates, to);
+        rt::cycles::see(&self.recent, to);
+        rt::cycles::see(&self.rivers, to);
+        rt::cycles::see(&self.style, to);
+        rt::cycles::see(&self.planet, to);
+        rt::cycles::see(&self.old, to);
+        rt::cycles::see(&self.older, to);
+        rt::cycles::see(&self.numbers, to);
+        self.core.see(to);
+    }
 }
 #[allow(dead_code)]
 impl Shared {
@@ -2353,6 +2395,22 @@ pub struct Feature {
 }
 impl rt::Obj for Feature {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 241, name: "hp.Gen$Feature", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.cells, to);
+        rt::cycles::see(&self.npcs, to);
+        rt::cycles::see(&self.soil, to);
+        rt::cycles::see(&self.foot, to);
+        rt::cycles::see(&self.town, to);
+        rt::cycles::see(&self.dungeon, to);
+        rt::cycles::see(&self.summit, to);
+        rt::cycles::see(&self.place, to);
+        rt::cycles::see(&self.ruin, to);
+        rt::cycles::see(&self.trail, to);
+        rt::cycles::see(&self.vol, to);
+        rt::cycles::see(&self.paint, to);
+        rt::cycles::see(&self.busy, to);
+    }
 }
 #[allow(dead_code)]
 impl Feature {

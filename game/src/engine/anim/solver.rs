@@ -9,6 +9,7 @@ use crate::prelude::*;
 pub struct Solver { pub gaits: Var<Any>, }
 impl rt::Obj for Solver {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 60, name: "engine.anim.Solver", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.gaits, to); }
 }
 /// What all of `Solver` share.
 #[derive(Default)]

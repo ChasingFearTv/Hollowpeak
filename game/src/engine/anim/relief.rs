@@ -197,6 +197,13 @@ pub struct Piece {
 }
 impl rt::Obj for Piece {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 42, name: "engine.anim.Relief$Piece", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.zone, to);
+        rt::cycles::see(&self.tri, to);
+        rt::cycles::see(&self.min, to);
+        rt::cycles::see(&self.max, to);
+    }
 }
 #[allow(dead_code)]
 impl Piece {

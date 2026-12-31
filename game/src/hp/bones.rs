@@ -8,6 +8,7 @@ pub struct Bones { pub base: Solver, }
 impl std::ops::Deref for Bones { type Target = Solver; #[inline] fn deref(&self) -> &Solver { &self.base } }
 impl rt::Obj for Bones {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 146, name: "hp.Bones", above: &[60] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::Obj::trace_(&self.base, to); }
 }
 /// What all of `Bones` share.
 #[derive(Default)]
@@ -196,6 +197,7 @@ impl Bones {
 pub struct Kept { pub at: Seg, }
 impl rt::Obj for Kept {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 147, name: "hp.Bones$Kept", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.at, to); }
 }
 #[allow(dead_code)]
 impl Kept { pub fn new(at: &Seg) -> Ref<Kept> { Ref::new(Kept { at: at.clone() }) } }

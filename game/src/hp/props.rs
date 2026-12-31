@@ -746,6 +746,7 @@ pub struct Part {
 }
 impl rt::Obj for Part {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 351, name: "hp.Props$Part", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.p, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.kind, &o.kind) && rt::Key::same(&self.p, &o.p) && rt::Key::same(&self.n, &o.n) && rt::Key::same(&self.tex, &o.tex)
             && rt::Key::same(&self.col, &o.col) && rt::Key::same(&self.glow, &o.glow) && rt::Key::same(&self.dye, &o.dye))
@@ -774,6 +775,10 @@ pub struct Prop {
 }
 impl rt::Obj for Prop {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 352, name: "hp.Props$Prop", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.parts, to);
+        rt::cycles::see(&self.solid, to);
+    }
 }
 #[allow(dead_code)]
 impl Prop {

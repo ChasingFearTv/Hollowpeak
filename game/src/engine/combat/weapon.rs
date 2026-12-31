@@ -20,6 +20,10 @@ pub struct Weapon {
 }
 impl rt::Obj for Weapon {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 81, name: "engine.combat.Weapon", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.kind, to);
+        rt::cycles::see(&self.gun, to);
+    }
 }
 #[allow(dead_code)]
 impl Weapon {

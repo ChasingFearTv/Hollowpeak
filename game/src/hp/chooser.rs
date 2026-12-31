@@ -11,6 +11,10 @@ pub struct Chooser {
 }
 impl rt::Obj for Chooser {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 165, name: "hp.Chooser", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.g, to);
+    }
 }
 #[allow(dead_code)]
 impl Chooser {

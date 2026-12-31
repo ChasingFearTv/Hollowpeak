@@ -132,6 +132,10 @@ pub struct Swap {
 }
 impl rt::Obj for Swap {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 193, name: "hp.Dressing$Swap", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.whole, to);
+        rt::cycles::see(&self.here, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> { Some(rt::Key::same(&self.whole, &o.whole) && rt::Key::same(&self.here, &o.here)) }
     fn hash_(&self) -> Option<i32> {
         Some(rt::key::mix(rt::key::mix(0, rt::Key::hash(&self.whole)), rt::Key::hash(&self.here)))

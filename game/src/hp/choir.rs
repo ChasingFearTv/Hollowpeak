@@ -34,6 +34,16 @@ pub struct Choir {
 }
 impl rt::Obj for Choir {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 164, name: "hp.Choir", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.length, to);
+        rt::cycles::see(&self.asked, to);
+        rt::cycles::see(&self.singers, to);
+        rt::cycles::see(&self.part, to);
+        rt::cycles::see(&self.song, to);
+        rt::cycles::see(&self.lately, to);
+        rt::cycles::see(&self.spot, to);
+    }
 }
 /// What all of `Choir` share.
 #[derive(Default)]

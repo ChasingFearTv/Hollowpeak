@@ -47,6 +47,26 @@ pub struct Folk {
 }
 impl rt::Obj for Folk {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 223, name: "hp.Folk", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.slot, to);
+        rt::cycles::see(&self.job, to);
+        rt::cycles::see(&self.town, to);
+        rt::cycles::see(&self.place, to);
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.bed, to);
+        rt::cycles::see(&self.post, to);
+        rt::cycles::see(&self.goal, to);
+        rt::cycles::see(&self.chair, to);
+        rt::cycles::see(&self.route, to);
+        rt::cycles::see(&self.door, to);
+        rt::cycles::see(&self.bunk, to);
+        rt::cycles::see(&self.near, to);
+        rt::cycles::see(&self.rally, to);
+        rt::cycles::see(&self.ward, to);
+        rt::cycles::see(&self.helper, to);
+        rt::cycles::see(&self.nodded, to);
+    }
 }
 #[allow(dead_code)]
 impl Folk {

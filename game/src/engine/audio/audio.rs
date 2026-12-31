@@ -41,6 +41,20 @@ pub struct Audio {
 }
 impl rt::Obj for Audio {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 65, name: "engine.audio.Audio", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.source, to);
+        rt::cycles::see(&self.buffers, to);
+        rt::cycles::see(&self.last_one, to);
+        rt::cycles::see(&self.streams, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.incoming, to);
+        rt::cycles::see(&self.loops, to);
+        rt::cycles::see(&self.last_played, to);
+        rt::cycles::see(&self.live, to);
+        rt::cycles::see(&self.reader, to);
+        rt::cycles::see(&self.hidden_songs, to);
+        rt::cycles::see(&self.preferences, to);
+    }
 }
 #[allow(dead_code)]
 impl Audio {
@@ -545,6 +559,7 @@ pub struct Loop {
 }
 impl rt::Obj for Loop {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 66, name: "engine.audio.Audio$Loop", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.stream, to); }
 }
 #[allow(dead_code)]
 impl Loop {
@@ -574,6 +589,13 @@ pub struct Stream {
 }
 impl rt::Obj for Stream {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 67, name: "engine.audio.Audio$Stream", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        self.file.see(to);
+        rt::cycles::see(&self.path, to);
+        rt::cycles::see(&self.ready, to);
+        rt::cycles::see(&self.free, to);
+        rt::cycles::see(&self.all, to);
+    }
 }
 #[allow(dead_code)]
 impl Stream {

@@ -12,6 +12,12 @@ pub struct Cast {
 }
 impl rt::Obj for Cast {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 154, name: "hp.Cast", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.all, to);
+        rt::cycles::see(&self.face_rects, to);
+        rt::cycles::see(&self.later, to);
+        rt::cycles::see(&self.asked, to);
+    }
 }
 /// What all of `Cast` share.
 #[derive(Default)]
@@ -939,6 +945,17 @@ pub struct Model {
 }
 impl rt::Obj for Model {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 155, name: "hp.Cast$Model", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.near, to);
+        rt::cycles::see(&self.far, to);
+        rt::cycles::see(&self.quad, to);
+        rt::cycles::see(&self.crawl, to);
+        rt::cycles::see(&self.wings, to);
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.called, to);
+        rt::cycles::see(&self.box_, to);
+    }
 }
 #[allow(dead_code)]
 impl Model {

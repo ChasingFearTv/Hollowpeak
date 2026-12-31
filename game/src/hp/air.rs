@@ -16,6 +16,10 @@ pub struct Air {
 }
 impl rt::Obj for Air {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 130, name: "hp.Air", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.r, to);
+    }
 }
 #[allow(dead_code)]
 impl Air {

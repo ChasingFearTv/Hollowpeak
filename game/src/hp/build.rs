@@ -37,6 +37,18 @@ pub struct Build {
 }
 impl rt::Obj for Build {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 151, name: "hp.Build", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.start, to);
+        rt::cycles::see(&self.cursor, to);
+        rt::cycles::see(&self.hit, to);
+        rt::cycles::see(&self.cells, to);
+        rt::cycles::see(&self.faces, to);
+        rt::cycles::see(&self.queue, to);
+        rt::cycles::see(&self.current, to);
+        rt::cycles::see(&self.undo, to);
+        rt::cycles::see(&self.foot, to);
+    }
 }
 /// What all of `Build` share.
 #[derive(Default)]
@@ -881,6 +893,10 @@ pub struct Undo {
 }
 impl rt::Obj for Undo {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 152, name: "hp.Build$Undo", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.old, to);
+        rt::cycles::see(&self.paid, to);
+    }
 }
 #[allow(dead_code)]
 impl Undo {

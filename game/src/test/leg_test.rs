@@ -224,6 +224,10 @@ pub struct Watch {
 }
 impl rt::Obj for Watch {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 462, name: "engine.anim.LegTest$Watch", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.last, to);
+        rt::cycles::see(&self.by, to);
+    }
 }
 #[allow(dead_code)]
 impl Watch {

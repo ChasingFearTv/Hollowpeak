@@ -122,6 +122,34 @@ pub struct Player {
 }
 impl rt::Obj for Player {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 347, name: "hp.Player", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.a, to);
+        rt::cycles::see(&self.riding, to);
+        rt::cycles::see(&self.radial, to);
+        rt::cycles::see(&self.bag, to);
+        rt::cycles::see(&self.lock, to);
+        rt::cycles::see(&self.look, to);
+        rt::cycles::see(&self.facing, to);
+        rt::cycles::see(&self.morph, to);
+        rt::cycles::see(&self.boat, to);
+        rt::cycles::see(&self.pull, to);
+        rt::cycles::see(&self.remains, to);
+        rt::cycles::see(&self.knows, to);
+        rt::cycles::see(&self.rests, to);
+        rt::cycles::see(&self.spell, to);
+        rt::cycles::see(&self.stats, to);
+        rt::cycles::see(&self.born, to);
+        rt::cycles::see(&self.growth, to);
+        rt::cycles::see(&self.lore, to);
+        rt::cycles::see(&self.perks, to);
+        rt::cycles::see(&self.trinkets, to);
+        rt::cycles::see(&self.grown, to);
+        rt::cycles::see(&self.drawn, to);
+        rt::cycles::see(&self.hands, to);
+        rt::cycles::see(&self.bow_to, to);
+    }
 }
 /// What all of `Player` share.
 #[derive(Default)]

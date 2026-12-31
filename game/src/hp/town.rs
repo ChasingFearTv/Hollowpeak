@@ -49,6 +49,31 @@ pub struct Town {
 }
 impl rt::Obj for Town {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 407, name: "hp.Town", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.foe, to);
+        rt::cycles::see(&self.ward, to);
+        rt::cycles::see(&self.smoke, to);
+        rt::cycles::see(&self.site, to);
+        rt::cycles::see(&self.lots, to);
+        rt::cycles::see(&self.spots, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.draw, to);
+        rt::cycles::see(&self.road, to);
+        rt::cycles::see(&self.streets, to);
+        rt::cycles::see(&self.fields, to);
+        rt::cycles::see(&self.land, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.field_work, to);
+        rt::cycles::see(&self.realm, to);
+        rt::cycles::see(&self.road_at, to);
+        rt::cycles::see(&self.paths, to);
+        rt::cycles::see(&self.turning, to);
+        rt::cycles::see(&self.turns, to);
+        rt::cycles::see(&self.gateways, to);
+        rt::cycles::see(&self.chairs, to);
+    }
 }
 /// What all of `Town` share.
 #[derive(Default)]
@@ -1312,6 +1337,11 @@ pub struct Site {
 }
 impl rt::Obj for Site {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 408, name: "hp.Town$Site", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.state, to);
+        rt::cycles::see(&self.style, to);
+        rt::cycles::see(&self.foe, to);
+    }
 }
 #[allow(dead_code)]
 impl Site {
@@ -1343,6 +1373,7 @@ pub struct Lot {
 }
 impl rt::Obj for Lot {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 409, name: "hp.Town$Lot", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.p, to); }
 }
 #[allow(dead_code)]
 impl Lot {
@@ -1363,6 +1394,10 @@ pub struct Realm {
 }
 impl rt::Obj for Realm {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 410, name: "hp.Town$Realm", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.quarters, to);
+        rt::cycles::see(&self.sights, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.buildings, &o.buildings) && rt::Key::same(&self.rooms, &o.rooms) && rt::Key::same(&self.quarters, &o.quarters)
             && rt::Key::same(&self.sights, &o.sights))

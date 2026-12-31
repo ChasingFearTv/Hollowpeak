@@ -17,6 +17,13 @@ pub struct Delve {
 }
 impl rt::Obj for Delve {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 184, name: "hp.Delve", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.deeds, to);
+        rt::cycles::see(&self.notes, to);
+        rt::cycles::see(&self.inside, to);
+        rt::cycles::see(&self.near, to);
+    }
 }
 #[allow(dead_code)]
 impl Delve {
@@ -531,6 +538,10 @@ pub struct Deed {
 }
 impl rt::Obj for Deed {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 185, name: "hp.Delve$Deed", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.state, to);
+        rt::cycles::see(&self.due, to);
+    }
 }
 #[allow(dead_code)]
 impl Deed {

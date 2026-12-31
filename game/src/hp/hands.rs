@@ -30,6 +30,18 @@ pub struct Hands {
 }
 impl rt::Obj for Hands {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 256, name: "hp.Hands", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.pose, to);
+        rt::cycles::see(&self.fingers, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.last_tool, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.chain, to);
+        rt::cycles::see(&self.trail, to);
+    }
 }
 #[allow(dead_code)]
 impl Hands {

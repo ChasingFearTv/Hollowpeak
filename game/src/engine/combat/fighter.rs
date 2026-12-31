@@ -62,6 +62,21 @@ pub struct Fighter {
 }
 impl rt::Obj for Fighter {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 73, name: "engine.combat.Fighter", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.weapon, to);
+        rt::cycles::see(&self.off, to);
+        rt::cycles::see(&self.travel, to);
+        rt::cycles::see(&self.flow, to);
+        rt::cycles::see(&self.base, to);
+        rt::cycles::see(&self.over, to);
+        rt::cycles::see(&self.stance, to);
+        rt::cycles::see(&self.attack, to);
+        rt::cycles::see(&self.act, to);
+        rt::cycles::see(&self.act_mask, to);
+        rt::cycles::see(&self.edge, to);
+        rt::cycles::see(&self.last_tip, to);
+        rt::cycles::see(&self.lift, to);
+    }
 }
 #[allow(dead_code)]
 impl Fighter {

@@ -10,6 +10,10 @@ pub struct Openings {
 }
 impl rt::Obj for Openings {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 326, name: "hp.Openings", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.swings, to);
+        rt::cycles::see(&self.lid, to);
+    }
 }
 #[allow(dead_code)]
 impl Openings {
@@ -123,6 +127,10 @@ pub struct Lid {
 }
 impl rt::Obj for Lid {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 328, name: "hp.Openings$Lid", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.mesh, to);
+        rt::cycles::see(&self.bones, to);
+    }
 }
 #[allow(dead_code)]
 impl Lid {

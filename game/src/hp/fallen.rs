@@ -12,6 +12,10 @@ pub struct Fallen {
 }
 impl rt::Obj for Fallen {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 213, name: "hp.Fallen", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.body, to);
+    }
 }
 #[allow(dead_code)]
 impl Fallen {
@@ -280,6 +284,7 @@ pub struct Piece {
 }
 impl rt::Obj for Piece {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 214, name: "hp.Fallen$Piece", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.stack, to); }
 }
 #[allow(dead_code)]
 impl Piece {

@@ -13,6 +13,7 @@ pub struct Qoa {
 }
 impl rt::Obj for Qoa {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 68, name: "engine.audio.Qoa", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.d, to); }
 }
 /// What all of `Qoa` share.
 #[derive(Default)]

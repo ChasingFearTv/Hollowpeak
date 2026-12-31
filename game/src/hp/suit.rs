@@ -27,6 +27,12 @@ pub struct Suit {
 }
 impl rt::Obj for Suit {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 390, name: "hp.Suit", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.d, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.b, to);
+    }
 }
 /// What all of `Suit` share.
 #[derive(Default)]

@@ -116,6 +116,54 @@ pub struct Actor {
 }
 impl rt::Obj for Actor {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 126, name: "hp.Actor", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.body, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.kind, to);
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.model, to);
+        rt::cycles::see(&self.c, to);
+        rt::cycles::see(&self.wings, to);
+        rt::cycles::see(&self.pose, to);
+        rt::cycles::see(&self.soft, to);
+        rt::cycles::see(&self.flesh, to);
+        rt::cycles::see(&self.held, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.tool, to);
+        rt::cycles::see(&self.wear, to);
+        rt::cycles::see(&self.face, to);
+        rt::cycles::see(&self.looks, to);
+        rt::cycles::see(&self.gaze, to);
+        rt::cycles::see(&self.worn, to);
+        rt::cycles::see(&self.person, to);
+        rt::cycles::see(&self.limps, to);
+        rt::cycles::see(&self.trail, to);
+        rt::cycles::see(&self.a0, to);
+        rt::cycles::see(&self.a1, to);
+        rt::cycles::see(&self.b0, to);
+        rt::cycles::see(&self.b1, to);
+        rt::cycles::see(&self.muzzle, to);
+        rt::cycles::see(&self.aim_dir, to);
+        rt::cycles::see(&self.struck, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.chan, to);
+        rt::cycles::see(&self.last_chan, to);
+        rt::cycles::see(&self.ribbon_age, to);
+        rt::cycles::see(&self.second, to);
+        rt::cycles::see(&self.seat, to);
+        rt::cycles::see(&self.from, to);
+        rt::cycles::see(&self.fingers, to);
+        rt::cycles::see(&self.portrait_fingers, to);
+        rt::cycles::see(&self.eyes, to);
+        rt::cycles::see(&self.flail, to);
+        rt::cycles::see(&self.portrait_flail, to);
+        rt::cycles::see(&self.portrait_pose, to);
+        rt::cycles::see(&self.portrait_soft, to);
+        rt::cycles::see(&self.portrait_flesh, to);
+        rt::cycles::see(&self.portrait_f, to);
+    }
 }
 /// What all of `Actor` share.
 #[derive(Default)]
@@ -2347,6 +2395,10 @@ pub struct Limp {
 }
 impl rt::Obj for Limp {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 128, name: "hp.Actor$Limp", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.p, to);
+    }
 }
 #[allow(dead_code)]
 impl Limp {
@@ -2384,6 +2436,11 @@ pub struct Blow {
 }
 impl rt::Obj for Blow {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 129, name: "hp.Actor$Blow", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.by, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.tool, to);
+    }
 }
 #[allow(dead_code)]
 impl Blow {

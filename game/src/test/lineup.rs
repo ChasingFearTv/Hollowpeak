@@ -275,6 +275,7 @@ impl Lineup {
 pub struct One { pub p: Ref<Person>, }
 impl rt::Obj for One {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 454, name: "hp.Lineup$One", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.p, to); }
     fn same_(&self, o: &Self) -> Option<bool> { Some(rt::Key::same(&self.p, &o.p)) }
     fn hash_(&self) -> Option<i32> { Some(rt::key::mix(0, rt::Key::hash(&self.p))) }
 }

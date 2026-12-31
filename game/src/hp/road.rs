@@ -20,6 +20,10 @@ pub struct Road {
 }
 impl rt::Obj for Road {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 363, name: "hp.Road", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.ready, to);
+    }
 }
 /// What all of `Road` share.
 #[derive(Default)]
@@ -764,6 +768,13 @@ pub struct Walk {
 }
 impl rt::Obj for Walk {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 365, name: "hp.Road$Walk", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.part, to);
+        rt::cycles::see(&self.job, to);
+        rt::cycles::see(&self.to, to);
+        rt::cycles::see(&self.band, to);
+        rt::cycles::see(&self.loot, to);
+    }
 }
 #[allow(dead_code)]
 impl Walk {

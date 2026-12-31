@@ -450,6 +450,7 @@ pub struct Img {
 }
 impl rt::Obj for Img {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 107, name: "engine.gfx.Pictures$Img", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.p, to); }
 }
 #[allow(dead_code)]
 impl Img {

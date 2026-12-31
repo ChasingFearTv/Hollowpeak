@@ -23,6 +23,13 @@ pub struct Decor {
 }
 impl rt::Obj for Decor {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 181, name: "hp.Decor", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.all, to);
+        rt::cycles::see(&self.ghost, to);
+        rt::cycles::see(&self.last, to);
+        rt::cycles::see(&self.facing, to);
+    }
 }
 /// What all of `Decor` share.
 #[derive(Default)]
@@ -386,6 +393,11 @@ pub struct Thing {
 }
 impl rt::Obj for Thing {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 182, name: "hp.Decor$Thing", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.l, to);
+    }
 }
 #[allow(dead_code)]
 impl Thing {

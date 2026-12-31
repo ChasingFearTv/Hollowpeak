@@ -15,6 +15,10 @@ pub struct Visage {
 }
 impl rt::Obj for Visage {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 62, name: "engine.anim.Visage", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.level, to);
+        rt::cycles::see(&self.solid, to);
+    }
 }
 /// What all of `Visage` share.
 #[derive(Default)]
@@ -101,6 +105,10 @@ pub struct Piece {
 }
 impl rt::Obj for Piece {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 63, name: "engine.anim.Visage$Piece", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.t, to);
+    }
 }
 #[allow(dead_code)]
 impl Piece {

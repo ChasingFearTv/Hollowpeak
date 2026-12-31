@@ -12,6 +12,11 @@ pub struct Flail {
 }
 impl rt::Obj for Flail {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 221, name: "hp.Flail", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.a, to);
+    }
 }
 #[allow(dead_code)]
 impl Flail {

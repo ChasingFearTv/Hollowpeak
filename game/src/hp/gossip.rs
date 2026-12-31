@@ -15,6 +15,13 @@ pub struct Gossip {
 }
 impl rt::Obj for Gossip {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 244, name: "hp.Gossip", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.said, to);
+        rt::cycles::see(&self.near, to);
+        rt::cycles::see(&self.today, to);
+    }
 }
 /// What all of `Gossip` share.
 #[derive(Default)]

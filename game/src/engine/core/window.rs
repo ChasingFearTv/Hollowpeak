@@ -178,6 +178,7 @@ impl Window {
         self.wheel.set(0.);
         self.typed.set_len(0);
         unsafe { glfw::poll() };
+        crate::engine::core::jobs::Jobs::tidy();
     }
     /// Answers Windows for a moment while something else goes on.
     pub fn wait(seconds: f64) { unsafe { glfw::wait(seconds) } }

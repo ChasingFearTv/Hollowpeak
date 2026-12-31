@@ -22,6 +22,16 @@ pub struct Style {
 }
 impl rt::Obj for Style {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 80, name: "engine.combat.Style", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.ready, to);
+        rt::cycles::see(&self.guard, to);
+        rt::cycles::see(&self.light, to);
+        rt::cycles::see(&self.heavy, to);
+        rt::cycles::see(&self.sprint, to);
+        rt::cycles::see(&self.air, to);
+        rt::cycles::see(&self.core, to);
+        rt::cycles::see(&self.core_of, to);
+    }
 }
 /// What all of `Style` share.
 #[derive(Default)]

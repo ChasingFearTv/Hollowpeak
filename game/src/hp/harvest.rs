@@ -14,6 +14,11 @@ pub struct Harvest {
 }
 impl rt::Obj for Harvest {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 257, name: "hp.Harvest", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.flow, to);
+        rt::cycles::see(&self.saplings, to);
+    }
 }
 /// What all of `Harvest` share.
 #[derive(Default)]

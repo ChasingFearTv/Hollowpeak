@@ -12,6 +12,11 @@ pub struct Styles {
 }
 impl rt::Obj for Styles {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 389, name: "hp.Styles", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.h, to);
+        rt::cycles::see(&self.skull, to);
+    }
 }
 /// What all of `Styles` share.
 #[derive(Default)]

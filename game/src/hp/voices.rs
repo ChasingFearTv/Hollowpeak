@@ -33,6 +33,15 @@ pub struct Voices {
 }
 impl rt::Obj for Voices {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 421, name: "hp.Voices", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.books, to);
+        rt::cycles::see(&self.lately, to);
+        rt::cycles::see(&self.now, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.next, to);
+        rt::cycles::see(&self.known, to);
+    }
 }
 /// What all of `Voices` share.
 #[derive(Default)]
@@ -486,6 +495,7 @@ impl Line {
 pub struct Book { pub lines: Vol<Map<Str, Arr<Ref<Line>>>>, }
 impl rt::Obj for Book {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 423, name: "hp.Voices$Book", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { self.lines.see(to); }
 }
 #[allow(dead_code)]
 impl Book {
@@ -508,6 +518,7 @@ pub struct Said {
 }
 impl rt::Obj for Said {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 424, name: "hp.Voices$Said", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.who, to); }
 }
 #[allow(dead_code)]
 impl Said {

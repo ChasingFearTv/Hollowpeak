@@ -47,6 +47,15 @@ pub struct Face {
 }
 impl rt::Obj for Face {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 5, name: "engine.anim.Face", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.now, to);
+        rt::cycles::see(&self.vel, to);
+        rt::cycles::see(&self.goal, to);
+        rt::cycles::see(&self.acts, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.mood, to);
+        rt::cycles::see(&self.rest, to);
+    }
 }
 /// What all of `Face` share.
 #[derive(Default)]
@@ -450,6 +459,7 @@ pub struct Act {
 }
 impl rt::Obj for Act {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 7, name: "engine.anim.Face$Act", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.f, to); }
 }
 #[allow(dead_code)]
 impl Act {

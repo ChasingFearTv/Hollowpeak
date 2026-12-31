@@ -15,6 +15,10 @@ pub struct Bag {
 }
 impl rt::Obj for Bag {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 140, name: "hp.Bag", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.near, to);
+    }
 }
 /// What all of `Bag` share.
 #[derive(Default)]

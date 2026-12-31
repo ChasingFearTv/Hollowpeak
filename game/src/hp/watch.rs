@@ -30,6 +30,17 @@ pub struct Watch {
 }
 impl rt::Obj for Watch {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 428, name: "hp.Watch", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.t, to);
+        rt::cycles::see(&self.where_, to);
+        rt::cycles::see(&self.shut, to);
+        rt::cycles::see(&self.ajar, to);
+        rt::cycles::see(&self.broken, to);
+        rt::cycles::see(&self.raid, to);
+        rt::cycles::see(&self.aim, to);
+        rt::cycles::see(&self.at, to);
+    }
 }
 #[allow(dead_code)]
 impl Watch {

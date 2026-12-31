@@ -7,6 +7,7 @@ use crate::prelude::*;
 pub struct Trail { pub posts: Fin<List<Ref<Post>>>, }
 impl rt::Obj for Trail {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 411, name: "hp.Trail", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.posts, to); }
 }
 /// What all of `Trail` share.
 #[derive(Default)]
@@ -94,6 +95,7 @@ pub struct Post {
 }
 impl rt::Obj for Post {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 413, name: "hp.Trail$Post", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.arrows, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.x, &o.x) && rt::Key::same(&self.y, &o.y) && rt::Key::same(&self.z, &o.z) && rt::Key::same(&self.arrows, &o.arrows))
     }

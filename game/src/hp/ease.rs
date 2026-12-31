@@ -24,6 +24,10 @@ pub struct Ease {
 }
 impl rt::Obj for Ease {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 207, name: "hp.Ease", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.was, to);
+    }
 }
 #[allow(dead_code)]
 impl Ease {

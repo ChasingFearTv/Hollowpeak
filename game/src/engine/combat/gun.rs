@@ -24,6 +24,7 @@ pub struct Gun {
 }
 impl rt::Obj for Gun {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 76, name: "engine.combat.Gun", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.mode, to); }
 }
 #[allow(dead_code)]
 impl Gun {

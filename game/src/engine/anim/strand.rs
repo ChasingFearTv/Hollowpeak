@@ -37,6 +37,22 @@ pub struct Strand {
 }
 impl rt::Obj for Strand {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 61, name: "engine.anim.Strand", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.id, to);
+        rt::cycles::see(&self.rest, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.was, to);
+        rt::cycles::see(&self.len, to);
+        rt::cycles::see(&self.below, to);
+        rt::cycles::see(&self.grip, to);
+        rt::cycles::see(&self.cb, to);
+        rt::cycles::see(&self.ca, to);
+        rt::cycles::see(&self.clear, to);
+        rt::cycles::see(&self.root, to);
+        rt::cycles::see(&self.cp, to);
+        rt::cycles::see(&self.cq, to);
+    }
 }
 #[allow(dead_code)]
 impl Strand {

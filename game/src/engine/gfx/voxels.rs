@@ -30,6 +30,15 @@ pub struct Voxels {
 }
 impl rt::Obj for Voxels {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 117, name: "engine.gfx.Voxels", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.slot, to);
+        rt::cycles::see(&self.brick_p, to);
+        rt::cycles::see(&self.cell_data, to);
+        rt::cycles::see(&self.src, to);
+        rt::cycles::see(&self.db, to);
+        rt::cycles::see(&self.shown, to);
+        rt::cycles::see(&self.pack, to);
+    }
 }
 #[allow(dead_code)]
 impl Voxels {

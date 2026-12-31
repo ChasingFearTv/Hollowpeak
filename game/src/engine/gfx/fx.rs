@@ -26,6 +26,17 @@ pub struct Fx {
 }
 impl rt::Obj for Fx {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 94, name: "engine.gfx.Fx", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.layer, to);
+        rt::cycles::see(&self.instead, to);
+        rt::cycles::see(&self.ps, to);
+        rt::cycles::see(&self.buf, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.cam, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.rt, to);
+        rt::cycles::see(&self.up, to);
+    }
 }
 /// What all of `Fx` share.
 #[derive(Default)]
@@ -552,6 +563,10 @@ pub struct P {
 }
 impl rt::Obj for P {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 97, name: "engine.gfx.Fx$P", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.right, to);
+        rt::cycles::see(&self.top, to);
+    }
 }
 #[allow(dead_code)]
 impl P {

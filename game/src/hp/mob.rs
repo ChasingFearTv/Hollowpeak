@@ -63,6 +63,29 @@ pub struct Mob {
 impl std::ops::Deref for Mob { type Target = Actor; #[inline] fn deref(&self) -> &Actor { &self.base } }
 impl rt::Obj for Mob {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 319, name: "hp.Mob", above: &[126] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::Obj::trace_(&self.base, to);
+        rt::cycles::see(&self.horse, to);
+        rt::cycles::see(&self.target_is, to);
+        rt::cycles::see(&self.life, to);
+        rt::cycles::see(&self.shop, to);
+        rt::cycles::see(&self.march, to);
+        rt::cycles::see(&self.last_is, to);
+        rt::cycles::see(&self.mate_is, to);
+        rt::cycles::see(&self.den, to);
+        rt::cycles::see(&self.breed, to);
+        rt::cycles::see(&self.book, to);
+        rt::cycles::see(&self.peak, to);
+        rt::cycles::see(&self.road, to);
+        rt::cycles::see(&self.place, to);
+        rt::cycles::see(&self.trade, to);
+        rt::cycles::see(&self.kin, to);
+        rt::cycles::see(&self.tame, to);
+        rt::cycles::see(&self.nature, to);
+        rt::cycles::see(&self.mourned, to);
+        rt::cycles::see(&self.swim, to);
+    }
 }
 /// What all of `Mob` share.
 #[derive(Default)]

@@ -26,6 +26,7 @@ pub struct Growth {
 }
 impl rt::Obj for Growth {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 252, name: "hp.Growth", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.g, to); }
 }
 /// What all of `Growth` share.
 #[derive(Default)]

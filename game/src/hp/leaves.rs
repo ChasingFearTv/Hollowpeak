@@ -16,6 +16,7 @@ pub struct Leaves {
 }
 impl rt::Obj for Leaves {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 290, name: "hp.Leaves", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.g, to); }
 }
 /// What all of `Leaves` share.
 #[derive(Default)]

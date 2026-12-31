@@ -15,6 +15,11 @@ pub struct Blueprint {
 }
 impl rt::Obj for Blueprint {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 144, name: "hp.Blueprint", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.cells, to);
+        rt::cycles::see(&self.ks, to);
+        rt::cycles::see(&self.vs, to);
+    }
 }
 /// What all of `Blueprint` share.
 #[derive(Default)]

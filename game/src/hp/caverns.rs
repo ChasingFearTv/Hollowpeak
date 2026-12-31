@@ -37,6 +37,15 @@ pub struct Caverns {
 }
 impl rt::Obj for Caverns {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 157, name: "hp.Caverns", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.notes, to);
+        rt::cycles::see(&self.g, to);
+        self.ready.see(to);
+        rt::cycles::see(&self.next, to);
+        rt::cycles::see(&self.col, to);
+        rt::cycles::see(&self.queue, to);
+        rt::cycles::see(&self.at, to);
+    }
 }
 #[allow(dead_code)]
 impl Caverns {

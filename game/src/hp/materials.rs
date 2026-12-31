@@ -356,6 +356,10 @@ pub struct Head {
 }
 impl rt::Obj for Head {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 310, name: "hp.Materials$Head", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.vs, to);
+        rt::cycles::see(&self.trait_, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.item, &o.item) && rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.tier, &o.tier) && rt::Key::same(&self.speed,
             &o.speed) && rt::Key::same(&self.damage, &o.damage) && rt::Key::same(&self.uses, &o.uses) && rt::Key::same(&self.color, &o.color)
@@ -393,6 +397,7 @@ pub struct Handle {
 }
 impl rt::Obj for Handle {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 311, name: "hp.Materials$Handle", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.trait_, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.item, &o.item) && rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.speed, &o.speed) && rt::Key::same(&self.damage,
             &o.damage) && rt::Key::same(&self.uses, &o.uses) && rt::Key::same(&self.color, &o.color) && rt::Key::same(&self.mat, &o.mat)
@@ -432,6 +437,7 @@ pub struct Guard {
 }
 impl rt::Obj for Guard {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 312, name: "hp.Materials$Guard", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.lets, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.item, &o.item) && rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.color, &o.color) && rt::Key::same(&self.mat,
             &o.mat) && rt::Key::same(&self.armor, &o.armor) && rt::Key::same(&self.weight, &o.weight) && rt::Key::same(&self.lets, &o.lets)

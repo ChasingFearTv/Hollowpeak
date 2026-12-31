@@ -7,6 +7,7 @@ use crate::prelude::*;
 pub struct CardArt { pub present: Fin<Arr<bool>>, }
 impl rt::Obj for CardArt {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 153, name: "hp.CardArt", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.present, to); }
 }
 #[allow(dead_code)]
 impl CardArt {

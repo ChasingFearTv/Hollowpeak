@@ -16,6 +16,12 @@ pub struct Lair {
 }
 impl rt::Obj for Lair {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 288, name: "hp.Lair", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.N, to);
+    }
 }
 /// What all of `Lair` share.
 #[derive(Default)]

@@ -14,6 +14,12 @@ pub struct Deck {
 }
 impl rt::Obj for Deck {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 180, name: "hp.Deck", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.mine, to);
+        rt::cycles::see(&self.theirs, to);
+        rt::cycles::see(&self.with, to);
+    }
 }
 #[allow(dead_code)]
 impl Deck {

@@ -21,6 +21,10 @@ pub struct Settings {
 }
 impl rt::Obj for Settings {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 370, name: "hp.Settings", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.catching, to);
+    }
 }
 /// What all of `Settings` share.
 #[derive(Default)]

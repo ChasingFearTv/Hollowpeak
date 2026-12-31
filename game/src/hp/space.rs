@@ -7,8 +7,11 @@ use crate::prelude::*;
 pub struct Space { pub w: Fin<Ref<World>>, }
 impl rt::Obj for Space {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 381, name: "hp.Space", above: &[] };
+    const WATCHED: bool = true;
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.w, to); }
 }
 impl mover::Space for Ref<Space> {
+    fn seen_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(self, to) }
     fn boxes(&self, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64, out: &Arr<f64>) -> i32 { (**self).boxes(x0, y0, z0, x1, y1, z1, out) }
     fn density(&self, x: f64, y: f64, z: f64) -> f64 { (**self).density(x, y, z) }
     fn normal(&self, x: f64, y: f64, z: f64) -> Arr<f64> { (**self).normal(x, y, z) }
@@ -19,6 +22,7 @@ impl mover::Space for Ref<Space> {
     fn move_(&self, body: i64, dt: f64, gravity: f64, terminal: f64) -> bool { (**self).move_(body, dt, gravity, terminal) }
 }
 impl ragdoll::Ground for Ref<Space> {
+    fn seen_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(self, to) }
     fn push(&self, x: f64, y: f64, z: f64, r: f64, n: &Arr<f64>) -> f64 { (**self).push(x, y, z, r, n) }
     fn water(&self, x: f64, y: f64, z: f64) -> bool { (**self).water(x, y, z) }
     fn limp(&self, joints: &Arr<f64>, rods: &Arr<f64>, steps: i32, out: &Arr<f64>) -> bool { (**self).limp(joints, rods, steps, out) }
@@ -418,6 +422,7 @@ pub struct Ray {
 }
 impl rt::Obj for Ray {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 382, name: "hp.Space$Ray", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.n, to); }
 }
 #[allow(dead_code)]
 impl Ray {

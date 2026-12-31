@@ -363,6 +363,11 @@ pub struct Face {
 }
 impl rt::Obj for Face {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 375, name: "hp.Shapes$Face", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.n, to);
+        rt::cycles::see(&self.t, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.p, &o.p) && rt::Key::same(&self.n, &o.n) && rt::Key::same(&self.t, &o.t) && rt::Key::same(&self.side, &o.side)
             && rt::Key::same(&self.lay, &o.lay))
@@ -388,6 +393,10 @@ pub struct Maker {
 }
 impl rt::Obj for Maker {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 376, name: "hp.Shapes$Maker", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.b, to);
+    }
 }
 #[allow(dead_code)]
 impl Maker {
@@ -430,11 +439,11 @@ impl Maker {
         if cx * m[0] + cy * m[1] + cz * m[2] < 0. {
             p = p.copy();
             n = n.copy();
-            List::of_arr(&p).reverse();
-            List::of_arr(&n).reverse();
+            p.reverse();
+            n.reverse();
             if !t.is_null() {
                 t = t.copy();
-                List::of_arr(&t).reverse();
+                t.reverse();
             }
         }
         let mut side: i32 = -1;

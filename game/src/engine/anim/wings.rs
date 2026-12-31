@@ -25,6 +25,7 @@ pub struct Wings {
 }
 impl rt::Obj for Wings {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 64, name: "engine.anim.Wings", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.perch, to); }
 }
 #[allow(dead_code)]
 impl Wings {

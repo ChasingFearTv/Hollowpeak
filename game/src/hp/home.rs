@@ -15,6 +15,10 @@ pub struct Home {
 }
 impl rt::Obj for Home {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 260, name: "hp.Home", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.used, to);
+    }
 }
 /// What all of `Home` share.
 #[derive(Default)]
@@ -553,6 +557,12 @@ pub struct Piece {
 }
 impl rt::Obj for Piece {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 262, name: "hp.Home$Piece", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.how, to);
+        rt::cycles::see(&self.step, to);
+        rt::cycles::see(&self.give, to);
+        rt::cycles::see(&self.in_, to);
+    }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.id, &o.id) && rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.how, &o.how) && rt::Key::same(&self.h, &o.h)
             && rt::Key::same(&self.w, &o.w) && rt::Key::same(&self.d, &o.d) && rt::Key::same(&self.back, &o.back) && rt::Key::same(&self.light, &o.light)

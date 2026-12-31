@@ -30,6 +30,21 @@ pub struct Ward {
 }
 impl rt::Obj for Ward {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 425, name: "hp.Ward", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.gates, to);
+        rt::cycles::see(&self.posts, to);
+        rt::cycles::see(&self.ring, to);
+        rt::cycles::see(&self.t, to);
+        rt::cycles::see(&self.f, to);
+        rt::cycles::see(&self.draw, to);
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.need, to);
+        rt::cycles::see(&self.line, to);
+        rt::cycles::see(&self.cells, to);
+        rt::cycles::see(&self.ends, to);
+        rt::cycles::see(&self.late, to);
+    }
 }
 /// What all of `Ward` share.
 #[derive(Default)]
@@ -567,6 +582,7 @@ pub struct Gate {
 }
 impl rt::Obj for Gate {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 426, name: "hp.Ward$Gate", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.bars, to); }
 }
 #[allow(dead_code)]
 impl Gate {

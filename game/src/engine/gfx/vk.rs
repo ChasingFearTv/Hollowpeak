@@ -105,6 +105,7 @@ pub struct Known {
 }
 impl rt::Obj for Known {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 116, name: "engine.gfx.Vk$Known", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.at, to); }
 }
 #[allow(dead_code)]
 impl Known {

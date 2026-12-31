@@ -385,7 +385,12 @@ impl Sema {
 /// A few threads that do what they are given, in order.
 #[derive(Clone, Default)]
 pub struct Pool(Arc<(Mutex<std::collections::VecDeque<crate::Fun<dyn Fn()>>>, Condvar)>);
+static BUSY: AtomicI64 = AtomicI64::new(0);
 impl Pool {
+    /// Is any of them at work or about to be?
+    pub fn busy() -> bool {
+        BUSY.load(SeqCst) != 0
+    }
     pub fn new(n: i32) -> Pool {
         let p = Pool::default();
         for i in 0..n {
@@ -402,6 +407,9 @@ impl Pool {
                         if let Err(e) = attempt(|| f()) {
                             eprintln!("{}", e.trace())
                         }
+                        drop(f);
+                        crate::shared::settle();
+                        BUSY.fetch_sub(1, SeqCst);
                     }
                 }),
                 &crate::Str::from(format!("pool-{i}")),
@@ -412,6 +420,7 @@ impl Pool {
         p
     }
     pub fn execute(&self, f: &crate::Fun<dyn Fn()>) {
+        BUSY.fetch_add(1, SeqCst);
         self.0.0.lock().unwrap().push_back(f.clone());
         self.0.1.notify_one()
     }

@@ -15,6 +15,12 @@ pub struct Patina {
 }
 impl rt::Obj for Patina {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 330, name: "hp.Patina", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.r, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.h, to);
+    }
 }
 #[allow(dead_code)]
 impl Patina {

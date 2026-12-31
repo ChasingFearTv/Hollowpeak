@@ -28,6 +28,17 @@ pub struct Places {
 }
 impl rt::Obj for Places {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 342, name: "hp.Places", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        self.close.see(to);
+        rt::cycles::see(&self.here, to);
+        self.fallen.see(to);
+        self.posts.see(to);
+        rt::cycles::see(&self.ruin, to);
+        rt::cycles::see(&self.anger, to);
+        rt::cycles::see(&self.lost, to);
+        self.lairs.see(to);
+    }
 }
 /// What all of `Places` share.
 #[derive(Default)]

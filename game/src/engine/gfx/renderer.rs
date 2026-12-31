@@ -137,6 +137,67 @@ pub struct Renderer {
 }
 impl rt::Obj for Renderer {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 109, name: "engine.gfx.Renderer", above: &[] };
+    const WALL: u8 = 2;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.scene, to);
+        rt::cycles::see(&self.vox, to);
+        rt::cycles::see(&self.bodies, to);
+        rt::cycles::see(&self.fx, to);
+        rt::cycles::see(&self.ui, to);
+        rt::cycles::see(&self.cam, to);
+        rt::cycles::see(&self.sky, to);
+        rt::cycles::see(&self.held, to);
+        rt::cycles::see(&self.held_pos, to);
+        rt::cycles::see(&self.select, to);
+        rt::cycles::see(&self.player, to);
+        rt::cycles::see(&self.face_rects, to);
+        rt::cycles::see(&self.mask, to);
+        rt::cycles::see(&self.u, to);
+        rt::cycles::see(&self.cull, to);
+        rt::cycles::see(&self.hiz_p, to);
+        rt::cycles::see(&self.solid, to);
+        rt::cycles::see(&self.cut, to);
+        rt::cycles::see(&self.water, to);
+        rt::cycles::see(&self.glass, to);
+        rt::cycles::see(&self.grass, to);
+        rt::cycles::see(&self.leaf, to);
+        rt::cycles::see(&self.body, to);
+        rt::cycles::see(&self.sh_solid, to);
+        rt::cycles::see(&self.sh_cut, to);
+        rt::cycles::see(&self.sh_leaf, to);
+        rt::cycles::see(&self.sh_body, to);
+        rt::cycles::see(&self.light, to);
+        rt::cycles::see(&self.clouds, to);
+        rt::cycles::see(&self.cloud_sh_p, to);
+        rt::cycles::see(&self.ao, to);
+        rt::cycles::see(&self.rt, to);
+        rt::cycles::see(&self.atrous, to);
+        rt::cycles::see(&self.fx_p, to);
+        rt::cycles::see(&self.taa, to);
+        rt::cycles::see(&self.bloom_p, to);
+        rt::cycles::see(&self.post, to);
+        rt::cycles::see(&self.sets, to);
+        rt::cycles::see(&self.hist, to);
+        rt::cycles::see(&self.bl, to);
+        rt::cycles::see(&self.bl_w, to);
+        rt::cycles::see(&self.bl_h, to);
+        rt::cycles::see(&self.prev_cam, to);
+        rt::cycles::see(&self.prev_vp, to);
+        rt::cycles::see(&self.casc, to);
+        rt::cycles::see(&self.filtered, to);
+        rt::cycles::see(&self.make_surfaces, to);
+        rt::cycles::see(&self.air_lut, to);
+        rt::cycles::see(&self.fog_vol, to);
+        rt::cycles::see(&self.fog_tex, to);
+        rt::cycles::see(&self.mist_at, to);
+        rt::cycles::see(&self.tread, to);
+        rt::cycles::see(&self.tread_d, to);
+        rt::cycles::see(&self.glow, to);
+        rt::cycles::see(&self.ico_p, to);
+        rt::cycles::see(&self.ico_b, to);
+        rt::cycles::see(&self.por_p, to);
+    }
 }
 /// What all of `Renderer` share.
 #[derive(Default)]
@@ -1286,6 +1347,11 @@ pub struct Targets {
 }
 impl rt::Obj for Targets {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 110, name: "engine.gfx.Renderer$Targets", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.gi, to);
+        rt::cycles::see(&self.sh, to);
+        rt::cycles::see(&self.cl, to);
+    }
 }
 #[allow(dead_code)]
 impl Targets {

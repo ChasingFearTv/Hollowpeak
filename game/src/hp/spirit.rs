@@ -30,6 +30,17 @@ pub struct Spirit {
 }
 impl rt::Obj for Spirit {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 384, name: "hp.Spirit", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.body, to);
+        rt::cycles::see(&self.kind, to);
+        rt::cycles::see(&self.foe, to);
+        rt::cycles::see(&self.run, to);
+        rt::cycles::see(&self.arms, to);
+        rt::cycles::see(&self.passed, to);
+    }
 }
 /// What all of `Spirit` share.
 #[derive(Default)]

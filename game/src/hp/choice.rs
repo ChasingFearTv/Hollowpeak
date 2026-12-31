@@ -13,6 +13,11 @@ pub struct Choice {
 }
 impl rt::Obj for Choice {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 162, name: "hp.Choice", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.who, to);
+        rt::cycles::see(&self.list, to);
+    }
 }
 #[allow(dead_code)]
 impl Choice {
@@ -96,6 +101,7 @@ pub struct Answer {
 }
 impl rt::Obj for Answer {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 163, name: "hp.Choice$Answer", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.icon, to); }
 }
 #[allow(dead_code)]
 impl Answer {

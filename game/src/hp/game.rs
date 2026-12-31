@@ -160,6 +160,83 @@ pub struct Game {
 }
 impl rt::Obj for Game {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 228, name: "hp.Game", above: &[] };
+    const WALL: u8 = 2;
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.air, to);
+        rt::cycles::see(&self.win, to);
+        rt::cycles::see(&self.R, to);
+        rt::cycles::see(&self.jobs, to);
+        rt::cycles::see(&self.cast, to);
+        rt::cycles::see(&self.gear, to);
+        rt::cycles::see(&self.sound, to);
+        rt::cycles::see(&self.fx, to);
+        rt::cycles::see(&self.cam, to);
+        rt::cycles::see(&self.sky, to);
+        rt::cycles::see(&self.opt, to);
+        rt::cycles::see(&self.home, to);
+        rt::cycles::see(&self.world, to);
+        rt::cycles::see(&self.space, to);
+        rt::cycles::see(&self.player, to);
+        rt::cycles::see(&self.openings, to);
+        rt::cycles::see(&self.mobs, to);
+        rt::cycles::see(&self.minds, to);
+        rt::cycles::see(&self.harvest, to);
+        rt::cycles::see(&self.build, to);
+        rt::cycles::see(&self.decor, to);
+        rt::cycles::see(&self.rooms, to);
+        rt::cycles::see(&self.menu, to);
+        rt::cycles::see(&self.hud, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.talking, to);
+        rt::cycles::see(&self.chests, to);
+        rt::cycles::see(&self.furnaces, to);
+        rt::cycles::see(&self.done, to);
+        rt::cycles::see(&self.visited, to);
+        rt::cycles::see(&self.lost_folk, to);
+        rt::cycles::see(&self.shops, to);
+        rt::cycles::see(&self.routes, to);
+        rt::cycles::see(&self.kills, to);
+        rt::cycles::see(&self.flash_at, to);
+        rt::cycles::see(&self.drops, to);
+        rt::cycles::see(&self.shots, to);
+        rt::cycles::see(&self.numbers, to);
+        rt::cycles::see(&self.ease, to);
+        rt::cycles::see(&self.lands, to);
+        rt::cycles::see(&self.boats, to);
+        rt::cycles::see(&self.known, to);
+        rt::cycles::see(&self.atlas, to);
+        rt::cycles::see(&self.mark, to);
+        rt::cycles::see(&self.here, to);
+        rt::cycles::see(&self.delve, to);
+        rt::cycles::see(&self.quests, to);
+        rt::cycles::see(&self.leaves, to);
+        rt::cycles::see(&self.watch, to);
+        rt::cycles::see(&self.renown, to);
+        rt::cycles::see(&self.magic, to);
+        rt::cycles::see(&self.fluids, to);
+        rt::cycles::see(&self.todo, to);
+        rt::cycles::see(&self.finder, to);
+        rt::cycles::see(&self.weather, to);
+        rt::cycles::see(&self.weather_of, to);
+        rt::cycles::see(&self.tunes, to);
+        rt::cycles::see(&self.voices, to);
+        rt::cycles::see(&self.gossip, to);
+        rt::cycles::see(&self.later, to);
+        rt::cycles::see(&self.caverns, to);
+        rt::cycles::see(&self.marks, to);
+        rt::cycles::see(&self.pets, to);
+        rt::cycles::see(&self.choir, to);
+        rt::cycles::see(&self.road, to);
+        rt::cycles::see(&self.places, to);
+        rt::cycles::see(&self.heights, to);
+        rt::cycles::see(&self.advised, to);
+        rt::cycles::see(&self.climate, to);
+        rt::cycles::see(&self.edge, to);
+        rt::cycles::see(&self.entering, to);
+        rt::cycles::see(&self.town, to);
+        rt::cycles::see(&self.ways, to);
+        rt::cycles::see(&self.home0, to);
+    }
 }
 /// What all of `Game` share.
 #[derive(Default)]
@@ -2362,6 +2439,7 @@ pub struct Furnace {
 }
 impl rt::Obj for Furnace {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 229, name: "hp.Game$Furnace", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.slots, to); }
 }
 #[allow(dead_code)]
 impl Furnace {
@@ -2381,6 +2459,10 @@ pub struct Drop {
 }
 impl rt::Obj for Drop {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 230, name: "hp.Game$Drop", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.body, to);
+    }
 }
 #[allow(dead_code)]
 impl Drop {
@@ -2440,6 +2522,10 @@ pub struct Shot {
 }
 impl rt::Obj for Shot {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 231, name: "hp.Game$Shot", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.by, to);
+        rt::cycles::see(&self.tool, to);
+    }
 }
 #[allow(dead_code)]
 impl Shot {

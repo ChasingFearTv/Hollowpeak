@@ -33,6 +33,19 @@ pub struct Sculpt {
 }
 impl rt::Obj for Sculpt {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 48, name: "engine.anim.Sculpt", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.rig, to);
+        rt::cycles::see(&self.gs, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.last, to);
+        rt::cycles::see(&self.VO, to);
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.ix, to);
+        rt::cycles::see(&self.ribbons, to);
+        rt::cycles::see(&self.webs, to);
+        rt::cycles::see(&self.looks, to);
+        rt::cycles::see(&self.patches, to);
+    }
 }
 /// What all of `Sculpt` share.
 #[derive(Default)]
@@ -1813,6 +1826,12 @@ pub struct Prim {
 }
 impl rt::Obj for Prim {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 49, name: "engine.anim.Sculpt$Prim", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.a, to);
+        rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.q, to);
+        rt::cycles::see(&self.of, to);
+    }
 }
 #[allow(dead_code)]
 impl Prim {
@@ -1858,6 +1877,16 @@ pub struct Group {
 }
 impl rt::Obj for Group {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 50, name: "engine.anim.Sculpt$Group", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.ps, to);
+        rt::cycles::see(&self.less, to);
+        rt::cycles::see(&self.fine, to);
+        rt::cycles::see(&self.hull, to);
+        rt::cycles::see(&self.given, to);
+        rt::cycles::see(&self.bare, to);
+        rt::cycles::see(&self.like, to);
+        rt::cycles::see(&self.bands, to);
+    }
 }
 #[allow(dead_code)]
 impl Group {
@@ -1891,6 +1920,11 @@ pub struct Ribbon {
 }
 impl rt::Obj for Ribbon {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 52, name: "engine.anim.Sculpt$Ribbon", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.bones, to);
+        rt::cycles::see(&self.w, to);
+    }
 }
 #[allow(dead_code)]
 impl Ribbon {
@@ -1913,6 +1947,13 @@ pub struct Web {
 }
 impl rt::Obj for Web {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 53, name: "engine.anim.Sculpt$Web", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.w, to);
+        rt::cycles::see(&self.bones, to);
+        rt::cycles::see(&self.t, to);
+        rt::cycles::see(&self.zone, to);
+    }
 }
 #[allow(dead_code)]
 impl Web {
@@ -1935,6 +1976,7 @@ pub struct Look {
 }
 impl rt::Obj for Look {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 54, name: "engine.anim.Sculpt$Look", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.v, to); }
 }
 #[allow(dead_code)]
 impl Look {
@@ -1959,6 +2001,12 @@ pub struct Patch {
 }
 impl rt::Obj for Patch {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 55, name: "engine.anim.Sculpt$Patch", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.w, to);
+        rt::cycles::see(&self.in_, to);
+        rt::cycles::see(&self.bones, to);
+    }
 }
 #[allow(dead_code)]
 impl Patch {
@@ -1990,6 +2038,7 @@ pub struct Vert {
 }
 impl rt::Obj for Vert {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 56, name: "engine.anim.Sculpt$Vert", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.at, to); }
 }
 #[allow(dead_code)]
 impl Vert {

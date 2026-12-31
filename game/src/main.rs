@@ -1,6 +1,11 @@
+#[global_allocator]
+static HEAP: rt::heap::Heap = rt::heap::Heap;
+
 fn main() {
     game::hand::began();
     game::prof::begin();
+    #[cfg(feature = "census")]
+    let _ = rt::census::NAMES.set(game::prof::name_of);
     let a: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("-D")).collect();
     let all = |l: &[String]| rt::Arr::from_vec(l.iter().map(|s| rt::Str::from(s.as_str())).collect());
     // a build out of the source folder never touches the worlds of the installed game by accident

@@ -246,6 +246,7 @@ pub struct One {
 }
 impl rt::Obj for One {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 287, name: "hp.Kin$One", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.of, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.name, &o.name) && rt::Key::same(&self.of, &o.of) && rt::Key::same(&self.tier, &o.tier) && rt::Key::same(&self.tall, &o.tall)
             && rt::Key::same(&self.gift, &o.gift) && rt::Key::same(&self.about, &o.about))

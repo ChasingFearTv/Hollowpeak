@@ -11,6 +11,7 @@ pub struct FluidEffects {
 }
 impl rt::Obj for FluidEffects {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 222, name: "hp.FluidEffects", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.rng, to); }
 }
 #[allow(dead_code)]
 impl FluidEffects {

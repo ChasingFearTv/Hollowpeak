@@ -18,6 +18,11 @@ pub struct Radial {
 }
 impl rt::Obj for Radial {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 356, name: "hp.Radial", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.options, to);
+        rt::cycles::see(&self.key, to);
+    }
 }
 #[allow(dead_code)]
 impl Radial {

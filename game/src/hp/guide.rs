@@ -17,6 +17,7 @@ pub struct Guide {
 }
 impl rt::Obj for Guide {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 253, name: "hp.Guide", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.m, to); }
 }
 /// What all of `Guide` share.
 #[derive(Default)]
@@ -695,6 +696,7 @@ pub struct Row {
 }
 impl rt::Obj for Row {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 254, name: "hp.Guide$Row", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.in_, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.out, &o.out) && rt::Key::same(&self.n, &o.n) && rt::Key::same(&self.in_, &o.in_) && rt::Key::same(&self.by, &o.by))
     }

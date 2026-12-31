@@ -137,6 +137,12 @@ pub struct Set {
 }
 impl rt::Obj for Set {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 416, name: "hp.Trinket$Set", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.sum, to);
+        rt::cycles::see(&self.lair, to);
+    }
 }
 #[allow(dead_code)]
 impl Set {

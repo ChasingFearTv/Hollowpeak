@@ -11,6 +11,7 @@ pub struct Swim {
 }
 impl rt::Obj for Swim {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 398, name: "hp.Swim", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.o, to); }
 }
 #[allow(dead_code)]
 impl Swim {

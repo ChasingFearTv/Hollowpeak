@@ -22,6 +22,15 @@ pub struct Rig {
 }
 impl rt::Obj for Rig {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 45, name: "engine.anim.Rig", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.core, to);
+        rt::cycles::see(&self.core_of, to);
+        rt::cycles::see(&self.core_ids, to);
+        rt::cycles::see(&self.bones, to);
+        rt::cycles::see(&self.names, to);
+        rt::cycles::see(&self.cuts, to);
+        rt::cycles::see(&self.trunk, to);
+    }
 }
 #[allow(dead_code)]
 impl Rig {

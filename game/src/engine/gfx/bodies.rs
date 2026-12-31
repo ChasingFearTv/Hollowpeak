@@ -32,6 +32,19 @@ pub struct Bodies {
 }
 impl rt::Obj for Bodies {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 91, name: "engine.gfx.Bodies", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.inst, to);
+        rt::cycles::see(&self.bone, to);
+        rt::cycles::see(&self.cmd, to);
+        rt::cycles::see(&self.ib, to);
+        rt::cycles::see(&self.bb, to);
+        rt::cycles::see(&self.order, to);
+        rt::cycles::see(&self.spheres, to);
+        rt::cycles::see(&self.from, to);
+        rt::cycles::see(&self.many, to);
+        rt::cycles::see(&self.at, to);
+        rt::cycles::see(&self.head, to);
+    }
 }
 #[allow(dead_code)]
 impl Bodies {
@@ -242,6 +255,11 @@ pub struct Mesh {
 }
 impl rt::Obj for Mesh {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 92, name: "engine.gfx.Bodies$Mesh", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.lite, to);
+        rt::cycles::see(&self.v, to);
+        rt::cycles::see(&self.i, to);
+    }
 }
 #[allow(dead_code)]
 impl Mesh {

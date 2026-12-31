@@ -7,6 +7,7 @@ use crate::prelude::*;
 pub struct Synth { pub r: Fin<Random>, }
 impl rt::Obj for Synth {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 69, name: "engine.audio.Synth", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.r, to); }
 }
 #[allow(dead_code)]
 impl Synth {

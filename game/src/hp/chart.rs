@@ -29,6 +29,12 @@ pub struct Chart {
 }
 impl rt::Obj for Chart {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 160, name: "hp.Chart", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.m, to);
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.sel, to);
+        rt::cycles::see(&self.col, to);
+    }
 }
 #[allow(dead_code)]
 impl Chart {
@@ -544,6 +550,7 @@ pub struct Pin {
 }
 impl rt::Obj for Pin {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 161, name: "hp.Chart$Pin", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.m, to); }
     fn same_(&self, o: &Self) -> Option<bool> {
         Some(rt::Key::same(&self.m, &o.m) && rt::Key::same(&self.own, &o.own) && rt::Key::same(&self.r, &o.r))
     }

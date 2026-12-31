@@ -24,6 +24,14 @@ pub struct Magic {
 }
 impl rt::Obj for Magic {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 295, name: "hp.Magic", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.flying, to);
+        rt::cycles::see(&self.stars, to);
+        rt::cycles::see(&self.arcs, to);
+        rt::cycles::see(&self.flashes, to);
+        rt::cycles::see(&self.flakes, to);
+    }
 }
 #[allow(dead_code)]
 impl Magic {
@@ -627,6 +635,12 @@ pub struct Fly {
 }
 impl rt::Obj for Fly {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 296, name: "hp.Magic$Fly", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.s, to);
+        rt::cycles::see(&self.by, to);
+        rt::cycles::see(&self.aim, to);
+        rt::cycles::see(&self.cut, to);
+    }
 }
 #[allow(dead_code)]
 impl Fly {
@@ -648,6 +662,7 @@ pub struct Star {
 }
 impl rt::Obj for Star {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 297, name: "hp.Magic$Star", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.by, to); }
 }
 #[allow(dead_code)]
 impl Star {

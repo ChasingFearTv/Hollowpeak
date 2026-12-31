@@ -16,6 +16,7 @@ path = "src/main.rs"
 [features]
 # The checks in src/test: hollowpeak --play <scenes>, --run <check> ...
 tests = []
+census = ["rt/census"]
 
 [dependencies]
 rt = { path = "rt" }

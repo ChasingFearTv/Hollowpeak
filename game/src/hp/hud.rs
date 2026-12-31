@@ -60,6 +60,23 @@ pub struct Hud {
 }
 impl rt::Obj for Hud {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 268, name: "hp.Hud", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.u, to);
+        rt::cycles::see(&self.target, to);
+        rt::cycles::see(&self.style, to);
+        rt::cycles::see(&self.attacker, to);
+        rt::cycles::see(&self.got, to);
+        rt::cycles::see(&self.alerts, to);
+        rt::cycles::see(&self.mapped, to);
+        rt::cycles::see(&self.paintings, to);
+        rt::cycles::see(&self.awards, to);
+        rt::cycles::see(&self.near, to);
+        rt::cycles::see(&self.tags, to);
+        rt::cycles::see(&self.last_held, to);
+        rt::cycles::see(&self.shown_for, to);
+        rt::cycles::see(&self.seen_before, to);
+    }
 }
 #[allow(dead_code)]
 impl Hud {
@@ -1150,6 +1167,7 @@ pub struct Got {
 }
 impl rt::Obj for Got {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 269, name: "hp.Hud$Got", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.s, to); }
 }
 #[allow(dead_code)]
 impl Got {
@@ -1167,6 +1185,7 @@ pub struct Award {
 }
 impl rt::Obj for Award {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 270, name: "hp.Hud$Award", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.badge, to); }
     fn same_(&self, o: &Self) -> Option<bool> { Some(rt::Key::same(&self.badge, &o.badge) && rt::Key::same(&self.pays, &o.pays)) }
     fn hash_(&self) -> Option<i32> {
         Some(rt::key::mix(rt::key::mix(0, rt::Key::hash(&self.badge)), rt::Key::hash(&self.pays)))

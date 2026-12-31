@@ -59,6 +59,32 @@ pub struct Perks {
 }
 impl rt::Obj for Perks {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 335, name: "hp.Perks", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.rnd, to);
+        rt::cycles::see(&self.n, to);
+        rt::cycles::see(&self.slots, to);
+        rt::cycles::see(&self.box_, to);
+        rt::cycles::see(&self.spare, to);
+        rt::cycles::see(&self.raised, to);
+        rt::cycles::see(&self.sum, to);
+        rt::cycles::see(&self.offer, to);
+        rt::cycles::see(&self.art, to);
+        rt::cycles::see(&self.guardian, to);
+        rt::cycles::see(&self.rest, to);
+        rt::cycles::see(&self.well, to);
+        rt::cycles::see(&self.dashed, to);
+        rt::cycles::see(&self.blades, to);
+        rt::cycles::see(&self.prey, to);
+        rt::cycles::see(&self.pets, to);
+        rt::cycles::see(&self.away, to);
+        rt::cycles::see(&self.spirit, to);
+        rt::cycles::see(&self.lore, to);
+        rt::cycles::see(&self.ores, to);
+        rt::cycles::see(&self.chests, to);
+        rt::cycles::see(&self.found, to);
+        rt::cycles::see(&self.lines, to);
+    }
 }
 /// What all of `Perks` share.
 #[derive(Default)]

@@ -15,6 +15,11 @@ pub struct Shop {
 }
 impl rt::Obj for Shop {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 377, name: "hp.Shop", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.job, to);
+        rt::cycles::see(&self.offers, to);
+        rt::cycles::see(&self.deck, to);
+    }
 }
 /// What all of `Shop` share.
 #[derive(Default)]
@@ -527,6 +532,7 @@ pub struct Offer {
 }
 impl rt::Obj for Offer {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 378, name: "hp.Shop$Offer", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.s, to); }
 }
 #[allow(dead_code)]
 impl Offer {

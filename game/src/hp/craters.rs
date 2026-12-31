@@ -10,6 +10,10 @@ pub struct Craters {
 }
 impl rt::Obj for Craters {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 179, name: "hp.Craters", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.g, to);
+        rt::cycles::see(&self.c, to);
+    }
 }
 /// What all of `Craters` share.
 #[derive(Default)]

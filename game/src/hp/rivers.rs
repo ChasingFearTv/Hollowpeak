@@ -21,6 +21,14 @@ pub struct Rivers {
 }
 impl rt::Obj for Rivers {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 359, name: "hp.Rivers", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.gen_, to);
+        rt::cycles::see(&self.N, to);
+        rt::cycles::see(&self.D, to);
+        rt::cycles::see(&self.hc, to);
+        rt::cycles::see(&self.last_block, to);
+        rt::cycles::see(&self.tile, to);
+    }
 }
 #[allow(dead_code)]
 impl Rivers {
@@ -726,6 +734,7 @@ pub struct Seg {
 }
 impl rt::Obj for Seg {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 360, name: "hp.Rivers$Seg", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.cliff, to); }
 }
 #[allow(dead_code)]
 impl Seg {
@@ -746,6 +755,7 @@ pub struct Edge {
 }
 impl rt::Obj for Edge {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 361, name: "hp.Rivers$Edge", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) { rt::cycles::see(&self.cells, to); }
 }
 #[allow(dead_code)]
 impl Edge {
@@ -766,6 +776,12 @@ pub struct Data {
 }
 impl rt::Obj for Data {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 362, name: "hp.Rivers$Data", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.heights, to);
+        rt::cycles::see(&self.edges, to);
+        rt::cycles::see(&self.rivers, to);
+        rt::cycles::see(&self.tiles, to);
+    }
 }
 #[allow(dead_code)]
 impl Data {

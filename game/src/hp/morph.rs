@@ -18,6 +18,11 @@ pub struct Morph {
 }
 impl rt::Obj for Morph {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 321, name: "hp.Morph", above: &[] };
+    fn trace_(&self, to: &mut rt::cycles::Trace) {
+        rt::cycles::see(&self.p, to);
+        rt::cycles::see(&self.body, to);
+        rt::cycles::see(&self.spirits, to);
+    }
 }
 /// What all of `Morph` share.
 #[derive(Default)]

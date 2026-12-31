@@ -344,7 +344,9 @@ pub fn double(v: f64) -> String {
     } else if v == 0. {
         if v.is_sign_negative() { "-0.0".into() } else { "0.0".into() }
     } else {
-        written(&fewest(format!("{v:e}"), v), -3)
+        // the very smallest have fewer digits than Java shows: it always takes two and the nearest of those
+        let e = if v.abs() < 1e-320 { format!("{v:.1e}") } else { format!("{v:e}") };
+        written(&fewest(e, v), -3)
     }
 }
 pub fn float(v: f32) -> String {
