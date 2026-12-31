@@ -3,7 +3,7 @@
 use super::arch::Arch;
 use super::civic::Civic;
 use super::region::*;
-use crate::build::facts::{at, sh};
+use crate::build::facts::sh;
 use crate::build::houses::{House, Houses, dye};
 use crate::build::ids::*;
 use crate::build::plan::{About, Gen, Plan};
@@ -20,8 +20,7 @@ fn floor(v: f64) -> i32 {
     v.floor() as i32
 }
 
-/// Names of the quarters, by number.
-pub const QUARTERS: [&str; 8] = ["Market", "Upper Ward", "Temple Rise", "Foundry", "Farm Belt", "Green", "Fields", "Craft Row"];
+/// The quarters: market, upper ward, temple rise, foundry, farm belt, green, fields, craft row.
 const MARKET: i32 = 0;
 const UPPER: i32 = 1;
 const TEMPLE: i32 = 2;
@@ -73,6 +72,11 @@ pub(super) struct Lay<'a, 'g> {
     level: HashMap<Cell, Vec<[f64; 4]>>,
     /// Ways from doors: where they start and end.
     steps: Vec<[[f64; 3]; 2]>,
+    /// The first part of the trails to other places, and the same for the gates that belong to them.
+    pub(super) ends: Vec<Vec<[f64; 2]>>,
+    outer: Vec<Vec<[f64; 2]>>,
+    /// The ways that lead from the gates of fields to the roads.
+    tracks: Vec<([i32; 4], [[f64; 2]; 2])>,
 }
 
 impl<'a> Gen<'a> {
@@ -81,7 +85,9 @@ impl<'a> Gen<'a> {
         let s = (*self.w.site(self.m, k)?).clone();
         let den = self.w.den(self.m, 0, k);
         let lair = den.map_or(s.lair, |d| atan2((d.z - s.z) as f64, (d.x - s.x) as f64));
+        let ends = self.w.arrivals(self.m, k);
         let mut l = self.lay_out(s, lair);
+        l.ends = ends;
         l.make();
         let Draft { mut p, t, .. } = l.d;
         p.about = About::Town(t);
@@ -106,7 +112,7 @@ impl<'a> Gen<'a> {
             g: self,
         };
         let a = Arch { f: &w.facts, folk: s.folk, dye: [dye(s.colors[0]), dye(s.colors[1])] };
-        Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![] }
+        Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![], ends: vec![], outer: vec![], tracks: vec![] }
     }
 }
 
@@ -366,31 +372,7 @@ impl<'a> Lay<'a, '_> {
             }
             q.is_some()
         }).collect();
-        let mut h = own.clone();
-        for _ in 0..50 {
-            for i in 0..n {
-                if !pin[i] {
-                    let (a, b) = (h[i.max(1) - 1], h[(i + 1).min(n - 1)]);
-                    h[i] = own[i] * 0.12 + (a + b) * 0.44;
-                }
-            }
-        }
-        for _ in 0..4 {
-            for i in (1..n).chain((1..n).rev()) {
-                let (a, b) = (h[i - 1], h[i]);
-                let too = (b - a).abs() - 0.8;
-                if too > 0. {
-                    let s = too * (b - a).signum();
-                    match (pin[i - 1], pin[i]) {
-                        (false, true) => h[i - 1] += s,
-                        (true, false) => h[i] -= s,
-                        (false, false) => (h[i - 1], h[i]) = (a + s / 2., b - s / 2.),
-                        _ => (),
-                    }
-                }
-            }
-        }
-        h
+        smooth(&own, &pin)
     }
     /// Brings the ground of streets and squares to its height, before anything else is measured on it.
     fn grade(&mut self) {
@@ -434,7 +416,8 @@ impl<'a> Lay<'a, '_> {
                 continue;
             }
             self.d.land.insert((x, z), [to, edge]);
-            self.d.p.level.insert((x, z), [h as f32, to as f32]);
+            let from = self.d.p.level.get(&(x, z)).map_or(h as f32, |q| q[0]);
+            self.d.p.level.insert((x, z), [from, to as f32]);
         }
         for i in 0..self.d.field_work.len() {
             let q = self.d.field_work[i];
@@ -545,7 +528,26 @@ impl<'a> Lay<'a, '_> {
             let a = outs.first().map_or(turn * 6.28, |o| o.1) + if self.tier == TOWN { PI / 2. } else { PI } * (i * 2 + 1) as f64 / if self.tier == VILLAGE { 1.6 } else { 1. };
             outs.push((mid[0], a));
         }
-        let rim = s.radius + [2., 4., 10., 14.][self.tier as usize];
+        let rim = super::trail::rim(&s, self.tier);
+        // every trail gets a gate of its own; the other ways out go where there is none
+        let mut ends = std::mem::take(&mut self.ends);
+        ends.sort_by(|a, b| a[0][0].total_cmp(&b[0][0]).then(a[0][1].total_cmp(&b[0][1])));
+        let angle = |p: &[f64; 2]| atan2(p[1] - s.z as f64 - 0.5, p[0] - s.x as f64 - 0.5);
+        let apart = |a: f64, b: f64| {
+            let d = (a - b).rem_euclid(2. * PI);
+            d.min(2. * PI - d)
+        };
+        for q in &ends {
+            let p = &q[0];
+            let from = (1..n).filter(|&i| apart(self.q[i].out, angle(p)) < 0.9).min_by(|&a, &b| apart(self.q[a].out, angle(p)).total_cmp(&apart(self.q[b].out, angle(p)))).unwrap_or(0);
+            let l = self.route(mid[from], *p);
+            if self.street(l, -1, wide - 0.35) {
+                self.gates.push(self.d.streets.len() - 1);
+                self.outer.push(q.clone());
+            }
+        }
+        outs.retain(|o| ends.iter().all(|p| apart(o.1, angle(&p[0])) > 0.75));
+        outs.truncate(5usize.saturating_sub(ends.len()));
         for (from, a) in outs {
             // where the land lets a road leave
             let mut best = (1e9, [0.; 2]);
@@ -915,13 +917,9 @@ impl<'a> Lay<'a, '_> {
             let Some(to) = nearest(&self.d.road, x, z, 0.5) else { return false };
             let t = facing(x - to[0], z - to[1]) as usize;
             if let Some(l) = self.d.fit(&turned[t], floor(x), floor(z), if k < 100 { 3. } else if k < 260 { 5.5 } else { 9.5 }, 2.2).filter(|l| self.inside(l)) {
-                // the way to its door may not lead through a house
-                let (n, mut free) = ((hypot(to[0] - x, to[1] - z) / 1.5) as i32, true);
-                for i in 1..n {
-                    let q = i as f64 / n as f64;
-                    free &= !self.blocked(x + (to[0] - x) * q, z + (to[1] - z) * q, 0.);
-                }
-                if free {
+                // the way to its door may not lead through a house or over a river
+                let areas: Vec<_> = self.d.t.lots.iter().map(|l| (l.area, 0.)).collect();
+                if free(&mut self.d, &areas, to, [x, z]) {
                     self.settle(l, w);
                     return true;
                 }
@@ -1055,17 +1053,80 @@ impl<'a> Lay<'a, '_> {
         for a in farms {
             let (n, had) = (2 + self.r.index(2), self.d.fields.len());
             self.d.farm(a, n);
+            for f in self.d.fields[had..].to_vec() {
+                self.even_field(f);
+            }
             // from the gate of every field a way leads to the road
             for f in self.d.fields[had..].to_vec() {
                 let edge = (f[0]..=f[2]).map(|x| (x, f[3])).chain((f[1]..=f[3]).map(|z| (f[2], z)));
                 let l: Vec<Cell> = edge.filter(|k| self.d.p.paint.get(k).is_some_and(|q| q[1] == PATH)).collect();
                 let Some(&(gx, gz)) = l.get(l.len() / 2) else { continue };
                 let (x, z) = (gx as f64 + 0.5, gz as f64 + 0.5);
-                let Some(to) = nearest(&self.d.road, x, z, 0.5) else { continue };
-                let (h, r) = (self.d.h(x, z), self.road_height(to[0], to[1], 2.).map_or(self.d.h(to[0], to[1]), |q| q.1));
-                let lim = 0.42 * hypot(to[0] - x, to[1] - z) + 0.2;
-                self.steps.push([[x, h.clamp(r - lim, r + lim), z], [to[0], r, to[1]]]);
-                self.d.walk(x, z, to[0], to[1]);
+                // the nearest road that can be reached without walking through a house, another field or water
+                let areas: Vec<([i32; 4], f64)> = self.d.t.lots.iter().map(|l| (l.area, 1.2)).chain(self.d.fields.iter().filter(|o| **o != f).map(|o| (*o, 0.6))).chain([(f, -1.)]).collect();
+                let roads = self.d.road.clone();
+                let to = reach(&mut self.d, &areas, &roads, [x, z], 60.).map(|q| (q.0, None, q.1)).or_else(|| {
+                    // or around one corner
+                    let mut best: Option<(f64, Option<[f64; 2]>, [f64; 2])> = None;
+                    for i in 0..48 {
+                        let (d, a) = (6. + (i / 12) as f64 * 6., i as f64 * PI / 6.);
+                        let q = [x + cos(a) * d, z + sin(a) * d];
+                        if best.is_some_and(|b| b.0 < d) || !free(&mut self.d, &areas, [x, z], q) {
+                            continue;
+                        }
+                        if let Some(o) = reach(&mut self.d, &areas, &roads, q, 50.) && best.is_none_or(|b| d + o.0 < b.0) {
+                            best = Some((d + o.0, Some(q), o.1));
+                        }
+                    }
+                    best
+                });
+                let Some((_, turn, to)) = to else {
+                    self.no_field(f);
+                    continue;
+                };
+                let (mut to, mut r) = (to, self.road_height(to[0], to[1], 2.).map_or(self.d.h(to[0], to[1]), |q| q.1));
+                for q in turn.into_iter().chain([[x, z]]) {
+                    let (h, lim) = (self.d.h(q[0], q[1]), 0.42 * hypot(to[0] - q[0], to[1] - q[1]) + 0.2);
+                    let h = h.clamp(r - lim, r + lim);
+                    self.steps.push([[q[0], h, q[1]], [to[0], r, to[1]]]);
+                    self.d.walk(q[0], q[1], to[0], to[1]);
+                    self.tracks.push((f, [q, to]));
+                    (to, r) = (q, h);
+                }
+            }
+        }
+    }
+    /// Leaves a field out again.
+    fn no_field(&mut self, f: [i32; 4]) {
+        self.d.fields.retain(|q| *q != f);
+        self.d.p.paint.retain(|k, _| !within(&f, k.0 as f64 + 0.5, k.1 as f64 + 0.5, 0.));
+        self.d.field_work.retain(|q| !within(&f, q[0] as f64 + 0.5, q[2] as f64 + 0.5, 0.));
+    }
+    /// Brings a field to a gentle slope, so that one can walk through its rows.
+    fn even_field(&mut self, f: [i32; 4]) {
+        let (cx, cz) = ((f[0] + f[2]) as f64 / 2., (f[1] + f[3]) as f64 / 2.);
+        let (mut n, mut mean, mut gx, mut gz, mut xx, mut zz) = (0., 0., 0., 0., 0., 0.);
+        for z in f[1]..=f[3] {
+            for x in f[0]..=f[2] {
+                let (h, u, v) = (self.d.at(x, z)[0], x as f64 - cx, z as f64 - cz);
+                (n, mean, gx, gz, xx, zz) = (n + 1., mean + h, gx + h * u, gz + h * v, xx + u * u, zz + v * v);
+            }
+        }
+        let (mean, gx, gz) = (mean / n, (gx / xx).clamp(-0.2, 0.2), (gz / zz).clamp(-0.2, 0.2));
+        for z in f[1] - 5..=f[3] + 5 {
+            for x in f[0] - 5..=f[2] + 5 {
+                let [h, edge] = self.d.at(x, z);
+                let (px, pz) = (x.clamp(f[0], f[2]), z.clamp(f[1], f[3]));
+                let u = (hypot((x - px) as f64, (z - pz) as f64) - 1.).max(0.);
+                let r = mean + gx * (px as f64 - cx) + gz * (pz as f64 - cz);
+                let to = h.clamp(r - 0.45 * u - 0.1 * u * u, r + 0.5 * u + 0.12 * u * u);
+                if (to - h).abs() < 0.04 || h < SEA as f64 + 0.9 || edge < 2.5 && to < h || self.d.t.lots.iter().any(|l| within(&l.area, x as f64, z as f64, 1.)) {
+                    continue;
+                }
+                let from = self.d.p.level.get(&(x, z)).map_or(h as f32, |q| q[0]);
+                self.d.land.insert((x, z), [to, edge]);
+                self.d.p.level.insert((x, z), [from, to as f32]);
+                self.d.p.grow(x, z);
             }
         }
     }
@@ -1110,7 +1171,13 @@ impl<'a> Lay<'a, '_> {
         let n = self.gates.len();
         self.gates = (0..n).collect();
         let mut ward = Ward::new(s, level);
+        ward.outer = std::mem::take(&mut self.outer);
         if ward.plan(&mut self.d, n, &ways) {
+            for f in self.d.fields.clone() {
+                if ward.crosses(f) || self.tracks.iter().any(|t| t.0 == f && ward.cuts(t.1)) {
+                    self.no_field(f);
+                }
+            }
             for q in ward.gatehouses(&mut self.d) {
                 self.d.gateway(q);
             }
@@ -1265,8 +1332,64 @@ impl<'a> Lay<'a, '_> {
     }
 }
 
+/// Heights of points two blocks apart: close to their own, but never steeper than people like to walk. Pinned ones stay.
+pub(super) fn smooth(own: &[f64], pin: &[bool]) -> Vec<f64> {
+    let n = own.len();
+    let mut h = own.to_vec();
+    for _ in 0..50 {
+        for i in 0..n {
+            if !pin[i] {
+                let (a, b) = (h[i.max(1) - 1], h[(i + 1).min(n - 1)]);
+                h[i] = own[i] * 0.12 + (a + b) * 0.44;
+            }
+        }
+    }
+    ease(&mut h, pin, 4);
+    h
+}
+
+/// Takes what is too steep to walk out of a line of heights.
+pub(super) fn ease(h: &mut [f64], pin: &[bool], times: i32) {
+    let n = h.len();
+    for _ in 0..times {
+        for i in (1..n).chain((1..n).rev()) {
+            let (a, b) = (h[i - 1], h[i]);
+            let too = (b - a).abs() - 0.8;
+            if too > 0. {
+                let s = too * (b - a).signum();
+                match (pin[i - 1], pin[i]) {
+                    (false, true) => h[i - 1] += s,
+                    (true, false) => h[i] -= s,
+                    (false, false) => (h[i - 1], h[i]) = (a + s / 2., b - s / 2.),
+                    _ => (),
+                }
+            }
+        }
+    }
+}
+
+/// Can one walk straight from a point to another, past these areas and without getting wet?
+fn free(d: &mut Draft, areas: &[([i32; 4], f64)], a: [f64; 2], b: [f64; 2]) -> bool {
+    let k = (hypot(b[0] - a[0], b[1] - a[1]) as i32).max(1);
+    (1..=k).all(|i| {
+        let t = i as f64 / k as f64;
+        let (x, z) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        !areas.iter().any(|(q, m)| within(q, x, z, *m)) && {
+            let o = d.at(floor(x), floor(z));
+            o[0] > SEA as f64 + 0.8 && o[1] > 1.5
+        }
+    })
+}
+/// The nearest point of a road that lies open from here, and how far it is.
+fn reach(d: &mut Draft, areas: &[([i32; 4], f64)], roads: &[[f64; 2]], from: [f64; 2], most: f64) -> Option<(f64, [f64; 2])> {
+    let far = |q: &[f64; 2]| hypot(q[0] - from[0], q[1] - from[1]);
+    let mut l: Vec<[f64; 2]> = roads.iter().copied().filter(|q| far(q) < most).collect();
+    l.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    l.into_iter().find(|q| free(d, areas, from, *q)).map(|q| (far(&q), q))
+}
+
 /// Points along a line, two blocks from each other, with their direction.
-fn even(l: &[[f64; 2]]) -> Vec<[f64; 4]> {
+pub(super) fn even(l: &[[f64; 2]]) -> Vec<[f64; 4]> {
     let mut o = vec![];
     let mut left = 0.;
     for w in l.windows(2) {

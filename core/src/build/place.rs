@@ -202,7 +202,7 @@ impl Gen<'_> {
                 }
             };
             let reach = t.reach();
-            if c.edge < reach as f64 * 0.8 + 5. || w.near_site(self.m, x as f64, z as f64, (reach + 34) as f64) {
+            if c.edge < reach as f64 * 0.8 + 5. || w.near_site(self.m, x as f64, z as f64, (reach + 34) as f64) || w.ruins_near(self.m, x as f64, z as f64, (reach + 34) as f64) || w.trail_near(self.m, x as f64, z as f64, (reach + 12) as f64) {
                 continue;
             }
             let (lo, hi) = self.range(x, z, h, reach);

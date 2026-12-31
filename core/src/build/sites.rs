@@ -9,7 +9,7 @@ use crate::cover::{BADLANDS, ELDER, GLADE, MARSH};
 use crate::exact::{cos, hypot, sin};
 use crate::gen_rng::Rng;
 use crate::noise::Noise;
-use crate::realm::region;
+use crate::realm::{region, trail};
 use crate::world::{Cell, Col, Walker, World};
 use std::f64::consts::PI;
 use std::ops::RangeInclusive;
@@ -185,7 +185,7 @@ impl World {
 }
 
 /// Size of a cell by kind of plan: Gen.FC. Towns have their own, see spacing().
-pub const CELLS: [i32; 14] = [900, 170, 210, 240, 900, WILD, CAVES, summit::CELL, place::CELL, lair::CELL, deepwell::CELL, region::VAULTS[0], region::VAULTS[1], region::RUINS];
+pub const CELLS: [i32; 16] = [900, 170, 210, 240, 900, WILD, CAVES, summit::CELL, place::CELL, lair::CELL, deepwell::CELL, region::VAULTS[0], region::VAULTS[1], region::RUINS, 570, region::RUINS];
 /// The kind of plan that belongs to a kind of dungeon, and the other way round.
 pub fn den_plan(kind: i32) -> i32 {
     if kind < 3 { 4 + kind } else { 8 + kind }
@@ -219,7 +219,7 @@ impl World {
     }
     /// Is there no town, no dungeon and no other building where a landmark wants to stand?
     pub fn vacant(&self, m: &mut Walker, x: f64, z: f64) -> bool {
-        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.) && !self.realm_near(m, x, z, 120.)
+        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.) && !self.realm_near(m, x, z, 120.) && !self.trail_near(m, x, z, 14.)
     }
     /// Every plan that touches a square of this half width: Gen.featuresNear. deep: dungeons too.
     pub fn plans_near(&self, m: &mut Walker, x: f64, z: f64, rad: f64, deep: bool) -> Vec<Arc<Plan>> {
@@ -242,12 +242,14 @@ impl World {
                 take(self.plan(m, s.cell[0], (s.cell[1], s.cell[2])));
             }
         }
-        for t in [0, 1, 2, 3, 7, 8, 9, 10, region::RUIN] {
-            if t == region::RUIN && !self.style.realms {
-                break;
+        // trails first: whatever a town does to the ground goes over them
+        for t in [trail::TRAIL, trail::BROKEN, 0, 1, 2, 3, 7, 8, 9, 10, region::RUIN] {
+            if t >= region::RUIN && !self.style.realms {
+                continue;
             }
             let far = match t {
                 region::RUIN => 130,
+                trail::TRAIL | trail::BROKEN => trail::FAR,
                 0 => self.town_reach(),
                 1..=3 => 20,
                 7 => 26,
@@ -263,6 +265,10 @@ impl World {
                             continue;
                         }
                     }
+                    // a trail only counts where it runs
+                    if t == trail::TRAIL && !(0..2).any(|d| self.trail(m, (i, j), d).is_some_and(|l| l.near(x, z, rad + 6.))) || t == trail::BROKEN && self.lost(m, (i, j)).is_none_or(|l| !l.line.near(x, z, rad + 6.)) {
+                        continue;
+                    }
                     take(self.plan(m, t, (i, j)));
                 }
             }
@@ -272,7 +278,7 @@ impl World {
     /// Does a building or town keep a tree of this reach away? Gen.built.
     pub fn built(&self, m: &mut Walker, x: i32, z: i32, r: i32) -> bool {
         self.plans_near(m, x as f64, z as f64, (r + 12) as f64, false).iter().any(|p| match p.about {
-            About::Town(_) | About::Ruin(_) => ((x - r) >> 1..=(x + r) >> 1).any(|i| ((z - r) >> 1..=(z + r) >> 1).any(|j| p.busy.contains(&(i, j)))),
+            About::Town(_) | About::Ruin(_) | About::Trail(_) => ((x - r) >> 1..=(x + r) >> 1).any(|i| ((z - r) >> 1..=(z + r) >> 1).any(|j| p.busy.contains(&(i, j)))),
             _ => {
                 let [x0, x1, z0, z1] = p.reach;
                 p.clear > 0. && hypot((x - p.at[0]) as f64, (z - p.at[2]) as f64) < p.clear + r as f64 || x + r >= x0 && x - r <= x1 && z + r >= z0 && z - r <= z1
@@ -282,7 +288,7 @@ impl World {
     /// The same for the first worlds, which only look at the trunk.
     pub fn taken(&self, m: &mut Walker, x: i32, z: i32) -> bool {
         self.plans_near(m, x as f64, z as f64, 26., false).iter().any(|p| match p.about {
-            About::Town(_) | About::Ruin(_) => p.busy.contains(&(x >> 1, z >> 1)),
+            About::Town(_) | About::Ruin(_) | About::Trail(_) => p.busy.contains(&(x >> 1, z >> 1)),
             _ => p.clear > 0. && hypot((p.at[0] - x) as f64, (p.at[2] - z) as f64) < p.clear,
         })
     }
@@ -652,7 +658,7 @@ impl Gen<'_> {
         let (x, z) = (x as f64, z as f64);
         let c = *self.column(x, z);
         let h = c.h;
-        if h < (SEA + 6) as f64 || c.edge < 17. || c.mm > 0.75 || w.near_site(self.m, x, z, 30.) {
+        if h < (SEA + 6) as f64 || c.edge < 17. || c.mm > 0.75 || w.near_site(self.m, x, z, 30.) || w.ruins_near(self.m, x, z, 30.) {
             return false;
         }
         for i in 0..8 {

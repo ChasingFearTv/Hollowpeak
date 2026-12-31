@@ -73,7 +73,7 @@ impl Gen<'_> {
                 continue;
             }
             let (fx, fz, reach) = (x as f64, z as f64, t.reach());
-            if !coast && c.edge < reach as f64 * 0.7 + 3. || w.near_site(self.m, fx, fz, (reach + 40) as f64) || w.stands(self.m, 8, fx, fz, 80.) || w.stands(self.m, 7, fx, fz, 60.) {
+            if !coast && c.edge < reach as f64 * 0.7 + 3. || w.near_site(self.m, fx, fz, (reach + 40) as f64) || w.ruins_near(self.m, fx, fz, (reach + 40) as f64) || w.trail_near(self.m, fx, fz, (reach + 24) as f64) || w.stands(self.m, 8, fx, fz, 80.) || w.stands(self.m, 7, fx, fz, 60.) {
                 continue;
             }
             if w.used(0, x, z, reach + 14) {

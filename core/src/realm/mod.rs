@@ -12,4 +12,5 @@ pub mod puzzle;
 pub mod region;
 pub mod ruin;
 pub mod town;
+pub mod trail;
 pub mod vault;

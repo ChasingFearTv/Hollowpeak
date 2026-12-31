@@ -18,7 +18,7 @@ public class RealmPlay {
     public static void main(String[] a) throws Exception {
         System.setProperty("hp.script", "true"); Path home = Path.of(System.getProperty("home", "test-home/realm" + ProcessHandle.current().pid())); Files.createDirectories(Path.of("shots"));
         w = Play.w = new Window("realm", Integer.getInteger("w", 960), Integer.getInteger("h", 540), false, true, false); w.vsync(false); Quality q = new Quality(); q.preset(Integer.getInteger("preset", 2)); q.rt(1); q.dynamic = false; g = Play.g = new Game(w, q, home, false);
-        open(); for (String s : a) switch (s) { case "vault" -> { for (String t : System.getProperty("types", "12,13,14,15,16,17").split(",")) try { vault(Integer.parseInt(t)); } catch (RuntimeException e) { bad++; e.printStackTrace(System.out); } } case "ruins" -> { for (String t : System.getProperty("events", "0,1,2").split(",")) try { ruin(Integer.parseInt(t)); } catch (RuntimeException e) { bad++; e.printStackTrace(System.out); } } default -> throw new IllegalArgumentException(s); }
+        open(); for (String s : a) switch (s) { case "vault" -> { for (String t : System.getProperty("types", "12,13,14,15,16,17").split(",")) try { vault(Integer.parseInt(t)); } catch (RuntimeException e) { bad++; e.printStackTrace(System.out); } } case "journey" -> journey(); case "visit" -> visit(); case "keep" -> keep(); case "ruins" -> { for (String t : System.getProperty("events", "0,1,2").split(",")) try { ruin(Integer.parseInt(t)); } catch (RuntimeException e) { bad++; e.printStackTrace(System.out); } } default -> throw new IllegalArgumentException(s); }
         System.out.println(bad + " problems, errors logged " + Log.errors); g.close(); w.destroy(); System.exit(bad + Log.errors > 0 ? 1 : 0);
     }
     static void open() {
@@ -48,10 +48,76 @@ public class RealmPlay {
             System.out.printf("        stuck at %.1f %.1f %.1f on the way to %.1f %.1f %.1f%n", a.m.x(), a.m.y(), a.m.z(), to[0], to[1], to[2]); return false;
         } finally { w.fake(GLFW_KEY_W, false); g.blind = false; }
     }
+    /** The finder: says nothing in a normal game, else goes to the nearest place of each kind and shows it. */
+    static void visit() {
+        String[] kinds = System.getProperty("kinds", "hamlet,village,town,large_town,ruin,dungeon,bunker").split(","); Actor a = g.player.a; double x0 = a.m.x(), z0 = a.m.z(); g.time = .42;
+        if (!Boolean.getBoolean("hp.finder")) { w.fake(GLFW_KEY_F8, true); step(1); w.fake(GLFW_KEY_F8, false); step(60); ok("the finder is off in a normal game", Math.hypot(a.m.x() - x0, a.m.z() - z0) < 3); return; }
+        for (String k : kinds) { RealmTest.Found s = RealmTest.nearest(g, k); if (s == null) { ok("a " + k, false); continue; } System.out.println(k + ": " + s); arrive(s.x(), s.y(), s.z()); step(60); ok("arrived safely at " + s.name(), !a.dead() && a.hp() > a.max() * .9 && Math.hypot(a.m.x() - s.x(), a.m.z() - s.z()) < 4 && !g.world.solidAt(a.m.x(), a.m.y() + 1.2, a.m.z())); g.player.first = g.opt.first = true; Play.look(a.m.x() + 20, a.m.y() + 3, a.m.z() + 12); shot("visit_" + k); }
+    }
+    /** What somebody changes in a village stays: after a long way there and back, and after a restart. */
+    static void keep() {
+        RealmTest.Found s = RealmTest.nearest(g, System.getProperty("kind", "village")); if (s == null) { ok("a village", false); return; } g.time = .42; arrive(s.x(), s.y(), s.z()); step(240); Actor a = g.player.a; double x = a.m.x(), y = a.m.y(), z = a.m.z(); int px = (int) Math.floor(x), py = (int) Math.floor(y), pz = (int) Math.floor(z);
+        int[] door = null, chest = null, wall = null; double dd = 1e9, dc = 1e9; for (int i = -70; i <= 70; i++) for (int k = -70; k <= 70; k++) for (int j = -14; j <= 20; j++) { int v = g.world.get(px + i, py + j, pz + k); double d = Math.hypot(i, k) + Math.abs(j); if ((v & 255) == Blocks.DOOR && (g.world.get(px + i, py + j - 1, pz + k) & 255) != Blocks.DOOR && d < dd) { dd = d; door = new int[]{px + i, py + j, pz + k}; } if ((v & 255) == Blocks.CHEST && d < dc) { dc = d; chest = new int[]{px + i, py + j, pz + k}; } }
+        ok("a door and a chest at " + s.name() + ": " + Arrays.toString(door) + " " + Arrays.toString(chest), door != null && chest != null); if (door == null || chest == null) return; wall = new int[]{px + 2, py + 3, pz + 2};
+        var before = RealmTest.people(g, 90); int shut = g.world.get(door[0], door[1], door[2]); RealmTest.door(g, door[0], door[1], door[2]); step(4); int turned = g.world.get(door[0], door[1], door[2]); ok("the door turns", turned != shut);
+        RealmTest.put(g, wall, Blocks.M_DIAMOND); int[] hole = {door[0], door[1] + 3, door[2]}; while (g.world.get(hole[0], hole[1], hole[2]) == 0 && hole[1] < door[1] + 9) hole[1]++; int gone = g.world.get(hole[0], hole[1], hole[2]); RealmTest.put(g, hole, 0); Bag b = RealmTest.chest(g, chest); Arrays.fill(b.s, null); b.s[5] = new Items.Stack(Blocks.M_DIAMOND, 7); g.player.bag.s[31] = new Items.Stack(Blocks.M_DIAMOND, 3);
+        for (int go = 0; go < 2; go++) {
+            String how = go == 0 ? "after a long way there and back" : "after a restart";
+            if (go == 0) { arrive(x + 1600, y, z - 1200); step(200); ok("the village was put away meanwhile", !g.world.ready(x, z)); } else { stand(x, y, z); g.save(); g.close(); open(); a = g.player.a; g.time = .42; }
+            arrive(x, y, z); int now = g.world.get(door[0], door[1], door[2]); step(240); var after = RealmTest.people(g, 90); int same = 0, other = 0; for (var e : after.entrySet()) if (before.containsKey(e.getKey())) { if (before.get(e.getKey()).equals(e.getValue())) same++; else { other++; System.out.println("        " + before.get(e.getKey()) + " is now " + e.getValue()); } }
+            b = RealmTest.chest(g, chest); int n = 0; for (Items.Stack q : b.s) if (q != null) n++;
+            ok(how + ": the door", now == turned); ok(how + ": the block that was placed and the one that was taken (" + (gone & 255) + ")", g.world.get(wall[0], wall[1], wall[2]) == Blocks.M_DIAMOND && g.world.get(hole[0], hole[1], hole[2]) == 0); ok(how + ": the chest and the bag", n == 1 && b.s[5] != null && b.s[5].n == 7 && g.player.bag.s[31] != null && g.player.bag.s[31].n == 3);
+            ok(how + ": " + same + " of " + before.size() + " people are who they were, " + other + " are not, " + after.size() + " around", other == 0 && same > before.size() / 2);
+        }
+        for (String q : before.values().stream().limit(4).toList()) System.out.println("        " + q);
+    }
     /** Looks at a block and presses the button for use. */
     static void use(int[] p) { g.player.first = g.opt.first = true; step(12); Play.look(p[0] + .5, p[1] + .5, p[2] + .5); step(2); Play.click(1); step(6); }
     /** By the landings of the first stairs when the way in one piece is too long for a search. */
     static boolean by(Dungeon d, int[] to, boolean down) { if (walk(to)) return true; List<int[]> s = new ArrayList<>(RealmTest.stairs(d)); if (!down) Collections.reverse(s); for (int[] q : s) walk(q); return walk(to); }
+
+    /** From the start to the next great town on foot, only by what the signposts say. */
+    static void journey() {
+        Actor a = g.player.a; Gen q = g.world.gen(); g.time = .3; double x0 = a.m.x(), z0 = a.m.z(), t0 = RealmTest.clock(g); g.player.first = g.opt.first = true; arrive(x0, a.m.y(), z0); shot("journey_start");
+        Trail.Post p = null; for (Trail.Post o : q.postsNear(x0, z0, 200)) if (p == null || Math.hypot(o.x() - x0, o.z() - z0) < Math.hypot(p.x() - x0, p.z() - z0)) p = o; if (p == null) { ok("a signpost near the start", false); return; }
+        System.out.printf("start %.0f %.0f %.0f, the first signpost stands %.0f blocks away%n", x0, a.m.y(), z0, Math.hypot(p.x() - x0, p.z() - z0)); Trail.Arrow goal = null; for (Trail.Arrow w : p.arrows()) if (w.kind() == 3 && (goal == null || w.far() < goal.far())) goal = w; if (goal == null) { ok("the first signpost knows a great town", false); System.out.println(p.arrows()); return; }
+        double walked = 0; HashSet<Trail.Post> been = new HashSet<>(); int towns = 0;
+        for (int leg = 0; leg < 40; leg++) {
+            double bx = a.m.x(), bz = a.m.z(); if (!towards(p.x(), p.y(), p.z(), 3.2)) { ok("the way to the signpost at " + p.x() + " " + p.y() + " " + p.z(), false); return; } walked += Math.hypot(a.m.x() - bx, a.m.z() - bz); been.add(p);
+            use(new int[]{p.x(), p.y() + 1, p.z()}); boolean read = RealmTest.reading(g); if (leg == 0) { shot("journey_sign"); } g.menu.close(); step(2); if (!read) ok("the signpost can be read", false); if (leg == 0) { for (int k = 0; k < 4; k++) { double an = k * 1.57 + .5, sx = p.x() + .5 + Math.cos(an) * 5, sz = p.z() + .5 + Math.sin(an) * 5, sy = g.world.floor(sx, p.y() + 4, sz); if (sy < 0) continue; double[] was = {a.m.x(), a.m.y(), a.m.z()}; stand(sx, sy + .05, sz); step(4); Play.look(p.x() + .5, p.y() + 1.8, p.z() + .5); shot("journey_post" + k); stand(was[0], was[1], was[2]); step(4); } } if (leg + 1 >= Integer.getInteger("legs", 99)) return;
+            Trail.Arrow far = null, next = null; for (Trail.Arrow w : p.arrows()) if (w.x() == goal.x() && w.z() == goal.z() && (far == null || w.far() < far.far())) far = w; if (far == null) { ok("the signpost still knows " + goal.name(), false); return; } for (Trail.Arrow w : p.arrows()) if (w.way() == far.way() && w.kind() != 4) { next = w; break; }
+            System.out.printf("  %5.0f s, %4.0f blocks: signpost at %d %d %d says %s to %s, %d blocks, and %s further on, %d blocks%n", RealmTest.clock(g) - t0, walked, p.x(), p.y(), p.z(), Trail.WAY(far.way()), next.name(), next.far(), goal.name(), far.far());
+            Trail.Post on = null; int rest = next.far(); for (Trail.Post o : q.postsNear(a.m.x(), a.m.z(), 420)) if (!been.contains(o)) for (Trail.Arrow w : o.arrows()) if (w.kind() == next.kind() && w.x() == next.x() && w.z() == next.z() && w.far() < next.far() - 8 && next.far() - w.far() < 330 && Math.hypot(o.x() - a.m.x(), o.z() - a.m.z()) <= next.far() - w.far() + 14 && (on == null || w.far() > rest)) { on = o; rest = w.far(); }
+            if (on != null) { p = on; continue; }
+            // the last one before the gate: into the town, and out again on the other side
+            bx = a.m.x(); bz = a.m.z(); Town t = q.townAt(next.x(), next.z(), 5); double[] heart = RealmTest.heart(t); if (!towards(heart[0], heart[1], heart[2], 9)) { ok("the way into " + next.name(), false); return; } walked += Math.hypot(a.m.x() - bx, a.m.z() - bz); towns++; Play.look(next.x() + 40, a.m.y() + 6, next.z() + 40); shot("journey_town" + towns);
+            System.out.printf("  %5.0f s, %4.0f blocks: in %s, %s, at %.0f %.0f %.0f%n", RealmTest.clock(g) - t0, walked, next.name(), Trail.KIND(next.kind()), a.m.x(), a.m.y(), a.m.z()); if (next.x() == goal.x() && next.z() == goal.z()) { ok("on foot to " + goal.name() + " by the signposts alone, through " + towns + " settlements", true); return; }
+            Trail.Post out = null; int least = 1 << 30; for (Trail.Post o : q.postsNear(next.x(), next.z(), 330)) if (!been.contains(o)) for (Trail.Arrow w : o.arrows()) if (w.x() == goal.x() && w.z() == goal.z() && w.far() < far.far() && back(o, next, w)) { int d = (int) Math.hypot(o.x() - next.x(), o.z() - next.z()); if (d < least) { least = d; out = o; } }
+            if (out == null) { ok("a signpost behind " + next.name(), false); return; } p = out;
+        }
+    }
+    /** Does this post stand behind the place, seen on the way along the arrow? */
+    private static boolean back(Trail.Post o, Trail.Arrow place, Trail.Arrow on) { for (Trail.Arrow w : o.arrows()) if (w.x() == place.x() && w.z() == place.z()) return w.way() != on.way() && w.far() < 40; return false; }
+    /** The road in sight as a list of points, from here to where it passes closest to a place; null when there is none. */
+    static List<double[]> road(double x, double z) {
+        Actor a = g.player.a; int bx = (int) Math.floor(a.m.x()), bz = (int) Math.floor(a.m.z()); HashMap<Long, long[]> seen = new HashMap<>(); ArrayDeque<int[]> q = new ArrayDeque<>();
+        for (int r = 0; r < 14 && q.isEmpty(); r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) != r) continue; int y = paved(bx + i, (int) a.m.y(), bz + j, 5); if (y > 0 && q.isEmpty()) { q.add(new int[]{bx + i, y, bz + j}); seen.put(key(bx + i, bz + j), new long[]{Long.MIN_VALUE, y}); } }
+        int[] best = null; double least = 1e9; while (!q.isEmpty() && seen.size() < 60000) { int[] c = q.poll(); double d = Math.hypot(c[0] - x, c[2] - z); if (d < least) { least = d; best = c; } for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { long k = key(c[0] + i, c[2] + j); if (seen.containsKey(k)) continue; int y = paved(c[0] + i, c[1], c[2] + j, 2); if (y > 0) { seen.put(k, new long[]{key(c[0], c[2]), y}); q.add(new int[]{c[0] + i, y, c[2] + j}); } } }
+        if (best == null) return null; ArrayList<double[]> l = new ArrayList<>(); long k = key(best[0], best[2]); while (k != Long.MIN_VALUE) { long[] s = seen.get(k); l.add(new double[]{(int) (k >> 32) + .5, s[1] + 1, (int) k + .5}); k = s[0]; } Collections.reverse(l); return l;
+    }
+    static long key(int x, int z) { return (long) x << 32 | z & 0xffffffffL; }
+    /** Height of road or planks near y with room above, or -1. */
+    static int paved(int x, int y, int z, int up) { for (int h = 0; h <= up; h++) for (int s = -1; s <= 1; s += 2) { int b = g.world.get(x, y + h * s, z) & 255; if ((b == Blocks.PATH || b == Blocks.P_OAK) && !g.world.solidAt(x + .5, y + h * s + 1.6, z + .5)) return y + h * s; } return -1; }
+    /** Walks somewhere far away, in pieces that the search for a way can manage, and stops within so many blocks. */
+    static boolean towards(double x, double y, double z, double near) {
+        Actor a = g.player.a; for (int go = 0; go < 14; go++) {
+            double d = Math.hypot(x - a.m.x(), z - a.m.z()); if (d < near) return true; boolean went = false;
+            for (double part : new double[]{1, .75, .5, .3, .18}) { double l = Math.min(d, 90) * part; for (double turn : new double[]{0, .35, -.35, .8, -.8, 1.3, -1.3}) { double b = Math.atan2(z - a.m.z(), x - a.m.x()) + turn, tx = l >= d ? x - Math.cos(b) * near * .6 : a.m.x() + Math.cos(b) * l, tz = l >= d ? z - Math.sin(b) * near * .6 : a.m.z() + Math.sin(b) * l; double f = g.world.floor(tx, a.m.y() + 14, tz); if (f < 0 || RealmTest.way(g, a.m.x(), a.m.y(), a.m.z(), new double[]{tx, f, tz}) == null) continue; double was = d; if (walk(new double[]{tx, f, tz}) && Math.hypot(x - a.m.x(), z - a.m.z()) < was - 3) { went = true; break; } } if (went) break; }
+            if (went || Math.hypot(x - a.m.x(), z - a.m.z()) < near) continue;
+            List<double[]> l = road(x, z); System.out.printf("        along the road from %.0f %.0f %.0f: %s%n", a.m.x(), a.m.y(), a.m.z(), l == null ? "none in sight" : l.size() + " steps to " + Arrays.toString(l.get(l.size() - 1))); if (l == null || l.size() < 6) return false; double sx = a.m.x(), sz = a.m.z(); int i = 0; while (i < l.size() - 1) { i = Math.min(l.size() - 1, i + 22); if (!walk(l.get(i))) { i = Math.min(l.size() - 1, i + 5); if (!walk(l.get(i))) return false; } if (Math.hypot(x - a.m.x(), z - a.m.z()) < near) return true; } if (Math.hypot(a.m.x() - sx, a.m.z() - sz) < 3) return false;
+        }
+        return false;
+    }
 
     /** A ruined town of each kind: found on foot, its pages read, its chest opened, kept through saving and loading. */
     static void ruin(int event) {

@@ -73,13 +73,21 @@ impl World {
                 }
                 let less = if self.style.realms && sc > bs { self.missing(m, x, z) } else { 0. };
                 sc -= less * 2.;
+                if sc <= bs {
+                    continue;
+                }
+                // the last question, because it plans whatever stands here
                 let taken = !self.chasms_near(m, x, z, 30.).is_empty() || self.door(m, x, z, 30.) || self.plans_near(m, x, z, 8., false).iter().any(|p| p.clear > 0. || matches!(p.about, About::Town(_)));
-                if !taken && sc > bs {
+                if !taken {
                     bs = sc;
                     lack = less;
                     best = [x, z, h, by];
                 }
             }
+        }
+        // beside a signpost of a trail that leads to a village, when there is one
+        if self.style.realms && let Some(p) = self.wayside(m, best[0], best[1]) {
+            return p;
         }
         best
     }

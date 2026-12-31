@@ -44,7 +44,7 @@ impl Gen<'_> {
             if h < (SEA + 5) as f64 || h > (SEA + 150) as f64 || c.mm > 0.35 || c.edge < far(14) || x.wrapping_mul(x).wrapping_add(z.wrapping_mul(z)) < 200 * 200 {
                 continue;
             }
-            if w.near_site(self.m, fx, fz, far(46)) || w.stands(self.m, 8, fx, fz, far(60)) || w.stands(self.m, 9, fx, fz, far(60)) || w.stands(self.m, 7, fx, fz, 90.) || !w.dens_near(self.m, fx, fz, far(74), 3).is_empty() {
+            if w.near_site(self.m, fx, fz, far(46)) || w.ruins_near(self.m, fx, fz, far(46)) || w.trail_near(self.m, fx, fz, far(20)) || w.stands(self.m, 8, fx, fz, far(60)) || w.stands(self.m, 9, fx, fz, far(60)) || w.stands(self.m, 7, fx, fz, 90.) || !w.dens_near(self.m, fx, fz, far(74), 3).is_empty() {
                 continue;
             }
             if self.torn(x, z, R + 120, R as f64 + 34.) {

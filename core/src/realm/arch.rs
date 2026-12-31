@@ -60,8 +60,6 @@ fn part(s: i32, a: i32, b: i32, z0: i32, z1: i32, floors: i32, top: Top) -> Part
     Part::new((a * s).min(b * s), (a * s).max(b * s), z0, z1, floors, top)
 }
 
-/// How many masses there are.
-pub const MASSES: usize = 10;
 /// The masses each people like best, the first ones for homes.
 pub const LIKES: [[usize; 5]; 6] = [[0, 1, 2, 7, 9], [6, 2, 3, 8, 5], [3, 1, 9, 2, 5], [5, 3, 4, 8, 1], [4, 0, 9, 1, 7], [7, 2, 0, 5, 1]];
 
@@ -491,9 +489,8 @@ impl<'a> Arch<'a> {
         k.furnish(barn, 0, &[HAY, HAY, SACKS, HAY, BARREL, SACKS, HAY, CRATE]);
         self.outside(&mut k, Job::Farmer);
         k.chimney();
-        if let [x, y, z] = k.peak() {
-            k.thing(VANE, x, y + 1, z, 3, 0);
-        }
+        let [x, y, z] = k.peak();
+        k.thing(VANE, x, y + 1, z, 3, 0);
         k.done(0)
     }
     /// A mill: sails on a tapering tower, or for Greenwake a wheel in its race.

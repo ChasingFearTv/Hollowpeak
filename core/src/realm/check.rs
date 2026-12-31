@@ -406,13 +406,20 @@ fn walks() {
     }
     let sizes = std::env::var("SIZES").unwrap_or("0123".into());
     let mut all: Vec<(i32, usize, (i32, i32))> = vec![];
+    // ONLY=seed:x:z,... walks these places alone
+    let only: Option<Vec<Vec<i32>>> = std::env::var("ONLY").ok().map(|o| o.split(',').map(|q| q.split(':').map(|v| v.parse().unwrap()).collect()).collect());
     for i in 0..env("SEEDS", 6) as usize {
+        if only.as_ref().is_some_and(|l| l.iter().all(|o| o[0] != SEEDS[i])) {
+            continue;
+        }
         let w = world(SEEDS[i]);
         let [x, z] = start(&w);
         let c = w.spacing();
         for a in ((x - 1500.) as i32).div_euclid(c)..=((x + 1500.) as i32).div_euclid(c) {
             for b in ((z - 1500.) as i32).div_euclid(c)..=((z + 1500.) as i32).div_euclid(c) {
-                if let Some(s) = w.walk(|m| w.site(m, (a, b))) {
+                if let Some(s) = w.walk(|m| w.site(m, (a, b)))
+                    && only.as_ref().is_none_or(|l| l.iter().any(|o| o[0] == SEEDS[i] && (o[1] - s.x).abs() < 9 && (o[2] - s.z).abs() < 9))
+                {
                     all.push((s.size, i, (a, b)));
                 }
             }
@@ -529,12 +536,13 @@ fn what_stands() {
     let w = world(env("SEED", 1));
     let (x, y, z) = (env("TX", 0), env("TY", 0), env("TZ", 0));
     w.walk(|m| {
-        for t in 0..14 {
+        for t in 0..16 {
             let c = if t == 0 { w.spacing() } else { crate::build::sites::CELLS[t as usize] };
             for i in (x - 500).div_euclid(c)..=(x + 500).div_euclid(c) {
                 for j in (z - 500).div_euclid(c)..=(z + 500).div_euclid(c) {
                     let Some(p) = w.plan(m, t, (i, j)) else { continue };
                     let n = p.cells.iter().filter(|q| (q[0] - x).abs() < 6 && (q[1] - y).abs() < 6 && (q[2] - z).abs() < 6).count();
+                    if env("LIST", 0) != 0 { p.cells.iter().filter(|q| (q[0] - x).abs() <= env("LIST", 0) && (q[1] - y).abs() < 6 && (q[2] - z).abs() <= env("LIST", 0)).for_each(|q| println!("  kind {t} {:?} id {} shape {}", q, q[3] & 255, q[3] >> 8 & 127)); }
                     let v = p.vol.as_ref().is_some_and(|v| (v.x0..v.x0 + v.w).contains(&x) && (v.z0..v.z0 + v.d).contains(&z) && (v.y0..v.y0 + v.h).contains(&y));
                     if n > 0 || v {
                         println!("kind {t} at {:?} look {}: {n} cells, box {v}", p.at, p.look);
@@ -667,6 +675,168 @@ fn lattices() {
     }
 }
 
+/// Walks through one deep place in its real chunks and lists what is wrong with it.
+fn deep_walk(name: &str, seed: i32, t: i32, k: (i32, i32)) -> Option<(Arc<Plan>, Vec<String>)> {
+    let w = Arc::new(world(seed));
+    let r = Arc::new(rules());
+    let Some(p) = plan_of(&w, t, k) else {
+        println!("{name} seed {} {k:?}: NOTHING STANDS THERE", seed);
+        return None;
+    };
+    let crate::build::plan::About::Vault(v) = &p.about else { return None };
+    let mut s = crate::stream::Stream::new(1);
+    s.open(w.clone());
+    s.look(r.clone(), false);
+    let e = p.reach;
+    let mut q = Piece::of(&w, &r, e[0] - 8, e[2] - 8, e[1] + 8, e[3] + 8, false);
+    for c in q.c.values_mut() {
+        s.s.put(c);
+    }
+    // what else is down there
+    for (t, c) in crate::build::sites::CELLS.iter().enumerate() {
+        let c = if t == 0 { w.spacing() } else { *c };
+        for a in (p.at[0] - 300).div_euclid(c)..=(p.at[0] + 300).div_euclid(c) {
+            for b in (p.at[2] - 300).div_euclid(c)..=(p.at[2] + 300).div_euclid(c) {
+                let Some(o) = plan_of(&w, t as i32, (a, b)) else { continue };
+                let (r, q) = (o.reach, p.reach);
+                if o.at != p.at && r[0] < q[1] && q[0] < r[1] && r[2] < q[3] && q[2] < r[3] && t < 13 && t > 0 && (t < 1 || t > 3) {
+                    println!("      {name} shares ground with plan {t} at {:?}, {} away", o.at, (((o.at[0] - p.at[0]).pow(2) + (o.at[2] - p.at[2]).pow(2)) as f64).sqrt() as i32);
+                }
+            }
+        }
+    }
+    let mut state = v.puzzle.start();
+    let mut out = vec![];
+    let show = |q: &mut Piece, state: &[u8]| {
+        let mut hit = std::collections::HashSet::new();
+        for c in v.show(state) {
+            if q.get(c.at[0], c.at[1], c.at[2]) != c.v {
+                q.put(c.at[0], c.at[1], c.at[2], c.v);
+                hit.insert((c.at[0] >> 5, c.at[2] >> 5));
+            }
+        }
+        for k in hit {
+            s.s.put(q.c.get_mut(&k).unwrap());
+        }
+    };
+    let mid = |p: [i32; 3]| [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5];
+    let go = |a: [i32; 3], b: [i32; 3]| {
+        let l = crate::body::Land::new(&s.s).unwrap();
+        let (a, b) = (mid(a), mid(b));
+        crate::route::find(&l, a, b, &[]).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8))
+    };
+    // room by room, as somebody walks who looks around first
+    let hall = |p: [i32; 3]| v.halls.iter().position(|h| !h.well && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz && p[1] >= h.y - 5 && p[1] < h.y + h.h && h.name != "cloister").or_else(|| v.halls.iter().position(|h| h.name == "cloister" && p[1] == h.y && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz)).unwrap_or(if v.exit == Some(p) { v.halls.iter().position(|h| h.name == "out").unwrap() } else { 0 });
+    let go = |a: [i32; 3], b: [i32; 3], state: &[u8]| {
+        let (from, to) = (hall(a), hall(b));
+        let mut by = vec![None; v.halls.len()];
+        let mut todo = std::collections::VecDeque::from([from]);
+        while let Some(i) = todo.pop_front() {
+            for (k, t) in v.ties.iter().enumerate() {
+                if (t.0 == i || t.1 == i) && v.puzzle.open(state, t.2) && by[t.0 + t.1 - i].is_none() && t.0 + t.1 - i != from {
+                    by[t.0 + t.1 - i] = Some(k);
+                    todo.push_back(t.0 + t.1 - i);
+                }
+            }
+        }
+        let mut l = vec![b];
+        let mut i = to;
+        while i != from {
+            let Some(k) = by[i] else { return false };
+            let d = v.doors[k];
+            let (near, other) = if v.ties[k].0 == i { (d[0], d[1]) } else { (d[1], d[0]) };
+            l.extend([near, other]);
+            i = v.ties[k].0 + v.ties[k].1 - i;
+            let mut q = v.halls[i].rests.clone();
+            if i == from && b != a {
+                q.clear();
+            }
+            if other[1] < v.halls[i].up - 3 {
+                q.reverse();
+            }
+            l.extend(q);
+        }
+        if from == 0 || v.halls[from].well {
+            let mut q = v.halls[from].rests.clone();
+            if l.last().unwrap()[1] < v.halls[from].up - 3 {
+                q.reverse();
+            }
+            l.extend(q);
+        }
+        if to == 0 || v.halls[to].well {
+            let mut q = v.halls[to].rests.clone();
+            if b[1] < v.halls[to].up - 3 {
+                q.reverse();
+            }
+            l.splice(1..1, q);
+        }
+        l.push(a);
+        l.reverse();
+        l.windows(2).all(|w| w[0] == w[1] || go(w[0], w[1]) || { println!("      {name} {} breaks from {:?} to {:?}", w[0].len(), w[0], w[1]); false })
+    };
+    let d = &v.dungeon;
+    let door = d.marks[3].unwrap();
+    let beside = |q: &Piece, p: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|s| [p[0] + s[0], p[1], p[2] + s[1]]).into_iter().find(|c| q.get(c[0], c[1], c[2]) == 0).unwrap_or(p);
+    let chest = beside(&q, d.marks[2].unwrap());
+    if go(door, chest, &state) {
+        out.push("the goal is open from the start".into());
+    }
+    let mut at = door;
+    for a in &v.way {
+        if !go(at, a.stand, &state) {
+            out.push(format!("{:?} in {} cannot be reached from {at:?}", a.what, v.halls[a.room].name));
+        }
+        state = v.puzzle.act(&state, a.what).state;
+        show(&mut q, &state);
+        at = a.stand;
+    }
+    if !v.puzzle.done(&state) {
+        out.push("not done".into());
+    }
+    if !go(at, chest, &state) {
+        out.push(format!("no way to the goal from {at:?} to {chest:?}"));
+    }
+    if let Some(e) = v.exit {
+        if !go(chest, e, &state) {
+            out.push(format!("no way out from {chest:?} to {e:?}"));
+        }
+    } else if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Back) {
+        if !go(chest, a.stand, &state) {
+            out.push("no way to the lever of the shortcut".into());
+        }
+        state = v.puzzle.act(&state, a.what).state;
+        show(&mut q, &state);
+    }
+    if !go(chest, door, &state) {
+        out.push("no way back".into());
+    }
+    if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Weight) {
+        state = v.puzzle.act(&state, a.what).state;
+        show(&mut q, &state);
+    }
+    for h in v.halls.iter().filter(|h| !h.well && h.name != "east_floor") {
+        let c = (0..60).map(|k| [h.x + (k % 7) - 3, h.y - if h.name == "west_floor" { 5 } else { 0 }, h.z + k / 7 - 3]).find(|c| (0..2).all(|y| q.get(c[0], c[1] + y, c[2]) == 0) && q.get(c[0], c[1] - 1, c[2]) != 0);
+        match c {
+            None => out.push(format!("{} has no free floor", h.name)),
+            Some(c) => if !go(at, c, &state) { out.push(format!("{} {c:?} cannot be reached", h.name)) },
+        }
+    }
+    for a in &v.acts {
+        if !go(at, a.stand, &state) && !matches!(a.what, super::puzzle::Do::Die) {
+            out.push(format!("{:?} in {} {:?} is out of reach", a.what, v.halls[a.room].name, a.stand));
+        }
+    }
+    for c in &d.dwellers {
+        if q.get(c.at[0].floor() as i32, c.at[1] as i32, c.at[2].floor() as i32) != 0 {
+            out.push(format!("a dweller stands in a block at {:?}", c.at));
+        }
+    }
+    println!("{name} seed {} at {} {} {} graph {}: {} rooms, {} uses, {}", seed, p.at[0], p.at[1], p.at[2], v.graph, v.rooms(), v.way.len(), if out.is_empty() { "walked".into() } else { format!("{} PROBLEMS\n    {}", out.len(), out[..out.len().min(8)].join("\n    ")) });
+    s.close();
+    drop(q);
+    Some((p.clone(), out))
+}
+
 /// Walks through deep places as they lie in real chunks, uses what the solver used, and looks whether every room can be reached.
 /// FAMILY, PER: how many of each family, SEEDS.
 #[test]
@@ -674,7 +844,6 @@ fn delves() {
     if dump().is_none() {
         return;
     }
-    use crate::build::plan::About;
     let only = std::env::var("FAMILY").unwrap_or_default();
     let per = env("PER", 2) as usize;
     let found: Mutex<Vec<(String, usize, i32, (i32, i32))>> = Mutex::new(vec![]);
@@ -706,162 +875,7 @@ fn delves() {
                 loop {
                     let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((name, i, t, k)) = l.get(n) else { break };
-                    let w = Arc::new(world(SEEDS[*i]));
-                    let r = Arc::new(rules());
-                    let Some(p) = plan_of(&w, *t, *k) else {
-                        println!("{name} seed {} {k:?}: NOTHING STANDS THERE", SEEDS[*i]);
-                        continue;
-                    };
-                    let About::Vault(v) = &p.about else { continue };
-                    let mut s = crate::stream::Stream::new(1);
-                    s.open(w.clone());
-                    s.look(r.clone(), false);
-                    let e = p.reach;
-                    let mut q = Piece::of(&w, &r, e[0] - 8, e[2] - 8, e[1] + 8, e[3] + 8, false);
-                    for c in q.c.values_mut() {
-                        s.s.put(c);
-                    }
-                    // what else is down there
-                    for (t, c) in crate::build::sites::CELLS.iter().enumerate() {
-                        let c = if t == 0 { w.spacing() } else { *c };
-                        for a in (p.at[0] - 300).div_euclid(c)..=(p.at[0] + 300).div_euclid(c) {
-                            for b in (p.at[2] - 300).div_euclid(c)..=(p.at[2] + 300).div_euclid(c) {
-                                let Some(o) = plan_of(&w, t as i32, (a, b)) else { continue };
-                                let (r, q) = (o.reach, p.reach);
-                                if o.at != p.at && r[0] < q[1] && q[0] < r[1] && r[2] < q[3] && q[2] < r[3] && t != 13 && t > 0 && (t < 1 || t > 3) {
-                                    println!("      {name} shares ground with plan {t} at {:?}, {} away", o.at, (((o.at[0] - p.at[0]).pow(2) + (o.at[2] - p.at[2]).pow(2)) as f64).sqrt() as i32);
-                                }
-                            }
-                        }
-                    }
-                    let mut state = v.puzzle.start();
-                    let mut out = vec![];
-                    let show = |q: &mut Piece, state: &[u8]| {
-                        let mut hit = std::collections::HashSet::new();
-                        for c in v.show(state) {
-                            if q.get(c.at[0], c.at[1], c.at[2]) != c.v {
-                                q.put(c.at[0], c.at[1], c.at[2], c.v);
-                                hit.insert((c.at[0] >> 5, c.at[2] >> 5));
-                            }
-                        }
-                        for k in hit {
-                            s.s.put(q.c.get_mut(&k).unwrap());
-                        }
-                    };
-                    let mid = |p: [i32; 3]| [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5];
-                    let go = |a: [i32; 3], b: [i32; 3]| {
-                        let l = crate::body::Land::new(&s.s).unwrap();
-                        let (a, b) = (mid(a), mid(b));
-                        crate::route::find(&l, a, b, &[]).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8))
-                    };
-                    // room by room, as somebody walks who looks around first
-                    let hall = |p: [i32; 3]| v.halls.iter().position(|h| !h.well && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz && p[1] >= h.y - 5 && p[1] < h.y + h.h && h.name != "cloister").or_else(|| v.halls.iter().position(|h| h.name == "cloister" && p[1] == h.y && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz)).unwrap_or(if v.exit == Some(p) { v.halls.iter().position(|h| h.name == "out").unwrap() } else { 0 });
-                    let go = |a: [i32; 3], b: [i32; 3], state: &[u8]| {
-                        let (from, to) = (hall(a), hall(b));
-                        let mut by = vec![None; v.halls.len()];
-                        let mut todo = std::collections::VecDeque::from([from]);
-                        while let Some(i) = todo.pop_front() {
-                            for (k, t) in v.ties.iter().enumerate() {
-                                if (t.0 == i || t.1 == i) && v.puzzle.open(state, t.2) && by[t.0 + t.1 - i].is_none() && t.0 + t.1 - i != from {
-                                    by[t.0 + t.1 - i] = Some(k);
-                                    todo.push_back(t.0 + t.1 - i);
-                                }
-                            }
-                        }
-                        let mut l = vec![b];
-                        let mut i = to;
-                        while i != from {
-                            let Some(k) = by[i] else { return false };
-                            let d = v.doors[k];
-                            let (near, other) = if v.ties[k].0 == i { (d[0], d[1]) } else { (d[1], d[0]) };
-                            l.extend([near, other]);
-                            i = v.ties[k].0 + v.ties[k].1 - i;
-                            let mut q = v.halls[i].rests.clone();
-                            if i == from && b != a {
-                                q.clear();
-                            }
-                            if other[1] < v.halls[i].up - 3 {
-                                q.reverse();
-                            }
-                            l.extend(q);
-                        }
-                        if from == 0 || v.halls[from].well {
-                            let mut q = v.halls[from].rests.clone();
-                            if l.last().unwrap()[1] < v.halls[from].up - 3 {
-                                q.reverse();
-                            }
-                            l.extend(q);
-                        }
-                        if to == 0 || v.halls[to].well {
-                            let mut q = v.halls[to].rests.clone();
-                            if b[1] < v.halls[to].up - 3 {
-                                q.reverse();
-                            }
-                            l.splice(1..1, q);
-                        }
-                        l.push(a);
-                        l.reverse();
-                        l.windows(2).all(|w| w[0] == w[1] || go(w[0], w[1]) || { println!("      {name} {} breaks from {:?} to {:?}", w[0].len(), w[0], w[1]); false })
-                    };
-                    let d = &v.dungeon;
-                    let door = d.marks[3].unwrap();
-                    let beside = |q: &Piece, p: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|s| [p[0] + s[0], p[1], p[2] + s[1]]).into_iter().find(|c| q.get(c[0], c[1], c[2]) == 0).unwrap_or(p);
-                    let chest = beside(&q, d.marks[2].unwrap());
-                    if go(door, chest, &state) {
-                        out.push("the goal is open from the start".into());
-                    }
-                    let mut at = door;
-                    for a in &v.way {
-                        if !go(at, a.stand, &state) {
-                            out.push(format!("{:?} in {} cannot be reached from {at:?}", a.what, v.halls[a.room].name));
-                        }
-                        state = v.puzzle.act(&state, a.what).state;
-                        show(&mut q, &state);
-                        at = a.stand;
-                    }
-                    if !v.puzzle.done(&state) {
-                        out.push("not done".into());
-                    }
-                    if !go(at, chest, &state) {
-                        out.push(format!("no way to the goal from {at:?} to {chest:?}"));
-                    }
-                    if let Some(e) = v.exit {
-                        if !go(chest, e, &state) {
-                            out.push(format!("no way out from {chest:?} to {e:?}"));
-                        }
-                    } else if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Back) {
-                        if !go(chest, a.stand, &state) {
-                            out.push("no way to the lever of the shortcut".into());
-                        }
-                        state = v.puzzle.act(&state, a.what).state;
-                        show(&mut q, &state);
-                    }
-                    if !go(chest, door, &state) {
-                        out.push("no way back".into());
-                    }
-                    if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Weight) {
-                        state = v.puzzle.act(&state, a.what).state;
-                        show(&mut q, &state);
-                    }
-                    for h in v.halls.iter().filter(|h| !h.well && h.name != "east_floor") {
-                        let c = (0..60).map(|k| [h.x + (k % 7) - 3, h.y - if h.name == "west_floor" { 5 } else { 0 }, h.z + k / 7 - 3]).find(|c| (0..2).all(|y| q.get(c[0], c[1] + y, c[2]) == 0) && q.get(c[0], c[1] - 1, c[2]) != 0);
-                        match c {
-                            None => out.push(format!("{} has no free floor", h.name)),
-                            Some(c) => if !go(at, c, &state) { out.push(format!("{} {c:?} cannot be reached", h.name)) },
-                        }
-                    }
-                    for a in &v.acts {
-                        if !go(at, a.stand, &state) && !matches!(a.what, super::puzzle::Do::Die) {
-                            out.push(format!("{:?} in {} {:?} is out of reach", a.what, v.halls[a.room].name, a.stand));
-                        }
-                    }
-                    for c in &d.dwellers {
-                        if q.get(c.at[0].floor() as i32, c.at[1] as i32, c.at[2].floor() as i32) != 0 {
-                            out.push(format!("a dweller stands in a block at {:?}", c.at));
-                        }
-                    }
-                    println!("{name} seed {} at {} {} {} graph {}: {} rooms, {} uses, {}", SEEDS[*i], p.at[0], p.at[1], p.at[2], v.graph, v.rooms(), v.way.len(), if out.is_empty() { "walked".into() } else { format!("{} PROBLEMS\n    {}", out.len(), out[..out.len().min(8)].join("\n    ")) });
-                    s.close();
+                    deep_walk(name, SEEDS[*i], *t, *k);
                 }
             });
         }
@@ -935,6 +949,51 @@ fn vault_pictures() {
 }
 
 /// Ruins around the start of each seed, on finished chunks: what still stands, and does the game's own navigation reach the prize?
+/// Looks at one ruin in its real chunks: is everything there, and can it be reached?
+fn ruin_walk(seed: i32, k: (i32, i32)) -> Option<(Arc<Plan>, bool)> {
+    let w = Arc::new(world(seed));
+    let r = Arc::new(rules());
+    let p = plan_of(&w, super::region::RUIN, k)?;
+    let crate::build::plan::About::Ruin(o) = &p.about else { return None };
+    let (x, z, rad) = (o.site.x, o.site.z, 150);
+    let mut s = crate::stream::Stream::new(1);
+    s.open(w.clone());
+    s.look(r.clone(), false);
+    let piece = Piece::of(&w, &r, x - rad, z - rad, x + rad, z + rad, false);
+    let chest = piece.get(o.prize[0], o.prize[1], o.prize[2]) & 255 == CHEST;
+    let pages = piece.get(o.book[0], o.book[1], o.book[2]) & 255 == prop::LECTERN;
+    for mut c in piece.c.into_values() {
+        s.s.put(&mut c);
+    }
+    let mut why = String::new();
+    {
+        let l = crate::body::Land::new(&s.s).unwrap();
+        let beside = |c: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|d| [(c[0] + d[0]) as f64 + 0.5, c[1] as f64, (c[2] + d[1]) as f64 + 0.5]);
+        let way = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l, a, b, &[]).filter(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
+        // the search has a limit. A way without a step over one block can be walked in both directions
+        let go = |a: [f64; 3], b: [f64; 3]| way(a, b).is_some() || way(b, a).is_some_and(|w| w.windows(2).all(|q| (q[0][1] - q[1][1]).abs() < 1.05));
+        let from = [o.start[0] as f64 + 0.5, o.start[1] as f64, o.start[2] as f64 + 0.5];
+        if !beside(o.prize).iter().any(|b| go(from, *b)) { why += " start-prize"; }
+        if !beside(o.prize).iter().any(|b| go(*b, from)) { why += " prize-start"; }
+        if !beside(o.book).iter().any(|b| go(from, *b)) { why += " start-pages"; }
+        // from outside, along what is left of the roads
+        let open = (0..24).filter(|i| {
+            let a = *i as f64 * 0.2618;
+            let (ox, oz) = (x + (crate::exact::cos(a) * 128.) as i32, z + (crate::exact::sin(a) * 128.) as i32);
+            let y = ground(&l, ox, oz);
+            y > SEA as f64 && go([ox as f64 + 0.5, y, oz as f64 + 0.5], from)
+        }).count();
+        why = format!("{open} of 24 ways in{}{why}", if open < 3 { " BAD" } else { "" });
+    }
+    s.close();
+    if why.contains("BAD") || why.contains("start") {
+        println!("  from {:?} pages {:?}", o.start, o.book);
+    }
+    println!("{} seed {} at {x} {} {z}: {} of {} buildings stand, {} rooms, prize {:?}{}{}, {why}", super::ruin::EVENTS[o.site.size as usize], seed, o.site.y, o.buildings, o.planned, o.rooms, o.prize, if chest { "" } else { " NO CHEST" }, if pages { "" } else { " NO PAGES" });
+    let fine = chest && pages && !why.contains("BAD") && !why.contains("start");
+    Some((p.clone(), fine))
+}
+
 /// SEEDS, FAR, EVENT (one kind only), PER (how many of each are walked).
 #[test]
 fn ruins() {
@@ -976,46 +1035,396 @@ fn ruins() {
         }
         let n: Vec<_> = l.iter().filter(|q| q.0 == t && q.4).collect();
         for q in (0..per.min(n.len())).map(|k| n[k * n.len() / per.min(n.len())]) {
-            let w = Arc::new(world(SEEDS[q.1]));
-            let r = Arc::new(rules());
-            let p = plan_of(&w, super::region::RUIN, q.2).unwrap();
-            let crate::build::plan::About::Ruin(o) = &p.about else { panic!() };
-            let (x, z, rad) = (o.site.x, o.site.z, 150);
-            let mut s = crate::stream::Stream::new(1);
-            s.open(w.clone());
-            s.look(r.clone(), false);
-            let piece = Piece::of(&w, &r, x - rad, z - rad, x + rad, z + rad, false);
-            let chest = piece.get(o.prize[0], o.prize[1], o.prize[2]) & 255 == CHEST;
-            let pages = piece.get(o.book[0], o.book[1], o.book[2]) & 255 == prop::LECTERN;
-            for mut c in piece.c.into_values() {
-                s.s.put(&mut c);
-            }
-            let mut why = String::new();
-            {
-                let l = crate::body::Land::new(&s.s).unwrap();
-                let beside = |c: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|d| [(c[0] + d[0]) as f64 + 0.5, c[1] as f64, (c[2] + d[1]) as f64 + 0.5]);
-                let way = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l, a, b, &[]).filter(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
-                // the search has a limit. A way without a step over one block can be walked in both directions
-                let go = |a: [f64; 3], b: [f64; 3]| way(a, b).is_some() || way(b, a).is_some_and(|w| w.windows(2).all(|q| (q[0][1] - q[1][1]).abs() < 1.05));
-                let from = [o.start[0] as f64 + 0.5, o.start[1] as f64, o.start[2] as f64 + 0.5];
-                if !beside(o.prize).iter().any(|b| go(from, *b)) { why += " start-prize"; }
-                if !beside(o.prize).iter().any(|b| go(*b, from)) { why += " prize-start"; }
-                if !beside(o.book).iter().any(|b| go(from, *b)) { why += " start-pages"; }
-                // from outside, along what is left of the roads
-                let open = (0..24).filter(|i| {
-                    let a = *i as f64 * 0.2618;
-                    let (ox, oz) = (x + (crate::exact::cos(a) * 128.) as i32, z + (crate::exact::sin(a) * 128.) as i32);
-                    let y = ground(&l, ox, oz);
-                    y > SEA as f64 && go([ox as f64 + 0.5, y, oz as f64 + 0.5], from)
-                }).count();
-                why = format!("{open} of 24 ways in{}{why}", if open < 3 { " BAD" } else { "" });
-            }
-            s.close();
-            if !why.contains("ways in") || why.contains("BAD") || why.contains("start") { println!("  from {:?} pages {:?}", o.start, o.book); }
-            if why.contains("BAD") || why.contains("start") {
-                println!("  from {:?} pages {:?}", o.start, o.book);
-            }
-            println!("{} seed {} at {x} {} {z}: {} of {} buildings stand, {} rooms, prize {:?}{}{}, {why}", super::ruin::EVENTS[t as usize], SEEDS[q.1], o.site.y, o.buildings, o.planned, o.rooms, o.prize, if chest { "" } else { " NO CHEST" }, if pages { "" } else { " NO PAGES" });
+            ruin_walk(SEEDS[q.1], q.2);
         }
     }
+}
+
+/// Trails around the start: how many there are, what they cost, and whether they can be walked from end to end and into the towns.
+#[test]
+fn trails() {
+    if dump().is_none() {
+        return;
+    }
+    let r = std::sync::Arc::new(rules());
+    for i in env("FIRST", 0) as usize..env("SEEDS", 4) as usize {
+        let w = std::sync::Arc::new(world(SEEDS[i]));
+        let t = std::time::Instant::now();
+        let s = w.walk(|m| w.spawn(m, false));
+        let spawned = t.elapsed().as_millis();
+        let c = w.spacing();
+        let far = env("FAR", 1300) as f64;
+        let cells: Vec<(i32, i32)> = ((s[0] - far) as i32).div_euclid(c).pipe(|a| (a..=((s[0] + far) as i32).div_euclid(c)).flat_map(|i| (((s[1] - far) as i32).div_euclid(c)..=((s[1] + far) as i32).div_euclid(c)).map(move |j| (i, j))).collect());
+        let (mut pairs, mut lines, mut slow, mut sum) = (0, vec![], 0, 0);
+        for &k in &cells {
+            for d in 0..2 {
+                if w.walk(|m| w.site(m, k)).is_none() {
+                    continue;
+                }
+                pairs += 1;
+                let t = std::time::Instant::now();
+                let l = w.walk(|m| w.trail(m, k, d));
+                let ms = t.elapsed().as_millis();
+                (slow, sum) = (slow.max(ms), sum + ms);
+                lines.extend(l.map(|l| (k, l)));
+            }
+        }
+        let near = cells.iter().filter_map(|&k| w.walk(|m| w.site(m, k))).map(|q| (((q.x as f64 - s[0]).powi(2) + (q.z as f64 - s[1]).powi(2)).sqrt() as i32, q.size)).filter(|q| q.1 == 1).min();
+        println!("seed {} start {:.0} {:.0} height {:.0} after {spawned} ms, next village {near:?}; {pairs} neighbours, {} trails, {sum} ms, slowest {slow}, points {:?}", w.style.seed, s[0], s[1], s[2], lines.len(), lines.iter().map(|l| l.1.points.len()).collect::<Vec<_>>());
+        let first = plan_of(&w, 14, ((s[0] as i32).div_euclid(c), (s[1] as i32).div_euclid(c)));
+        if let Some(crate::build::plan::About::Trail(t)) = first.as_ref().map(|p| &p.about) {
+            for q in t.posts.iter().take(2) {
+                println!("  post {:?}: {:?}", q.at, q.arrows.iter().map(|a| (a.way, a.kind, a.far)).collect::<Vec<_>>());
+            }
+        }
+        for a in -1..=1 {
+            for b in -1..=1 {
+                let k = ((s[0] as i32).div_euclid(1060) + a, (s[1] as i32).div_euclid(1060) + b);
+                if w.walk(|m| w.ruin(m, k)).is_some() {
+                    match w.walk(|m| w.lost(m, k)) {
+                        Some(l) => println!("  ruin {k:?} has a road of {} points", l.line.points.len()),
+                        None => println!("  ruin {k:?} has no road"),
+                    }
+                }
+            }
+        }
+        lines.retain(|l| l.1.points.len() > 8);
+        let per = (env("PER", 3) as usize).min(lines.len());
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|e| {
+            for _ in 0..env("THREADS", 8).min(3) {
+                e.spawn(|| loop {
+                    let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if n >= per {
+                        break;
+                    }
+                    let (k, l) = &lines[n * lines.len() / per];
+                    let mut st = crate::stream::Stream::new(1);
+                    st.open(w.clone());
+                    st.look(r.clone(), false);
+                    let mut had = std::collections::HashSet::new();
+                    for q in &l.points {
+                        for (a, b) in [(-40, -40), (40, 40), (-40, 40), (40, -40), (0, 0)] {
+                            had.insert(((q[0] as i32 + a) >> 5, (q[1] as i32 + b) >> 5));
+                        }
+                    }
+                    for k in had {
+                        for mut c in Piece::of(&w, &r, k.0 * 32, k.1 * 32, k.0 * 32 + 1, k.1 * 32 + 1, false).c.into_values() {
+                            st.s.put(&mut c);
+                        }
+                    }
+                    let up = |q: &[f64; 4]| [q[0], {
+                        let land = crate::body::Land::new(&st.s).unwrap();
+                        let own = w.walk(|m| { let mut o = Col::DRY; w.column(m, q[0], q[1], &mut o); o.h.max(o.wl).max(SEA as f64) });
+                        let free = |y: f64| land.solid(q[0], y, q[1]) && !land.solid(q[0], y + 0.8, q[1]) && !land.solid(q[0], y + 1.6, q[1]);
+                        // over water the way is on the bridge, not below it
+                        let wet = w.walk(|m| { let mut o = Col::DRY; w.column(m, q[0], q[1], &mut o); o.h < SEA as f64 + 1.2 || o.edge < 1.5 });
+                        let deck = (0..50).map(|i| own + 12. - i as f64 * 0.3).find(|&y| wet && free(y));
+                        deck.or((0..40).flat_map(|i| [own + i as f64 * 0.3, own - i as f64 * 0.3]).find(|&y| free(y))).unwrap_or(own) + 0.3
+                    }, q[1]];
+                    let mut bad = vec![];
+                    // from the trail through the gate to the middle of the smaller places
+                    for cell in [*k, l.to] {
+                        let p = plan_of(&w, 0, cell).unwrap();
+                        let crate::build::plan::About::Town(o) = &p.about else { panic!() };
+                        if o.site.size < 2 {
+                            let reach = o.site.radius as i32 + 30;
+                            for mut c in Piece::of(&w, &r, o.site.x - reach, o.site.z - reach, o.site.x + reach, o.site.z + reach, false).c.into_values() {
+                                st.s.put(&mut c);
+                            }
+                        }
+                    }
+                    let land = crate::body::Land::new(&st.s).unwrap();
+                    for (q, cell) in [(&l.points[7.min(l.points.len() - 1)], *k), (&l.points[l.points.len().max(8) - 8], l.to)] {
+                        let p = plan_of(&w, 0, cell).unwrap();
+                        let crate::build::plan::About::Town(o) = &p.about else { panic!() };
+                        let gates: Vec<[i32; 3]> = o.ward.iter().flat_map(|w| &w.gates).flat_map(|g| g.bars.iter().map(|b| [b[0], b[1], b[2]])).collect();
+                        if o.site.size < 2 {
+                            let (a, b) = (up(q), o.spots[0]);
+                            let go = |a: [f64; 3], b: [f64; 3]| crate::route::find(&land, a, b, &gates).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6));
+                            if !go(a, b) || !go(b, a) {
+                                bad.push((999, [a[0] as i32, a[1] as i32, a[2] as i32], [b[0] as i32, b[1] as i32, b[2] as i32], go(a, b), go(b, a)));
+                            }
+                        }
+                    }
+                    let mut at = 7.min(l.points.len() - 1);
+                    while at + 8 < l.points.len() {
+                        let to = (at + 14).min(l.points.len() - 8);
+                        let (a, b) = (up(&l.points[at]), up(&l.points[to]));
+                        let go = |a: [f64; 3], b: [f64; 3]| crate::route::find(&land, a, b, &[]).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6));
+                        let (there, back) = (go(a, b), go(b, a));
+                        if !there || !back {
+                            bad.push((at, [a[0] as i32, a[1] as i32, a[2] as i32], [b[0] as i32, b[1] as i32, b[2] as i32], there, back));
+                        }
+                        at = to;
+                    }
+                    println!("  trail {k:?} to {:?}, {} blocks: {} parts bad {bad:?}", l.to, l.points.len() * 2, bad.len());
+                });
+            }
+        });
+    }
+}
+trait Pipe: Sized {
+    fn pipe<R>(self, f: impl FnOnce(Self) -> R) -> R {
+        f(self)
+    }
+}
+impl Pipe for i32 {}
+
+/// Where the time goes when a new hero looks for a place to start.
+#[test]
+fn start_time() {
+    if dump().is_none() {
+        return;
+    }
+    let w = world(SEEDS[env("FIRST", 0) as usize]);
+    let t = std::time::Instant::now();
+    let say = |what: &str| println!("{what}: {} ms", t.elapsed().as_millis());
+    w.walk(|m| {
+        for k in [(0, 0), (1, 0), (0, 1), (-1, -1)] {
+            w.site(m, k);
+        }
+        say("four settlements");
+        for a in -5..=4 {
+            for b in -5..=4 {
+                w.site(m, (a, b));
+            }
+        }
+        say("a hundred settlements");
+        for a in -2..=1 {
+            for b in -2..=1 {
+                w.ruin(m, (a, b));
+            }
+        }
+        say("sixteen ruins");
+        w.missing(m, 0., 0.);
+        say("everything near one place");
+        for a in -2..=1 {
+            for b in -2..=1 {
+                w.trail(m, (a, b), 0);
+                w.trail(m, (a, b), 1);
+            }
+        }
+        say("32 trails");
+        w.wayside(m, 0., 0.);
+        say("a signpost to start at");
+        w.spawn(m, false);
+        say("the start");
+    });
+}
+
+/// Looks at one settlement in its real chunks: houses whose blocks are there and whose door can be reached from the way in.
+/// Returns the way in, how many houses are there, how many of those can be reached, and whether one gets to the middle.
+fn town_walk(seed: i32, k: (i32, i32)) -> Option<(Arc<Plan>, [i32; 3], i32, i32, bool)> {
+    let w = Arc::new(world(seed));
+    let r = Arc::new(rules());
+    let p = plan_of(&w, 0, k)?;
+    let crate::build::plan::About::Town(o) = &p.about else { return None };
+    let rad = o.site.radius as i32 + 56;
+    let mut s = crate::stream::Stream::new(1);
+    s.open(w.clone());
+    s.look(r.clone(), false);
+    let q = Piece::of(&w, &r, o.site.x - rad, o.site.z - rad, o.site.x + rad, o.site.z + rad, false);
+    let stands: Vec<_> = o.lots.iter().filter(|l| l.p.rooms > 0 && l.p.sound).filter(|l| {
+        let solid: Vec<_> = l.p.b.cells.iter().filter(|c| c[3] != AIR).collect();
+        solid.iter().filter(|c| q.get(l.at[0] + c[0], l.at[1] + c[1], l.at[2] + c[2]) & 255 == c[3] & 255).count() * 100 >= solid.len() * 97
+    }).collect();
+    for mut c in q.c.into_values() {
+        s.s.put(&mut c);
+    }
+    let bars: Vec<[i32; 3]> = o.ward.iter().flat_map(|w| &w.gates).flat_map(|g| g.bars.iter().map(|b| [b[0], b[1], b[2]])).collect();
+    let (from, reached, heart) = {
+        let l = crate::body::Land::new(&s.s).unwrap();
+        let go = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l, a, b, &bars).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
+        // the ways in: where trails arrive, else in front of a gate
+        let mut ways: Vec<[f64; 3]> = w.walk(|m| w.arrivals(m, k)).iter().filter_map(|l| l.last().copied()).filter(|q| (q[0] - o.site.x as f64).abs().max((q[1] - o.site.z as f64).abs()) < rad as f64 - 3.).map(|q| {
+            let (x, z) = (q[0].floor(), q[1].floor());
+            [x + 0.5, ground(&l, x as i32, z as i32), z + 0.5]
+        }).collect();
+        ways.extend(o.ward.iter().flat_map(|w| &w.gates).map(|g| {
+            let d = [[-1, 0], [1, 0], [0, -1], [0, 1]][g.side];
+            let (x, z) = (g.at[0] + d[0] * 9, g.at[2] + d[1] * 9);
+            [x as f64 + 0.5, ground(&l, x, z), z as f64 + 0.5]
+        }));
+        let near = |q: &[f64; 3]| {
+            let mut v = o.spots.clone();
+            v.sort_by(|a, b| crate::exact::hypot(a[0] - q[0], a[2] - q[2]).total_cmp(&crate::exact::hypot(b[0] - q[0], b[2] - q[2])));
+            v
+        };
+        let way = ways.iter().find(|a| go(**a, o.spots[0]) || near(a).iter().take(6).any(|b| go(**a, *b)));
+        let next = std::sync::atomic::AtomicI32::new(0);
+        each(stands.len(), |i| {
+            let l2 = crate::body::Land::new(&s.s).unwrap();
+            let d = [stands[i].at[0] as f64 + 0.5, stands[i].at[1] as f64, stands[i].at[2] as f64 + 0.5];
+            let go = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l2, a, b, &bars).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
+            if near(&d).iter().filter(|b| crate::exact::hypot(b[0] - d[0], b[2] - d[2]) > 2.).take(3).any(|b| go(*b, d) && go(d, *b)) {
+                next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+        (way.map(|a| [a[0].floor() as i32, a[1].round() as i32, a[2].floor() as i32]), next.into_inner(), way.is_some())
+    };
+    let n = stands.len() as i32;
+    s.close();
+    Some((p.clone(), from.unwrap_or(p.at), n, reached, heart))
+}
+
+/// The nearest place of every kind for each seed, looked at in finished chunks: FIRST, SEEDS. Writes coverage-FIRST.csv and a log.
+#[test]
+fn coverage() {
+    if dump().is_none() || std::env::var("COVERAGE").is_err() {
+        return;
+    }
+    use crate::build::plan::About;
+    use std::fmt::Write;
+    let (mut csv, mut log) = (String::new(), String::new());
+    for seed in &SEEDS[env("FIRST", 0) as usize..env("SEEDS", 20) as usize] {
+        let w = world(*seed);
+        let [sx, sz] = start(&w);
+        let dist = |x: i32, z: i32| crate::exact::hypot(x as f64 - sx, z as f64 - sz);
+        for (cat, limit, kind) in [("hamlet", 1400., 0), ("village", 600., 0), ("town", 1400., 0), ("large_town", 2800., 0), ("ruin", 1500., 13), ("dungeon", 1200., 11), ("bunker", 2200., 12)] {
+            let c = if kind == 0 { w.spacing() } else { crate::build::sites::CELLS[kind as usize] };
+            let r = limit as i32 + 300;
+            let mut l = vec![];
+            for a in (sx as i32 - r).div_euclid(c)..=(sx as i32 + r).div_euclid(c) {
+                for b in (sz as i32 - r).div_euclid(c)..=(sz as i32 + r).div_euclid(c) {
+                    let at = w.walk(|m| match kind {
+                        0 => w.site(m, (a, b)).filter(|s| s.size == ["hamlet", "village", "town", "large_town"].iter().position(|n| *n == cat).unwrap() as i32).map(|s| (s.x, s.z)),
+                        13 => w.ruin(m, (a, b)).map(|s| (s.x, s.z)),
+                        _ => w.den(m, if kind == 11 { 3 } else { 4 }, (a, b)).map(|s| (s.x, s.z)),
+                    });
+                    if let Some((x, z)) = at {
+                        l.push((dist(x, z), (a, b)));
+                    }
+                }
+            }
+            l.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut row = None;
+            for (_, k) in l.iter().take(6) {
+                let id = format!("{seed}/{cat}/{kind}:{}:{}", k.0, k.1);
+                let (at, family, buildings, rooms, wrong) = match kind {
+                    0 => {
+                        let Some((p, at, n, reached, heart)) = town_walk(*seed, *k) else { writeln!(log, "{id} rejected: no plan").unwrap(); continue };
+                        let About::Town(o) = &p.about else { continue };
+                        let all = o.realm.as_ref().unwrap();
+                        let mut wrong = vec![];
+                        if n != all.buildings { wrong.push(format!("{n} of {} houses are complete", all.buildings)); }
+                        if reached * 100 < n * 97 { wrong.push(format!("{reached} of {n} doors can be reached")); }
+                        if !heart { wrong.push("no way in".into()); }
+                        writeln!(log, "{id} {reached} of {n} doors reached, planned {}, middle {:?}, gates {}", all.buildings, p.at, o.ward.as_ref().map_or(0, |w| w.gates.len())).unwrap();
+                        (at, super::region::FOLK_NAMES[o.site.folk as usize].to_string(), n, all.rooms, wrong)
+                    }
+                    13 => {
+                        let Some((p, fine)) = ruin_walk(*seed, *k) else { writeln!(log, "{id} rejected: no plan").unwrap(); continue };
+                        let About::Ruin(o) = &p.about else { continue };
+                        (o.start, super::ruin::EVENTS[o.site.size as usize].to_string(), o.buildings, o.rooms, if fine { vec![] } else { vec!["see the walk".into()] })
+                    }
+                    _ => {
+                        let Some((p, wrong)) = deep_walk(cat, *seed, kind, *k) else { writeln!(log, "{id} rejected: no plan").unwrap(); continue };
+                        let About::Vault(v) = &p.about else { continue };
+                        let name = format!("{:?}", v.dungeon.site.kind);
+                        let full = match name.as_str() { "Catacomb" => "Ashenveil Crypt", "Abbey" => "Rootbound Abbey", "Mint" => "Flooded Mint", "Refuge" => "Silent Refuge", "Ember" => "Emberworks", "Signal" => "White Signal", _ => "?" }.to_string();
+                        writeln!(log, "{id} {name}, layout {}, {} uses", v.graph, v.way.len()).unwrap();
+                        (v.dungeon.marks[3].unwrap(), full, 0, v.rooms() as i32, wrong)
+                    }
+                };
+                let d = dist(at[0], at[2]);
+                if d > limit { writeln!(log, "{id} rejected: {d:.0} blocks away").unwrap(); continue; }
+                if !wrong.is_empty() { writeln!(log, "{id} rejected: {}", wrong.join("; ")).unwrap(); continue; }
+                writeln!(log, "{id} verified at {at:?}, {d:.0} blocks from the start, {family}").unwrap();
+                row = Some(format!("{seed},{cat},{sx:.0},{sz:.0},{},{},{},{family},{buildings},{rooms},verified", at[0], at[1], at[2]));
+                break;
+            }
+            let row = row.unwrap_or(format!("{seed},{cat},{sx:.0},{sz:.0},,,,,,,missing"));
+            println!("ROW {row}");
+            csv += &(row + "\n");
+        }
+    }
+    let n = env("FIRST", 0);
+    std::fs::write(out(&format!("coverage-{n}.csv")), csv).unwrap();
+    std::fs::write(out(&format!("coverage-{n}.log")), log).unwrap();
+}
+
+/// The same land made forwards, backwards, shuffled and by many threads at once has to be the same, block by block.
+/// Around the start and across the middle of the world, where coordinates change their sign: FIRST, SEEDS, HALF in chunks.
+#[test]
+fn orders() {
+    if dump().is_none() || std::env::var("ORDERS").is_err() {
+        return;
+    }
+    let half = env("HALF", 5);
+    for seed in &SEEDS[env("FIRST", 0) as usize..env("SEEDS", 1) as usize] {
+        let first = world(*seed);
+        // the start, the middle of the world and the nearest large town
+        let [sx, sz] = start(&first);
+        let c = first.spacing();
+        let mut big: Vec<(f64, i32, i32)> = (-6..=5).flat_map(|a| (-6..=5).map(move |b| (a, b))).filter_map(|k| first.walk(|m| first.site(m, k))).filter(|s| s.size == 3).map(|s| (crate::exact::hypot(s.x as f64 - sx, s.z as f64 - sz), s.x, s.z)).collect();
+        big.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(c > 0);
+        for (what, x, z) in [("start", sx as i32, sz as i32), ("middle of the world", 0, 0), ("large town", big[0].1, big[0].2)] {
+            let l: Vec<(i32, i32)> = (-half..half).flat_map(|a| (-half..half).map(move |b| ((x >> 5) + a, (z >> 5) + b))).collect();
+            let r = rules();
+            let made: Vec<(HashMap<(i32, i32), u64>, usize)> = {
+                let run = |order: Vec<(i32, i32)>, together: bool| {
+                    let w = world(*seed);
+                    let done = Mutex::new((HashMap::new(), 0));
+                    let one = |i: usize| {
+                        let k = order[i];
+                        let mut c = Chunk::new();
+                        w.walk(|m| {
+                            c.ground(&w, m, &r, k.0, k.1, true);
+                            c.build(&w, m);
+                            c.grow(&w, m);
+                        });
+                        let mut h = 0xcbf29ce484222325u64;
+                        for v in &c.t {
+                            h = (h ^ *v as u64).wrapping_mul(0x100000001b3);
+                        }
+                        let mut o = done.lock().unwrap();
+                        o.0.insert(k, h);
+                        o.1 += c.t.iter().filter(|v| **v != 0).count();
+                    };
+                    if together { each(order.len(), one) } else { (0..order.len()).for_each(one) }
+                    done.into_inner().unwrap()
+                };
+                let mut back = l.clone();
+                back.reverse();
+                let mut mixed = l.clone();
+                mixed.sort_by_key(|k| (k.0 as i64 * 73856093 ^ k.1 as i64 * 19349663).wrapping_mul(2654435761) & 0xffffffff);
+                std::thread::scope(|s| {
+                    let h = [(l.clone(), false), (back, false), (mixed.clone(), false), (mixed, true)].map(|(o, t)| s.spawn(move || run(o, t)));
+                    h.map(|h| h.join().unwrap()).into_iter().collect()
+                })
+            };
+            let bad = l.iter().filter(|k| made.iter().any(|m| m.0[*k] != made[0].0[*k])).count();
+            println!("seed {seed}, {what} around {x} {z}: {} chunks in 4 orders, {} blocks, {bad} different", l.len(), made[0].1);
+            assert_eq!(bad, 0);
+        }
+    }
+}
+
+/// What stands at a place after each step of making its chunk: SEED, TX, TY, TZ, HALF (blocks above and below).
+#[test]
+fn stages() {
+    if dump().is_none() || std::env::var("TY").is_err() {
+        return;
+    }
+    let (w, r) = (world(env("SEED", 1)), rules());
+    let (x, y, z, h) = (env("TX", 0), env("TY", 0), env("TZ", 0), env("HALF", 3));
+    let mut c = Chunk::new();
+    w.walk(|m| {
+        for step in 0..3 {
+            match step {
+                0 => c.ground(&w, m, &r, x >> 5, z >> 5, true),
+                1 => c.build(&w, m),
+                _ => c.grow(&w, m),
+            }
+            let l: Vec<String> = (y - h..=y + h).map(|y| (y + H * ((x & 31) + 32 * (z & 31))) as usize).map(|i| format!("{}/{}:{}", c.t[i] & 255, c.t[i] >> 8 & 127, c.d[i])).collect();
+            println!("{} {}", ["ground", "build", "grow"][step], l.join(" "));
+        }
+        for p in w.plans_near(m, ((x >> 5) * 32 + 16) as f64, ((z >> 5) * 32 + 16) as f64, 17., true) {
+            let own: Vec<_> = p.cells.iter().filter(|q| q[0] == x && q[2] == z && (q[1] - y).abs() <= h).collect();
+            println!("plan at {:?} {}, {} cells, reach {:?}: {own:?} level {:?} paint {:?} busy {}", p.at, p.look, p.cells.len(), p.reach, p.level.get(&(x, z)), p.paint.get(&(x, z)), p.busy.contains(&(x >> 1, z >> 1)));
+        }
+        println!("bio {}", c.bio[((x & 31) + 32 * (z & 31)) as usize]);
+    });
 }

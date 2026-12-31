@@ -73,6 +73,7 @@ pub enum About {
     Dungeon(Dungeon),
     Ruin(Ruin),
     Vault(Box<crate::realm::vault::Vault>),
+    Trail(crate::realm::trail::Trail),
 }
 
 pub struct Plan {
@@ -150,6 +151,7 @@ impl Plan {
             About::Dungeon(t) => t.numbers(&mut o),
             About::Ruin(t) => t.numbers(&mut o),
             About::Vault(t) => t.numbers(&mut o),
+            About::Trail(t) => t.numbers(&mut o),
         }
         o
     }

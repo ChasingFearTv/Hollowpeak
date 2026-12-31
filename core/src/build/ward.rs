@@ -45,6 +45,11 @@ pub struct Ward {
     line: Vec<Corner>,
     cells: HashSet<Cell>,
     ends: Vec<Point>,
+    /// A settlement of realm/: every road that leaves gets its gate, right where it meets the line, or at least a gap.
+    realm: bool,
+    roads: Vec<Point>,
+    /// How the roads of the first gates go on outside.
+    pub outer: Vec<Vec<Point>>,
 }
 
 const DIRS: usize = 72;
@@ -76,6 +81,9 @@ impl Ward {
             line: vec![],
             cells: HashSet::new(),
             ends: vec![],
+            realm: s.folk >= 0,
+            roads: vec![],
+            outer: vec![],
         }
     }
     fn angle(&self, x: f64, z: f64) -> f64 {
@@ -136,10 +144,16 @@ impl Ward {
                 })
                 .collect();
             self.gates.clear();
-            let want = if self.level == 0 && self.size == 0 { 2 } else { 2 + self.size as usize };
+            let want = if self.realm { 7 } else if self.level == 0 && self.size == 0 { 2 } else { 2 + self.size as usize };
             for i in 0..streets {
                 if self.gates.len() < want {
-                    let e = t.streets[i][t.streets[i].len() - 1];
+                    let l = &t.streets[i];
+                    let mut e = l[l.len() - 1];
+                    if self.realm {
+                        // from outside to the first point within the line
+                        let on = self.outer.get(i).into_iter().flatten().rev().map(|p| [p[0], p[1], 0., 0.]);
+                        e = on.chain(l.iter().rev().copied()).find(|p| self.within(p[0], p[1])).unwrap_or(e);
+                    }
                     self.gate(t, self.angle(e[0], e[1]));
                 }
             }
@@ -150,6 +164,9 @@ impl Ward {
             }
             if self.gates.is_empty() {
                 return false;
+            }
+            if self.realm {
+                self.roads = t.streets[..streets].iter().flatten().map(|p| [p[0], p[1]]).chain(self.outer.iter().flatten().copied()).collect();
             }
             // the line must not cut through a house; a field it would cut is taken in
             let mut again = false;
@@ -173,6 +190,10 @@ impl Ward {
         }
         true
     }
+    /// Does a place lie inside the line?
+    fn within(&self, x: f64, z: f64) -> bool {
+        self.sides().filter(|(p, q)| (p.z > z) != (q.z > z) && x < (q.x - p.x) * (z - p.z) / (q.z - p.z) + p.x).count() & 1 == 1
+    }
     /// Every side of the line: where it begins and ends.
     fn sides(&self) -> impl Iterator<Item = (Corner, Corner)> {
         self.line.iter().copied().zip(self.line.iter().copied().cycle().skip(1))
@@ -191,6 +212,15 @@ impl Ward {
             }
             false
         })
+    }
+    /// Do the finished line, a gate or a road outside need the place of a field?
+    pub fn crosses(&self, f: [i32; 4]) -> bool {
+        let m = [6, 8, 10][self.level as usize];
+        self.hits(f, 1.2) || self.gates.iter().any(|g| (f[0] - m..=f[2] + m).contains(&g.at[0]) && (f[1] - m..=f[3] + m).contains(&g.at[2])) || self.outer.iter().flatten().any(|p| p[0] > f[0] as f64 - 2.5 && p[0] < f[2] as f64 + 3.5 && p[1] > f[1] as f64 - 2.5 && p[1] < f[3] as f64 + 3.5)
+    }
+    /// Would somebody who walks from one point to the other run into the line?
+    pub fn cuts(&self, [a, b]: [Point; 2]) -> bool {
+        self.within(a[0], a[1]) != self.within(b[0], b[1])
     }
     /// Opens the line where a direction crosses it, if the ground there is good enough.
     fn gate(&mut self, t: &mut Draft, want: f64) {
@@ -214,7 +244,7 @@ impl Ward {
                     }
                 }
             }
-            if d <= 0. || self.gates.iter().any(|g| turn(self.angle(g.at[0] as f64 + 0.5, g.at[2] as f64 + 0.5) - a).abs() < 0.85) {
+            if d <= 0. || self.gates.iter().any(|g| turn(self.angle(g.at[0] as f64 + 0.5, g.at[2] as f64 + 0.5) - a).abs() < if self.realm { 0.42 } else { 0.85 }) {
                 continue;
             }
             let side = if ux.abs() > uz.abs() {
@@ -235,7 +265,7 @@ impl Ward {
                     wet |= q[0] < SEA as f64 + 1.2 || q[1] < 4.;
                 }
             }
-            if wet || hi - lo > if self.level == 2 { 3.6 } else { 2.8 } {
+            if wet || hi - lo > if self.level == 2 { 3.6 } else { 2.8 } + if self.realm { 1.2 } else { 0. } {
                 continue;
             }
             let y = floor((lo + hi) / 2. * 0.4 + t.h(x as f64, z as f64) * 0.6 - 0.5) + 1;
@@ -373,7 +403,7 @@ impl Ward {
                         (best, along, seg) = (d, from[i] + u * l.sqrt(), i);
                     }
                 }
-                if best > reach || self.line[seg].gate {
+                if best > reach || self.line[seg].gate || self.roads.iter().any(|p| (p[0] - xx).abs() < 2.6 && (p[1] - zz).abs() < 2.6 && hypot(p[0] - xx, p[1] - zz) < 2.6) {
                     continue;
                 }
                 let (a, b) = (self.line[seg], self.line[(seg + 1) % n]);

@@ -9,7 +9,7 @@ use crate::grove::Tree;
 use crate::isles::Isle;
 use crate::land::{Around, Style};
 use crate::noise::Noise;
-use crate::realm::region;
+use crate::realm::{region, trail};
 use crate::rivers::{Edge, Seg};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -148,6 +148,10 @@ pub struct World {
     pub drafts: Table<Option<Arc<Site>>>,
     pub seats: Table<Option<Cell>>,
     pub fallen: Table<Option<Arc<Site>>>,
+    /// For realm/trail.rs: trails by cell and direction, the way to the next large town, and the roads to the ruins.
+    pub lines: Table<Option<Arc<crate::realm::trail::Line>>>,
+    pub hubs: Table<Option<(Cell, Cell, f64)>>,
+    pub losts: Table<Option<Arc<crate::realm::trail::Lost>>>,
     /// Dungeons by kind and cell, see World::den.
     pub dens: Table<Option<Arc<Den>>>,
     /// By kind and cell. Whoever asks first works it out, the others wait for it.
@@ -189,6 +193,9 @@ impl World {
             drafts: Table::new(),
             seats: Table::new(),
             fallen: Table::new(),
+            lines: Table::new(),
+            hubs: Table::new(),
+            losts: Table::new(),
             dens: Table::new(),
             plans: Plans { table: Table::new(), recent: Mutex::default() },
             facts,
@@ -222,6 +229,8 @@ impl World {
                 4..=6 => den.clone().map(|s| g.dungeon(s)),
                 11 | 12 => den.clone().and_then(|s| g.vault(s)),
                 region::RUIN => g.ruined(k),
+                trail::TRAIL => g.trails(k),
+                trail::BROKEN => g.broken_road(k),
                 7 => g.summit(k),
                 8 => g.place(k),
                 9 => g.lair_place(k),

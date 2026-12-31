@@ -951,8 +951,4 @@ impl<'a> Kit<'a> {
             }
         }
     }
-    /// Flood from the door, for tests: how many places can be stood on.
-    pub fn reach(&self) -> usize {
-        self.ways(false).len()
-    }
 }

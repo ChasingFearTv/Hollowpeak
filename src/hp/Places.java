@@ -8,9 +8,9 @@ import java.util.*;
 
 /** Life in the buildings that stand alone: who holds them, what their people ask for, and what the hero may use there. */
 public final class Places {
-    private final Game g; private double t, lookT; private volatile List<Place> close = List.of(); private volatile boolean busy; /** The place the hero is in, or null. */ public Place here; /** Ruined towns close by, and the one the hero is in. */ private volatile List<Ruin> fallen = List.of(); public Ruin ruin;
+    private final Game g; private double t, lookT; private volatile List<Place> close = List.of(); private volatile boolean busy; /** The place the hero is in, or null. */ public Place here; /** Ruined towns close by, and the one the hero is in. */ private volatile List<Ruin> fallen = List.of(); private volatile List<Trail.Post> posts = List.of(); public Ruin ruin;
     Places(Game g) { this.g = g; }
-    void clear() { fallen = List.of(); ruin = null; close = List.of(); lairs = List.of(); here = null; anger.clear(); }
+    void clear() { posts = List.of(); fallen = List.of(); ruin = null; close = List.of(); lairs = List.of(); here = null; anger.clear(); }
 
     private static String tag(Place p, String what) { return what + ":" + p.site.x + ":" + p.site.z; }
     /** What is settled about a place: free (its foes are gone), friend (its lord is content), tea (day). */ public boolean is(Place p, String what) { return g.done.contains(tag(p, what)); }
@@ -23,7 +23,7 @@ public final class Places {
 
     void update(double dt) {
         t -= dt; lookT -= dt; if (t > 0) return; t = .5; Actor a = g.player.a; World w = g.world; double x = a.m.x(), z = a.m.z();
-        if (lookT <= 0 && !busy) { lookT = 2; busy = true; w.jobs.submit(30, () -> { try { List<Place> l = new ArrayList<>(w.gen().standing(x, z, 150)); l.addAll(w.gen().wellsNear(x, z, 60)); List<Ruin> u = w.gen().ruinsNear(x, z, 190); if (g.world == w) { close = l; fallen = u; } } finally { busy = false; } }); }
+        if (lookT <= 0 && !busy) { lookT = 2; busy = true; w.jobs.submit(30, () -> { try { List<Place> l = new ArrayList<>(w.gen().standing(x, z, 150)); l.addAll(w.gen().wellsNear(x, z, 60)); List<Ruin> u = w.gen().ruinsNear(x, z, 190); List<Trail.Post> s = w.gen().postsNear(x, z, 60); if (g.world == w) { close = l; fallen = u; posts = s; } } finally { busy = false; } }); }
         ruin = null; for (Ruin u : fallen) if (u.holds(x, z) && a.m.y() > u.y - 16) { ruin = u; if (g.done.add(u.tag("fallen"))) { g.done.add(u.tag("ruin") + ":" + u.event + ":" + u.name); g.hud.banner(u.name, Ruin.ABOUT[u.event]); g.sound.ui("goal", .35, .7); g.player.growth.find(Growth.PLACE); } }
         g.weather.deep = null; here = null; for (Place p : close) {
             if (p.site.type == Place.Type.DEEPWELL) { if (p.deep(x, a.m.y(), z) && Math.hypot(p.site.x - x, p.site.z - z) < 34) { here = p; int[] d = Deepwell.way(p.site.turns); g.weather.deep = new float[]{(float) p.fall[0], (float) p.fall[2], d[0], d[1], 2.5f, (float) p.fall[1] + 9, (float) p.fall[1] - .2f, 0}; if (!is(p, "met")) { mark(p, "met"); learn(p); g.hud.banner(p.site.name, "Village of the lizard folk. Black stone, blue light and running water"); g.sound.ui("goal", .35, .8); g.player.growth.find(Growth.PLACE); } } continue; }
@@ -90,9 +90,10 @@ public final class Places {
     /** x, z, event and name of every ruined town the hero has been to. */
     List<Object[]> ruins() { ArrayList<Object[]> l = new ArrayList<>(); for (String d : g.done) if (d.startsWith("ruin:")) { String[] p = d.split(":"); l.add(new Object[]{Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]), p[4]}); } return l; }
     /** The ruined town around a place, as far as it is known already. */ Ruin ruin(double x, double z) { for (Ruin u : fallen) if (u.holds(x, z)) return u; return null; }
-    String use(int x, int y, int z) { Ruin u = ruin; if (u != null && same(u.book, x, y, z)) return "read"; Place p = here; return p == null ? null : same(p.scope, x, y, z) ? "look through the telescope" : same(p.book, x, y, z) ? "read" : null; }
+    private Trail.Post post(int x, int y, int z) { for (Trail.Post p : posts) if (p.is(x, y, z)) return p; return null; }
+    String use(int x, int y, int z) { if (post(x, y, z) != null) return "read the signpost"; Ruin u = ruin; if (u != null && same(u.book, x, y, z)) return "read"; Place p = here; return p == null ? null : same(p.scope, x, y, z) ? "look through the telescope" : same(p.book, x, y, z) ? "read" : null; }
     boolean used(int x, int y, int z) {
-        if (use(x, y, z) == null) return false; Ruin u = ruin; if (u != null && same(u.book, x, y, z)) { String s = Ruin.PAGES[u.event]; if (g.done.add(u.tag("ruinread"))) { g.player.growth.find(Growth.PAGES); g.delve.note(u.name, s); } g.menu.read(u.name, s); return true; }
+        if (use(x, y, z) == null) return false; Trail.Post s0 = post(x, y, z); if (s0 != null) { g.menu.read("Signpost", s0.text()); return true; } Ruin u = ruin; if (u != null && same(u.book, x, y, z)) { String s = Ruin.PAGES[u.event]; if (g.done.add(u.tag("ruinread"))) { g.player.growth.find(Growth.PAGES); g.delve.note(u.name, s); } g.menu.read(u.name, s); return true; }
         Place p = here; if (same(p.book, x, y, z)) { if (!is(p, "read")) { mark(p, "read"); g.player.growth.find(Growth.PAGES); g.delve.note(p.site.name, p.page); } g.menu.read(p.site.name, p.page); return true; }
         if (is(p, "seen")) { g.toast("You know this view already. It is still a good one"); return true; } mark(p, "seen"); g.goal("view"); g.heights.survey(p.site.x, p.site.z, p.site.type == Place.Type.LIGHT ? 1800 : 1500); return true;
     }

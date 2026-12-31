@@ -1,7 +1,7 @@
 //! Fills a chunk with rock, water, ore, plants and trees: Gen.generate. Buildings are laid between the two halves.
 use crate::blocks::*;
 use crate::build::facts::Facts;
-use crate::build::plan::{FOLK, NONE, Plan, Vol};
+use crate::build::plan::{About, FOLK, NONE, Plan, Vol};
 use crate::build::settle::{Soil, target};
 use crate::chasms::{halls, reach};
 use crate::cover::{BADLANDS, ELDER, GLADE, MARSH, MOOR};
@@ -516,6 +516,9 @@ impl Chunk {
             let b = c * H;
             Soil { f, t: &mut self.t[b..b + H], d: &mut self.d[b..b + H] }.bring((from as i32).max(to as i32 - 6), to as f64);
         }
+        if matches!(p.about, About::Town(_) | About::Ruin(_)) {
+            self.cover(f, p);
+        }
         for &(x, z) in &p.flood {
             let Some(c) = self.own(x, z) else { continue };
             let b = c * H;
@@ -532,6 +535,12 @@ impl Chunk {
             let mut y = (H as i32 - 4).min(at + 5);
             while y > at - 7 && !f.is(t[y as usize] as i32, K_SMOOTH as i32) {
                 y -= 1;
+            }
+            // where a cave opens below a trail, planks lead across
+            if y < at - 2 && matches!(p.about, About::Trail(_)) {
+                t[at as usize - 1] = f.sh(P_OAK as i32, S_CUBE as i32) as u16;
+                self.d[c * H + at as usize - 1] = -128;
+                continue;
             }
             let i = y as usize;
             if y <= at - 7 || t[i] >= 0x8000 {
@@ -578,6 +587,41 @@ impl Chunk {
         for n in &p.folk {
             if self.own(n[0], n[2]).is_some() {
                 self.folk.push(*n);
+            }
+        }
+    }
+    /// Closes the ground of a town where a cave opens in it: nobody builds a street over a hole.
+    fn cover(&mut self, f: &Facts, p: &Plan) {
+        let smooth = |t: &[u16], c: usize, y: i32| f.smooth(t[c * H + y as usize] as i32);
+        let mut holes = vec![];
+        for ((x, z), &[_, to]) in here(&p.level, self.cx * 32, self.cz * 32) {
+            let Some(c) = self.own(x, z) else { continue };
+            let crest = (to as f64 - 0.5).floor() as i32;
+            if !p.foot.contains(&(x, z)) && crest > 8 && (crest - 4..=crest + 1).all(|y| self.t[c * H + y as usize] == AIR) {
+                holes.push((c, crest, to as f64));
+            }
+        }
+        // the skin of the nearest ground that is whole
+        let skins: Vec<u16> = holes
+            .iter()
+            .map(|&(c, crest, _)| {
+                let (x, z) = (c as i32 % 32, c as i32 / 32);
+                let whole = |i: i32, j: i32| {
+                    let q = (i + 32 * j) as usize;
+                    (-2..=2).map(|k| crest + k).find(|&y| smooth(&self.t, q, y) && self.t[q * H + y as usize + 1] == AIR).map(|y| self.t[q * H + y as usize])
+                };
+                let near = (1..12).find_map(|r| (-r..=r).flat_map(|i| (-r..=r).map(move |j| (i, j))).filter(|&(i, j)| i32::max(i32::abs(i), i32::abs(j)) == r && (0..32).contains(&(x + i)) && (0..32).contains(&(z + j))).find_map(|(i, j)| whole(x + i, z + j)));
+                near.unwrap_or(STONE)
+            })
+            .collect();
+        for ((c, crest, h), skin) in holes.into_iter().zip(skins) {
+            for y in crest - 4..=crest + 1 {
+                let i = c * H + y as usize;
+                let d = round(clamp(h - y as f64 - 0.5, -1., 1.) * 110.) as i8;
+                self.d[i] = if y <= crest { d.max(1) } else { d.min(-1) };
+                if y <= crest {
+                    self.t[i] = if y == crest { skin } else { STONE };
+                }
             }
         }
     }

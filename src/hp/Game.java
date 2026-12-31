@@ -161,7 +161,7 @@ public final class Game {
     /** Adds a moving light for this frame at a world position. */ public void light(double x, double y, double z, double r, double g, double b, double reach) { R.glow(x - cam.x, y - cam.y, z - cam.z, r, g, b, reach); }
     /** Somebody is after the hero. */ public boolean fighting() { return battle > 0; }
     /** How lucky the player is in finding good things. */ public double luck() { return player.luck(); }
-    private double windAt; private double lastSpace = -9; private void keys() { if (player.riding.mounted()) return; if (Key.BUILD.hit(win)) build.toggle(); if (creative && Key.JUMP.hit(win)) { if (clock - lastSpace < .28) { fly = !fly; hud.toast(fly ? "Flying" : "Walking"); player.a.m.vy(0); } lastSpace = clock; } }
+    private double windAt; private double lastSpace = -9; private final Finder finder = Finder.ON ? new Finder(this) : null; private void keys() { if (finder != null) { finder.keys(); finder.step(); } if (player.riding.mounted()) return; if (Key.BUILD.hit(win)) build.toggle(); if (creative && Key.JUMP.hit(win)) { if (clock - lastSpace < .28) { fly = !fly; hud.toast(fly ? "Flying" : "Walking"); player.a.m.vy(0); } lastSpace = clock; } }
 
     // ------------------------------------------------------------ sky, light and sound of the place
     public Weather weather; private World weatherOf; final Tunes tunes = new Tunes(this); final Voices voices = new Voices(this);

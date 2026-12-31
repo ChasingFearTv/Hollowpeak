@@ -30,7 +30,6 @@ pub const FOLK_NAMES: [&str; 6] = ["Greenwake", "Starfall", "Thornwatch", "Ashen
 
 /// Kinds of deep places by the kinds of World::den: 3 dungeons, 4 bunkers. 13 is the plan of a ruin.
 pub const DUNGEONS: i32 = 3;
-pub const BUNKERS: i32 = 4;
 pub const RUIN: i32 = 13;
 /// Size of the cells that hold one dungeon, one bunker and one ruin.
 pub const VAULTS: [i32; 2] = [820, 1180];
@@ -408,6 +407,6 @@ impl World {
     }
     pub fn ruins_near(&self, m: &mut Walker, x: f64, z: f64, margin: f64) -> bool {
         let (c, r) = (RUINS as f64, 80. + margin);
-        (floor((x - r) / c)..=floor((x + r) / c)).any(|i| (floor((z - r) / c)..=floor((z + r) / c)).any(|j| self.ruin(m, (i, j)).is_some_and(|s| hypot(s.x as f64 - x, s.z as f64 - z) < s.radius + margin)))
+        self.style.realms && (floor((x - r) / c)..=floor((x + r) / c)).any(|i| (floor((z - r) / c)..=floor((z + r) / c)).any(|j| self.ruin(m, (i, j)).is_some_and(|s| hypot(s.x as f64 - x, s.z as f64 - z) < s.radius + margin)))
     }
 }

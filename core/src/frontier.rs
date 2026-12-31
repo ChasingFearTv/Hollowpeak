@@ -75,6 +75,10 @@ impl World {
 
     /// Shows every road around a place until one says yes.
     fn roads(&self, m: &mut Walker, x: i32, z: i32, mut hit: impl FnMut(&Road) -> bool) -> bool {
+        // realm/trail.rs knows better ways
+        if self.style.realms {
+            return false;
+        }
         let (a, b, wilds) = (x.div_euclid(STEP), z.div_euclid(STEP), self.style.wilds);
         let back = if wilds { 2 } else { 1 };
         for i in a - back..=a + 1 {

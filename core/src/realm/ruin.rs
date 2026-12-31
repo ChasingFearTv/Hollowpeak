@@ -41,6 +41,7 @@ impl Ruin {
         let s = &self.site;
         o.extend([s.x, s.y, s.z, s.seed, s.folk, s.size, s.radius as i32, self.buildings, self.rooms].map(f64::from));
         o.extend(self.prize.map(f64::from));
+        o.extend(self.start.map(f64::from));
         o.extend(self.book.map(f64::from));
     }
 }
@@ -102,16 +103,18 @@ impl Gen<'_> {
             s.size = (s.size + i) % 3;
             s.folk = FALLEN[s.size as usize];
             s.style = dress(s.folk);
-            self.ended(Arc::new(s))
+            self.ended(k, Arc::new(s))
         })
     }
-    fn ended(&mut self, s: Arc<Site>) -> Option<Plan> {
+    fn ended(&mut self, k: Cell, s: Arc<Site>) -> Option<Plan> {
         let event = s.size;
         // the town as it was
         let mut old = (*s).clone();
         old.size = VILLAGE;
         let w = self.w;
+        let end = w.lost(self.m, k).and_then(|l| (!l.line.points.is_empty()).then(|| l.line.points.iter().rev().take(26).map(|p| [p[0], p[1]]).collect()));
         let mut l = self.lay_out(old.clone(), 0.);
+        l.ends = end.into_iter().collect();
         l.once(if event == BRIAR { 1 } else { i32::from(w.n.hash(s.x, s.z, 1753) < 0.6) });
         let sound = |l: &Lot| l.p.rooms > 0 && l.p.sound;
         let planned = l.d.t.lots.iter().filter(|l| sound(l)).count() as i32;
@@ -835,6 +838,10 @@ impl Wreck<'_> {
     }
     fn stands(&self, c: P3) -> bool {
         let [x, y, z] = c;
+        // nobody climbs over furniture or fences, as in route.rs
+        if self.now.get(&[x, y - 1, z]).is_some_and(|v| self.f.k(*v) == K_FIX || self.f.prop(*v) || (*v >> 8 & 127) == S_FENCE as i32) {
+            return false;
+        }
         self.solid([x, y - 1, z]) && !self.solid(c) && !self.solid([x, y + 1, z]) && !(self.p.flood.contains(&(x, z)) && y < SEA)
     }
     fn stand(&self, q: Spot, y: i32) -> Option<P3> {

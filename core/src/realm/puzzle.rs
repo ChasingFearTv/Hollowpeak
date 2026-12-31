@@ -179,7 +179,7 @@ pub struct Step {
 impl Puzzle {
     pub fn new(kind: crate::build::ids::Den, r: &mut Rng) -> Puzzle {
         use crate::build::ids::Den as D;
-        let mut deal = |r: &mut Rng| {
+        let deal = |r: &mut Rng| {
             let mut l = [0u8, 1, 2];
             for i in (1..3).rev() {
                 l.swap(i, r.n(i as i32 + 1) as usize);

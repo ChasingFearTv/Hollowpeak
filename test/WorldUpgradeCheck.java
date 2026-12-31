@@ -54,7 +54,7 @@ public final class WorldUpgradeCheck {
         var items=inventory(g);
         var lands=g.lands;
         var generation=g.world.shared.generation;
-        var expected=version==0x48505036 ? Gen.Generation.WILDS : version==0x48505035 ? Gen.Generation.ECOLOGY :
+        var expected=version==0x48505038 ? Gen.Generation.REALMS : version==0x48505036 ? Gen.Generation.WILDS : version==0x48505035 ? Gen.Generation.ECOLOGY :
             Files.exists(folder.resolve("frontier.v1")) ? Gen.Generation.FRONTIER : Gen.Generation.CLASSIC;
         if(generation!=expected) throw new AssertionError("Wrong generator "+generation);
         var probe=new Chunk(-7,3);
@@ -86,8 +86,9 @@ public final class WorldUpgradeCheck {
     /** An older world with a block of the material library in it, or an item, gets a number that older versions refuse, until the last of them is gone. */
     private static void library(Game g,Window w,Path folder,Gen.Generation generation) throws Exception {
         boolean wilds=generation==Gen.Generation.WILDS;
-        int before=number(folder), marked=wilds ? 0x48505036 : 0x48505037;
-        if(before!=(wilds ? 0x48505036 : generation==Gen.Generation.ECOLOGY ? 0x48505035 : 0x48505034)) throw new AssertionError("Marked without cause");
+        boolean realms=generation==Gen.Generation.REALMS;
+        int before=number(folder), marked=realms ? 0x48505038 : wilds ? 0x48505036 : 0x48505037;
+        if(before!=(realms ? 0x48505038 : wilds ? 0x48505036 : generation==Gen.Generation.ECOLOGY ? 0x48505035 : 0x48505034)) throw new AssertionError("Marked without cause");
         int x=(int)Math.floor(g.player.a.m.x()), y=(int)Math.floor(g.player.a.m.y())+4, z=(int)Math.floor(g.player.a.m.z()), old=g.world.get(x,y,z), v=Blocks.form(Blocks.LIB0+57,Blocks.S_STAIR+3), density=g.world.raw(x,y,z);
         g.world.set(x,y,z,v,0);
         g.save();
