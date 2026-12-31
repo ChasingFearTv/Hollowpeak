@@ -5129,7 +5129,7 @@ impl Play {
                 }
                 cpu += (c - n) as f64 / 1e6 / t.len() as f64;
                 gpu += Play::st().g.peek().R.gpu_ms.get() / t.len() as f64;
-                for e in Gpu::timings().entries().iter() { parts.merge(e.get_key(), e.get_value() / t.len() as f64, |&a0: &f64, &a1: &f64| todo!()); }
+                for e in Gpu::timings().entries().iter() { parts.merge(e.get_key(), e.get_value() / t.len() as f64, |&a0: &f64, &a1: &f64| (a0 + a1)); }
             }
             Play::st().w.peek().fake(keyc::GLFW_KEY_W, false);
             Play::st().w.peek().fake(keyc::GLFW_KEY_LEFT_SHIFT, false);
