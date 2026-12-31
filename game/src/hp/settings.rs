@@ -93,7 +93,7 @@ impl Settings {
             if on { u.rect(tx + 12., ty + 40., tw - 24., 2., 1., Hud::TEAL); }
             u.text(&Settings::st().TABS[i].clone(), tx + tw / 2., ty + 28., (if side { 16 } else { 19 }) as f32, if on { Hud::TEAL } else { Hud::CREAM }, 0.5,
                 0);
-            if self.m.pressed(&Settings::st().TABS[i].clone(), tx, ty, tw, 42.) {
+            if self.m.pressed(&Settings::st().TABS[i], tx, ty, tw, 42.) {
                 self.tab.set(i);
                 self.m.unroll();
             }
@@ -365,7 +365,7 @@ impl Settings {
         let g: Ref<Game> = self.m.game();
         if !g.world.peek().is_null() {
             g.R.new_scene();
-            g.world.get().remesh_all();
+            g.world.peek().remesh_all();
         }
     }
     /// Ready-made moods of the sky; the options below are what they change.
@@ -550,7 +550,7 @@ impl Settings {
     pub fn controls(&self, x: f32, y: f32, w: f32) {
         self.keys(x, y - 4., w, 566., true);
         let u: Ref<Ui> = self.m.ui();
-        u.text(&(if !self.catching.get().is_null() { s!("Press a key, a mouse button or turn the wheel. Esc cancels.") } else if self.said.get().is_empty() { s!("Click a key to change it. Esc always opens the menu.") } else { self.said.get() }), x, y + 610., 18., if !self.catching.get().is_null() { Hud::TEAL } else if self.said.get().is_empty() { Hud::DIM } else { Hud::RED }, 0., 0);
+        u.text(&(if !self.catching.get().is_null() { s!("Press a key, a mouse button or turn the wheel. Esc cancels.") } else if self.said.peek().is_empty() { s!("Click a key to change it. Esc always opens the menu.") } else { self.said.get() }), x, y + 610., 18., if !self.catching.get().is_null() { Hud::TEAL } else if self.said.peek().is_empty() { Hud::DIM } else { Hud::RED }, 0., 0);
         if self.m.button(&s!("Reset all keys"), x + w - 420., y + 580., 200., 48., true) {
             Key::usual();
             self.said.set(s!(""));

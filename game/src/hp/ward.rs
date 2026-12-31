@@ -116,8 +116,8 @@ impl Ward {
     /// Finds the line; roads are the main streets, the end of each is a wish for a gate.
     pub fn plan(&self, roads: &List<List<Arr<f64>>>, ways: &List<Arr<f64>>, fields: &List<Arr<i32>>) -> bool {
         let m: f64 = if self.level.get() == 2 { 7.5 } else { 5. };
-        for l in self.t.lots.iter() { self.include_5(l.x0.get(), l.z0.get(), l.x1.get(), l.z1.get(), m); }
-        for p in ways.iter() { self.include(p[0], p[1], 5.); }
+        for l in self.t.lots.look() { self.include_5(l.x0.get(), l.z0.get(), l.x1.get(), l.z1.get(), m); }
+        for p in ways.look() { self.include(p[0], p[1], 5.); }
         let in_: List<Arr<i32>> = List::new();
         let n: i32 = 8 + 2 * self.t.site.size.get();
         let a0: f64 = self.r.next_double() * PI * 2. / n as f64;
@@ -146,7 +146,7 @@ impl Ward {
             self.line.set(v.clone());
             self.gates.clear();
             let want: i32 = if self.level.get() == 0 && self.t.site.size.get() == 0 { 2 } else { 2 + self.t.site.size.get() };
-            for o in roads.iter() {
+            for o in roads.look() {
                 if self.gates.size() < want {
                     let e: Arr<f64> = o.get(o.size() - 1);
                     self.gate((e[1] - self.cz.get()).atan2(e[0] - self.cx.get()));
@@ -162,7 +162,7 @@ impl Ward {
             if self.gates.is_empty() { return false; }
             // the line must not cut through a house; a field it would cut is taken in
             let mut again: bool = false;
-            for l in self.t.lots.iter() {
+            for l in self.t.lots.look() {
                 if self.hits(l.x0.get(), l.z0.get(), l.x1.get(), l.z1.get(), if self.level.get() == 2 { 3. } else { 1.6 }) {
                     self.include_5(l.x0.get(), l.z0.get(), l.x1.get(), l.z1.get(), m + 3. + (go * 2) as f64);
                     again = true;
@@ -185,9 +185,9 @@ impl Ward {
     pub fn hits(&self, x0: i32, z0: i32, x1: i32, z1: i32, m: f64) -> bool {
         {
             let mut i: i32 = 0;
-            while i < self.line.get().size() {
-                let a: Ref<P> = self.line.get().get(i);
-                let b: Ref<P> = self.line.get().get((i + 1) % self.line.get().size());
+            while i < self.line.peek().size() {
+                let a: Ref<P> = self.line.peek().get(i);
+                let b: Ref<P> = self.line.peek().get((i + 1) % self.line.peek().size());
                 let l: f64 = hypot(b.x - a.x, b.z - a.z);
                 {
                     let mut d: f64 = 0.;
@@ -212,10 +212,10 @@ impl Ward {
             let mut d: f64 = 0.;
             {
                 let mut i: i32 = 0;
-                while i < self.line.get().size() {
+                while i < self.line.peek().size() {
                     'c1: {
-                        let p: Ref<P> = self.line.get().get(i);
-                        let q: Ref<P> = self.line.get().get((i + 1) % self.line.get().size());
+                        let p: Ref<P> = self.line.peek().get(i);
+                        let q: Ref<P> = self.line.peek().get((i + 1) % self.line.peek().size());
                         let ex: f64 = q.x - p.x;
                         let ez: f64 = q.z - p.z;
                         let det: f64 = ux * ez - uz * ex;
@@ -231,7 +231,7 @@ impl Ward {
             }
             if d <= 0. { continue; }
             let mut near: bool = false;
-            for g in self.gates.iter() {
+            for g in self.gates.look() {
                 near |= Ward::turn((g.z.get() as f64 + 0.5 - self.cz.get()).atan2(g.x.get() as f64 + 0.5 - self.cx.get()) - a).abs() < 0.85;
             }
             if near { continue; }
@@ -289,7 +289,7 @@ impl Ward {
         }
     }
     pub fn is_end(&self, p: &Ref<P>) -> bool {
-        for e in self.ends.iter() {
+        for e in self.ends.look() {
             if e[0] == p.x && e[1] == p.z { return true; }
         }
         false
@@ -298,7 +298,7 @@ impl Ward {
     /// Gatehouses first, so that lamps and trees keep away; returns the way out of each gate.
     pub fn gatehouses(&self) -> List<Arr<f64>> {
         let out: List<Arr<f64>> = List::new();
-        for g in self.gates.iter() {
+        for g in self.gates.look() {
             let turns: i32 = arr![1, 3, 2, 0][g.side.get()];
             let p: Ref<houses::Plan> = self.draw.gate(self.level.get()).turned(turns);
             let l: Ref<town::Lot> = town::Lot::new();
@@ -320,7 +320,7 @@ impl Ward {
                 let o: i32 = if k == 0 { off } else { -off };
                 let x: i32 = g.x.get() + dx * front + dz * o;
                 let z: i32 = g.z.get() + dz * front + dx * o;
-                self.posts.insert(if k == 0 { self.gates.index_of(&g) } else { self.posts.size() }, arr![x, self.t.floor(x as f64, z as f64), z, g.side.get()]);
+                self.posts.insert(if k == 0 { self.gates.index_of(g) } else { self.posts.size() }, arr![x, self.t.floor(x as f64, z as f64), z, g.side.get()]);
             }
             out.add(arr![g.x.get() as f64 + 0.5 - (dx * 4) as f64, g.z.get() as f64 + 0.5 - (dz * 4) as f64, g.x.get() as f64 + 0.5 + (dx * 22) as f64,
                 g.z.get() as f64 + 0.5 + (dz * 22) as f64]);
@@ -333,11 +333,11 @@ impl Ward {
         if q < 0.80 { a } else { b }
     }
     pub fn build(&self) {
-        let n: i32 = self.line.get().size();
+        let n: i32 = self.line.peek().size();
         let from: Arr<f64> = Arr::<f64>::new(n + 1);
         for i in 0..n {
-            let a: Ref<P> = self.line.get().get(i);
-            let b: Ref<P> = self.line.get().get((i + 1) % n);
+            let a: Ref<P> = self.line.peek().get(i);
+            let b: Ref<P> = self.line.peek().get((i + 1) % n);
             from.set(i + 1, from[i] + hypot(b.x - a.x, b.z - a.z));
         }
         let len: i32 = from[n].ceil() as i32 + 1;
@@ -349,8 +349,8 @@ impl Ward {
             let mut i: i32 = 0;
             while k < len {
                 while i < n - 1 && from[i + 1] < k as f64 { i += 1; }
-                let a: Ref<P> = self.line.get().get(i);
-                let b: Ref<P> = self.line.get().get((i + 1) % n);
+                let a: Ref<P> = self.line.peek().get(i);
+                let b: Ref<P> = self.line.peek().get((i + 1) % n);
                 let u: f64 = min(1., (k as f64 - from[i]) / rt::names::max(1e-6, from[i + 1] - from[i]));
                 ground.set(k, self.t.floor(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u));
                 k += 1;
@@ -388,7 +388,7 @@ impl Ward {
         let mut x1: i32 = -x0;
         let mut z0: i32 = x0;
         let mut z1: i32 = -x0;
-        for p in self.line.get().iter() {
+        for p in self.line.peek().look() {
             x0 = min(x0, p.x as i32);
             x1 = rt::names::max(x1, p.x as i32);
             z0 = min(z0, p.z as i32);
@@ -404,8 +404,8 @@ impl Ward {
                 let X: f64 = x as f64 + 0.5;
                 let Z: f64 = z as f64 + 0.5;
                 for i in 0..n {
-                    let a: Ref<P> = self.line.get().get(i);
-                    let b: Ref<P> = self.line.get().get((i + 1) % n);
+                    let a: Ref<P> = self.line.peek().get(i);
+                    let b: Ref<P> = self.line.peek().get((i + 1) % n);
                     let ex: f64 = b.x - a.x;
                     let ez: f64 = b.z - a.z;
                     let l: f64 = ex * ex + ez * ez;
@@ -417,9 +417,9 @@ impl Ward {
                         seg = i;
                     }
                 }
-                if best > reach || self.line.get().get(seg).gate { continue; }
-                let a: Ref<P> = self.line.get().get(seg);
-                let b: Ref<P> = self.line.get().get((seg + 1) % n);
+                if best > reach || self.line.peek().at(seg).gate { continue; }
+                let a: Ref<P> = self.line.peek().get(seg);
+                let b: Ref<P> = self.line.peek().get((seg + 1) % n);
                 let ex: f64 = b.x - a.x;
                 let ez: f64 = b.z - a.z;
                 let out: bool = (ex * (Z - a.z) - ez * (X - a.x)) * (ex * (self.cz.get() - a.z) - ez * (self.cx.get() - a.x)) < 0.;
@@ -510,13 +510,13 @@ impl Ward {
         }
         // towers and the patrol's way
         for i in 0_i32..n {
-            let p: Ref<P> = self.line.get().get(i);
+            let p: Ref<P> = self.line.peek().get(i);
             let l: f64 = from[i + 1] - from[i];
             if !p.gate {
                 {
                     let mut d: f64 = 0.;
                     while d < l {
-                        let b: Ref<P> = self.line.get().get((i + 1) % n);
+                        let b: Ref<P> = self.line.peek().get((i + 1) % n);
                         let mut x: f64 = p.x + (b.x - p.x) * d / l;
                         let mut z: f64 = p.z + (b.z - p.z) * d / l;
                         let q: f64 = hypot(x - self.cx.get(), z - self.cz.get());
@@ -530,7 +530,7 @@ impl Ward {
                 }
             }
             let mut near: bool = p.gate || self.is_end(&p);
-            for g in self.gates.iter() { near |= hypot(g.x.get() as f64 - p.x, g.z.get() as f64 - p.z) < 14.; }
+            for g in self.gates.look() { near |= hypot(g.x.get() as f64 - p.x, g.z.get() as f64 - p.z) < 14.; }
             if near || self.level.get() == 0 || self.level.get() == 1 && i % 2 == 1 { continue; }
             let x: i32 = p.x.floor() as i32;
             let z: i32 = p.z.floor() as i32;

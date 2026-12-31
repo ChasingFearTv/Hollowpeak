@@ -202,7 +202,7 @@ impl Dungeon {
             let mut z0: i32 = s.z.get() - 14;
             let mut z1: i32 = s.z.get() + 14;
             let mut y0: i32 = self.top.get();
-            for q in self.rooms.iter() {
+            for q in self.rooms.look() {
                 x0 = min(x0, q.x.get() - q.hx.get() - 4);
                 x1 = max(x1, q.x.get() + q.hx.get() + 4);
                 z0 = min(z0, q.z.get() - q.hz.get() - 4);
@@ -213,9 +213,9 @@ impl Dungeon {
             if self.type_.get().wild.get() { self.dig(face); } else { self.raise(f, face); }
         }
         f.vol.set(self.vol.clone());
-        for q in self.rooms.iter() {
-            self.furnish(&q);
-            if !self.type_.get().wild.get() { self.age(&q); }
+        for q in self.rooms.look() {
+            self.furnish(q);
+            if !self.type_.get().wild.get() { self.age(q); }
         }
         self.people(f, face);
         if g.S.wilds.get() && !self.type_.get().wild.get() { Dressing::dress(g, &me(self), &self.vol); }
@@ -479,8 +479,8 @@ impl Dungeon {
         self.c.h.get()
     }
     pub fn at(&self, i: i32, j: i32) -> Ref<Room> {
-        for q in self.rooms.iter() {
-            if q.i.get() == i && q.j.get() == j { return q; }
+        for q in self.rooms.look() {
+            if q.i.get() == i && q.j.get() == j { return q.clone(); }
         }
         Ref::NULL
     }
@@ -531,7 +531,7 @@ impl Dungeon {
                 self.rooms.add(n.clone());
             }
             if way.size() < want { continue; }
-            for q in way.iter() { self.size(&q, ox, oz); }
+            for q in way.look() { self.size(q, ox, oz); }
             for k in 0..y.len() {
                 let q: Ref<Room> = way.get(k);
                 let lim: i32 = self.limit(&q);
@@ -543,8 +543,8 @@ impl Dungeon {
             // otherwise the way down would be too steep
         }
         for k in 0..y.len() {
-            way.get(k).y.set(y[k]);
-            if k > 0 { self.join(&way.get(k - 1), &way.get(k), false); }
+            way.at(k).y.set(y[k]);
+            if k > 0 { self.join(way.at(k - 1), way.at(k), false); }
         }
         if !den {
             let l: Ref<Link> = self.links.get(self.links.size() - 1);
@@ -564,14 +564,14 @@ impl Dungeon {
             }
         }
         let mut has: bool = false;
-        for q in self.rooms.iter() { has |= q.use_.get() == Use::HEART; }
-        if !has { way.get(1).use_.set(Use::HEART); }
-        for a in self.rooms.iter() {
+        for q in self.rooms.look() { has |= q.use_.get() == Use::HEART; }
+        if !has { way.at(1).use_.set(Use::HEART); }
+        for a in self.rooms.look() {
             for q in (1_i32..4).step_by(2) {
                 let b: Ref<Room> = self.at(a.i.get() + Dungeon::st().DX[q], a.j.get() + Dungeon::st().DZ[q]);
                 if b.is_null() || a.use_.get().ordinal() >= 5 || b.use_.get().ordinal() >= 5 || (a.y.get() - b.y.get()).abs() > 3 || a.doors[q] != 0
                     || self.r.next() > 0.4 { continue; }
-                self.join(&a, &b, false);
+                self.join(a, &b, false);
             }
         }
     }
@@ -653,8 +653,8 @@ impl Dungeon {
             && q < 0.06 { Blocks::M_COPPER } else { self.type_.get().wall.get() }
     }
     pub fn raise(&self, f: &Ref<gen_::Feature>, face: i32) {
-        for l in self.links.iter() { self.passage(&l, false); }
-        for q in self.rooms.iter() {
+        for l in self.links.look() { self.passage(l, false); }
+        for q in self.rooms.look() {
             {
                 let mut z: i32 = -q.hz.get() - 1;
                 while z <= q.hz.get() + 1 {
@@ -682,8 +682,8 @@ impl Dungeon {
                 }
             }
         }
-        for l in self.links.iter() { self.passage(&l, true); }
-        self.well(&self.rooms.get(0));
+        for l in self.links.look() { self.passage(l, true); }
+        self.well(self.rooms.at(0));
         if self.site.deep.get() { self.cavern(face); } else { self.entrance(f, face); }
     }
     /// A straight passage with steps in the middle; the doorways are cut when the rooms stand.
@@ -751,7 +751,7 @@ impl Dungeon {
         }
     }
     pub fn lock(&self, l: &Ref<Link>, o: &Ref<Lock>) {
-        for q in o.bars.iter() { self.vol.set(q[0], q[1], q[2], q[3]); }
+        for q in o.bars.look() { self.vol.set(q[0], q[1], q[2], q[3]); }
         o.need.set((if l.b.peek().use_.get() == Use::VAULT { 2 } else { 1 }) as i64);
         o.word.set(if l.b.peek().use_.get() == Use::VAULT { s!("The vault opens") } else { s!("The bars to the deepest hall rise") });
         self.locks.add(o.clone());
@@ -1059,7 +1059,7 @@ impl Dungeon {
         }
         for k in 0..n {
             let q: i32 = k & 3;
-            let y: i32 = self.rooms.get(k).y.get();
+            let y: i32 = self.rooms.at(k).y.get();
             let mut o: Ref<Lock> = Ref::NULL;
             if k == n - 2 { o = Lock::new(); }
             // stairs along a wall, then a hole in the ceiling
@@ -1080,7 +1080,7 @@ impl Dungeon {
                 }
             }
             if !o.is_null() {
-                for e in o.bars.iter() { self.vol.set(e[0], e[1], e[2], e[3]); }
+                for e in o.bars.look() { self.vol.set(e[0], e[1], e[2], e[3]); }
                 o.need.set(1);
                 o.word.set(s!("The way to the top is open"));
                 self.locks.add(o.clone());
@@ -1122,7 +1122,7 @@ impl Dungeon {
         let bx: i32 = -Dungeon::st().DX[face];
         let bz: i32 = -Dungeon::st().DZ[face];
         let e: Ref<Room> = self.rooms.get(0);
-        for q in self.rooms.iter() {
+        for q in self.rooms.look() {
             let hx: f64 = q.hx.get() as f64 + 1.4;
             let hz: f64 = q.hz.get() as f64 + 1.4;
             let hy: f64 = q.h.get() as f64 * 0.82;
@@ -1140,7 +1140,7 @@ impl Dungeon {
                 })
             });
         }
-        for l in self.links.iter() {
+        for l in self.links.look() {
             let a: Ref<Room> = l.a.get();
             let b: Ref<Room> = l.b.get();
             self.tunnel(a.x.get() as f64 + 0.5, a.y.get() as f64, a.z.get() as f64 + 0.5, b.x.get() as f64 + 0.5, b.y.get() as f64, b.z.get() as f64 + 0.5,
@@ -1223,12 +1223,12 @@ impl Dungeon {
                 z += 1;
             }
         }
-        for l in self.links.iter() {
-            if l.barred.get() { self.bars(&l); }
+        for l in self.links.look() {
+            if l.barred.get() { self.bars(l); }
         }
         if self.type_.get() == Type::MINE {
-            for l in self.links.iter() {
-                if !l.barred.get() { self.frame(&l); }
+            for l in self.links.look() {
+                if !l.barred.get() { self.frame(l); }
             }
         }
         self.mouth(bx, bz);
@@ -1273,7 +1273,7 @@ impl Dungeon {
     }
     pub fn bars(&self, l: &Ref<Link>) {
         let o: Ref<Lock> = Lock::new();
-        let q: i32 = Dungeon::side(&l.a.get(), &l.b.get());
+        let q: i32 = Dungeon::side(l.a.peek(), l.b.peek());
         let mx: i32 = (l.a.peek().x.get() + l.b.peek().x.get()) / 2;
         let mz: i32 = (l.a.peek().z.get() + l.b.peek().z.get()) / 2;
         for s in -4..=4 {
@@ -1293,7 +1293,7 @@ impl Dungeon {
     }
     /// Pit props: two posts and a beam.
     pub fn frame(&self, l: &Ref<Link>) {
-        let q: i32 = Dungeon::side(&l.a.get(), &l.b.get());
+        let q: i32 = Dungeon::side(l.a.peek(), l.b.peek());
         let dx: i32 = Dungeon::st().DX[q];
         let dz: i32 = Dungeon::st().DZ[q];
         let ha: i32 = if dx != 0 { l.a.peek().hx.get() } else { l.a.peek().hz.get() };
@@ -1863,7 +1863,7 @@ impl Dungeon {
         if self.vol.get(x, y, z) == Blocks::AIR { self.vol.set(x, y, z, v); }
     }
     pub fn vaultless(&self) -> bool {
-        for q in self.rooms.iter() {
+        for q in self.rooms.look() {
             if q.use_.get() == Use::VAULT { return false; }
         }
         true
@@ -2037,7 +2037,7 @@ impl Dungeon {
         let magic: bool = main == actor::Kind::BONELING;
         let mut guard: Ref<Room> = Ref::NULL;
         let mut boss: Ref<Room> = Ref::NULL;
-        for q in self.rooms.iter() {
+        for q in self.rooms.look() {
             if q.use_.get() == Use::GUARD { guard = q.clone(); }
             if q.use_.get() == Use::BOSS { boss = q.clone(); }
         }
@@ -2054,7 +2054,7 @@ impl Dungeon {
             let b: Ref<Dweller> = self.dwellers.get(0);
             b.id.set(1);
         }
-        for q in self.rooms.iter() {
+        for q in self.rooms.look() {
             let n: i32 = (match q.use_.get() {
                 Use::ENTRY | Use::HEART | Use::VAULT => { 0 }
                 Use::STORE => { 1 }
@@ -2076,7 +2076,7 @@ impl Dungeon {
                     }
                 };
                 let caster: bool = magic && k == main && self.r.next() < (if self.type_.get() == Type::TOWER { 0.5 } else { 0.24 });
-                self.add(&q, k, if caster { Dungeon::SORCERER } else { Dungeon::PLAIN }, m * (0.6 + self.r.next() * 0.5), &Str::NULL);
+                self.add(q, k, if caster { Dungeon::SORCERER } else { Dungeon::PLAIN }, m * (0.6 + self.r.next() * 0.5), &Str::NULL);
             }
         }
         if self.type_.get() == Type::FORT || self.type_.get() == Type::DEN || self.type_.get() == Type::HIVE || !self.site.town.peek().is_null()
@@ -2116,7 +2116,7 @@ impl Dungeon {
             let x: i32 = q.x.get() + self.r.set_next(hx * 2 + 1) - hx;
             let z: i32 = q.z.get() + self.r.set_next(hz * 2 + 1) - hz;
             let y: i32 = if self.type_.get().wild.get() { self.floor(x, z, q.y.get() + 2) } else { q.y.get() };
-            if y < 0 || !self.reach.get().contains(&Game::key(x, y, z)) || !self.open(x, y, z) || !self.open(x, y + 1, z) || !self.open(x, y + 2, z)
+            if y < 0 || !self.reach.peek().contains(&Game::key(x, y, z)) || !self.open(x, y, z) || !self.open(x, y + 1, z) || !self.open(x, y + 2, z)
                 || self.open(x, y - 1, z) || self.vol.get(x, y - 1, z) == Blocks::LAVA || self.vol.get(x, y - 1, z) == Blocks::WATER
                 || self.type_.get() == Type::TOWER && !Dungeon::in_(x - self.site.x.get(), z - self.site.z.get()) { continue; }
             if tr < 30 && (k == actor::Kind::GOLEM || role == Dungeon::BOSS) {

@@ -387,7 +387,7 @@ impl World {
     pub fn flush(&self) {
         if self.pending.is_empty() { return; }
         let cs: Set<i64> = Set::sorted();
-        for p in self.pending.iter() {
+        for p in self.pending.look() {
             {
                 let mut cz: i32 = p[1] - 16 >> 5;
                 while cz <= p[1] + 16 >> 5 {
@@ -403,7 +403,7 @@ impl World {
             }
         }
         let direct: Set<i64> = Set::new();
-        for p in self.pending.iter() { direct.add(Chunk::key(p[0] >> 5, p[1] >> 5)); }
+        for p in self.pending.look() { direct.add(Chunk::key(p[0] >> 5, p[1] >> 5)); }
         self.pending.clear();
         let g: i32 = self.group_no.inc() + 1;
         let mut n: i32 = 0;
@@ -552,7 +552,7 @@ impl World {
         if o as i32 != self.R.mask[i] as i32 { self.R.mask_dirty.set(true); }
     }
     pub fn drop_deep(&self, c: &Ref<Chunk>) {
-        if c.deep_obj.get() >= 0 { self.R.scene.get().remove(c.deep_obj.get()); }
+        if c.deep_obj.get() >= 0 { self.R.scene.peek().remove(c.deep_obj.get()); }
         c.deep_obj.set(-1);
         c.deep.set(c.job_deep.put(false));
     }
@@ -563,29 +563,29 @@ impl World {
         // A distant mesh contains opaque plugs across dark passages. Replace it in full
         // when approaching, otherwise the plugs survive in front of the detailed interior.
         if d.version == c.meshed_version.get() && c.obj.get() >= 0 && (!d.deep || c.deep.get()) { return true; }
-        let id: i32 = self.R.scene.get().add(&d.m, c.cx.get() * Blocks::CS, 0, c.cz.get() * Blocks::CS, 1024., 0);
+        let id: i32 = self.R.scene.peek().add(&d.m, c.cx.get() * Blocks::CS, 0, c.cz.get() * Blocks::CS, 1024., 0);
         let mut low: i32 = -1;
         if id < 0 { return false; }
         if !d.m.deep.peek().is_null() && ({
-            low = self.R.scene.get().force(&d.m.deep.get(), c.cx.get() * Blocks::CS, 0, c.cz.get() * Blocks::CS, 1024., 0); low
+            low = self.R.scene.peek().force(d.m.deep.peek(), c.cx.get() * Blocks::CS, 0, c.cz.get() * Blocks::CS, 1024., 0); low
         }) < 0 {
-            self.R.scene.get().remove(id);
+            self.R.scene.peek().remove(id);
             return false;
         }
-        if c.deep_obj.get() >= 0 { self.R.scene.get().remove(c.deep_obj.get()); }
+        if c.deep_obj.get() >= 0 { self.R.scene.peek().remove(c.deep_obj.get()); }
         c.deep_obj.set(low);
         c.deep.set(d.deep);
-        if c.obj.get() >= 0 { self.R.scene.get().remove(c.obj.get()); } else {
+        if c.obj.get() >= 0 { self.R.scene.peek().remove(c.obj.get()); } else {
             self.bit(c.cx.get(), c.cz.get(), 1, true);
             self.meshed.add(1);
         }
         c.obj.set(id);
         c.meshed_version.set(d.version);
-        c.set_light(&d.m.light.get());
+        c.set_light(d.m.light.peek());
         c.lights.set(d.lights.clone());
         if self.R.vox.has(c.cx.get(), c.cz.get()) {
             self.R.vox.light(c.cx.get(), c.cz.get(), &c.light());
-            self.R.vox.set_lights(c.cx.get(), c.cz.get(), &c.lights.get());
+            self.R.vox.set_lights(c.cx.get(), c.cz.get(), c.lights.peek());
         }
         true
     }
@@ -731,7 +731,7 @@ impl World {
                     'c3: {
                         let what: i32 = e[rt::num::inc(&mut i)];
                         if what == 1 {
-                            self.R.scene.get().remove(e[rt::num::inc(&mut i)]);
+                            self.R.scene.peek().remove(e[rt::num::inc(&mut i)]);
                             break 'c3;
                         }
                         let cx: i32 = e[rt::num::inc(&mut i)];
@@ -805,7 +805,7 @@ impl World {
         let cz: i32 = z.floor() as i32 >> 5;
         self.ccx.set(cx);
         self.ccz.set(cz);
-        self.R.scene.get().begin_frame(upload_bytes);
+        self.R.scene.peek().begin_frame(upload_bytes);
         self.heed(&self.S.update(x, z, self.view.get()));
         {
             let mut n: Ref<core::Next> = Default::default();
@@ -816,10 +816,10 @@ impl World {
                     let X: i32 = n.x * size;
                     let Z: i32 = n.z * size;
                     let scale: i32 = if lod == 0 { 1024 } else if lod == 1 { 240 } else if lod == 2 { 60 } else { 15 };
-                    let mut id: i32 = self.R.scene.get().add(&n.m, X, 0, Z, scale as f32, lod);
+                    let mut id: i32 = self.R.scene.peek().add(&n.m, X, 0, Z, scale as f32, lod);
                     let mut low: i32 = -1;
-                    if id >= 0 && !n.m.deep.peek().is_null() && ({ low = self.R.scene.get().force(&n.m.deep.get(), X, 0, Z, scale as f32, lod); low }) < 0 {
-                        self.R.scene.get().remove(id);
+                    if id >= 0 && !n.m.deep.peek().is_null() && ({ low = self.R.scene.peek().force(n.m.deep.peek(), X, 0, Z, scale as f32, lod); low }) < 0 {
+                        self.R.scene.peek().remove(id);
                         id = -1;
                     }
                     self.heed(&self.S.taken(id, low));
@@ -832,14 +832,14 @@ impl World {
                     c.fixed.set(self.S.pieces());
                     if self.R.vox.has(c.cx.get(), c.cz.get()) && self.S.cells(&c) {
                         self.R.vox.light_3(c.cx.get(), c.cz.get(), &Core::bytes(c.light_at.get(), Blocks::VOX as i64 * 2));
-                        self.R.vox.set_lights(c.cx.get(), c.cz.get(), &c.lights.get());
+                        self.R.vox.set_lights(c.cx.get(), c.cz.get(), c.lights.peek());
                     }
                 }
             }
         }
         self.heed(&self.S.plan(x, z, self.R.q.far_tiles.get(), self.R.q.horizon.get()));
         let mut up: i32 = 0;
-        for o in self.order.get().iter() {
+        for o in self.order.peek().slice() {
             if o[2] > 50 { break; }
             if o[0] < -4 || o[0] > 3 || o[1] < -4 || o[1] > 3 { continue; }
             let c: Ref<Chunk> = self.chunk(cx + o[0], cz + o[1]);
@@ -847,7 +847,7 @@ impl World {
                 self.R.vox.upload_5(c.cx.get(), c.cz.get(), &Core::bytes(c.t_at.get(), Blocks::VOX as i64 * 2),
                     &(if Blocks::st().CUBIC.get() { Default::default() } else { Core::bytes(c.d_at.get(), Blocks::VOX as i64) }),
                     &Core::bytes(c.light_at.get(), Blocks::VOX as i64 * 2));
-                self.R.vox.set_lights(c.cx.get(), c.cz.get(), &c.lights.get());
+                self.R.vox.set_lights(c.cx.get(), c.cz.get(), c.lights.peek());
                 if ({ up += 1; up }) >= (if o[2] <= 2 { 3 } else { 1 }) { break; }
             }
         }
@@ -866,7 +866,7 @@ impl World {
         let cz: i32 = z.floor() as i32 >> 5;
         self.ccx.set(cx);
         self.ccz.set(cz);
-        self.R.scene.get().begin_frame(upload_bytes);
+        self.R.scene.peek().begin_frame(upload_bytes);
         self.loaded.set(self.chunks.size());
         self.thrift(cx, cz);
         // edits first, whole groups at once so no seam ever shows
@@ -912,7 +912,7 @@ impl World {
                 self.tile_wait.poll();
                 continue;
             }
-            let id: i32 = self.R.scene.get().add(&t.m, t.x, 0, t.z, (if t.lod == 1 { 240 } else if t.lod == 2 { 60 } else { 15 }) as f32, t.lod);
+            let id: i32 = self.R.scene.peek().add(&t.m, t.x, 0, t.z, (if t.lod == 1 { 240 } else if t.lod == 2 { 60 } else { 15 }) as f32, t.lod);
             if id < 0 { break; }
             self.tile_obj.put_quiet(t.key, id);
             if t.lod == 1 { self.bit(t.x >> 8, t.z >> 8, 2, true); }
@@ -936,13 +936,13 @@ impl World {
                 || !c.job_deep.get() && o[2] <= World::DEEP * World::DEEP) && self.in_mesh.get() < lim_m { self.mesh(&c, 8 + o[2], 0); }
         }
         let mut up: i32 = 0;
-        for o in self.order.get().iter() {
+        for o in self.order.peek().slice() {
             if o[2] > 50 { break; }
             if o[0] < -4 || o[0] > 3 || o[1] < -4 || o[1] > 3 { continue; }
             let c: Ref<Chunk> = self.chunk(cx + o[0], cz + o[1]);
             if !c.is_null() && c.obj.get() >= 0 && !c.light().is_null() && !self.R.vox.has(c.cx.get(), c.cz.get()) {
                 self.R.vox.upload(c.cx.get(), c.cz.get(), &c.t(), &(if Blocks::st().CUBIC.get() { Arr::NULL } else { c.d() }), &c.light());
-                self.R.vox.set_lights(c.cx.get(), c.cz.get(), &c.lights.get());
+                self.R.vox.set_lights(c.cx.get(), c.cz.get(), c.lights.peek());
                 if ({ up += 1; up }) >= (if o[2] <= 2 { 3 } else { 1 }) { break; }
             }
         }
@@ -956,7 +956,7 @@ impl World {
                 if dx * dx + dz * dz > (World::DEEP + 2) * (World::DEEP + 2) { self.drop_deep(&c); }
                 if dx * dx + dz * dz > keep && c.state.get() != Chunk::GENERATING {
                     if c.obj.get() >= 0 {
-                        self.R.scene.get().remove(c.obj.get());
+                        self.R.scene.peek().remove(c.obj.get());
                         c.obj.set(-1);
                         self.bit(c.cx.get(), c.cz.get(), 1, false);
                         self.meshed.sub(1);
@@ -978,7 +978,7 @@ impl World {
             (self.flying.step(1) + 1);
             self.jobs.submit_3(f.prio, &f.r, &Any::of(me(self)));
         }
-        if n > 0 { self.todo.sub_list(0, n).clear(); }
+        if n > 0 { self.todo.drop_range(0, n); }
     }
     pub fn far(&self, x: f64, z: f64) {
         let want: Set<i64> = Set::new();
@@ -1037,7 +1037,7 @@ impl World {
                     let e: Entry<i64, i32> = it.next();
                     if want.contains(&e.get_key()) { break 'c7; }
                     let id: i32 = e.get_value();
-                    if id >= 0 { self.R.scene.get().remove(id); }
+                    if id >= 0 { self.R.scene.peek().remove(id); }
                     if ((e.get_key() as u64 >> 60) as i64) < 3 {
                         let tx: i32 = (e.get_key() << 18 >> 42) as i32;
                         let tz: i32 = (e.get_key() << 40 >> 40) as i32;

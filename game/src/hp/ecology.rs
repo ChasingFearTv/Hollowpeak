@@ -132,7 +132,7 @@ impl Ecology {
         if (b == 24 || b == 26) && o.moisture.get() < 0.64 { return if r > 0.65 { s!("joak") } else { s!("birch") }; }
         if b == 6 && r > 0.90 { return s!("jungle"); }
         if b == 27 && r > 0.89 { return s!("oak"); }
-        o.habitat.get().pick(r)
+        o.habitat.peek().pick(r)
     }
     pub fn leaf(species: &Str) -> i32 {
         match species.as_str() {

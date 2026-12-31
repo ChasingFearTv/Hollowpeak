@@ -113,7 +113,7 @@ impl Charm {
         }
     }
     pub fn fits_stack(self, s: &Ref<items::Stack>) -> bool {
-        if !s.tool.peek().is_null() { self.fits(&s.tool.get()) } else { !s.wear.peek().is_null() && self.fits_1(&s.wear.get()) }
+        if !s.tool.peek().is_null() { self.fits(s.tool.peek()) } else { !s.wear.peek().is_null() && self.fits_1(s.wear.peek()) }
     }
     pub fn of(s: &Ref<items::Stack>) -> Arr<i8> {
         if !s.tool.peek().is_null() { s.tool.peek().charms.clone() } else if !s.wear.peek().is_null() { s.wear.peek().charms.clone() } else { Arr::<i8>::new(Charm::st().LIST.len()) }
@@ -122,7 +122,7 @@ impl Charm {
     pub fn part(self, l: i32) -> f64 { self.step.get() * l as f64 / 100. }
     /// Raises an enchantment on a thing to a level.
     pub fn put(s: &Ref<items::Stack>, c: Charm, l: i32) {
-        if !s.tool.peek().is_null() { Charm::put_3(&s.tool.get(), c, l); } else if !s.wear.peek().is_null() { s.wear.peek().charms.set(c.ordinal(), l as i8); }
+        if !s.tool.peek().is_null() { Charm::put_3(s.tool.peek(), c, l); } else if !s.wear.peek().is_null() { s.wear.peek().charms.set(c.ordinal(), l as i8); }
     }
     pub fn put_3(t: &Ref<items::Tool>, c: Charm, l: i32) {
         if c == Charm::HASTE {
@@ -161,8 +161,8 @@ impl Charm {
         let q: Arr<Str> = s.split(&cat!(Charm::MARK));
         for i in 1..q.len() {
             for c in Charm::st().LIST.iter() {
-                if q[i].clone().starts_with(&cat!(c.name(), " ")) {
-                    to.set(c.ordinal(), max(0, min(c.top.get(), parse_int(&q[i].clone().substring(c.name().len() + 1)))) as i8);
+                if q[i].starts_with(&cat!(c.name(), " ")) {
+                    to.set(c.ordinal(), max(0, min(c.top.get(), parse_int(&q[i].substring(c.name().len() + 1)))) as i8);
                 }
             }
         }

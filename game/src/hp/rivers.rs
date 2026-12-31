@@ -383,8 +383,8 @@ impl Rivers {
                     k += 1;
                 }
             }
-            for k in lakes.iter() {
-                for g in out.iter() {
+            for k in lakes.look() {
+                for g in out.look() {
                     let d: f64 = min(hypot(g.x0.get() as f64 - k[0], g.z0.get() as f64 - k[1]), hypot(g.x1.get() as f64 - k[0], g.z1.get() as f64 - k[1]));
                     if d < k[2] * 0.96 && g.l1.get() as f64 > k[3] && (g.l1.get() as f64) < k[3] + 4. {
                         g.l0.set(min(g.l0.get(), k[3] as f32));
@@ -406,7 +406,7 @@ impl Rivers {
                 out.add(g.clone());
             }
             let mut now: f32 = 1e9;
-            for g in out.iter() {
+            for g in out.look() {
                 if g.lake.get() { continue; }
                 let t0: f32 = min(now, if g.up.get() > 0. { g.up.get() } else { g.l0.get() });
                 if g.up.get() > 0. {
@@ -418,11 +418,11 @@ impl Rivers {
                 now = g.l1.get();
             }
             // the level only ever goes down
-            for k in out.iter() {
+            for k in out.look() {
                 if k.lake.get() {
                     let mut lo: f32 = k.l0.get();
                     let mut d0: f32 = 1e9;
-                    for g in out.iter() {
+                    for g in out.look() {
                         if !g.lake.get() {
                             let d: f32 = hypot((g.x1.get() - k.x0.get()) as f64, (g.z1.get() - k.z0.get()) as f64) as f32;
                             if d < d0 {
@@ -436,8 +436,8 @@ impl Rivers {
             }
             let s: Ref<Seg> = Seg::new();
             s.lake.set(true);
-            s.x0.set(s.x1.put(if pts.is_empty() { 0. } else { pts.get(0)[0] as f32 }));
-            s.z0.set(s.z1.put(pts.get(0)[1] as f32));
+            s.x0.set(s.x1.put(if pts.is_empty() { 0. } else { pts.at(0)[0] as f32 }));
+            s.z0.set(s.z1.put(pts.at(0)[1] as f32));
             s.w.set(2.6);
             s.l0.set(s.l1.put((level.get(0) as f32)));
             s.depth.set(1.1);
@@ -501,7 +501,7 @@ impl Rivers {
                     j += 1;
                 }
             }
-            for s in all.iter() {
+            for s in all.look() {
                 let b: Ref<Seg> = best.get(&s.edge.get());
                 if b.is_null() || s.size.get() > b.size.get() || s.size.get() == b.size.get() && s.river.get() > b.river.get() { best.put_quiet(s.edge.get(),
                     s.clone()); }
@@ -525,7 +525,7 @@ impl Rivers {
     pub fn joins(all: &List<Ref<Seg>>) {
         let more: List<Ref<Seg>> = List::new();
         let end: Map<i32, Ref<Seg>> = Map::new();
-        for s in all.iter() {
+        for s in all.look() {
             if s.lake.get() { continue; }
             let e: Ref<Seg> = end.get(&s.river.get());
             if e.is_null() || s.size.get() > e.size.get() { end.put_quiet(s.river.get(), s.clone()); }
@@ -533,7 +533,7 @@ impl Rivers {
         for s in end.values().iter() {
             let mut to: Ref<Seg> = Ref::NULL;
             let mut best: f64 = 12.;
-            for o in all.iter() {
+            for o in all.look() {
                 if o.lake.get() || o.river.get() == s.river.get() { continue; }
                 let d: f64 = hypot((o.x0.get() - s.x1.get()) as f64, (o.z0.get() - s.z1.get()) as f64);
                 if d < best {
@@ -576,7 +576,7 @@ impl Rivers {
         }
         let f: Arr<f32> = Arr::<f32>::new(o.size() * Chunk::FALL);
         let mut k: i32 = 0;
-        for s in o.iter() {
+        for s in o.look() {
             f.set(rt::num::inc(&mut k), s.x0.get());
             f.set(rt::num::inc(&mut k), s.z0.get());
             f.set(rt::num::inc(&mut k), s.dx.get());
@@ -605,7 +605,7 @@ impl Rivers {
         let mut in_along: f64 = 0.;
         let mut in_d: f64 = 0.;
         let gorge: f64 = Noise::ss(0.08, 0.45, o.mm.get());
-        for s in t.iter() {
+        for s in t.slice() {
             let dx: f64 = (s.x1.get() - s.x0.get()) as f64;
             let dz: f64 = (s.z1.get() - s.z0.get()) as f64;
             let L2: f64 = dx * dx + dz * dz;
@@ -664,7 +664,7 @@ impl Rivers {
             o.fz.set(in_.dz.get() as f64 * sp);
             o.foam.set(if in_.lake.get() { 0. } else { Noise::ss(0.035, 0.15, in_.slope.get() as f64) * 0.75 });
             o.river.set(1.);
-            for s in t.iter() {
+            for s in t.slice() {
                 if s.up.get() > 0. {
                     let d: f64 = hypot(x - s.x0.get() as f64, z - s.z0.get() as f64);
                     if d < s.w.get() as f64 + 5.5 && (s.l0.get() as f64 - inside).abs() < 1.2 {
@@ -673,7 +673,7 @@ impl Rivers {
                     }
                 }
             }
-            for s in t.iter() {
+            for s in t.slice() {
                 if s.up.get() > 0. && (s.l0.get() as f64 - inside).abs() < 0.7 {
                     let qx: f64 = x - s.x0.get() as f64;
                     let qz: f64 = z - s.z0.get() as f64;

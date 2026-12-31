@@ -19,7 +19,7 @@ unsafe impl<T> Sync for Arr<T> {}
 
 #[cold]
 #[inline(never)]
-fn outside(i: i32, n: i32) -> ! {
+pub(crate) fn outside(i: i32, n: i32) -> ! {
     fail(Kind::Index, &format!("Index {i} out of bounds for length {n}"))
 }
 fn layout<T>(n: usize) -> Layout {

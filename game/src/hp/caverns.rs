@@ -82,10 +82,10 @@ impl Caverns {
         if self.t.get() > 0. { return; }
         self.t.set(0.4);
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        if !self.g.world.get().ready(a.m.x(), a.m.z()) { return; }
+        if !self.g.world.peek().ready(a.m.x(), a.m.z()) { return; }
         let c: Ref<gen_::Col> = self.col.clone();
         self.g.world.peek().main.column(a.m.x(), a.m.z(), &c);
-        self.deep.set(a.m.y() < c.h.get() - 5. && self.g.world.get().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.85 || self.g.delve.holds(a.m.x(), a.m.y()
+        self.deep.set(a.m.y() < c.h.get() - 5. && self.g.world.peek().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.85 || self.g.delve.holds(a.m.x(), a.m.y()
             + 1., a.m.z()));
         if !self.deep.get() || (a.m.x() - self.last_x.get()).abs() + (a.m.y() - self.last_y.get()).abs() + (a.m.z() - self.last_z.get()).abs() < 2.5 { return; }
         self.last_x.set(a.m.x());
@@ -94,7 +94,7 @@ impl Caverns {
         self.walk(a.m.x().floor() as i32, (a.m.y() + 0.3).floor() as i32, a.m.z().floor() as i32);
     }
     pub fn air(&self, X: i32, Y: i32, Z: i32) -> bool {
-        let id: i32 = self.g.world.get().id(X, Y, Z);
+        let id: i32 = self.g.world.peek().id(X, Y, Z);
         !Blocks::st().SOLID[id] && id != Blocks::WATER && id != Blocks::LAVA
     }
     /// Goes from the hero's feet to every floor that can be walked to, and writes them all down.
@@ -115,14 +115,14 @@ impl Caverns {
             let wz: i32 = Z + j - Caverns::REACH;
             let mut f: i32 = y;
             while f > y - 5 && f > 1 && self.air(wx, f - 1, wz) { f -= 1; }
-            let under: i32 = self.g.world.get().id(wx, f - 1, wz);
+            let under: i32 = self.g.world.peek().id(wx, f - 1, wz);
             let mut kind: i32 = if under == Blocks::WATER { Caverns::POND } else if under == Blocks::LAVA { Caverns::FIRE } else if under >= Blocks::P_OAK
                 && under <= Blocks::COBBLE || Props::is(under) { Caverns::BUILT } else if under >= Blocks::COAL && under <= Blocks::CRYSTAL_PINK
                 || under == Blocks::COMB || under == Blocks::HOARD { Caverns::SHINY } else { Caverns::ROCK };
             if f > y - 5 {
                 let s: Arr<i16> = self.notes.get(&Caverns::key(wx >> 5, wz >> 5, f / Caverns::LAYER));
                 let old: i32 = if s.is_null() { 0 } else { s[wx & 31 | (wz & 31) << 5] as i32 & 0xffff };
-                if old >> 3 == f { kind = if old & 7 == Caverns::OPEN { Caverns::OPEN } else { kind }; } else if self.g.world.get().light(wx as f64 + 0.5,
+                if old >> 3 == f { kind = if old & 7 == Caverns::OPEN { Caverns::OPEN } else { kind }; } else if self.g.world.peek().light(wx as f64 + 0.5,
                     f as f64 + 0.7, wz as f64 + 0.5)[0] > 0.8 { kind = Caverns::OPEN; }
                 if self.note(wx, f, wz, kind) { found += 1; }
             }
@@ -217,7 +217,7 @@ impl Caverns {
         let mut best: i32 = 0;
         let mut bd: f64 = 1e9;
         let i: i32 = X & 31 | (Z & 31) << 5;
-        for s in found.iter() {
+        for s in found.slice() {
             if !s.is_null() && s[i] as i32 != 0 {
                 let v: i32 = s[i] as i32 & 0xffff;
                 let d: f64 = ((v >> 3) as f64 - cy).abs();

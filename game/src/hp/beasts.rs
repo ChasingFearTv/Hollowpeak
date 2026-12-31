@@ -453,7 +453,7 @@ impl Beasts {
         let eyes: Arr<Arr<f64>> = arr![arr![0.040, 0.055, 0.195, 0.030], arr![0.092, 0.062, 0.165, 0.020], arr![0.050, 0.105, 0.160, 0.017], arr![0.105, 0.105,
             0.115, 0.015]];
         s.group_2(0.0060, Sculpt::GLOSS);
-        for e in eyes.iter() {
+        for e in eyes.slice() {
             s.ball(&s!("head"), e[0], b + e[1], f + e[2], e[3], e[3], e[3], 0x7a1420, 0.001).glow(0.35).mirror();
         }
         s.group_2(0.0105, Sculpt::FUR);
@@ -530,7 +530,7 @@ impl Beasts {
             + 0.04, f - 0.06, 0., b + 0.10, f + 0.06, 0.16, 0.13, Beasts::W, 0.05).tint(1);
         s.group_2(0.0095, Sculpt::BONE);
         let crown: Arr<Arr<f64>> = arr![arr![0., 0.22, 0.10, 0.34], arr![0.09, 0.20, 0.08, 0.30], arr![0.155, 0.15, 0.04, 0.22]];
-        for k in crown.iter() {
+        for k in crown.slice() {
             s.cone(&s!("head"), k[0], b + k[1], f + k[2], k[0] * 1.8, b + k[1] + k[3], f + k[2] - 0.12, 0.034, 0.005, 0xf0c050, 0.01).mat(Sculpt::METAL);
             if k[0] > 0. { s.mirror(); }
         }

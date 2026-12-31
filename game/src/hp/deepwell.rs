@@ -880,11 +880,11 @@ impl Deepwell {
             }
         }
         let pots: Arr<Arr<i32>> = arr![arr![-3, 12], arr![4, 12], arr![-4, 4], arr![5, -4], arr![6, 9], arr![-6, 12]];
-        for q in pots.iter() {
+        for q in pots.slice() {
             if self.air(q[0], 0, q[1]) { self.prop(q[0], 0, q[1], if q[0] % 2 == 0 { Props::SHRUB } else { Props::VASES }, 3); }
         }
         let lamps: Arr<Arr<i32>> = arr![arr![-4, 9], arr![4, 7], arr![-5, -3], arr![5, 1], arr![-3, 16], arr![3, 16]];
-        for q in lamps.iter() {
+        for q in lamps.slice() {
             if self.air(q[0], 0, q[1]) && self.air(q[0], 2, q[1]) {
                 if Den::BEACON.ready() { self.own(q[0], 0, q[1], Den::BEACON, 3); } else {
                     self.b.set(q[0], 0, q[1], Blocks::BR_SLATE).set(q[0], 1, q[1], Blueprint::sh(Blocks::BR_SLATE, Blocks::S_PILLAR)).set(q[0], 2, q[1],

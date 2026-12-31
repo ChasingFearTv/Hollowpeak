@@ -251,7 +251,7 @@ impl Fingers {
         }
         v.set(42, self.t.get());
         v.set(43, (if self.fresh.get() { 1 } else { 0 }) as f64);
-        if !o.hands(&v, &a, &self.turns.get()) { return false; }
+        if !o.hands(&v, &a, self.turns.peek()) { return false; }
         self.t.set(v[42]);
         self.fresh.set(false);
         for s in 0..2 {
@@ -260,7 +260,7 @@ impl Fingers {
             v.copy_to(32 + s * 3, &self.last[s].clone(), 0, 3);
             v.copy_to(38 + s * 2, &self.sweep[s].clone(), 0, 2);
             let b: i32 = p.rig.id(&(if s == 0 { s!("indexAR") } else { s!("indexAL") }));
-            for i in 0..15 { p.q.set(b + i, Solver::four(&self.turns.get(), (s * 15 + i) * 4)); }
+            for i in 0..15 { p.q.set(b + i, Solver::four(self.turns.peek(), (s * 15 + i) * 4)); }
         }
         true
     }

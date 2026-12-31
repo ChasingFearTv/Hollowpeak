@@ -80,7 +80,7 @@ impl Folk {
         !self.bunk.peek().is_null() && self.asleep() && !self.m.dead() && self.m.target().is_null() && self.g.talking.get() != self.m && self.m.flee() <= 0.
     }
     pub fn mattress(&self, x: i32, y: i32, z: i32) -> bool {
-        let v: i32 = self.g.world.get().get(x, y, z);
+        let v: i32 = self.g.world.peek().get(x, y, z);
         let id: i32 = v & 255;
         if Den::is(id) { Den::of(v) == Den::BED } else { Home::as_(id) == Blocks::BED }
     }
@@ -93,11 +93,11 @@ impl Folk {
         for x in bx - 6..=bx + 6 {
             for z in bz - 6..=bz + 6 {
                 for y in by - 1..=by + 1 {
-                    let v: i32 = self.g.world.get().get(x, y, z);
+                    let v: i32 = self.g.world.peek().get(x, y, z);
                     if v & 255 == Blocks::DOOR && v >> 8 & 12 == 4 {
                         if hypot(self.g.player.peek().a.m.x() - x as f64 - 0.5, self.g.player.peek().a.m.z() - z as f64 - 0.5) < 1.25 { continue; }
                         let mut clear: bool = true;
-                        for o in self.g.mobs.iter() {
+                        for o in self.g.mobs.look() {
                             if !o.dead() && hypot(o.m.x() - x as f64 - 0.5, o.m.z() - z as f64 - 0.5) < 0.95 {
                                 clear = false;
                                 break;
@@ -109,8 +109,8 @@ impl Folk {
                     if d >= best || !self.mattress(x, y, z) { continue; }
                     let spot: Arr<i32> = arr![x, y, z];
                     let mut free: bool = true;
-                    for o in self.g.mobs.iter() {
-                        if o != self.m && !o.life.peek().is_null() && o.life.get().reclining() && Arr::same_all(&o.life.peek().bunk.get(), &spot) {
+                    for o in self.g.mobs.look() {
+                        if *o != self.m && !o.life.peek().is_null() && o.life.peek().reclining() && Arr::same_all(&o.life.peek().bunk.get(), &spot) {
                             free = false;
                             break;
                         }
@@ -127,15 +127,15 @@ impl Folk {
         let x: i32 = self.bunk.peek()[0];
         let y: i32 = self.bunk.peek()[1];
         let z: i32 = self.bunk.peek()[2];
-        let v: i32 = self.g.world.get().get(x, y, z);
+        let v: i32 = self.g.world.peek().get(x, y, z);
         let s: i32 = if v & 255 == Blocks::BED { Furniture::side(&self.g, x, y, z) } else { v >> 8 & 3 };
         let turn: f64 = arr![-PI / 2., PI / 2., PI, 0.][s];
         let dx: f64 = turn.sin();
         let dz: f64 = turn.cos();
-        let next: i32 = self.g.world.get().get(x + round(dx) as i32, y, z + round(dz) as i32) & 255;
+        let next: i32 = self.g.world.peek().get(x + round(dx) as i32, y, z + round(dz) as i32) & 255;
         let extend: bool = v & 255 == Blocks::BED && (next == Blocks::AIR || next == Props::RUG);
         let foot: f64 = 0.86 * sc + (if extend { 0.42 } else { 0. });
-        self.m.pose.get().ease(dt).solve(x as f64 + 0.5 + dx * foot, y as f64 + (if v & 255 == Blocks::BED && !extend { 0.47 } else { 0.71 }), z as f64 + 0.5
+        self.m.pose.peek().ease(dt).solve(x as f64 + 0.5 + dx * foot, y as f64 + (if v & 255 == Blocks::BED && !extend { 0.47 } else { 0.71 }), z as f64 + 0.5
             + dz * foot, &Q::mul(&Q::axis(0., 1., 0., turn), &Q::axis(1., 0., 0., -PI / 2.)), sc);
     }
     /// Brings a villager into the world at the place where they would be at this hour.
@@ -148,18 +148,18 @@ impl Folk {
         if !t.is_null() { m.name.set(t.name_2(n, i)); }
         if !t.is_null() { m.set_trust(g.renown(&t.site) as f64); }
         if !deep.is_null() {
-            m.name.set(Lizard::name(deep.site.seed.get(), i / Chunk::FOLK + n[i] * 3 + n[i + 2], m.lizard() >= 0, &m.name.get()));
+            m.name.set(Lizard::name(deep.site.seed.get(), i / Chunk::FOLK + n[i] * 3 + n[i + 2], m.lizard() >= 0, m.name.peek()));
             m.set_trust((if g.places.angry(deep) { -1 } else { 0 }) as f64);
         }
         f.duty.set(f.now());
         f.goal.set(f.aim());
         let mut p: Arr<f64> = f.goal.get();
-        if !g.world.get().ready(p[0], p[2]) { p = f.bed.clone(); }
-        let mut y: f64 = g.world.get().floor(p[0], p[1] + 1.2, p[2]);
+        if !g.world.peek().ready(p[0], p[2]) { p = f.bed.clone(); }
+        let mut y: f64 = g.world.peek().floor(p[0], p[1] + 1.2, p[2]);
         if y < 0. { return Ref::NULL; }
         if (y - p[1]).abs() > 3. {
             p = f.bed.clone();
-            y = g.world.get().floor(p[0], p[1] + 1.2, p[2]);
+            y = g.world.peek().floor(p[0], p[1] + 1.2, p[2]);
         }
         m.m.set_x(p[0]);
         m.m.set_y(y + 0.03);
@@ -195,10 +195,10 @@ impl Folk {
     pub fn close(&self, i: i32) -> Arr<f64> {
         if self.near.peek().is_null() {
             self.near.set(List::copy_all(&self.town.spots));
-            self.near.get().sort(rt::list::by_double(|q: &Arr<f64>| hypot(q[0] - self.bed[0], q[2] - self.bed[2])));
-            if self.near.get().size() > 30 { self.near.set(List::copy_all(&self.near.get().sub_list(0, 30))); }
+            self.near.peek().sort(rt::list::by_double(|q: &Arr<f64>| hypot(q[0] - self.bed[0], q[2] - self.bed[2])));
+            if self.near.peek().size() > 30 { self.near.set(List::copy_all(&self.near.peek().sub_list(0, 30))); }
         }
-        self.near.get().get(min(i, self.near.get().size() - 1))
+        self.near.peek().get(min(i, self.near.peek().size() - 1))
     }
     /// The next point on the way along the wall.
     pub fn round(&self) -> Arr<f64> {
@@ -208,7 +208,7 @@ impl Folk {
             {
                 let mut i: i32 = 0;
                 while i < l.size() {
-                    let d: f64 = hypot(l.get(i)[0] - self.m.m.x(), l.get(i)[2] - self.m.m.z());
+                    let d: f64 = hypot(l.at(i)[0] - self.m.m.x(), l.at(i)[2] - self.m.m.z());
                     if d < b {
                         b = d;
                         self.step.set(i);
@@ -269,7 +269,7 @@ impl Folk {
         if self.m.chatting() { return self.m.chatter(dt, &still); }
         if self.duty.get() == Folk::SING && !self.slot.peek().is_null() && self.busy.get() && self.m.seat.peek().is_null() {
             still.set(2, self.slot.peek()[3]);
-            if self.g.voices.speaking(self.m.up_to::<Actor>()) && self.m.f.get().act().is_null() && self.beat.put(self.beat.get() - 0.) < 0. {
+            if self.g.voices.speaking(self.m.up_to::<Actor>()) && self.m.f.peek().act().is_null() && self.beat.put(self.beat.get() - 0.) < 0. {
                 self.beat.set(3. + self.m.rnd.next_double() * 5.);
                 self.m.act(arr![Gesture::TALK, Gesture::CLAP, Gesture::EXPLAIN, Gesture::TALK, Gesture::CHEER][self.m.rnd.next_int_below(5)]);
             }
@@ -316,10 +316,10 @@ impl Folk {
             self.chair.set(Arr::NULL);
             if self.duty.get() == Folk::SQUARE && !self.town.is_null() && self.m.rnd.next_int_below(5) < 2
                 && self.rest() {} else if self.duty.get() == Folk::SQUARE && self.m.rnd.next_int_below(3) == 0 {
-                for o in self.g.mobs.iter() {
-                    if o != self.m && !o.life.peek().is_null() && !o.dead() && !o.chatting() && o.life.peek().duty.get() >= Folk::SQUARE
+                for o in self.g.mobs.look() {
+                    if *o != self.m && !o.life.peek().is_null() && !o.dead() && !o.chatting() && o.life.peek().duty.get() >= Folk::SQUARE
                         && o.life.peek().duty.get() != Folk::SING && o.dist(self.m.up_to::<Actor>()) < 22. && o.flee() < 0. {
-                        self.m.set_mate(&o);
+                        self.m.set_mate(o);
                         self.goal.set(arr![o.m.x(), o.m.y(), o.m.z()]);
                         break;
                     }
@@ -340,12 +340,12 @@ impl Folk {
         self.busy.set(false);
         if self.route.peek().is_null() {
             if gd < 1.6 && (self.goal.peek()[1] - self.m.m.y()).abs() < 0.8 { return self.walk(gx, gz, gd); }
-            self.route.set(Route::new(&self.g.world.get(), self.m.m.x(), self.m.m.y(), self.m.m.z(), &self.goal.get()));
+            self.route.set(Route::new(self.g.world.peek(), self.m.m.x(), self.m.m.y(), self.m.m.z(), self.goal.peek()));
             if self.duty.get() == Folk::ALARM && self.job.get() == Job::GUARD { self.g.routes.add_first(self.route.get()); } else { self.g.routes.add(self.route.get()); }
             return still;
         }
         if !self.route.peek().done.get() { return still; }
-        if self.route.peek().way.peek().is_null() || self.route.peek().at.get() >= self.route.peek().way.get().size() {
+        if self.route.peek().way.peek().is_null() || self.route.peek().at.get() >= self.route.peek().way.peek().size() {
             let lost: bool = self.route.peek().way.peek().is_null();
             self.route.set(Ref::NULL);
             if gd < 2. {
@@ -353,8 +353,8 @@ impl Folk {
                 return still;
             }
             if self.fails.inc() + 1 > 1 {
-                if dp > 18. && self.g.world.get().ready(self.goal.peek()[0], self.goal.peek()[2]) {
-                    let y: f64 = self.g.world.get().floor(self.goal.peek()[0], self.goal.peek()[1] + 1.2, self.goal.peek()[2]);
+                if dp > 18. && self.g.world.peek().ready(self.goal.peek()[0], self.goal.peek()[2]) {
+                    let y: f64 = self.g.world.peek().floor(self.goal.peek()[0], self.goal.peek()[1] + 1.2, self.goal.peek()[2]);
                     if y > 0. {
                         self.m.m.set_x(self.goal.peek()[0]);
                         self.m.m.set_z(self.goal.peek()[2]);
@@ -370,12 +370,12 @@ impl Folk {
             return still;
         }
         if self.wait.get() > 0. { return still; }
-        let q: Arr<f64> = self.route.peek().way.get().get(self.route.peek().at.get());
+        let q: Arr<f64> = self.route.peek().way.peek().get(self.route.peek().at.get());
         let dx: f64 = q[0] - self.m.m.x();
         let dz: f64 = q[2] - self.m.m.z();
         let l: f64 = hypot(dx, dz);
-        if l < 0.38 || self.route.peek().at.get() + 1 < self.route.peek().way.get().size() && l < 1.2 && self.ahead(&q,
-            &self.route.peek().way.get().get(self.route.peek().at.get() + 1)) {
+        if l < 0.38 || self.route.peek().at.get() + 1 < self.route.peek().way.peek().size() && l < 1.2 && self.ahead(&q,
+            self.route.peek().way.peek().at(self.route.peek().at.get() + 1)) {
             self.route.peek().at.add(1);
             self.slow.set(0.);
             return self.walk(dx, dz, l);
@@ -410,7 +410,7 @@ impl Folk {
     /// day.
     pub fn care(&self, dt: f64, still: &Arr<f64>) -> Arr<f64> {
         if !self.helper.peek().is_null() {
-            if self.helper.get().dead() || self.helper.get().left() || self.helper.peek().life.peek().ward.get() != self.m { self.helper.set(Ref::NULL); } else if self.helper.get().dist(self.m.up_to::<Actor>()) < 7. {
+            if self.helper.peek().dead() || self.helper.peek().left() || self.helper.peek().life.peek().ward.get() != self.m { self.helper.set(Ref::NULL); } else if self.helper.peek().dist(self.m.up_to::<Actor>()) < 7. {
                 self.m.stand();
                 still.set(2, self.m.yaw_to(self.helper.peek().m.x(), self.helper.peek().m.z()));
                 return still.clone();
@@ -424,8 +424,8 @@ impl Folk {
         if self.ward.peek().is_null() && self.care_t.get() < 0. {
             self.care_t.set(2. + self.m.rnd.next_double());
             if self.duty.get() != Folk::BED || !self.busy.get() {
-                for o in self.g.mobs.iter() {
-                    if o != self.m && !o.life.peek().is_null() && o.life.peek().town == self.town && o.life.peek().place == self.place && !o.dead()
+                for o in self.g.mobs.look() {
+                    if *o != self.m && !o.life.peek().is_null() && o.life.peek().town == self.town && o.life.peek().place == self.place && !o.dead()
                         && o.hp() < o.max() * 0.8 && o.flee() <= 0. && o.target().is_null() && o.life.peek().helper.peek().is_null()
                         && o.life.peek().ward.peek().is_null() && o.dist(self.m.up_to::<Actor>()) < 28. {
                         self.ward.set(o.clone());
@@ -482,18 +482,17 @@ impl Folk {
         self.nod_t.sub(dt);
         if self.nod_t.get() < 0. && self.duty.get() != Folk::BED && self.m.seat.peek().is_null() {
             self.nod_t.set(0.8);
-            for o in self.g.mobs.iter() {
-                if o != self.m && !o.life.peek().is_null() && o.life.peek().job.get() != Job::CHILD && (!o.life.peek().town.is_null()
+            for o in self.g.mobs.look() {
+                if *o != self.m && !o.life.peek().is_null() && o.life.peek().job.get() != Job::CHILD && (!o.life.peek().town.is_null()
                     && o.life.peek().town == self.town || !o.life.peek().place.is_null() && o.life.peek().place == self.place) && !o.dead() && !o.chatting()
-                    && o.life.peek().duty.get() != Folk::BED && o.dist(self.m.up_to::<Actor>()) < 3. && self.g.clock.get() > self.nodded.get_or_default(&o,
-                    0.) {
+                    && o.life.peek().duty.get() != Folk::BED && o.dist(self.m.up_to::<Actor>()) < 3. && self.g.clock.get() > self.nodded.get_or_default(o, 0.) {
                     self.nodded.put_quiet(o.clone(), self.g.clock.get() + 150.);
                     o.life.peek().nodded.put_quiet(self.m.clone(), self.g.clock.get() + 150.);
                     if self.m.rnd.next_int_below(3) == 0 { break; }
                     let high: bool = o.life.peek().job.get() == Job::RULER;
                     self.m.act(if high { Gesture::BOW } else if self.m.rnd.next_boolean() { Gesture::WAVE } else { Gesture::NOD });
-                    if o.f.get().act().is_null() { o.act(Gesture::NOD); }
-                    if self.dp_near() && !self.g.voices.of(&self.m).is_null() && !self.g.voices.speaking(self.m.up_to::<Actor>()) { self.g.voices.write(&self.m, &self.g.gossip.greet(&o), 0.4); }
+                    if o.f.peek().act().is_null() { o.act(Gesture::NOD); }
+                    if self.dp_near() && !self.g.voices.of(&self.m).is_null() && !self.g.voices.speaking(self.m.up_to::<Actor>()) { self.g.voices.write(&self.m, &self.g.gossip.greet(o), 0.4); }
                     break;
                 }
             }
@@ -509,14 +508,14 @@ impl Folk {
     }
     /// Looks for a free seat.
     pub fn rest(&self) -> bool {
-        let l: List<Arr<i32>> = self.town.seats(&self.g.world.get(), self.g.clock.get());
+        let l: List<Arr<i32>> = self.town.seats(self.g.world.peek(), self.g.clock.get());
         if l.is_empty() { return false; }
         let q: Arr<i32> = l.get(self.m.rnd.next_int_below(l.size()));
         if hypot(q[0] as f64 - self.m.m.x(), q[2] as f64 - self.m.m.z()) > 30. { return false; }
         let by: Arr<f64> = Actor::beside_6(&self.g, &self.m.m, q[0], q[1], q[2], q[3]);
         if by.is_null() { return false; }
-        for o in self.g.mobs.iter() {
-            if o != self.m && !o.life.peek().is_null() && !o.life.peek().chair.peek().is_null() && o.life.peek().chair.peek()[0] == q[0]
+        for o in self.g.mobs.look() {
+            if *o != self.m && !o.life.peek().is_null() && !o.life.peek().chair.peek().is_null() && o.life.peek().chair.peek()[0] == q[0]
                 && o.life.peek().chair.peek()[1] == q[1] && o.life.peek().chair.peek()[2] == q[2] { return false; }
         }
         self.chair.set(q.clone());
@@ -539,7 +538,7 @@ impl Folk {
             self.fails.set(0);
             self.m.f.peek().travel.doze.set(false);
             if !self.chair.peek().is_null() && self.duty.get() == Folk::SQUARE {
-                let id: i32 = self.g.world.get().get(self.chair.peek()[0], self.chair.peek()[1], self.chair.peek()[2]) & 255;
+                let id: i32 = self.g.world.peek().get(self.chair.peek()[0], self.chair.peek()[1], self.chair.peek()[2]) & 255;
                 if Props::seat(id) > 0. && self.m.sit(self.chair.peek()[0], self.chair.peek()[1], self.chair.peek()[2], self.chair.peek()[3], Props::seat(id)) {
                     self.wait.set(18. + self.m.rnd.next_double() * 40.);
                     self.beat.set(2.);
@@ -571,29 +570,29 @@ impl Folk {
             }
             Folk::WORK => {
                 still.set(2, self.side.get());
-                if self.beat.get() < 0. && self.m.f.get().act().is_null() { self.labour(); }
+                if self.beat.get() < 0. && self.m.f.peek().act().is_null() { self.labour(); }
             }
             _ => {
                 if !self.grief.peek().is_null() {
                     self.m.feel(face::Feel::SAD, 1.);
-                    if self.beat.get() < 0. && self.m.f.get().act().is_null() {
+                    if self.beat.get() < 0. && self.m.f.peek().act().is_null() {
                         self.beat.set(5. + self.m.rnd.next_double() * 4.);
                         self.m.act(if self.m.rnd.next_int_below(3) == 0 { Gesture::CRY } else { Gesture::BOW });
                         if self.dp_near() && !self.g.voices.of(&self.m).is_null()
-                            && !self.g.voices.speaking(self.m.up_to::<Actor>()) { self.g.voices.write(&self.m, &self.g.gossip.vigil(&self.grief.get()), 0.4); }
+                            && !self.g.voices.speaking(self.m.up_to::<Actor>()) { self.g.voices.write(&self.m, &self.g.gossip.vigil(self.grief.peek()), 0.4); }
                     }
                     if self.wait.get() < 0. { self.goal.set(Arr::NULL); }
-                } else if self.m.seat.peek().is_null() && self.beat.get() < 1. && self.m.f.get().act().is_null() && self.music() {
+                } else if self.m.seat.peek().is_null() && self.beat.get() < 1. && self.m.f.peek().act().is_null() && self.music() {
                     self.beat.set(5. + self.m.rnd.next_double());
                     self.m.act(if self.m.rnd.next_int_below(4) > 0 { Gesture::DANCE } else { Gesture::CLAP });
                     self.m.feel(face::Feel::JOY, 5.);
                 } else if !self.m.seat.peek().is_null() {
                     if self.m.f.peek().travel.doze.get() { self.m.feel(face::Feel::ASLEEP, 1.); } else if self.beat.get() < 0.
-                        && self.m.f.get().act().is_null() {
+                        && self.m.f.peek().act().is_null() {
                         self.beat.set(5. + self.m.rnd.next_double() * 9.);
                         if self.m.rnd.next_boolean() { self.m.act(if self.m.rnd.next_int_below(3) > 0 { Gesture::DRINK } else { Gesture::SCRATCH }); }
                     }
-                } else if self.beat.get() < 0. && self.m.f.get().act().is_null() {
+                } else if self.beat.get() < 0. && self.m.f.peek().act().is_null() {
                     self.beat.set(4. + self.m.rnd.next_double() * 9.);
                     let k: Arr<Gesture> = arr![Gesture::STRETCH, Gesture::SCRATCH, Gesture::THINK, Gesture::LOOK, Gesture::LOOK, Gesture::POINT, Gesture::PICK];
                     self.m.act(if self.job.get() == Job::CHILD { if self.m.rnd.next_boolean() { Gesture::CHEER } else { Gesture::GIGGLE } } else if self.job.get() == Job::BARD { Gesture::PLAY } else { k[self.m.rnd.next_int_below(k.len())] });
@@ -610,8 +609,8 @@ impl Folk {
     pub fn music(&self) -> bool {
         if self.job.get() == Job::BARD || self.job.get() == Job::GUARD { return false; }
         if self.g.choir.near(self.m.up_to::<Actor>(), 11.) { return true; }
-        for o in self.g.mobs.iter() {
-            if !o.life.peek().is_null() && o.life.peek().job.get() == Job::BARD && !o.dead() && o.f.get().playing(&s!("PLAY"))
+        for o in self.g.mobs.look() {
+            if !o.life.peek().is_null() && o.life.peek().job.get() == Job::BARD && !o.dead() && o.f.peek().playing(&s!("PLAY"))
                 && o.dist(self.m.up_to::<Actor>()) < 9. { return true; }
         }
         false
@@ -666,12 +665,12 @@ impl Folk {
     }
     // ------------------------------------------------------------ doors
     pub fn open_door(&self, i: i32) {
-        if i >= self.route.peek().way.get().size() || !self.door.peek().is_null() { return; }
-        let q: Arr<f64> = self.route.peek().way.get().get(i);
+        if i >= self.route.peek().way.peek().size() || !self.door.peek().is_null() { return; }
+        let q: Arr<f64> = self.route.peek().way.peek().get(i);
         let x: i32 = q[0].floor() as i32;
         let y: i32 = (q[1] + 0.3).floor() as i32;
         let z: i32 = q[2].floor() as i32;
-        let v: i32 = self.g.world.get().get(x, y, z);
+        let v: i32 = self.g.world.peek().get(x, y, z);
         if v & 255 != Blocks::DOOR || v >> 8 & 4 != 0 || hypot(q[0] - self.m.m.x(), q[2] - self.m.m.z()) > 1.5 { return; }
         if !self.g.harvest.door(x, y, z) { return; }
         self.door.set(arr![x, y, z]);
@@ -683,9 +682,9 @@ impl Folk {
         let x: f64 = self.door.peek()[0] as f64 + 0.5;
         let z: f64 = self.door.peek()[2] as f64 + 0.5;
         if self.door_t.get() > 0. || hypot(x - self.m.m.x(), z - self.m.m.z()) < 1.1 { return; }
-        let v: i32 = self.g.world.get().get(self.door.peek()[0], self.door.peek()[1], self.door.peek()[2]);
+        let v: i32 = self.g.world.peek().get(self.door.peek()[0], self.door.peek()[1], self.door.peek()[2]);
         if v & 255 == Blocks::DOOR && v >> 8 & 4 != 0 {
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if hypot(o.m.x() - x, o.m.z() - z) < 0.95 { return; }
             }
             if hypot(self.g.player.peek().a.m.x() - x, self.g.player.peek().a.m.z() - z) < 1.3 { return; }

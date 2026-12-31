@@ -31,8 +31,8 @@ impl Pictures {
     /// All pictures in these folders by key; an earlier folder wins.
     pub fn list(subs: &Arr<Str>) -> Map<Str, Path> {
         let m: Map<Str, Path> = Map::sorted();
-        for s in subs.iter() {
-            let d: Path = Pictures::st().dir.get().resolve(&s);
+        for s in subs.slice() {
+            let d: Path = Pictures::st().dir.peek().resolve(s);
             if !Files::is_directory(&d) { continue; }
             {
                 let end = attempt(|| -> Flow<()> {

@@ -160,7 +160,7 @@ impl Gen {
         r.places.peek().set(0, x);
         r.places.peek().set(1, z);
         if !r.columns(&self.S, 1, water) { return false; }
-        self.read(o, &r.found.get(), 0, water);
+        self.read(o, r.found.peek(), 0, water);
         true
     }
     /// Where the places for columns go, x and z of each.
@@ -173,13 +173,13 @@ impl Gen {
     pub fn columns(&self, n: i32, o: &Arr<Ref<Col>>, water: bool) {
         let r: Ref<core::Room> = Gen::st().ROOM.get();
         if Core::st().on.get() && r.columns(&self.S, n, water) {
-            for i in 0..n { self.read(&o[i].clone(), &r.found.get(), i * Core::COLUMN, water); }
+            for i in 0..n { self.read(&o[i], r.found.peek(), i * Core::COLUMN, water); }
             return;
         }
         let p: Arr<f64> = r.places.get().copy_of(n * 2);
         for i in 0..n {
-            self.land_in_java(p[i * 2], p[i * 2 + 1], &o[i].clone());
-            if water { self.water_in_java(p[i * 2], p[i * 2 + 1], &o[i].clone()); }
+            self.land_in_java(p[i * 2], p[i * 2 + 1], &o[i]);
+            if water { self.water_in_java(p[i * 2], p[i * 2 + 1], &o[i]); }
         }
     }
     /// One column from Rust, see Col.numbers in world.rs.
@@ -615,8 +615,8 @@ impl Gen {
                     if s > 0.75 { break 'c3; }
                     if !self.S.ecology.get() {
                         for q in out.iter() {
-                            if (q.x.get() - x).abs() + (q.z.get() - z).abs() < (if q.t.get().equals(&s!("giant"))
-                                || q.t.get().equals(&s!("shroom")) { 8 } else { 4 }) { break 'c3; }
+                            if (q.x.get() - x).abs() + (q.z.get() - z).abs() < (if q.t.peek().equals(&s!("giant"))
+                                || q.t.peek().equals(&s!("shroom")) { 8 } else { 4 }) { break 'c3; }
                         }
                     }
                     let A: f64 = self.t_c.mm.get() * 5.5 + Noise::clamp(s - 0.7, 0., 1.2) * 4.;
@@ -740,7 +740,7 @@ impl Gen {
             });
             if self.S.ecology.get() {
                 if stone {
-                    t.t.set(if self.t_c.habitat.get().stone == Blocks::REDROCK { s!("redrock") } else if self.t_c.moisture.get() > 0.62 { s!("mossrock") } else { s!("rock") });
+                    t.t.set(if self.t_c.habitat.peek().stone == Blocks::REDROCK { s!("redrock") } else if self.t_c.moisture.get() > 0.62 { s!("mossrock") } else { s!("rock") });
                 } else {
                     t.t.set(match Ecology::leaf(&Ecology::species(&self.t_c, 0.38, self.S.wilds.get())) {
                         Blocks::L_CHERRY => { s!("bush_cherry") }
@@ -819,7 +819,7 @@ impl Gen {
         match t.t.get().as_str() {
             "rock" | "mossrock" | "redrock" => {
                 // a few leaning, angular lumps half sunk into the soil
-                let id: i32 = if t.t.get().equals(&s!("rock")) { Blocks::STONE } else if t.t.get().equals(&s!("redrock")) { Blocks::REDROCK } else { Blocks::MOSS };
+                let id: i32 = if t.t.peek().equals(&s!("rock")) { Blocks::STONE } else if t.t.peek().equals(&s!("redrock")) { Blocks::REDROCK } else { Blocks::MOSS };
                 let n: i32 = 1 + R.set_next(3);
                 let big: f64 = 1.1 + R.next() * R.next() * 2.6;
                 let b: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(n);
@@ -837,7 +837,7 @@ impl Gen {
                     for z in -a..=a {
                         for x in -a..=a {
                             let mut d: f64 = -9.;
-                            for q in b.iter() {
+                            for q in b.slice() {
                                 let dx: f64 = (X + x) as f64 + 0.5 - q[0];
                                 let dy: f64 = (Y + y) as f64 + 0.5 - q[1];
                                 let dz: f64 = (Z + z) as f64 + 0.5 - q[2];
@@ -967,8 +967,8 @@ impl Gen {
                 }
             }
             "oak" | "autumn" | "joak" => {
-                let h: i32 = 4 + R.set_next(3) + (if t.t.get().equals(&s!("joak")) { 2 } else { 0 });
-                let leaf: i32 = if t.t.get().equals(&s!("oak")) { Blocks::L_OAK } else if t.t.get().equals(&s!("autumn")) { Blocks::L_AUTUMN } else { Blocks::L_JUNGLE };
+                let h: i32 = 4 + R.set_next(3) + (if t.t.peek().equals(&s!("joak")) { 2 } else { 0 });
+                let leaf: i32 = if t.t.peek().equals(&s!("oak")) { Blocks::L_OAK } else if t.t.peek().equals(&s!("autumn")) { Blocks::L_AUTUMN } else { Blocks::L_JUNGLE };
                 Gen::blob(p, &R, X as f64, (Y + h + 1) as f64, Z as f64, 2.6 + R.next() * 0.7, 2.1, leaf);
                 let n: i32 = 2 + R.set_next(2);
                 let mut a: f64 = R.next() * 6.28;
@@ -1180,11 +1180,11 @@ impl Gen {
                     }
                     {
                         let end = attempt(|| -> Flow<Ref<Feature>> {
-                            let result: Ref<Feature> = value.take::<Task<Any>>().get().take::<Ref<Feature>>();
+                            let result: Ref<Feature> = value.take::<Task<Ref<Feature>>>().get();
                             if result.is_null() { self.S.feats.replace(&k, &value, Gen::st().NONE_.clone()); } else if self.S.ecology.get()
                                 && self.S.feats.replace(&k, &value, Any::of(Weak::of(&Any::of(result.clone())))) { self.S.remember(&result); }
                             if self.S.ecology.get() && self.S.feats.size() > 8192 && self.S.feats.size() & 1023 == 0 {
-                                self.S.feats.values().remove_if(|v: &Any| {
+                                self.S.feats.remove_values(|v: &Any| {
                                     let mut r: Weak<Any> = Default::default();
                                     *v == Gen::st().NONE_ || v.bind_to(&mut r) && r.is(&Any::NULL)
                                 });
@@ -1778,7 +1778,7 @@ impl Gen {
         let np: List<Arr<i32>> = List::new();
         let X0: i32 = ck.cx.get() * Blocks::CS;
         let Z0: i32 = ck.cz.get() * Blocks::CS;
-        for f in built.iter() {
+        for f in built.look() {
             if !f.soil.is_empty() {
                 let land: Fun<dyn settle::Land> = {
                     struct Own243 { outer: Ref<Gen>, ck: Ref<Chunk>, X0: i32, Z0: i32, }
@@ -1803,7 +1803,7 @@ impl Gen {
                         Settle::column(&land, c[0], c[1], c[2], Settle::target(h, c[2] as f64, c[3] as f64 / 100., settle::Reach::HOUSE), &l);
                     }
                 }
-                for c in l.iter() {
+                for c in l.look() {
                     let i: i32 = c[1] + Blocks::H * (c[0] - X0 + Blocks::CS * (c[2] - Z0));
                     ck.T.get().set(i, c[3] as i16);
                     ck.D.get().set(i, c[4] as i8);
@@ -1829,7 +1829,7 @@ impl Gen {
                     }
                 }
             }
-            for c in f.cells.iter() {
+            for c in f.cells.look() {
                 let x: i32 = c[0] - X0;
                 let z: i32 = c[2] - Z0;
                 if x < 0 || z < 0 || x >= Blocks::CS || z >= Blocks::CS { continue; }
@@ -1850,7 +1850,7 @@ impl Gen {
                 if Blocks::smooth(old) { ck.D.get().set(i, -128_i32 as i8); }
                 ck.T.get().set(i, v as i16);
             }
-            if !f.vol.peek().is_null() { f.vol.get().lay(ck, X0, Z0); }
+            if !f.vol.peek().is_null() { f.vol.peek().lay(ck, X0, Z0); }
             for n in f.npcs.iter() {
                 if n[0] >= X0 && n[0] < X0 + Blocks::CS && n[2] >= Z0 && n[2] < Z0 + Blocks::CS { np.add(n.clone()); }
             }
@@ -2267,10 +2267,10 @@ impl Shared {
             (if self.ecology.get() { 1 } else { 0 }) as f64, style.t0.get(), style.t1.get(), style.h0.get(), style.h1.get(), style.v0.get(), style.v1.get(),
             style.ranges.get(), style.tall.get(), style.swell.get(), style.trees.get(), style.wet.get(),
             Gen::st().BIO.len() as f64].iter() { a.set(rt::num::inc(&mut k), v); }
-        for r in Gen::st().BIO.iter() {
+        for r in Gen::st().BIO.slice() {
             for v in r.iter() { a.set(rt::num::inc(&mut k), v); }
         }
-        for r in Gen::st().SHAPE.iter() {
+        for r in Gen::st().SHAPE.slice() {
             for v in r.iter() { a.set(rt::num::inc(&mut k), v); }
         }
         for v in Gen::st().ID.iter() { a.set(rt::num::inc(&mut k), v as f64); }
@@ -2311,7 +2311,7 @@ impl Shared {
                 let _in = self.lock_.enter(); c = self.core.get();
                 if c.is_null() {
                     c = Core::world(&me(self), &self.numbers);
-                    if self.bare.get() || !self.old.get().is_empty() || !self.older.get().is_empty() { Core::before(&c, &self.old.get(), &self.older.get(),
+                    if self.bare.get() || !self.old.peek().is_empty() || !self.older.peek().is_empty() { Core::before(&c, self.old.peek(), self.older.peek(),
                         self.bare.get()); }
                     self.core.set(c.clone());
                 }

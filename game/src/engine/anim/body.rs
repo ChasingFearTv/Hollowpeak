@@ -74,7 +74,7 @@ impl Body {
     /// The body in res/bodies with this name, or null when there is none.
     pub fn of(name: &Str) -> Ref<Body> {
         let b: Ref<Body> = Body::st().ALL.compute_if_absent(name.clone(), |n: &Str| {
-            let p: Path = Gpu::st().res.get().resolve(&s!("bodies")).resolve(&cat!(n, ".bin"));
+            let p: Path = Gpu::st().res.peek().resolve(&s!("bodies")).resolve(&cat!(n, ".bin"));
             if !Files::exists(&p) { return Body::st().NONE.clone(); }
             {
                 let end = attempt(|| -> Flow<Ref<Body>> {

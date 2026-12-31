@@ -272,7 +272,7 @@ impl Renderer {
         let mut source: i32 = 0;
         {
             let end = attempt(|| -> Flow<()> {
-                let pixels: Buf = Gpu::picture(&Gpu::st().res.get().resolve(&s!("surfaces.png")));
+                let pixels: Buf = Gpu::picture(&Gpu::st().res.peek().resolve(&s!("surfaces.png")));
                 {
                     let end = attempt(|| -> Flow<()> {
                         let side: i32 = ((pixels.remaining() / 4) as f64).sqrt() as i32;
@@ -318,7 +318,7 @@ impl Renderer {
     pub fn glass(&self, side: i32) {
         Renderer::tex(29, self.surface_maps.get());
         // the fog uses this place too
-        self.scene.get().bind();
+        self.scene.peek().bind();
         Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
         Gl::gl_enable(glc::GL_CULL_FACE);
         for mode in 0..3 {
@@ -329,8 +329,8 @@ impl Renderer {
             }
             if mode == 2 { Gl::gl_blend_func(glc::GL_ONE, glc::GL_ONE); }
             self.glass.use_().i(&s!("uMode"), mode).i(&s!("uSide"), side).i(&s!("uClear"), self.q.glass_level()).i(&s!("uMirror"), self.q.mirror_level());
-            self.scene.get().draw_indexed(0, 2);
-            self.scene.get().draw_indexed(1, 2);
+            self.scene.peek().draw_indexed(0, 2);
+            self.scene.peek().draw_indexed(1, 2);
         }
         Gl::gl_depth_mask(true);
         Gl::gl_disable(glc::GL_BLEND);
@@ -401,7 +401,7 @@ impl Renderer {
     }
     pub fn untread(&self) { self.treads.set(0); }
     pub fn new_scene(&self) {
-        if !self.scene.peek().is_null() { self.scene.get().dispose(); }
+        if !self.scene.peek().is_null() { self.scene.peek().dispose(); }
         // The heaps grow as needed. Avoid reserving a full cave budget just to show the title.
         let factor: f64 = if self.q.preset.get() == 0 { 0.32 } else if self.q.preset.get() == 1 { 0.60 } else { 1. };
         let n: f64 = PI * (self.q.view_chunks.get() as f64 + 1.5).powf(2.) * factor;
@@ -415,12 +415,12 @@ impl Renderer {
         self.H.set(h);
         for i in 0..6 {
             if !self.sets.peek()[i].is_null() {
-                self.sets.peek()[i].clone().free();
+                self.sets.peek()[i].free();
                 self.sets.peek().set(i, Ref::NULL);
             }
         }
-        if self.hist.peek()[0] != 0 { Gl::gl_delete_textures_1(&self.hist.get()); }
-        if self.bl.peek().len() > 0 { Gl::gl_delete_textures_1(&self.bl.get()); }
+        if self.hist.peek()[0] != 0 { Gl::gl_delete_textures_1(self.hist.peek()); }
+        if self.bl.peek().len() > 0 { Gl::gl_delete_textures_1(self.bl.peek()); }
         for i in 0..2 { self.hist.get().set(i, Gpu::tex(glc::GL_RGBA16F, w, h, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE)); }
         self.bl.set(Arr::<i32>::new(11));
         self.bl_w.set(Arr::<i32>::new(6));
@@ -546,7 +546,7 @@ impl Renderer {
         Pj.set(9, (-2. * jy / T.h.get() as f64) as f32);
         let VP: Arr<f32> = M4::mul(&Pj, &V);
         let prev: Arr<f32> = if self.prev_cam.peek().is_null() { VPn.clone() } else {
-            M4::mul(&self.prev_vp.get(), &M4::translate(cx - self.prev_cam.peek()[0], cy - self.prev_cam.peek()[1], cz - self.prev_cam.peek()[2]))
+            M4::mul(self.prev_vp.peek(), &M4::translate(cx - self.prev_cam.peek()[0], cy - self.prev_cam.peek()[1], cz - self.prev_cam.peek()[2]))
         };
         let L: Arr<f32> = self.sky.sun.clone();
         let r: Arr<f64> = arr![L[2] as f64, 0., -L[0] as f64];
@@ -611,7 +611,7 @@ impl Renderer {
         self.m4(&VPn);
         self.m4(&M4::inv(&VP));
         self.m4(&prev);
-        for m in sh.iter() { self.m4(&m); }
+        for m in sh.slice() { self.m4(m); }
         self.v4(cx, cy, cz, self.sky.clock.get() % 3600.);
         self.v4(cx - ix as f64, cy - iy as f64, cz - iz as f64, if self.arms.get() > 0. { Renderer::NEAR / self.arms.get() as f64 } else { 0. });
         self.u.put_int(ix).put_int(iy).put_int(iz).put_int(self.frame.get());
@@ -679,13 +679,13 @@ impl Renderer {
         self.bodies.prepare_2(&VP, &sh);
         // ---- culling and shadows
         Gpu::time(&s!("shadows"));
-        self.scene.get().order(cx, cz);
-        self.scene.get().bind();
-        self.scene.get().clear_counts();
+        self.scene.peek().order(cx, cz);
+        self.scene.peek().bind();
+        self.scene.peek().clear_counts();
         Gl::gl_memory_barrier(glc::GL_ALL_BARRIER_BITS);
-        self.scene.get().cull(&self.cull, 0, 0.);
+        self.scene.peek().cull(&self.cull, 0, 0.);
         for i in 0..4 {
-            if draw[i] { self.scene.get().cull(&self.cull, i + 2, ext[i] * 3.2); }
+            if draw[i] { self.scene.peek().cull(&self.cull, i + 2, ext[i] * 3.2); }
         }
         Gl::gl_memory_barrier(glc::GL_COMMAND_BARRIER_BIT | glc::GL_SHADER_STORAGE_BARRIER_BIT);
         Gl::gl_enable(glc::GL_DEPTH_CLAMP);
@@ -702,13 +702,13 @@ impl Renderer {
             if draw[i] {
                 Gl::gl_named_framebuffer_texture_layer(self.shadow_fbo.get(), glc::GL_DEPTH_ATTACHMENT, self.shadow_tex.get(), 0, i);
                 Gl::gl_clear(glc::GL_DEPTH_BUFFER_BIT);
-                self.scene.get().bind();
+                self.scene.peek().bind();
                 Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
                 self.sh_solid.use_().i(&s!("uCascade"), i);
-                self.scene.get().draw_indexed(i + 2, 0);
-                if i < 3 { self.scene.get().draw_indexed(i + 2, 1); }
+                self.scene.peek().draw_indexed(i + 2, 0);
+                if i < 3 { self.scene.peek().draw_indexed(i + 2, 1); }
                 self.sh_leaf.use_().i(&s!("uCascade"), i).f(&s!("uRight"), &arr![r[0], r[1], r[2]]).f(&s!("uUp"), &arr![up[0], up[1], up[2]]);
-                self.scene.get().draw_pieces(i + 2, 4);
+                self.scene.peek().draw_pieces(i + 2, 4);
                 if i < 3 {
                     self.sh_body.use_().fv4(&s!("uFaceRect"), &self.face_rects).i(&s!("uCascade"), i);
                     self.bodies.set_render(i + 1);
@@ -743,29 +743,29 @@ impl Renderer {
                 }
                 Gl::gl_memory_barrier(glc::GL_TEXTURE_FETCH_BARRIER_BIT);
                 Renderer::tex(21, self.hiz.get());
-                self.scene.get().bind();
-                self.scene.get().cull(&self.cull, 1, 0.);
+                self.scene.peek().bind();
+                self.scene.peek().cull(&self.cull, 1, 0.);
                 Gl::gl_memory_barrier(glc::GL_COMMAND_BARRIER_BIT | glc::GL_SHADER_STORAGE_BARRIER_BIT);
             }
-            self.scene.get().bind();
+            self.scene.peek().bind();
             Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
             Gl::gl_enable(glc::GL_CULL_FACE);
             self.solid.use_();
-            self.scene.get().draw_indexed(v, 0);
+            self.scene.peek().draw_indexed(v, 0);
             Gl::gl_disable(glc::GL_CULL_FACE);
             if v == 0 {
                 self.body.use_().fv4(&s!("uFaceRect"), &self.face_rects);
                 self.bodies.render();
-                self.scene.get().bind();
+                self.scene.peek().bind();
                 Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
                 self.solid.use_();
             }
-            self.scene.get().draw_indexed(v, 1);
+            self.scene.peek().draw_indexed(v, 1);
             self.leaf.use_().f(&s!("uRight"), &arr![cr[0], cr[1], cr[2]]).f(&s!("uUp"), &arr![cu[0], cu[1], cu[2]]);
-            self.scene.get().draw_pieces(v, 4);
+            self.scene.peek().draw_pieces(v, 4);
             self.grass.use_().i(&s!("uTreads"), self.treads.get());
             if self.treads.get() > 0 { self.grass.fv4(&s!("uTread"), &self.tread); }
-            self.scene.get().draw_pieces(v, 3);
+            self.scene.peek().draw_pieces(v, 3);
         }
         // ---- screen-space and ray-traced light
         Renderer::tex(3, T.depth.get());
@@ -889,11 +889,11 @@ impl Renderer {
         }
         Gl::gl_enable(glc::GL_BLEND);
         Gl::gl_blend_func(glc::GL_SRC_ALPHA, glc::GL_ONE_MINUS_SRC_ALPHA);
-        self.scene.get().bind();
+        self.scene.peek().bind();
         Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
         self.water.use_().i(&s!("uWaterLook"), self.q.water.get());
-        self.scene.get().draw_indexed(0, 2);
-        self.scene.get().draw_indexed(1, 2);
+        self.scene.peek().draw_indexed(0, 2);
+        self.scene.peek().draw_indexed(1, 2);
         Gpu::time(&s!("glass"));
         // also without any, else its last time would count forever
         if self.scene.peek().glass.get() {
@@ -948,7 +948,7 @@ impl Renderer {
         Gpu::time(&s!("interface"));
         self.ui.flush(self.W.get(), self.H.get());
         Gpu::end_frame();
-        self.scene.get().end_frame();
+        self.scene.peek().end_frame();
         self.bodies.end_frame();
         self.fx.end_frame();
         self.prev_cam.set(arr![cx, cy, cz]);
@@ -957,7 +957,7 @@ impl Renderer {
     /// Surfaces of things made from pictures: pairs of colour + glow and of slope, recolouring and shine (half as large). Frees the pictures.
     pub fn sheets(&self, p: &Arr<Buf>, n: i32, read: i32) {
         // the first ones were read from files, the others put together here
-        let S: i32 = round((p[0].clone().remaining() as f64 / 4.).sqrt()) as i32;
+        let S: i32 = round((p[0].remaining() as f64 / 4.).sqrt()) as i32;
         let t: Arr<i32> = Arr::<i32>::new(2);
         for k in 0..2 {
             let s: i32 = S >> k;
@@ -1072,7 +1072,7 @@ impl Renderer {
         Renderer::tex(0, self.block_textures.get());
         Renderer::tex(1, self.paint.get());
         self.vox.bind();
-        self.ico_p.get().use_();
+        self.ico_p.peek().use_();
         (draw)();
         self.bodies.prepare();
         self.bodies.render();
@@ -1206,7 +1206,7 @@ impl Renderer {
         Renderer::tex(0, self.block_textures.get());
         Renderer::tex(1, self.paint.get());
         self.vox.bind();
-        self.por_p.get().use_().fv4(&s!("uFaceRect"), &self.face_rects);
+        self.por_p.peek().use_().fv4(&s!("uFaceRect"), &self.face_rects);
         (draw)();
         self.bodies.prepare();
         self.bodies.render();

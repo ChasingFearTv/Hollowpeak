@@ -41,8 +41,8 @@ impl Weapon {
         me(self)
     }
     pub fn style(&self) -> Ref<Style> {
-        if !self.primary.peek().is_null() && self.style.get() == 0 { return Style::get(&self.primary.get()); }
-        Style::get(&self.kind.get().styles[floor_mod(self.style.get(), self.kind.get().styles.len())].clone())
+        if !self.primary.peek().is_null() && self.style.get() == 0 { return Style::get(self.primary.peek()); }
+        Style::get(&self.kind.get().styles[floor_mod(self.style.get(), self.kind.get().styles.len())])
     }
     pub fn next_style(&self) { self.style.set((self.style.get() + 1) % self.kind.get().styles.len()); }
 }

@@ -74,13 +74,13 @@ impl Figure {
         if fit >= 0 {
             for i in 0..worn.len() {
                 if !worn[i].is_null() && worn[i].slot.get() != wear::Slot::SHIELD && !on.put(i, cast.wearable_3(fit, &worn[i].clone(), !p.is_null()
-                    && !p.female.get())).is_null() { hide |= Dress::hides(&worn[i].clone()); }
+                    && !p.female.get())).is_null() { hide |= Dress::hides(&worn[i]); }
             }
         }
         let hero: bool = !p.is_null() && fit == 0;
         let hat: bool = on[0].is_null() && hats.len() > 0;
         if hat {
-            for h in hats.iter() {
+            for h in hats.slice() {
                 hide |= if h.equals(&s!("hood")) { Dress::CROWN | Dress::LOCKS } else if h.equals(&s!("scarf")) || h.equals(&s!("circlet"))
                     || h.equals(&s!("goggles")) || h.equals(&s!("flowers")) { 0 } else { Dress::CROWN };
             }
@@ -150,7 +150,7 @@ impl Figure {
                     if p.pierced.get() >> i & 1 != 0 {
                         let h: Ref<cast::Model> = cast.pierce(i, p.ears.get(), !p.female.get());
                         if !h.is_null() {
-                            B.draw_15(&h.near.get(), &m, mask, 0, 1, looks, 0xffffff, p.metal.get(), 0, hurt, gone, glow, light, 0, 0);
+                            B.draw_15(h.near.peek(), &m, mask, 0, 1, looks, 0xffffff, p.metal.get(), 0, hurt, gone, glow, light, 0, 0);
                         }
                     }
                 }
@@ -158,8 +158,8 @@ impl Figure {
         }
         if !p.is_null() { B.head_set.set(if hero { 1 } else { 2 }); }
         if hat {
-            for h in hats.iter() {
-                B.draw(&cast.get(&cat!("wear_", h)).near.get(), &(if hero { Figure::shrunk(mt) } else { mt.clone() }), mask, 0, 0, tint_a, tint_b, hurt, gone,
+            for h in hats.slice() {
+                B.draw(cast.get(&cat!("wear_", h)).near.peek(), &(if hero { Figure::shrunk(mt) } else { mt.clone() }), mask, 0, 0, tint_a, tint_b, hurt, gone,
                     glow, light);
             }
         }
@@ -169,8 +169,8 @@ impl Figure {
         for i in 0..on.len() {
             if !on[i].is_null() {
                 let w: Ref<Wear> = worn[i].clone();
-                B.draw_15(&Figure::pick(&on[i].clone(), near), mt, mask, 0, 0, &Arr::NULL, w.color(), w.trim(), w.glow(), hurt, gone, glow, light,
-                    Figure::over(&w, worn) << 20, w.rarity.get().aura());
+                B.draw_15(&Figure::pick(&on[i], near), mt, mask, 0, 0, &Arr::NULL, w.color(), w.trim(), w.glow(), hurt, gone, glow, light, Figure::over(&w,
+                    worn) << 20, w.rarity.get().aura());
             }
         }
         B.head_set.set(0);

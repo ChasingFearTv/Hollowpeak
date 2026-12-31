@@ -185,12 +185,12 @@ impl Sculpt {
     }
     /// Puts every volume of the current surface into a zone.
     pub fn zones(&self, zone: i32) -> Ref<Sculpt> {
-        for p in self.g.peek().ps.iter() { p.zone.set(zone); }
+        for p in self.g.peek().ps.look() { p.zone.set(zone); }
         me(self)
     }
     /// Gives every volume of the current surface the same tint and zone.
     pub fn every(&self, tint: i32, zone: i32) -> Ref<Sculpt> {
-        for p in self.g.peek().ps.iter() {
+        for p in self.g.peek().ps.look() {
             p.tint.set(tint);
             p.zone.set(zone);
         }
@@ -227,8 +227,8 @@ impl Sculpt {
         {
             let mut i: i32 = from;
             while i < self.g.peek().ps.size() {
-                self.g.peek().ps.get(i).tint.set(tint);
-                self.g.peek().ps.get(i).zone.set(zone);
+                self.g.peek().ps.at(i).tint.set(tint);
+                self.g.peek().ps.at(i).zone.set(zone);
                 i += 1;
             }
         }
@@ -265,17 +265,16 @@ impl Sculpt {
     /// until it lies gap metres
     /// from the skin. Things that hang far off or are large keep their place.
     pub fn lift(&self, b: &Ref<crate::engine::anim::body::Body>, gap: f64) -> Ref<Sculpt> {
-        for h in self.gs.iter() {
+        for h in self.gs.look() {
             if h.hull.peek().is_null() && h.given.peek().is_null() {
-                for p in h.ps.iter() {
-                    let disc: bool = p.type_.get() == 1 && Sculpt::centre(b, &p, gap) && p.b.peek()[1] < 0.024 && p.b.peek()[0] > 0.030
-                        && p.b.peek()[2] > 0.030;
+                for p in h.ps.look() {
+                    let disc: bool = p.type_.get() == 1 && Sculpt::centre(b, p, gap) && p.b.peek()[1] < 0.024 && p.b.peek()[0] > 0.030 && p.b.peek()[2] > 0.030;
                     // cuffs: towards the side where the limb is, then a little wider
                     if p.type_.get() == 3 || disc {
                         let f: f64 = if p.type_.get() == 3 { p.b.peek()[1] } else { p.b.peek()[2] / p.b.peek()[0] };
                         let mut R: f64 = p.b.peek()[0];
                         let in_: f64 = if p.type_.get() == 3 { 0. } else { 0.004 };
-                        let turn: Arr<f64> = if p.q.peek().is_null() { Arr::NULL } else { Q::inv(&p.q.get()) };
+                        let turn: Arr<f64> = if p.q.peek().is_null() { Arr::NULL } else { Q::inv(p.q.peek()) };
                         for it in 0..3 {
                             let mut most: f64 = 0.;
                             for i in 0..24 {
@@ -293,17 +292,17 @@ impl Sculpt {
                             }
                         }
                         if R > p.b.peek()[0] {
-                            p.b.set(p.b.get().copy());
+                            p.b.set(p.b.peek().copy());
                             if disc { p.b.peek().mul(2, R / p.b.peek()[0]); }
                             p.b.peek().set(0, R);
                         }
                     } else if p.type_.get() == 0 && rt::names::max(p.r0.get(), p.r1.get()) < 0.024 {
-                        let u: Arr<f64> = Sculpt::out(b, &p.a.get(), gap);
-                        let v: Arr<f64> = Sculpt::out(b, &p.b.get(), gap);
+                        let u: Arr<f64> = Sculpt::out(b, p.a.peek(), gap);
+                        let v: Arr<f64> = Sculpt::out(b, p.b.peek(), gap);
                         p.a.set(u.clone());
                         p.b.set(v.clone());
                     } else if (p.type_.get() == 1 || p.type_.get() == 2) && min(p.b.peek()[0], min(p.b.peek()[1], p.b.peek()[2])) < 0.020
-                        && rt::names::max(p.b.peek()[0], rt::names::max(p.b.peek()[1], p.b.peek()[2])) < 0.050 { p.a.set(Sculpt::out(b, &p.a.get(), gap)); }
+                        && rt::names::max(p.b.peek()[0], rt::names::max(p.b.peek()[1], p.b.peek()[2])) < 0.050 { p.a.set(Sculpt::out(b, p.a.peek(), gap)); }
                 }
             }
         }
@@ -311,7 +310,7 @@ impl Sculpt {
     }
     pub fn centre(b: &Ref<crate::engine::anim::body::Body>, p: &Ref<Prim>, gap: f64) -> bool {
         if !(p.b.peek()[1] < 0.024 && p.b.peek()[0] > 0.030 && p.b.peek()[2] > 0.030 && p.b.peek()[0] < 0.11) { return true; }
-        let turn: Arr<f64> = if p.q.peek().is_null() { Arr::NULL } else { Q::inv(&p.q.get()) };
+        let turn: Arr<f64> = if p.q.peek().is_null() { Arr::NULL } else { Q::inv(p.q.peek()) };
         for it in 0..3 {
             let mut sx: f64 = 0.;
             let mut sy: f64 = 0.;
@@ -446,7 +445,8 @@ impl Sculpt {
         m.sy.set(p.sy.get());
         m.sz.set(p.sz.get());
         m.b.set(if p.type_.get() == 5 { arr![-p.b.peek()[0], p.b.peek()[1], p.b.peek()[2], -p.b.peek()[3], p.b.peek()[4],
-            p.b.peek()[5]] } else if p.type_.get() == 0 || p.type_.get() == 4 { arr![-p.b.peek()[0], p.b.peek()[1], p.b.peek()[2]] } else { p.b.get().copy() });
+            p.b.peek()[5]] } else if p.type_.get() == 0 || p.type_.get() == 4 { arr![-p.b.peek()[0], p.b.peek()[1],
+            p.b.peek()[2]] } else { p.b.peek().copy() });
         m.r0.set(p.r0.get());
         m.r1.set(p.r1.get());
         m.col.set(p.col.get());
@@ -464,7 +464,7 @@ impl Sculpt {
         y -= p.a.peek()[1];
         z -= p.a.peek()[2];
         if !p.q.peek().is_null() {
-            let r: Arr<f64> = Q::rot(&p.q.get(), x, y, z);
+            let r: Arr<f64> = Q::rot(p.q.peek(), x, y, z);
             x = r[0];
             y = r[1];
             z = r[2];
@@ -517,7 +517,7 @@ impl Sculpt {
             }
             5 => { return Sculpt::triangle(p, x, y, z) - p.r0.get(); }
             6 => {
-                return Sculpt::field(&p.of.get(), x + p.a.peek()[0], y + p.a.peek()[1], z + p.a.peek()[2]) - p.r0.get();
+                return Sculpt::field(p.of.peek(), x + p.a.peek()[0], y + p.a.peek()[1], z + p.a.peek()[2]) - p.r0.get();
             }
             _ => {
                 let zz: f64 = z / p.b.peek()[1];
@@ -555,10 +555,10 @@ impl Sculpt {
     pub fn field(g: &Ref<Group>, x: f64, y: f64, z: f64) -> f64 {
         let mut m: f64 = 1e9;
         let mut at: i32 = 0;
-        for p in g.ps.iter() {
+        for p in g.ps.look() {
             if !g.given.peek().is_null() && rt::num::inc(&mut at) == g.base.get() { m = Sculpt::own(g, m, x, y, z); }
             if g.sides.get() && x * p.a.peek()[0] < 0. { continue; }
-            let e: f64 = Sculpt::d(&p, x, y, z);
+            let e: f64 = Sculpt::d(p, x, y, z);
             let k: f64 = p.k.get();
             if k <= 0. || m > 1e8 { m = min(m, e); } else {
                 let h: f64 = rt::names::max(k - (m - e).abs(), 0.) / k;
@@ -567,11 +567,11 @@ impl Sculpt {
         }
         if !g.given.peek().is_null() && at == g.base.get() { m = Sculpt::own(g, m, x, y, z); }
         if !g.hull.peek().is_null() && m < g.hull_in.get() + 0.02 {
-            let e: f64 = rt::names::max(g.hull.get().at(x, y, z) - g.hull_gap.get(), m - g.hull_in.get());
+            let e: f64 = rt::names::max(g.hull.peek().at(x, y, z) - g.hull_gap.get(), m - g.hull_in.get());
             let h: f64 = rt::names::max(0.012 - (m - e).abs(), 0.) / 0.012;
             m = min(m, e) - h * h * 0.003;
         }
-        for p in g.less.iter() { m = rt::names::max(m, -Sculpt::d(&p, x, y, z)); }
+        for p in g.less.look() { m = rt::names::max(m, -Sculpt::d(p, x, y, z)); }
         if g.limit.peek().is_null() { m } else { rt::names::max(m, (g.limit.get())(x, y, z)) }
     }
     /// How far the volumes of the fine surface stand out above the plain ones near a place of a finished body: the same muscles, wherever its skin is.
@@ -582,7 +582,7 @@ impl Sculpt {
             y -= n[1] * e;
             z -= n[2] * e;
         }
-        rt::names::max(0., min(0.014, Sculpt::plain(g, x, y, z) - Sculpt::field(&g.fine.get(), x, y, z)))
+        rt::names::max(0., min(0.014, Sculpt::plain(g, x, y, z) - Sculpt::field(g.fine.peek(), x, y, z)))
     }
     pub fn plain(g: &Ref<Group>, x: f64, y: f64, z: f64) -> f64 {
         if g.bare.peek().is_null() {
@@ -591,7 +591,7 @@ impl Sculpt {
             q.sides.set(g.sides.get());
             g.bare.set(q.clone());
         }
-        Sculpt::field(&g.bare.get(), x, y, z)
+        Sculpt::field(g.bare.peek(), x, y, z)
     }
     pub fn raised(g: &Ref<Group>, x: f64, y: f64, z: f64, n: &Arr<f64>, c: f64) -> i32 {
         let mut ax: f64 = if n[1].abs() < 0.9 { -n[2] } else { 0. };
@@ -616,13 +616,13 @@ impl Sculpt {
         let o: f64 = Sculpt::mix_5(g, m, x, y, z);
         // cloth lies on the shoulders and never stands off them
         if g.thick.get() > 0. && y > 1.20 {
-            rt::names::max(o, g.given.get().at(x, y, z) - g.thick.get() - 0.004 - 0.03 * (1. - Sculpt::soft(1.20, 1.28, y)))
+            rt::names::max(o, g.given.peek().at(x, y, z) - g.thick.get() - 0.004 - 0.03 * (1. - Sculpt::soft(1.20, 1.28, y)))
         } else { o }
     }
     pub fn mix_5(g: &Ref<Group>, m: f64, x: f64, y: f64, z: f64) -> f64 {
         let w: f64 = (g.share.get())(x, y, z) * (1. - Sculpt::soft(0.055, 0.085, m));
         if w <= 0. { return m; }
-        let mut b: f64 = g.given.get().at(x, y, z) - g.thick.get();
+        let mut b: f64 = g.given.peek().at(x, y, z) - g.thick.get();
         if g.thick.get() > 0. { b = min(b, m); }
         m + (b - m) * w
     }
@@ -633,7 +633,7 @@ impl Sculpt {
         let mut x1: f64 = -1e9;
         let mut y1: f64 = -1e9;
         let mut z1: f64 = -1e9;
-        for p in g.ps.iter() {
+        for p in g.ps.look() {
             let mut e: f64 = Default::default();
             let mut ax: f64 = Default::default();
             let mut ay: f64 = Default::default();
@@ -681,7 +681,7 @@ impl Sculpt {
         }
         let c: f64 = g.cell.get() * self.detail.get();
         let mut swell: f64 = 0.;
-        for p in g.ps.iter() { swell = rt::names::max(swell, p.k.get() * 0.26); }
+        for p in g.ps.look() { swell = rt::names::max(swell, p.k.get() * 0.26); }
         if !g.given.peek().is_null() { swell += 0.03 + g.thick.get(); }
         if !g.hull.peek().is_null() { swell += g.hull_in.get(); }
         // where volumes melt together they grow a little
@@ -723,7 +723,7 @@ impl Sculpt {
                     let mut sy: f64 = 0.;
                     let mut sz: f64 = 0.;
                     let mut cn: i32 = 0;
-                    for e in ed.iter() {
+                    for e in ed.slice() {
                         let a: bool = m >> e[0] & 1 != 0;
                         let b: bool = m >> e[1] & 1 != 0;
                         if a == b { continue; }
@@ -752,7 +752,7 @@ impl Sculpt {
         let n0: i32 = vs.size();
         let V: Arr<Ref<Vert>> = Arr::<Ref<Vert>>::new(n0);
         if !g.given.peek().is_null() { Sculpt::plain(g, 0., 0., 0.); }
-        List::range(0, n0).parallel().for_each(|&i: &i32| { V.set(i, self.vert(g, vs.get(i)[0], vs.get(i)[1], vs.get(i)[2], c)); });
+        List::range(0, n0).parallel().for_each(|&i: &i32| { V.set(i, self.vert(g, vs.at(i)[0], vs.at(i)[1], vs.at(i)[2], c)); });
         let st: Arr<i32> = arr![1, nx, nx * ny];
         for k in 1..nz - 1 {
             for j in 1..ny - 1 {
@@ -774,8 +774,8 @@ impl Sculpt {
                             B = D;
                             D = q;
                         }
-                        self.tri(&V[A].clone(), &V[B].clone(), &V[C].clone());
-                        self.tri(&V[A].clone(), &V[C].clone(), &V[D].clone());
+                        self.tri(&V[A], &V[B], &V[C]);
+                        self.tri(&V[A], &V[C], &V[D]);
                     }
                 }
             }
@@ -801,7 +801,7 @@ impl Sculpt {
             b.p.peek().set(i, o.clone());
         }
         b.bones.set(Arr::<i32>::new(bones.len()));
-        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i].clone())); }
+        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i])); }
         b.w.set(weights.clone());
         b.wide.set(wide * self.ps.get());
         b.twist.set(twist);
@@ -855,7 +855,7 @@ impl Sculpt {
                 let mut left: i32 = 255;
                 let mut sum: f64 = 0.;
                 let top: Arr<i32> = Arr::<i32>::new(min(4, b.bones.peek().len()));
-                let bw: Arr<f64> = b.w.peek()[i].clone().copy();
+                let bw: Arr<f64> = b.w.peek()[i].copy();
                 for k in 0..top.len() {
                     let mut m: i32 = 0;
                     for e in 1..bw.len() {
@@ -903,7 +903,7 @@ impl Sculpt {
             b.p.peek().set(i, o.clone());
         }
         b.bones.set(Arr::<i32>::new(bones.len()));
-        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i].clone())); }
+        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i])); }
         b.t.set(t.clone());
         b.w.set(weights.clone());
         b.shade.set(shade);
@@ -974,12 +974,12 @@ impl Sculpt {
         let head: i32 = self.rig.id(&s!("head"));
         let chest: i32 = self.rig.id(&s!("chest"));
         let cut: f64 = self.rig.get(head).y.get();
-        for p in b.v.peek().level[if self.detail.get() > 1.5 { 1 } else { 0 }].clone().iter() {
+        for p in b.v.peek().level[if self.detail.get() > 1.5 { 1 } else { 0 }].slice() {
             let n: i32 = p.v.peek().len() / Visage::N;
             let N: i32 = Visage::N;
-            let v: Arr<f32> = p.v.get().copy();
+            let v: Arr<f32> = p.v.peek().copy();
             let skin: bool = p.kind.get() == Visage::SKIN;
-            if skin && b.ears.get() < 2 { Sculpt::ears(&v, &p.t.get(), b.ears.get()); }
+            if skin && b.ears.get() < 2 { Sculpt::ears(&v, p.t.peek(), b.ears.get()); }
             let at: Arr<Arr<i32>> = grid![i32; 2, n];
             at[0].clone().fill(-1);
             at[1].clone().fill(-1);
@@ -1097,7 +1097,7 @@ impl Sculpt {
         b.thick.set(thick);
         b.w.set(weights.clone());
         b.bones.set(Arr::<i32>::new(bones.len()));
-        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i].clone())); }
+        for i in 0..bones.len() { b.bones.get().set(i, self.rig.id(&bones[i])); }
         self.patches.add(b.clone());
         me(self)
     }
@@ -1141,7 +1141,7 @@ impl Sculpt {
         }
         let flip: bool = side < 0.;
         if flip {
-            for o in n.iter() {
+            for o in n.slice() {
                 for k in 0..3 { o.set(k, -o[k]); }
             }
         }
@@ -1264,12 +1264,12 @@ impl Sculpt {
             let mut Y: f64 = y;
             let mut Z: f64 = z;
             for it in 0..4 {
-                let e: f64 = rt::names::max(-0.02, min(0.02, Sculpt::field(&g.fine.get(), X, Y, Z)));
+                let e: f64 = rt::names::max(-0.02, min(0.02, Sculpt::field(g.fine.peek(), X, Y, Z)));
                 X -= n[0] * e;
                 Y -= n[1] * e;
                 Z -= n[2] * e;
             }
-            let q: Arr<f64> = Sculpt::grad(&g.fine.get(), X, Y, Z, c * 0.7);
+            let q: Arr<f64> = Sculpt::grad(g.fine.peek(), X, Y, Z, c * 0.7);
             if q[0] * n[0] + q[1] * n[1] + q[2] * n[2] > 0.15 { o.second.set(Sculpt::oct(q[0], q[1], q[2])); }
         }
         let mut best: Ref<Prim> = Ref::NULL;
@@ -1278,7 +1278,7 @@ impl Sculpt {
         let mut mn: f64 = 1e9;
         let mut ds: Arr<f64> = Arr::<f64>::new(g.ps.size());
         for i in 0..ds.len() {
-            ds.set(i, if g.sides.get() && x * g.ps.get(i).a.peek()[0] < 0. { 9. } else { Sculpt::d(&g.ps.get(i), x, y, z) });
+            ds.set(i, if g.sides.get() && x * g.ps.at(i).a.peek()[0] < 0. { 9. } else { Sculpt::d(g.ps.at(i), x, y, z) });
             if ds[i] < bd {
                 bd = ds[i];
                 best = g.ps.get(i);
@@ -1293,24 +1293,24 @@ impl Sculpt {
             bd = 1e9;
             for it in 0..4 {
                 // from here on the place on the skin counts that lies right below
-                let e: f64 = rt::names::max(-0.03, min(0.03, Sculpt::field(&g.like.get(), x, y, z)));
+                let e: f64 = rt::names::max(-0.03, min(0.03, Sculpt::field(g.like.peek(), x, y, z)));
                 x -= n[0] * e;
                 y -= n[1] * e;
                 z -= n[2] * e;
             }
             ds = Arr::<f64>::new(ws.size());
             for i in 0..ds.len() {
-                ds.set(i, if g.sides.get() && x * ws.get(i).a.peek()[0] < 0. { 9. } else { Sculpt::d(&ws.get(i), x, y, z) });
+                ds.set(i, if g.sides.get() && x * ws.at(i).a.peek()[0] < 0. { 9. } else { Sculpt::d(ws.at(i), x, y, z) });
                 if ds[i] < bd {
                     bd = ds[i];
-                    dom = ws.get(i).bone.get();
+                    dom = ws.at(i).bone.get();
                 }
             }
         }
         mn = bd;
         for i in 0..ds.len() {
             let q: f64 = (-(ds[i] - mn) / soft).exp();
-            let b: i32 = ws.get(i).bone.get();
+            let b: i32 = ws.at(i).bone.get();
             w.set(b, rt::names::max(w[b], q));
         }
         for i in 0..w.len() {
@@ -1327,7 +1327,7 @@ impl Sculpt {
         if best.mat.get() == Sculpt::STUBBLE && !g.limit.peek().is_null() { o.glow.set(rt::names::max(0., min(1., -(g.limit.get())(x, y, z) / 0.022)) as f32); }
         o.tint.set(best.tint.get());
         o.zone.set(best.zone.get());
-        for q in g.bands.iter() {
+        for q in g.bands.look() {
             if y > q[0] && y < q[1] { o.tint.set(q[2] as i32); }
         }
         if g.throat.get() > 0. && o.zone.get() == 1 && y > g.throat.get() - 0.030 && x * x + (z + 0.02) * (z
@@ -1354,7 +1354,7 @@ impl Sculpt {
         o.bones.set(pack[0]);
         o.weights.set(pack[1]);
         let mut part: i32 = self.rig.get(bi[0]).part.get();
-        for q in self.rig.cuts.iter() {
+        for q in self.rig.cuts.look() {
             let b: Ref<rig::Bone> = self.rig.get(q.bone.get());
             let dx: f64 = x - b.x.get();
             let dy: f64 = y - b.y.get();
@@ -1389,7 +1389,7 @@ impl Sculpt {
         }
         let mut near: f64 = 1e9;
         let mut first: Ref<rig::Bone> = Ref::NULL;
-        for c in self.rig.bones.iter() {
+        for c in self.rig.bones.look() {
             if c.digit.get() > 0 && c.knuckle.get() == 0 && c.parent.get() == h.id.get() {
                 for i in 0..3 {
                     let q: Ref<rig::Bone> = self.rig.get(c.id.get() + i);
@@ -1454,7 +1454,7 @@ impl Sculpt {
         if all > 0. {
             for i in 0..w.len() { w.div(i, all); }
         }
-        for b in self.rig.bones.iter() {
+        for b in self.rig.bones.look() {
             if b.twist.get() > 0.7 && w[b.parent.get()] > 0.01 {
                 // the forearm turns more and more towards the wrist
                 let f: Ref<rig::Bone> = self.rig.get(b.parent.get());
@@ -1468,7 +1468,7 @@ impl Sculpt {
         }
         let near: Arr<f64> = Arr::<f64>::new(w.len());
         let sum: Arr<f64> = Arr::<f64>::new(w.len());
-        for b in self.rig.bones.iter() {
+        for b in self.rig.bones.look() {
             if !b.flesh.get() || w[b.parent.get()] < 0.02 { continue; }
             let ex: f64 = b.tx.get() - b.x.get();
             let ey: f64 = b.ty.get() - b.y.get();
@@ -1484,7 +1484,7 @@ impl Sculpt {
             near.set(b.id.get(), v);
             sum.add(b.parent.get(), v);
         }
-        for b in self.rig.bones.iter() {
+        for b in self.rig.bones.look() {
             if near[b.id.get()] > 0. { w.set(b.id.get(), w[b.parent.get()] * near[b.id.get()] / rt::names::max(1., sum[b.parent.get()])); }
         }
         for i in 0..sum.len() {
@@ -1574,7 +1574,7 @@ impl Sculpt {
     /// A closed cross-section for both sides of every cut joint, sized by probing the surface around it.
     pub fn caps(&self) {
         if self.stump.get() < 0 { return; }
-        for q in self.rig.cuts.iter() {
+        for q in self.rig.cuts.look() {
             let b: Ref<rig::Bone> = self.rig.get(q.bone.get());
             let mut tx: f64 = b.tx.get() - b.x.get();
             let mut ty: f64 = b.ty.get() - b.y.get();
@@ -1608,13 +1608,13 @@ impl Sculpt {
                     let mut t: f64 = q.r.get() * 0.35;
                     while t < q.r.get() * 1.9 {
                         let mut in_: bool = false;
-                        for h in self.gs.iter() {
-                            if Sculpt::field(&h, b.x.get() + dx * t, b.y.get() + dy * t, b.z.get() + dz * t) < 0. {
+                        for h in self.gs.look() {
+                            if Sculpt::field(h, b.x.get() + dx * t, b.y.get() + dy * t, b.z.get() + dz * t) < 0. {
                                 in_ = true;
                                 break;
                             }
                         }
-                        for h in self.looks.iter() {
+                        for h in self.looks.look() {
                             in_ |= h.v.peek().solid.in_(1. / h.k.get(), -h.up.get() / h.k.get()).at(b.x.get() + dx * t, b.y.get() + dy * t, b.z.get()
                                 + dz * t) < 0.;
                         }
@@ -1656,13 +1656,13 @@ impl Sculpt {
     pub fn build_1(&self, coarse: f64) -> Ref<bodies::Mesh> {
         self.nv.set(self.ni.put(0));
         self.detail.set(coarse);
-        for h in self.gs.iter() {
-            if !h.ps.is_empty() { self.group(&h); }
+        for h in self.gs.look() {
+            if !h.ps.is_empty() { self.group(h); }
         }
-        for b in self.ribbons.iter() { self.ribbon(&b); }
-        for b in self.webs.iter() { self.web(&b); }
-        for b in self.patches.iter() { self.patch(&b); }
-        for b in self.looks.iter() { self.visage(&b); }
+        for b in self.ribbons.look() { self.ribbon(b); }
+        for b in self.webs.look() { self.web(b); }
+        for b in self.patches.look() { self.patch(b); }
+        for b in self.looks.look() { self.visage(b); }
         self.caps();
         let m: Ref<bodies::Mesh> = bodies::Mesh::new(&self.v.get().copy_of(self.nv.get() * 9), &self.ix.get().copy_of(self.ni.get()), self.rig.size());
         m
@@ -1672,27 +1672,27 @@ impl Sculpt {
     /// A number for everything that has been put into this sculpture: the same shapes on the same bones give the same number.
     pub fn sum(&self) -> i64 {
         let mut h: i64 = 1469598103934665603;
-        for b in self.rig.bones.iter() { h = Sculpt::add(h, &Any::of(b.clone())); }
-        for c in self.rig.cuts.iter() { h = Sculpt::add(h, &Any::of(c.clone())); }
+        for b in self.rig.bones.look() { h = Sculpt::add(h, &Any::of(b.clone())); }
+        for c in self.rig.cuts.look() { h = Sculpt::add(h, &Any::of(c.clone())); }
         for i in self.rig.trunk.iter() { h = Sculpt::mix(h, i as i64); }
         h = Sculpt::mix(h, self.stump.get() as i64);
-        for b in self.ribbons.iter() { h = Sculpt::add(h, &Any::of(b.clone())); }
-        for b in self.webs.iter() { h = Sculpt::add(h, &Any::of(b.clone())); }
-        for b in self.looks.iter() { h = Sculpt::add(h, &Any::of(b.clone())); }
-        for b in self.patches.iter() { h = Sculpt::add(h, &Any::of(b.clone())); }
-        for q in self.gs.iter() {
+        for b in self.ribbons.look() { h = Sculpt::add(h, &Any::of(b.clone())); }
+        for b in self.webs.look() { h = Sculpt::add(h, &Any::of(b.clone())); }
+        for b in self.looks.look() { h = Sculpt::add(h, &Any::of(b.clone())); }
+        for b in self.patches.look() { h = Sculpt::add(h, &Any::of(b.clone())); }
+        for q in self.gs.look() {
             h = Sculpt::add(h, &Any::of(q.clone()));
-            for p in q.ps.iter() { h = Sculpt::add(h, &Any::of(p.clone())); }
+            for p in q.ps.look() { h = Sculpt::add(h, &Any::of(p.clone())); }
             h = Sculpt::mix(h, -7);
-            for p in q.less.iter() { h = Sculpt::add(h, &Any::of(p.clone())); }
+            for p in q.less.look() { h = Sculpt::add(h, &Any::of(p.clone())); }
             h = Sculpt::mix(h, -8);
-            for b in q.bands.iter() {
+            for b in q.bands.look() {
                 for e in b.iter() { h = Sculpt::mix(h, (e.to_bits() as i64)); }
             }
             if !q.fine.peek().is_null() {
-                for p in q.fine.peek().ps.iter() { h = Sculpt::add(h, &Any::of(p.clone())); }
+                for p in q.fine.peek().ps.look() { h = Sculpt::add(h, &Any::of(p.clone())); }
                 h = Sculpt::mix(h, -9);
-                for p in q.fine.peek().less.iter() { h = Sculpt::add(h, &Any::of(p.clone())); }
+                for p in q.fine.peek().less.look() { h = Sculpt::add(h, &Any::of(p.clone())); }
             }
         }
         h
@@ -1731,15 +1731,15 @@ impl Sculpt {
                 let r: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(coarse.len() * 2);
                 for i in 0..coarse.len() {
                     let m: Ref<bodies::Mesh> = this.build_1(coarse[i]);
-                    r.set(i * 2, Sculpt::bytes(&m.v.get()));
-                    r.set(i * 2 + 1, Sculpt::bytes(&m.i.get()));
+                    r.set(i * 2, Sculpt::bytes(m.v.peek()));
+                    r.set(i * 2 + 1, Sculpt::bytes(m.i.peek()));
                 }
                 return r.clone();
             })
         });
         let r: Arr<Ref<bodies::Mesh>> = Arr::<Ref<bodies::Mesh>>::new(coarse.len());
         for i in 0..r.len() {
-            r.set(i, bodies::Mesh::new(&Sculpt::ints(&d[i * 2].clone()), &Sculpt::ints(&d[i * 2 + 1].clone()), self.rig.size()));
+            r.set(i, bodies::Mesh::new(&Sculpt::ints(&d[i * 2]), &Sculpt::ints(&d[i * 2 + 1]), self.rig.size()));
         }
         r
     }
@@ -1776,7 +1776,7 @@ impl Sculpt {
         }
         let ix: Arr<i32> = Arr::<i32>::new(quads.size() * 6);
         let mut n: i32 = 0;
-        for q in quads.iter() {
+        for q in quads.look() {
             ix.set(rt::num::inc(&mut n), q[0]);
             ix.set(rt::num::inc(&mut n), q[1]);
             ix.set(rt::num::inc(&mut n), q[2]);

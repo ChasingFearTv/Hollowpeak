@@ -129,7 +129,7 @@ impl Face {
     pub fn feel(&self, f: Feel, seconds: f64) { self.feel_4(f, seconds, 1., 0.10); }
     pub fn feel_4(&self, f: Feel, seconds: f64, power: f64, in_: f64) {
         let mut a: Ref<Act> = Ref::NULL;
-        for x in self.acts.iter() {
+        for x in self.acts.look() {
             if x.f.get() == f { a = x.clone(); }
         }
         if a.is_null() {
@@ -143,19 +143,19 @@ impl Face {
         a.power.set(power);
     }
     pub fn feels(&self, f: Feel) -> bool {
-        for a in self.acts.iter() {
+        for a in self.acts.look() {
             if a.f.get() == f && a.left.get() > 0. { return true; }
         }
         false
     }
     pub fn shows(&self) -> Feel {
         for i in (0..=self.acts.size() - 1).rev() {
-            if self.acts.get(i).left.get() > 0. { return self.acts.get(i).f.get(); }
+            if self.acts.at(i).left.get() > 0. { return self.acts.at(i).f.get(); }
         }
         self.mood.get()
     }
     pub fn calm(&self) {
-        for a in self.acts.iter() { a.left.set(min(a.left.get(), 0.05)); }
+        for a in self.acts.look() { a.left.set(min(a.left.get(), 0.05)); }
     }
     /// Moves the lips as if speaking for some seconds.
     pub fn say(&self, seconds: f64) { self.talk.set(max(self.talk.get(), seconds)); }
@@ -188,7 +188,7 @@ impl Face {
                 a.in_.get()) } else { 0.22 })).exp()));
             if a.left.get() <= 0. && a.w.get() < 0.02 { self.acts.remove_at(i); }
         }
-        for a in self.acts.iter() {
+        for a in self.acts.look() {
             for i in 0..Face::ALL {
                 g.add(i, ((if a.f.get().own[i] { a.f.get().v[i] } else if i == Face::SMILE { 0. } else { self.rest.get().v[i] }) - g[i]) * a.w.get());
             }

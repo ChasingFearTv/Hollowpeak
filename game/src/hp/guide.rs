@@ -210,7 +210,7 @@ impl Guide {
         let g: Ref<Game> = self.g();
         if g.player.peek().is_null() || g.state.get() != Game::PLAY { return 0; }
         let mut n: i32 = 0;
-        for s in g.player.peek().bag.s.iter() {
+        for s in g.player.peek().bag.s.slice() {
             if !s.is_null() && s.tool.peek().is_null() && s.wear.peek().is_null() && Items::fits(id, s.id.get()) { n += s.n.get(); }
         }
         n
@@ -218,7 +218,7 @@ impl Guide {
     pub fn has(text: &Str, part: &Str) -> bool { part.is_blank() || text.to_lower_case().contains(&part.trim().to_lower_case()) }
     /// Goes to the page of a thing when it is clicked, and shows its name.
     pub fn link(&self, id: i32, x: f32, y: f32, s: f32) {
-        if self.m.over(x, y, s, s) { self.m.tell(&Items::st().DEF[id].clone().name, &s!("Click to read about it"), Rarity::NULL); }
+        if self.m.over(x, y, s, s) { self.m.tell(&Items::st().DEF[id].name, &s!("Click to read about it"), Rarity::NULL); }
         if self.m.pressed(&cat!("Thing ", Items::st().DEF[id].clone().name), x, y, s, s) {
             self.thing.set(id);
             self.chapter.set(Guide::THINGS);
@@ -239,7 +239,7 @@ impl Guide {
         let play: bool = g.state.get() == Game::PLAY;
         u.label(&s!("First steps"), x, y + 24., 30., Hud::CREAM, 0., 1);
         let mut n: i32 = 0;
-        for s in Game::st().GOALS.iter() {
+        for s in Game::st().GOALS.slice() {
             if g.done.contains(&s[0].clone()) { n += 1; }
         }
         u.text(&(if play { cat!(n, " of ", Game::st().GOALS.len(), " done. Every first time teaches your hero something.") } else { s!("What to try first, in any order you like.") }), x, y + 54., 17., Hud::DIM, 0., 0);
@@ -274,7 +274,7 @@ impl Guide {
         let cell: f32 = min(Guide::CELL, gw / Guide::COLS as f32);
         let l: List<i32> = List::new();
         for i in Facts::all().iter() {
-            if (self.group.get() == 0 || Facts::group(i) == self.group.get()) && Guide::has(&Items::st().DEF[i].clone().name, &self.find.get()) { l.add(i); }
+            if (self.group.get() == 0 || Facts::group(i) == self.group.get()) && Guide::has(&Items::st().DEF[i].name, self.find.peek()) { l.add(i); }
         }
         self.reach.set(rt::names::max(0., ((l.size() + Guide::COLS - 1) / Guide::COLS) as f32 * Guide::CELL - hh + 8.));
         if self.scroll.get() > self.reach.get() { self.scroll.set(self.reach.get()); }
@@ -289,7 +289,7 @@ impl Guide {
                     let id: i32 = l.get(i);
                     self.icon(id, 1, a, b, cell - 8., id == self.thing.get());
                     if b > top - 20. && self.m.over(a, b, cell - 8., cell - 8.) {
-                        self.m.tell(&Items::st().DEF[id].clone().name, &Facts::st().GROUPS[Facts::group(id)].clone(), Rarity::NULL);
+                        self.m.tell(&Items::st().DEF[id].name, &Facts::st().GROUPS[Facts::group(id)].clone(), Rarity::NULL);
                     }
                     if b > top - 20. && b < top + hh - 30. && self.m.pressed(&cat!("Thing ", Items::st().DEF[id].clone().name), a, b, cell - 8.,
                         cell - 8.) { self.thing.set(id); }
@@ -379,13 +379,13 @@ impl Guide {
         let made: List<Ref<items::Recipe>> = List::new();
         for r in Items::st().RECIPES.iter() {
             if r.out == id { made.add(r.clone()); }
-            for i in r.in_.iter() {
+            for i in r.in_.slice() {
                 if Items::fits(i[0], id) && !uses.contains(&r.out) { uses.add(r.out); }
             }
         }
         if melt > 0 { uses.insert(0, melt); }
         let mut from: i32 = 0;
-        for e in Items::st().SMELT.iter() {
+        for e in Items::st().SMELT.slice() {
             if e[1] == id { from = e[0]; }
         }
         q += 6.;
@@ -434,10 +434,10 @@ impl Guide {
     pub fn rows() -> List<Ref<Row>> {
         if !Guide::st().rows.peek().is_null() { return Guide::st().rows.get(); }
         Guide::st().rows.set(List::new());
-        for r in Items::st().RECIPES.iter() { Guide::st().rows.get().add(Row::new(r.out, r.n, &r.in_, if r.bench { 2 } else { 1 })); }
-        for s in Items::st().SMELT.iter() { Guide::st().rows.get().add(Row::new(s[1], 1, &arr![arr![s[0], 1]], 3)); }
-        Guide::st().rows.get().add(Row::new(Items::COALS, 1, &arr![arr![Items::ANYLOG, 1]], 3));
-        for b in Brew::st().ALL.iter() { Guide::st().rows.get().add(Row::new(b.item(), Brew::BOTTLES, &b.in_, 4)); }
+        for r in Items::st().RECIPES.look() { Guide::st().rows.peek().add(Row::new(r.out, r.n, &r.in_, if r.bench { 2 } else { 1 })); }
+        for s in Items::st().SMELT.slice() { Guide::st().rows.peek().add(Row::new(s[1], 1, &arr![arr![s[0], 1]], 3)); }
+        Guide::st().rows.peek().add(Row::new(Items::COALS, 1, &arr![arr![Items::ANYLOG, 1]], 3));
+        for b in Brew::st().ALL.iter() { Guide::st().rows.peek().add(Row::new(b.item(), Brew::BOTTLES, &b.in_, 4)); }
         Guide::st().rows.get()
     }
     pub fn recipes(&self, x: f32, y: f32, w: f32, h: f32) {
@@ -451,9 +451,9 @@ impl Guide {
         let l: List<Ref<Row>> = List::new();
         for r in Guide::rows().iter() {
             if self.by.get() > 0 && r.by != self.by.get() { continue; }
-            let mut ok: bool = Guide::has(&Items::st().DEF[r.out].clone().name, &self.find2.get());
+            let mut ok: bool = Guide::has(&Items::st().DEF[r.out].name, self.find2.peek());
             if !ok {
-                for i in r.in_.iter() { ok |= Guide::has(&Items::want(i[0]), &self.find2.get()) && self.known(&r); }
+                for i in r.in_.slice() { ok |= Guide::has(&Items::want(i[0]), self.find2.peek()) && self.known(&r); }
             }
             if ok { l.add(r.clone()); }
         }
@@ -471,7 +471,7 @@ impl Guide {
                     let know: bool = self.known(&r);
                     let mut can: bool = know && g.state.get() == Game::PLAY;
                     if can {
-                        for i in r.in_.iter() { can &= self.owned(i[0]) >= i[1]; }
+                        for i in r.in_.slice() { can &= self.owned(i[0]) >= i[1]; }
                     }
                     let in_: bool = b > top - 20. && b < top + hh - 40.;
                     u.panel(a, b, cw, 72., 12., 0xa0101619_u32 as i32, if can { 0xa067e8d8_u32 as i32 } else { 0x40d9b468 }, if can { 1.8 } else { 1.2 });

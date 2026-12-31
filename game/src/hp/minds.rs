@@ -142,10 +142,10 @@ impl Minds {
     /// Whose record this is, or null when nobody has it any more.
     pub fn who(&self, rec: i64) -> Ref<Actor> {
         if rec == self.g.player.peek().a.rec.get() { return self.g.player.peek().a.clone(); }
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.rec.get() == rec { return m.up_to::<Actor>().clone(); }
         }
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             let a: Ref<Actor> = m.known(rec);
             if !a.is_null() { return a; }
         }
@@ -183,9 +183,9 @@ impl Minds {
     }
     pub fn scene(&self, m: &Ref<Mob>, dt: f64) {
         let n: i32 = self.g.mobs.size();
-        if self.mobs.get().byte_size() < n as i64 * 8 { self.mobs.set(Minds::many(n as i64 * 2)); }
-        let at: i64 = self.mobs.get().address();
-        for i in 0..n { crate::engine::phys::body::Body::whole_3(at, i, self.g.mobs.get(i).rec.get()); }
+        if self.mobs.peek().byte_size() < n as i64 * 8 { self.mobs.set(Minds::many(n as i64 * 2)); }
+        let at: i64 = self.mobs.peek().address();
+        for i in 0..n { crate::engine::phys::body::Body::whole_3(at, i, self.g.mobs.at(i).rec.get()); }
         crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::HERO, self.g.player.peek().a.rec.get());
         crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::MOBS, at);
         crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::COUNT, n as i64);
@@ -213,9 +213,9 @@ impl Minds {
     }
     pub fn things(&self) {
         let n: i32 = self.g.drops.size();
-        if self.drops.get().byte_size() < n as i64 * 8 { self.drops.set(Minds::many(n as i64 * 2)); }
-        let at: i64 = self.drops.get().address();
-        for i in 0..n { crate::engine::phys::body::Body::whole_3(at, i, self.g.drops.get(i).rec.get()); }
+        if self.drops.peek().byte_size() < n as i64 * 8 { self.drops.set(Minds::many(n as i64 * 2)); }
+        let at: i64 = self.drops.peek().address();
+        for i in 0..n { crate::engine::phys::body::Body::whole_3(at, i, self.g.drops.at(i).rec.get()); }
         crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::DROPS, at);
         crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::DROPPED, n as i64);
     }
@@ -229,7 +229,7 @@ impl Minds {
         crate::engine::phys::body::Body::number_3(self.s.get(), Minds::GO, wx);
         crate::engine::phys::body::Body::number_3(self.s.get(), Minds::GO + 1, wz);
         crate::engine::phys::body::Body::number_3(self.s.get(), Minds::GO + 2, face);
-        crate::engine::phys::body::Body::number_3(self.s.get(), Minds::DRIVE, if m.f.peek().is_null() { 0. } else { m.f.get().drive() * m.size() * 0.8 });
+        crate::engine::phys::body::Body::number_3(self.s.get(), Minds::DRIVE, if m.f.peek().is_null() { 0. } else { m.f.peek().drive() * m.size() * 0.8 });
         crate::engine::phys::body::Body::number_3(self.s.get(), Minds::JUMP, if m.horse.peek().is_null() { 7.6 } else { m.horse.peek().jump.get() });
         let k: i32 = r.think(Core::GO, m.rec.get(), self.s.get());
         if k == 0 { return false; }
@@ -248,12 +248,12 @@ impl Minds {
     pub fn mind(&self, m: &Ref<Mob>) -> bool {
         let r: Ref<core::Stream> = self.rust();
         if r.is_null() { return false; }
-        for o in self.g.mobs.iter() { self.facts(&o); }
+        for o in self.g.mobs.look() { self.facts(o); }
         self.all(m);
         self.scene(m, 0.);
         let p: Ref<Player> = self.g.player.get();
         let mut k: i64 = crate::engine::phys::body::Body::whole(m.rec.get(), Minds::FACTS);
-        if !m.den.peek().is_null() && self.g.delve.peaceful(&m.den.get()) { k |= Minds::PEACE; }
+        if !m.den.peek().is_null() && self.g.delve.peaceful(m.den.peek()) { k |= Minds::PEACE; }
         if !m.road.peek().is_null() && m.road.peek().leaving.get() { k |= Minds::LEAVING; }
         if !m.life.peek().is_null() && !m.life.peek().place.is_null() {
             k |= Minds::HOME;
@@ -274,7 +274,7 @@ impl Minds {
         }
         if m.kind.get().hunter() && !self.g.drops.is_empty() {
             self.things();
-            for d in self.g.drops.iter() {
+            for d in self.g.drops.look() {
                 crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::SMELLS, Mob::smells(d.s.peek().id.get()) as i64);
             }
         }
@@ -368,7 +368,7 @@ impl Minds {
                 Minds::E_WARNS => { m.warns(); }
                 Minds::E_SHOUT => { m.cry(&s!("shout"), 1.); }
                 Minds::E_UNARM => { m.hold(&Ref::NULL); }
-                Minds::E_RISE => { m.rises(self.g.mobs.get(a as i32).up_to::<Actor>()); }
+                Minds::E_RISE => { m.rises(self.g.mobs.at(a as i32).up_to::<Actor>()); }
                 Minds::E_FRIGHT => { m.frightened(); }
                 Minds::E_TRUFFLE => { m.truffle(); }
                 Minds::E_EATS => {
@@ -383,7 +383,7 @@ impl Minds {
                     if !m.target().is_null() { m.strikes_5(&m.target(), a, b, c, d); }
                 }
                 Minds::E_SNAPS => { self.g.sound.at(&m.voice(false), m.m.x(), m.m.y() + 0.7, m.m.z(), a, b); }
-                Minds::E_PRESS => { m.f.get().press(a as i32); }
+                Minds::E_PRESS => { m.f.peek().press(a as i32); }
                 Minds::E_THROW => { m.throwing(); }
                 Minds::E_ROCK => { m.throws_at(&m.target(), a, b, c); }
                 Minds::E_GUARD => { m.f.peek().guard.set(true); }
@@ -467,10 +467,10 @@ impl Minds {
         let n: i32 = self.g.drops.size();
         if n == 0 { return true; }
         let all: Arr<Ref<game::Drop>> = self.g.drops.to_arr();
-        for d in all.iter() {
+        for d in all.slice() {
             crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::ID, d.s.peek().id.get() as i64);
             crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::N, d.s.peek().n.get() as i64);
-            crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::MAX, d.s.get().max() as i64);
+            crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::MAX, d.s.peek().max() as i64);
             crate::engine::phys::body::Body::is_3(d.rec.get(), Minds::PLAIN, d.s.peek().tool.peek().is_null() && d.s.peek().wear.peek().is_null()
                 && d.s.peek().id.get() != Items::PESO);
             crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::GONE, 0);
@@ -486,7 +486,7 @@ impl Minds {
             if k == -1 { break; }
             let d: Ref<game::Drop> = all[{ from = k >> 2; from }].clone();
             crate::engine::phys::body::Body::whole_3(self.s.get(), Minds::DROPPED, n as i64);
-            if k & 3 == 1 { phase = if self.g.player.peek().bag.room(&d.s.get()) { 1 } else { 2 }; } else {
+            if k & 3 == 1 { phase = if self.g.player.peek().bag.room(d.s.peek()) { 1 } else { 2 }; } else {
                 let left: bool = self.g.got(&d);
                 crate::engine::phys::body::Body::whole_3(d.rec.get(), Minds::N, d.s.peek().n.get() as i64);
                 if left { phase = 3; } else {
@@ -499,10 +499,10 @@ impl Minds {
             }
         }
         let mut any: bool = false;
-        for d in all.iter() {
+        for d in all.slice() {
             let gone: i64 = crate::engine::phys::body::Body::whole(d.rec.get(), Minds::GONE);
             any |= gone != 0;
-            if gone == 2 { self.g.burnt(&d); }
+            if gone == 2 { self.g.burnt(d); }
             if gone == 0 { d.s.peek().n.set(crate::engine::phys::body::Body::whole(d.rec.get(), Minds::N) as i32); }
         }
         if any {

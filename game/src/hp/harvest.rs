@@ -117,7 +117,7 @@ impl Harvest {
         if self.g.rnd.next_int_below(3) > 0 { self.g.sound.at(&s!("chips"), x, y, z, 0.30, 0.9 + self.g.rnd.next_double() * 0.3); }
         if id >= Blocks::COAL && id <= Blocks::AMBER && id != Blocks::COAL || id >= Blocks::NIGHTGLASS
             && id <= Blocks::PESO_DEEP { self.g.sound.at(&s!("clink"), x, y, z, 0.16, 1.25 + self.g.rnd.next_double() * 0.2); }
-        if self.g.world.get().light(x, y + 0.5, z)[0] < 0.25 { self.g.sound.at(&s!("mine_echo"), x, y, z, 0.28, p); }
+        if self.g.world.peek().light(x, y + 0.5, z)[0] < 0.25 { self.g.sound.at(&s!("mine_echo"), x, y, z, 0.28, p); }
     }
     pub fn dig_sound(id: i32) -> Str {
         let t: i32 = Items::tool_for(id);
@@ -126,7 +126,7 @@ impl Harvest {
     }
     /// Blocks that ring.
     pub fn metal(id: i32) -> bool {
-        let n: Str = if Items::st().DEF[id].is_null() { s!("") } else { Items::st().DEF[id].clone().name.to_lower_case() };
+        let n: Str = if Items::st().DEF[id].is_null() { s!("") } else { Items::st().DEF[id].name.to_lower_case() };
         n.contains(&s!("anvil")) || n.contains(&s!("iron")) || n.contains(&s!("copper")) || n.contains(&s!("gold")) || n.contains(&s!("lantern"))
     }
     pub fn chips(&self, x: i32, y: i32, z: i32, id: i32, n: i32) {
@@ -151,7 +151,7 @@ impl Harvest {
     }
     /// Breaks a voxel the way a tool would. items is false when the tool is too weak to get anything out of it.
     pub fn break_at(&self, x: i32, y: i32, z: i32, t: &Ref<items::Tool>, items: bool) {
-        if self.g.world.get().id(x, y, z) == Blocks::CHEST && Fiend::trap(&self.g, x, y, z) { return; }
+        if self.g.world.peek().id(x, y, z) == Blocks::CHEST && Fiend::trap(&self.g, x, y, z) { return; }
         if self.g.delve.fast(x, y, z) { return; }
         let w: Ref<World> = self.g.world.get();
         let v: i32 = w.get(x, y, z);
@@ -179,7 +179,7 @@ impl Harvest {
         self.chips(x, y, z, id, if Blocks::st().KIND[id] as i32 == Blocks::K_PLANT as i32 { 5 } else { 16 });
     }
     pub fn above(&self, x: i32, y: i32, z: i32) {
-        let u: i32 = self.g.world.get().get(x, y + 1, z);
+        let u: i32 = self.g.world.peek().get(x, y + 1, z);
         let id: i32 = u & 255;
         let k: i32 = Blocks::st().KIND[id] as i32;
         if k == Blocks::K_PLANT as i32 && id != Blocks::STALAC && id != Blocks::GLOWFRUIT && id != Blocks::PALMTOP || id == Blocks::TORCH
@@ -219,7 +219,7 @@ impl Harvest {
             self.flow.add(arr![x, y, z, 0]);
             return;
         }
-        for d in Harvest::st().SIDE.iter() {
+        for d in Harvest::st().SIDE.slice() {
             if w.id(x + d[0], y, z + d[1]) == Blocks::WATER {
                 self.flow.add(arr![x, y, z, 1]);
                 return;
@@ -304,7 +304,7 @@ impl Harvest {
                 }
             }
             if !leaves.is_empty() {
-                let fruit: i32 = leaves.get(0)[3];
+                let fruit: i32 = leaves.at(0)[3];
                 if fruit == Blocks::L_OAK || fruit == Blocks::L_CHERRY {
                     self.g.drop_(&items::Stack::new_2(Items::APPLE, 1 + self.g.rnd.next_int_below(3)), x as f64 + 0.5, (y + 2) as f64, z as f64 + 0.5,
                         self.g.rnd.next_gaussian(), 3., self.g.rnd.next_gaussian());
@@ -316,7 +316,7 @@ impl Harvest {
             }
         }
         if trunk.size() > 2 {
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 let mut old: Ref<Fiend> = Default::default();
                 if m.bind_to(&mut old) && hypot(m.m.x() - x as f64, m.m.z() - z as f64) < 30. { old.felled(); }
             }
@@ -476,7 +476,7 @@ impl Harvest {
                         let b: i32 = w.id(c[0], c[1] - 1, c[2]);
                         if b == Blocks::AIR || Blocks::st().KIND[b] as i32 == Blocks::K_PLANT as i32 { self.flow.add(arr![c[0], c[1] - 1, c[2],
                             0]); } else if c[3] < 6 && b != Blocks::WATER {
-                            for d in Harvest::st().SIDE.iter() {
+                            for d in Harvest::st().SIDE.slice() {
                                 let s: i32 = w.id(c[0] + d[0], c[1], c[2] + d[1]);
                                 if s == Blocks::AIR || Blocks::st().KIND[s] as i32 == Blocks::K_PLANT as i32 { self.flow.add(arr![c[0] + d[0], c[1], c[2]
                                     + d[1], c[3] + 1]); }
@@ -490,12 +490,12 @@ impl Harvest {
         }
         for i in (0..=self.saplings.size() - 1).rev() {
             let s: Arr<f64> = self.saplings.get(i);
-            if !self.g.world.get().ready(s[0], s[2]) { continue; }
+            if !self.g.world.peek().ready(s[0], s[2]) { continue; }
             s.sub(3, dt);
             let x: i32 = s[0] as i32;
             let y: i32 = s[1] as i32;
             let z: i32 = s[2] as i32;
-            if self.g.world.get().id(x, y, z) != Blocks::SAPLING {
+            if self.g.world.peek().id(x, y, z) != Blocks::SAPLING {
                 self.saplings.remove_at(i);
                 continue;
             }
@@ -510,7 +510,7 @@ impl Harvest {
         t.y.set(y - 1);
         t.z.set(z);
         t.seed.set(self.g.rnd.next_int_below(1000000));
-        let b: i32 = max(0, self.g.world.get().biome(x as f64, z as f64));
+        let b: i32 = max(0, self.g.world.peek().biome(x as f64, z as f64));
         t.t.set(match b {
             1 => { s!("birch") }
             2 => { s!("autumn") }

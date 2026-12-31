@@ -112,8 +112,8 @@ impl Pet {
             let r: f64 = 1.4 + self.rnd.next_double() * 1.6 + i as f64 * 0.05;
             let x: f64 = h.m.x() + a.sin() * r;
             let z: f64 = h.m.z() + a.cos() * r;
-            let y: f64 = self.g.world.get().floor(x, h.m.y() + 1.9, z);
-            if (y - h.m.y()).abs() > 2.2 || !self.m.free_3(x, y + 0.06, z) || self.g.space.get().medium(x, y + 0.2, z) == 2 { continue; }
+            let y: f64 = self.g.world.peek().floor(x, h.m.y() + 1.9, z);
+            if (y - h.m.y()).abs() > 2.2 || !self.m.free_3(x, y + 0.06, z) || self.g.space.peek().medium(x, y + 0.2, z) == 2 { continue; }
             self.m.set_x(x);
             self.m.set_y(y + 0.06);
             self.m.set_z(z);
@@ -154,7 +154,7 @@ impl Pet {
             || !self.target().down_to::<Mob>().fair()) { self.set_target(&Ref::NULL); }
         if fights && self.target().is_null() && !h.dead() {
             let mut best: f64 = 17.;
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if o.engaged() && o.dist(me(self).up_to::<Actor>()) < best && o.dist(&h) < 20. {
                     best = o.dist(me(self).up_to::<Actor>());
                     self.set_target(o.up_to::<Actor>());
@@ -164,7 +164,7 @@ impl Pet {
         if !fights {
             self.set_target(&Ref::NULL);
             if self.flee() < 0. {
-                for o in self.g.mobs.iter() {
+                for o in self.g.mobs.look() {
                     if o.target().same_as(&me(self)) && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 5. {
                         self.bolt(o.m.x(), o.m.z(), false);
                         self.set_flee(1.6);
@@ -272,24 +272,24 @@ impl Pet {
                 if self.load.size() < self.copies.get() * 3 && self.wanted.peek().is_null() && self.job.get() < 0. {
                     self.job.set(0.5);
                     let mut best: f64 = 14.;
-                    for q in self.g.drops.iter() {
+                    for q in self.g.drops.look() {
                         let e: f64 = hypot(q.x() - self.m.x(), q.z() - self.m.z()) + (q.y() - self.m.y()).abs() * 2.;
-                        if e < best && q.rest() && q.age() > 1.5 && !self.load.contains(&q) && !self.given.contains(&q) && hypot(q.x() - h.m.x(),
-                            q.z() - h.m.z()) < 14. && hypot(q.x() - h.m.x(), q.z() - h.m.z()) > 2.6 && self.g.player.peek().bag.room(&q.s.get()) {
+                        if e < best && q.rest() && q.age() > 1.5 && !self.load.contains(q) && !self.given.contains(q) && hypot(q.x() - h.m.x(),
+                            q.z() - h.m.z()) < 14. && hypot(q.x() - h.m.x(), q.z() - h.m.z()) > 2.6 && self.g.player.peek().bag.room(q.s.peek()) {
                             best = e;
                             self.wanted.set(q.clone());
                         }
                     }
                 }
                 if !self.wanted.peek().is_null() {
-                    let e: f64 = hypot(self.wanted.get().x() - self.m.x(), self.wanted.get().z() - self.m.z());
+                    let e: f64 = hypot(self.wanted.peek().x() - self.m.x(), self.wanted.peek().z() - self.m.z());
                     if e < 1. {
                         self.load.add(self.wanted.get());
                         self.wanted.set(Ref::NULL);
                         self.g.sound.at(&s!("pickup"), self.m.x(), self.m.y(), self.m.z(), 0.4, 1.4);
                         return Arr::NULL;
                     }
-                    return self.towards(self.wanted.get().x(), self.wanted.get().z(), run * 1.3, 9., f64::NAN);
+                    return self.towards(self.wanted.peek().x(), self.wanted.peek().z(), run * 1.3, 9., f64::NAN);
                 }
                 if !self.load.is_empty() {
                     if d < 2.3 {

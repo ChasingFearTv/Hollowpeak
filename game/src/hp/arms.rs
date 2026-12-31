@@ -55,7 +55,7 @@ impl Arms {
     pub fn special(head: i32) -> bool { Arms::st().SET[head] >= 5 && Arms::st().OWN[head] }
     /// The colour for the metal of a model that was made of plain steel.
     pub fn metal(head: i32) -> i32 {
-        if Items::st().HEADS[head].clone().name.equals(&s!("Iron")) { 0xffffff } else { Arms::tint(Items::st().HEADS[head].clone().color, 0.50) }
+        if Items::st().HEADS[head].name.equals(&s!("Iron")) { 0xffffff } else { Arms::tint(Items::st().HEADS[head].color, 0.50) }
     }
     pub fn set(head: i32) -> Str { Arms::st().SETS[Arms::st().SET[head]].clone() }
     /// The colour a draw has to pass so that a part whose mean brightness is m comes out as c.
@@ -102,7 +102,7 @@ impl Arms {
                 _ => { 0.021 }
             };
             for e in (-1..=1).step_by(2) {
-                Gear::gem(&s, &Items::st().GEMS[t.gem.get()].clone(), e as f64 * (p.gem_x.get() as f64 + 0.001), 0., p.gem_z.get() as f64, r);
+                Gear::gem(&s, &Items::st().GEMS[t.gem.get()], e as f64 * (p.gem_x.get() as f64 + 0.001), 0., p.gem_z.get() as f64, r);
             }
             if !w.is_null() {
                 s.warp(&{
@@ -151,8 +151,8 @@ impl Arms {
         l.muzzle_z.set(top as f32 as f64);
     }
     pub fn colour(l: &Ref<gear::Look>, p: &Ref<relief::Piece>, t: &Ref<items::Tool>) {
-        if !Arms::st().OWN[t.head.get()] { l.a.set(Arms::tint(Items::st().HEADS[t.head.get()].clone().color, p.head.get() as f64)); }
-        if t.handle.get() > 0 { l.b.set(Arms::tint(Items::st().HANDLES[t.handle.get()].clone().color, p.haft.get() as f64)); }
+        if !Arms::st().OWN[t.head.get()] { l.a.set(Arms::tint(Items::st().HEADS[t.head.get()].color, p.head.get() as f64)); }
+        if t.handle.get() > 0 { l.b.set(Arms::tint(Items::st().HANDLES[t.handle.get()].color, p.haft.get() as f64)); }
     }
     /// In the hand only the grip, see Flail; for pictures and on the ground with chain and ball.
     pub fn flail(t: &Ref<items::Tool>, w: &Fun<dyn Fn(&Arr<f64>)>) -> Ref<gear::Look> {
@@ -202,7 +202,7 @@ impl Arms {
         });
         let l: Ref<gear::Look> = Arms::look_3(&g, &s, &Default::default());
         let o: Ref<gear::Look> = Arms::look_3(&b, &Ref::NULL, &hang);
-        l.mesh.set(Relief::join(&l.mesh.get(), &o.mesh.get()));
+        l.mesh.set(Relief::join(l.mesh.peek(), o.mesh.peek()));
         let lo: Arr<f64> = arr![min(l.cx.get() as f64 - l.dx.get() / 2., o.cx.get() as f64 - o.dx.get() / 2.), min(l.cy.get() as f64 - l.dy.get() / 2.,
             o.cy.get() as f64 - o.dy.get() / 2.), min(l.cz.get() as f64 - l.dz.get() / 2., o.cz.get() as f64 - o.dz.get() / 2.)];
         let hi: Arr<f64> = arr![max(l.cx.get() as f64 + l.dx.get() / 2., o.cx.get() as f64 + o.dx.get() / 2.), max(l.cy.get() as f64 + l.dy.get() / 2.,

@@ -141,14 +141,14 @@ impl Kin {
     pub fn fits(was: f64, now: f64, door: f64) -> f64 { if now <= door { now } else { max(was, door) } }
     pub fn f(k: actor::Kind, tall: f64, n: &Arr<Str>) {
         for i in 0..n.len() {
-            let c: i32 = n[i].clone().index_of(':' as u16 as i32);
-            Kin::st().ALL.add(One::new(&n[i].clone().substring_to(0, c), k, i, tall * (0.92 + i as f64 * 0.05), 0, &n[i].clone().substring(c + 1)));
+            let c: i32 = n[i].index_of(':' as u16 as i32);
+            Kin::st().ALL.add(One::new(&n[i].substring_to(0, c), k, i, tall * (0.92 + i as f64 * 0.05), 0, &n[i].substring(c + 1)));
         }
     }
     pub fn p(n: &Str, tall: f64, gift: i32, about: &Str) { Kin::st().ALL.add(One::new(n, actor::Kind::PAL, 1, tall, gift, about)); }
     pub fn of(name: &Str) -> Ref<One> {
-        for o in Kin::st().ALL.iter() {
-            if o.name.equals(name) { return o; }
+        for o in Kin::st().ALL.look() {
+            if o.name.equals(name) { return o.clone(); }
         }
         Ref::NULL
     }

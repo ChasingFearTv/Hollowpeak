@@ -39,7 +39,7 @@ impl Rig {
         let p: i32 = if parent.is_null() { -1 } else { self.id(parent) };
         let i: i32 = self.bones.size();
         let b: Ref<Bone> = Bone::new(name, i, p, v);
-        if p >= 0 { b.part.set(self.bones.get(p).part.get()); }
+        if p >= 0 { b.part.set(self.bones.at(p).part.get()); }
         self.bones.add(b.clone());
         self.names.put_quiet(name.clone(), i);
         me(self)
@@ -68,11 +68,11 @@ impl Rig {
             if b.parent.get() < 0 || b.rides() || b.hang.get() > 0. || b.name.equals(&s!("jaw")) || b.name.starts_with(&s!("jaw"))
                 || b.name.equals(&s!("lid")) { continue; }
             at.set(i, self.bones.size());
-            self.bone(&cat!("half:", b.name), &self.bones.get(b.parent.get()).name, &arr![b.x.get(), b.y.get(), b.z.get(), b.x.get(), b.y.get() + 0.01,
+            self.bone(&cat!("half:", b.name), &self.bones.at(b.parent.get()).name, &arr![b.x.get(), b.y.get(), b.z.get(), b.x.get(), b.y.get() + 0.01,
                 b.z.get(), 0.01]);
             let h: Ref<Bone> = self.bones.get(at[i]);
             h.mid.set(i);
-            h.part.set(self.bones.get(b.parent.get()).part.get());
+            h.part.set(self.bones.at(b.parent.get()).part.get());
         }
         at
     }
@@ -90,7 +90,7 @@ impl Rig {
         me(self)
     }
     pub fn trunk(&self, n: &Arr<Str>) -> Ref<Rig> {
-        for s in n.iter() { self.trunk.add(self.id(&s)); }
+        for s in n.slice() { self.trunk.add(self.id(s)); }
         me(self)
     }
     /// Makes the last bone a piece of flesh: muscle, belly or anything else that has a size of its own and swings a little (see Flesh). It turns with its
@@ -115,7 +115,7 @@ impl Rig {
     pub fn cut(&self, r: f64) -> Ref<Rig> {
         let b: Ref<Bone> = self.bones.get(self.bones.size() - 1);
         let part: i32 = self.cuts.size() + 1;
-        self.cuts.add(Cut::new(part, b.id.get(), self.bones.get(b.parent.get()).part.get(), r));
+        self.cuts.add(Cut::new(part, b.id.get(), self.bones.at(b.parent.get()).part.get(), r));
         b.part.set(part);
         me(self)
     }
@@ -148,7 +148,7 @@ impl Rig {
     /// Bit mask of a part and all parts hanging from it.
     pub fn subtree(&self, part: i32) -> i32 {
         let mut m: i32 = 1_i32 << part;
-        for c in self.cuts.iter() {
+        for c in self.cuts.look() {
             if m >> c.parent_part.get() & 1 != 0 { m |= 1_i32 << c.part.get(); }
         }
         m

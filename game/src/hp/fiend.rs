@@ -94,7 +94,7 @@ impl Fiend {
         Fin::init(&self.head_cool, arr![1., 1.6]);
         Fin::init(&self.gone, Arr::<f64>::new(2));
         Fin::init(&self.snap, Arr::<f64>::new(2));
-        let bio: i32 = g.world.get().biome(x, z);
+        let bio: i32 = g.world.peek().biome(x, z);
         let snow: bool = bio == 7 || bio == 9;
         match k {
             actor::Kind::OGRE => {
@@ -240,7 +240,7 @@ impl Fiend {
             self.c.set(crawler::State::new());
             self.c.peek().seed.set(self.rnd.next_double() * 50.);
         }
-        if !self.model.peek().wings.peek().is_null() { self.wings.set(self.model.peek().wings.get().copy()); }
+        if !self.model.peek().wings.peek().is_null() { self.wings.set(self.model.peek().wings.peek().copy()); }
     }
     pub fn is(k: actor::Kind) -> bool { k.ordinal() >= actor::Kind::OGRE.ordinal() && k != actor::Kind::PAL }
     /// What a lich knows by heart.
@@ -285,19 +285,20 @@ impl Fiend {
     // ------------------------------------------------------------ light and dark
     /// Does the sun shine on it?
     pub fn sunlit(&self) -> bool {
-        self.g.sky.day.get() as f64 > 0.45 && self.g.world.get().light(self.m.x(), self.m.y() + self.m.h() * 0.7, self.m.z())[0] > 0.72
+        self.g.sky.day.get() as f64 > 0.45 && self.g.world.peek().light(self.m.x(), self.m.y() + self.m.h() * 0.7, self.m.z())[0] > 0.72
     }
     /// Brightness of lamps, torches and fire around it, 0 to 1.
     pub fn lamps(&self) -> f64 {
-        let l: Arr<f64> = self.g.world.get().light(self.m.x(), self.m.y() + 1., self.m.z());
+        let l: Arr<f64> = self.g.world.peek().light(self.m.x(), self.m.y() + 1., self.m.z());
         let mut v: f64 = max(l[1], l[2] * 0.8);
-        if self.dist(&self.g.player.peek().a) < 7. && self.g.player.get().lit() { v = max(v, 0.8); }
+        if self.dist(&self.g.player.peek().a) < 7. && self.g.player.peek().lit() { v = max(v, 0.8); }
         v
     }
     pub fn weak_own(&self, b: &Ref<actor::Blow>) -> f64 {
         let mut k: f64 = self.sup().weak_own(b);
-        let fire_b: bool = b.gem.get() == 2 || !b.tool.peek().is_null() && Items::st().HEADS[b.tool.peek().head.get()].clone().trait_ == materials::Trait::EMBER || !b.tool.peek().is_null() && b.tool.peek().head.get() == Tree::CINDER;
-        let ice: bool = b.gem.get() == 3 || !b.tool.peek().is_null() && Items::st().HEADS[b.tool.peek().head.get()].clone().trait_ == materials::Trait::FROST
+        let fire_b: bool = b.gem.get() == 2 || !b.tool.peek().is_null() && Items::st().HEADS[b.tool.peek().head.get()].trait_ == materials::Trait::EMBER
+            || !b.tool.peek().is_null() && b.tool.peek().head.get() == Tree::CINDER;
+        let ice: bool = b.gem.get() == 3 || !b.tool.peek().is_null() && Items::st().HEADS[b.tool.peek().head.get()].trait_ == materials::Trait::FROST
             || !b.tool.peek().is_null() && b.tool.peek().head.get() == Tree::WINTER;
         match self.kind.get() {
             actor::Kind::TROLL => {
@@ -311,7 +312,7 @@ impl Fiend {
                 }
             }
             actor::Kind::WRAITH => {
-                let silver: bool = !b.tool.peek().is_null() && (Items::st().HEADS[b.tool.peek().head.get()].clone().trait_ == materials::Trait::MOON
+                let silver: bool = !b.tool.peek().is_null() && (Items::st().HEADS[b.tool.peek().head.get()].trait_ == materials::Trait::MOON
                     || b.tool.peek().head.get() == 4 || Tree::last(b.tool.peek().head.get()));
                 let lit: f64 = self.lamps();
                 if !b.magic.get() && b.gem.get() == 0 && !silver {
@@ -388,7 +389,7 @@ impl Fiend {
         if self.stone.get() && self.kind.get() == actor::Kind::GARGOYLE { self.stone.set(false); }
         if !self.stone.get() { self.sup().provoked_own(by); }
         if self.kind.get() == actor::Kind::SKITTER || self.kind.get() == actor::Kind::QUEEN {
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if (o.kind.get() == actor::Kind::SKITTER || o.kind.get() == actor::Kind::QUEEN) && o.target().is_null()
                     && o.dist(me(self).up_to::<Actor>()) < 26. { o.set_target(by); }
             }
@@ -429,7 +430,7 @@ impl Fiend {
         self.asleep.set(false);
         self.skin1.set(self.skin2.put(0xffffff));
         self.c.set(if self.model.peek().crawl.peek().is_null() { Ref::NULL } else { crawler::State::new() });
-        self.wings.set(if self.model.peek().wings.peek().is_null() { Ref::NULL } else { self.model.peek().wings.get().copy() });
+        self.wings.set(if self.model.peek().wings.peek().is_null() { Ref::NULL } else { self.model.peek().wings.peek().copy() });
         me(self).up_to::<Mob>().clone()
     }
     /// Opens its eyes.
@@ -451,7 +452,7 @@ impl Fiend {
         self.roar.set(1.7);
         self.g.sound.at(&s!("dragon"), self.m.x(), self.m.y() + 2., self.m.z(), 1., 1.);
         self.g.shake(0.8);
-        self.g.hud.banner(&self.name.get(), &s!("The master of this mountain is awake"));
+        self.g.hud.banner(self.name.peek(), &s!("The master of this mountain is awake"));
         self.fire_cool.set(3.);
         self.sky_cool.set(11.);
     }
@@ -627,7 +628,7 @@ impl Fiend {
             if self.asleep.get() { return; }
         }
         if self.kind.get() == actor::Kind::WRAITH && !self.shadow.get() && (self.sunlit() || self.g.sky.day.get() as f64 > 0.5 && self.den.peek().is_null()
-            && self.g.world.get().light(self.m.x(), self.m.y() + 1., self.m.z())[0] > 0.5) {
+            && self.g.world.peek().light(self.m.x(), self.m.y() + 1., self.m.z())[0] > 0.5) {
             self.warm_t.add(0.4);
             if self.warm_t.get() > 4. {
                 self.fade();
@@ -717,7 +718,7 @@ impl Fiend {
     pub fn raise(&self, most: i32) {
         if self.g.sky.day.get() as f64 >= 0.3 { return; }
         let mut n: i32 = 0;
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if o.kind.get() == actor::Kind::BONELING && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 26. { n += 1; }
         }
         {
@@ -727,7 +728,7 @@ impl Fiend {
                     let a: f64 = self.yaw() + (i as f64 - 0.5) * 2.2;
                     let x: f64 = self.m.x() + a.sin() * 2.4;
                     let z: f64 = self.m.z() + a.cos() * 2.4;
-                    let y: f64 = self.g.world.get().floor(x, self.m.y() + 1.5, z);
+                    let y: f64 = self.g.world.peek().floor(x, self.m.y() + 1.5, z);
                     if y < 0. || (y - self.m.y()).abs() > 3. { break 'c1; }
                     let s: Ref<Mob> = Mob::new(&self.g, actor::Kind::BONELING, x, y + 0.05, z);
                     if !s.m.free_3(x, y + 0.3, z) { break 'c1; }
@@ -758,7 +759,7 @@ impl Fiend {
     pub fn gift(&self, p: &Ref<Actor>) -> bool {
         let mut best: Ref<game::Drop> = Ref::NULL;
         let mut b: f64 = 13.;
-        for d in self.g.drops.iter() {
+        for d in self.g.drops.look() {
             let id: i32 = d.s.peek().id.get();
             let want: bool = if self.kind.get() == actor::Kind::OGRE { Meat::set_raw(id) || Meat::roasted(id) || id == Items::STEW || id == Items::PIE } else {
                 id == Items::PESO && d.s.peek().n.get() >= 20 || id == Items::GOLD_BAR || id == Items::DIAMOND_GEM || id == Items::RUBY_GEM
@@ -931,7 +932,7 @@ impl Fiend {
         self.sup().intent_own(dt, run)
     }
     pub fn floor(&self) -> f64 {
-        let f: f64 = self.g.world.get().floor(self.m.x(), self.m.y() + 1., self.m.z());
+        let f: f64 = self.g.world.peek().floor(self.m.x(), self.m.y() + 1., self.m.z());
         if f < 0. { self.m.y() } else { f }
     }
     pub fn land(&self) {
@@ -969,7 +970,7 @@ impl Fiend {
             actor::Kind::COLOSSUS => {
                 if self.charge_cool.get() < 0. && gap < 5. && self.f.peek().attack.peek().is_null() && self.stun() <= 0. {
                     self.charge_cool.set(7. + self.rnd.next_double() * 3.);
-                    self.f.get().press(2);
+                    self.f.peek().press(2);
                     self.g.sound.at(&s!("creak"), self.m.x(), self.m.y() + 2., self.m.z(), 1., 0.5);
                     self.g.later(0.75, &{
                         let this = me(self);
@@ -1001,7 +1002,7 @@ impl Fiend {
             actor::Kind::HAG => {
                 if self.charge_cool.get() < 0. && gap > 0.4 && gap < 13. && self.stun() <= 0. && self.f.peek().attack.peek().is_null() && self.sees(&o, 16.) {
                     self.charge_cool.set(5. + self.rnd.next_double() * 4.);
-                    self.f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
+                    self.f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
                     self.snare(&o, 0.8, 0xff4a6a30_u32 as i32, 3.);
                     return r;
                 }
@@ -1009,7 +1010,7 @@ impl Fiend {
             actor::Kind::SEXTON => {
                 if self.charge_cool.get() < 0. && gap > 1. && gap < 9. && self.stun() <= 0. && self.f.peek().attack.peek().is_null() && self.sees(&o, 14.) {
                     self.charge_cool.set(8. + self.rnd.next_double() * 4.);
-                    self.f.get().press(2);
+                    self.f.peek().press(2);
                     self.snare(&o, 0.7, 0xff5a4a3a_u32 as i32, 2.);
                     return r;
                 }
@@ -1031,7 +1032,7 @@ impl Fiend {
             actor::Kind::LICH => {
                 if self.brood.get() < 0. && self.hp() < self.max() * 0.8 {
                     self.brood.set(15. + self.rnd.next_double() * 6.);
-                    self.f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
+                    self.f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
                     self.g.sound.at(&s!("wraith"), self.m.x(), self.m.y() + 1.5, self.m.z(), 1., 0.6);
                     self.g.later(0.6, &{
                         let this = me(self);
@@ -1056,7 +1057,7 @@ impl Fiend {
             actor::Kind::SALT => {
                 if self.charge_cool.get() < 0. && gap > 2.2 && gap < 9. && self.stun() <= 0. && self.f.peek().attack.peek().is_null() && self.sees(&o, 12.) {
                     self.charge_cool.set(6. + self.rnd.next_double() * 4.);
-                    self.f.get().press(2);
+                    self.f.peek().press(2);
                     self.g.sound.at(&s!("clang"), self.m.x(), self.m.y() + 1., self.m.z(), 0.8, 0.6);
                     self.reel(&o, 0.55, 0xff8a9a98_u32 as i32, 1.);
                     return r;
@@ -1206,7 +1207,7 @@ impl Fiend {
                 self.rope_color.get(), 0., 0., 0.);
         }
         if !self.caught.peek().is_null() {
-            if far < 1. + self.m.w() + self.caught.peek().m.w() || self.caught.get().dead() {
+            if far < 1. + self.m.w() + self.caught.peek().m.w() || self.caught.peek().dead() {
                 self.caught.set(Ref::NULL);
                 return;
             }
@@ -1254,8 +1255,8 @@ impl Fiend {
         }
     }
     pub fn flank(&self, i: i32) -> i32 {
-        let b: i32 = self.model.peek().rig.get().find(&(if i == 0 { s!("sideL") } else { s!("sideR") }));
-        for c in self.model.peek().rig.peek().cuts.iter() {
+        let b: i32 = self.model.peek().rig.peek().find(&(if i == 0 { s!("sideL") } else { s!("sideR") }));
+        for c in self.model.peek().rig.peek().cuts.look() {
             if c.bone.get() == b { return c.part.get(); }
         }
         -1
@@ -1305,7 +1306,7 @@ impl Fiend {
             } else if !on {
                 if self.burning() > 0. { self.gone.set(i, 1e9); }
                 if self.gone[i] < 1e8 && self.gone.put(i, self.gone[i] - dt) < 0. {
-                    self.set_mask(self.mask() | self.model.peek().rig.get().subtree(p));
+                    self.set_mask(self.mask() | self.model.peek().rig.peek().subtree(p));
                     self.set_cuts(self.cuts() & !(1_i32 << p));
                     self.set_hp(min(self.max(), self.hp() + self.max() * 0.16));
                     self.g.fx.burst(Fx::STAR, 24, self.m.x(), self.m.y() + self.m.h(), self.m.z(), 0.5, 2., 0.16, 0.9, 0xffff6a7a_u32 as i32, 5., 0.);
@@ -1433,7 +1434,7 @@ impl Fiend {
         if self.brood.get() > 0. { return; }
         self.brood.set((if self.hp() < self.max() * 0.5 { 6 } else { 9 }) as f64 + self.rnd.next_double() * 3.);
         let mut n: i32 = 0;
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if o.kind.get() == actor::Kind::SKITTER && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 30. { n += 1; }
         }
         if n > 7 { return; }
@@ -1442,7 +1443,7 @@ impl Fiend {
             let a: f64 = self.yaw() + PI + (i as f64 - 0.5) * 1.4;
             let x: f64 = self.m.x() + a.sin() * 2.6;
             let z: f64 = self.m.z() + a.cos() * 2.6;
-            let y: f64 = self.g.world.get().floor(x, self.m.y() + 1.5, z);
+            let y: f64 = self.g.world.peek().floor(x, self.m.y() + 1.5, z);
             if y < 0. || (y - self.m.y()).abs() > 3. { continue; }
             let s: Ref<Fiend> = Fiend::new(&self.g, actor::Kind::SKITTER, x, y + 0.1, z);
             if !s.m.free_3(x, y + 0.3, z) { continue; }
@@ -1488,7 +1489,7 @@ impl Fiend {
             }
             return r.clone();
         }
-        if self.sky_cool.get() < 0. && self.fire.get() < 0. && self.q.peek().attack.get() < 0. && self.g.world.get().light(self.m.x(), self.m.y() + 3.,
+        if self.sky_cool.get() < 0. && self.fire.get() < 0. && self.q.peek().attack.get() < 0. && self.g.world.peek().light(self.m.x(), self.m.y() + 3.,
             self.m.z())[0] > 0.6 {
             self.aloft.set(true);
             self.sky.set((if furious { 13 } else { 9 }) as f64);
@@ -1547,8 +1548,8 @@ impl Fiend {
     }
     /// From the jaws, in the direction of the head.
     pub fn mouth(&self) -> Arr<f64> {
-        let h: i32 = self.model.peek().rig.get().id(&s!("head"));
-        let p: Arr<f64> = self.pose.get().tip(h, self.model.peek().scale.get() * self.scale());
+        let h: i32 = self.model.peek().rig.peek().id(&s!("head"));
+        let p: Arr<f64> = self.pose.peek().tip(h, self.model.peek().scale.get() * self.scale());
         let b: Arr<f64> = self.pose.peek().wp[h].clone();
         let x: f64 = p[0] - b[0];
         let y: f64 = p[1] - b[1];
@@ -1659,7 +1660,7 @@ impl Fiend {
             let py: f64 = q[1] - a[1];
             let pz: f64 = q[2] - a[2];
             let far: f64 = (px * px + py * py + pz * pz).sqrt() + 1e-6;
-            if far > 17. || (px * fx + py * fy + pz * fz) / far < (0.24 + 0.5 / far).cos() || !self.g.space.get().ray(a[0], a[1], a[2], px / far, py / far,
+            if far > 17. || (px * fx + py * fy + pz * fz) / far < (0.24 + 0.5 / far).cos() || !self.g.space.peek().ray(a[0], a[1], a[2], px / far, py / far,
                 pz / far, max(0.1, far - 0.6), false).is_null() { continue; }
             if !t.f.peek().is_null() && t.f.peek().safe.get() > 0. {
                 self.g.dodged(&t, me(self).up_to::<Actor>());
@@ -1725,15 +1726,15 @@ impl Fiend {
     // ------------------------------------------------------------ moving parts that no walk or blow takes care of
     pub fn limbs(&self, dt: f64) {
         if self.kind.get() == actor::Kind::MOON {
-            self.pose.get().clear();
+            self.pose.peek().clear();
             let t: f64 = self.age();
             let beat: f64 = (if self.asleep.get() || self.m.ground() && !self.aloft.get() { 0 } else { 1 }) as f64;
             let w: f64 = (t * 9.).sin() * beat;
             let low: f64 = (t * 9. - 0.7).sin() * beat;
             let v: f64 = min(1., hypot(self.m.vx(), self.m.vz()) / 4.);
             self.pose.peek().root.set(1, -w * 0.06);
-            self.pose.get().set(&s!("hips"), if beat > 0. { 0.45 + v * 0.35 } else { 1.35 }, 0., (t * 1.3).sin() * 0.05);
-            self.pose.get().set(&s!("head"), if beat > 0. { -0.35 - v * 0.2 } else { -0.9 }, 0., 0.);
+            self.pose.peek().set(&s!("hips"), if beat > 0. { 0.45 + v * 0.35 } else { 1.35 }, 0., (t * 1.3).sin() * 0.05);
+            self.pose.peek().set(&s!("head"), if beat > 0. { -0.35 - v * 0.2 } else { -0.9 }, 0., 0.);
             if beat == 0. {
                 {
                     let to = self.pose.peek().root.clone(); let was = to[1]; to.set(1, was - self.m.h() * 0.34);
@@ -1743,8 +1744,8 @@ impl Fiend {
             for i in 0..2 {
                 let s: f64 = (if i == 0 { 1 } else { -1 }) as f64;
                 let n: Str = if i == 0 { s!("L") } else { s!("R") };
-                self.pose.get().set(&cat!("flap", n), 0., s * (w * 0.85 - 0.15 * beat + br), 0.);
-                self.pose.get().set(&cat!("low", n), 0., s * (low * 0.60 - 0.10 * beat + br), s * 0.1 * low);
+                self.pose.peek().set(&cat!("flap", n), 0., s * (w * 0.85 - 0.15 * beat + br), 0.);
+                self.pose.peek().set(&cat!("low", n), 0., s * (low * 0.60 - 0.10 * beat + br), s * 0.1 * low);
             }
             return;
         }
@@ -1754,26 +1755,26 @@ impl Fiend {
                 let s: f64 = (if i == 0 { 1 } else { -1 }) as f64;
                 let k: f64 = if self.snap[i] > 0. { ((0.5 - self.snap[i]) / 0.5 * PI).sin() } else { 0. };
                 let n: Str = if i == 0 { s!("L") } else { s!("R") };
-                self.pose.get().set(&cat!("side", n), (t * 0.9 + (i * 2) as f64).sin() * 0.08 + k * 0.55, (t * 0.6
+                self.pose.peek().set(&cat!("side", n), (t * 0.9 + (i * 2) as f64).sin() * 0.08 + k * 0.55, (t * 0.6
                     + i as f64 * 1.7).sin() * 0.16 - s * k * 0.4, (t * 0.75 + i as f64).sin() * 0.06);
-                self.pose.get().set(&cat!("snout", n), (t * 0.8 + (i * 2) as f64 - 0.8).sin() * 0.12 + k * 0.2, (t * 0.5
+                self.pose.peek().set(&cat!("snout", n), (t * 0.8 + (i * 2) as f64 - 0.8).sin() * 0.12 + k * 0.2, (t * 0.5
                     + (i * 3) as f64).sin() * 0.3 - s * 0.15, 0.);
             }
             let v: f64 = min(1., hypot(self.m.vx(), self.m.vz()) / 4.);
             let a: f64 = (t * (1.1 + v * 3.)).sin() * 0.16;
-            self.pose.get().set(&s!("tailA"), 0., a, 0.);
-            self.pose.get().set(&s!("tailB"), 0., (t * (1.1 + v * 3.) - 0.9).sin() * 0.22, 0.);
+            self.pose.peek().set(&s!("tailA"), 0., a, 0.);
+            self.pose.peek().set(&s!("tailB"), 0., (t * (1.1 + v * 3.) - 0.9).sin() * 0.22, 0.);
         }
         if self.kind.get() == actor::Kind::MANTICORE {
             let t: f64 = self.age();
             let k: f64 = if self.q.peek().attack.get() >= 0. && self.q.peek().kind.get() == 2 { (min(1.,
                 self.q.peek().attack.get() / 0.75) * PI).sin() } else { 0. };
-            self.pose.get().set(&s!("tailA"), (t * 1.1).sin() * 0.06 + k * 0.35, (t * 0.8).sin() * 0.18 * (1. - k), 0.);
-            self.pose.get().set(&s!("tailB"), (t * 1.1 - 0.8).sin() * 0.08 + k * 0.5, (t * 0.8 - 0.8).sin() * 0.22 * (1. - k), 0.);
+            self.pose.peek().set(&s!("tailA"), (t * 1.1).sin() * 0.06 + k * 0.35, (t * 0.8).sin() * 0.18 * (1. - k), 0.);
+            self.pose.peek().set(&s!("tailB"), (t * 1.1 - 0.8).sin() * 0.08 + k * 0.5, (t * 0.8 - 0.8).sin() * 0.22 * (1. - k), 0.);
         }
         if !self.wings.peek().is_null() {
             let w: Arr<f64> = self.wingbeat();
-            self.wings.get().pose(&self.pose.get(), w[0], w[1], dt);
+            self.wings.peek().pose(self.pose.peek(), w[0], w[1], dt);
             if self.aloft.get() && self.kind.get() == actor::Kind::DRAGON && self.beat_t.put(self.beat_t.get() - dt) < 0. && w[1] > 0.5 {
                 self.beat_t.set(0.82);
                 if self.dist(&self.g.player.peek().a) < 90. { self.g.sound.at(&s!("flap"), self.m.x(), self.m.y() + 2., self.m.z(), 1., 0.7); }
@@ -1785,17 +1786,17 @@ impl Fiend {
             let t: f64 = self.age() + (self.skin1.get() % 7) as f64;
             let v: f64 = min(1., hypot(self.m.vx(), self.m.vz()) / 4.);
             let low: f64 = self.q.peek().rest.get();
-            self.pose.get().set(&s!("jaw"), self.jaw.get() * 0.62 + (t * 1.1).sin() * 0.02, 0., 0.);
+            self.pose.peek().set(&s!("jaw"), self.jaw.get() * 0.62 + (t * 1.1).sin() * 0.02, 0., 0.);
             let s: f64 = (if self.q.peek().attack.get() >= 0. && self.q.peek().kind.get() == 2 { 2 } else { 1 }) as f64;
             let a: f64 = (t * (1.1 + v * 3.)).sin() * (0.16 + v * 0.10) * s * (1. - low * 0.6) + low * 0.55;
             let b: f64 = (t * (1.1 + v * 3.) - 0.9).sin() * (0.22 + v * 0.12) * s * (1. - low * 0.6) + low * 0.75;
-            self.pose.get().set(&s!("tailA"), -0.08 + (t * 0.9).sin() * 0.03 + low * 0.10, a, 0.);
-            self.pose.get().set(&s!("tailB"), 0.04 + (t * 0.9 - 0.8).sin() * 0.05, b, 0.);
-            self.pose.get().set(&s!("tailC"), 0.08 + (t * 0.9 - 1.6).sin() * 0.07, b * 1.25, 0.);
-            if self.aloft.get() { self.pose.get().set(&s!("tailA"), 0.16, a * 0.5, 0.); }
+            self.pose.peek().set(&s!("tailA"), -0.08 + (t * 0.9).sin() * 0.03 + low * 0.10, a, 0.);
+            self.pose.peek().set(&s!("tailB"), 0.04 + (t * 0.9 - 0.8).sin() * 0.05, b, 0.);
+            self.pose.peek().set(&s!("tailC"), 0.08 + (t * 0.9 - 1.6).sin() * 0.07, b * 1.25, 0.);
+            if self.aloft.get() { self.pose.peek().set(&s!("tailA"), 0.16, a * 0.5, 0.); }
         }
         if self.kind.get() == actor::Kind::MIMIC {
-            self.pose.get().clear();
+            self.pose.peek().clear();
             let t: f64 = self.c.peek().time.put(self.c.peek().time.get() + dt);
             let mut open: f64 = if self.target().is_null() { 0.10 + 0.06 * (t * 1.6).sin() } else { 0.55 + 0.25 * (t * 9.).sin() };
             let mut bite: f64 = 0.;
@@ -1810,22 +1811,22 @@ impl Fiend {
             let sq: f64 = self.want_hop();
             self.pose.peek().root.set(1, -sq * 0.10 + (t * 1.6).sin().abs() * 0.01);
             self.pose.peek().root.set(2, z0);
-            self.pose.get().set(&s!("hips"), -self.m.vy() * 0.03 - max(0., bite) * 0.25 + sq * 0.12, 0., (t * 1.3).sin() * 0.03);
-            self.pose.get().set(&s!("lid"), -open, 0., 0.);
+            self.pose.peek().set(&s!("hips"), -self.m.vy() * 0.03 - max(0., bite) * 0.25 + sq * 0.12, 0., (t * 1.3).sin() * 0.03);
+            self.pose.peek().set(&s!("lid"), -open, 0., 0.);
             let w: f64 = (t * 3.1).sin();
             let out: f64 = if self.target().is_null() { 0.2 } else { 1. };
-            self.pose.get().set(&s!("tongueA"), 0.1 - out * 0.15 + w * 0.12, (t * 2.2).sin() * 0.35 * out, 0.);
-            self.pose.get().set(&s!("tongueB"), 0.3 * w + (1. - out) * 0.9, (t * 2.2 - 0.7).sin() * 0.5 * out, 0.);
-            self.pose.get().set(&s!("tongueC"), 0.4 * (t * 3.1 - 0.8).sin(), (t * 2.2 - 1.4).sin() * 0.7 * out, 0.);
+            self.pose.peek().set(&s!("tongueA"), 0.1 - out * 0.15 + w * 0.12, (t * 2.2).sin() * 0.35 * out, 0.);
+            self.pose.peek().set(&s!("tongueB"), 0.3 * w + (1. - out) * 0.9, (t * 2.2 - 0.7).sin() * 0.5 * out, 0.);
+            self.pose.peek().set(&s!("tongueC"), 0.4 * (t * 3.1 - 0.8).sin(), (t * 2.2 - 1.4).sin() * 0.7 * out, 0.);
             for i in 0..4 {
                 let n: Str = cat!(if i < 2 { s!("fore") } else { s!("hind") }, if i % 2 == 0 { s!("L") } else { s!("R") });
                 let sd: f64 = (if i % 2 == 0 { 1 } else { -1 }) as f64;
-                self.pose.get().set(&n, (if i < 2 { -1 } else { 1 }) as f64 * (air * 0.7 - sq * 0.5), 0., sd * (sq * 0.4 - air * 0.2));
+                self.pose.peek().set(&n, (if i < 2 { -1 } else { 1 }) as f64 * (air * 0.7 - sq * 0.5), 0., sd * (sq * 0.4 - air * 0.2));
             }
         }
     }
     pub fn pretender(g: &Ref<Game>, x: i32, y: i32, z: i32) -> bool {
-        let v: i32 = g.world.get().get(x, y, z);
+        let v: i32 = g.world.peek().get(x, y, z);
         if v & 255 != Blocks::CHEST || v & Blocks::PLACED != 0 || g.peaceful.get() || g.chests.contains_key(&Game::key(x, y, z)) { return false; }
         let mut h: i64 = Game::key(x, y, z) * 0x9e3779b97f4a7c15_u64 as i64 ^ g.seed.get() as i64 * 0x632be59bd9b4e019;
         h ^= (h as u64 >> 31) as i64;
@@ -1867,7 +1868,7 @@ impl Fiend {
         for y in Y - 2..=Y + 3 {
             for z in Z - 7..=Z + 7 {
                 for x in X - 7..=X + 7 {
-                    if g.world.get().id(x, y, z) == Blocks::CHEST && Fiend::pretender(g, x, y, z) {
+                    if g.world.peek().id(x, y, z) == Blocks::CHEST && Fiend::pretender(g, x, y, z) {
                         for i in 0..4 {
                             g.fx.add(Fx::PUFF, x as f64 + 0.5 + g.rnd.next_gaussian() * 0.15, y as f64 + 0.55, z as f64 + 0.5 + g.rnd.next_gaussian() * 0.15,
                                 0., 0.25, 0., 0.16, 1.1, 0x70d8e0c0, 0., -0.1, 0.);
@@ -1881,12 +1882,12 @@ impl Fiend {
     pub fn die_own(&self, b: &Ref<actor::Blow>) {
         self.sup().die_own(b);
         if !self.peak.peek().is_null() {
-            if self.shadow.get() { self.g.heights.beaten(me(self).up_to::<Mob>()); } else { self.g.heights.fallen(me(self).up_to::<Mob>(), &b.by.get()); }
+            if self.shadow.get() { self.g.heights.beaten(me(self).up_to::<Mob>()); } else { self.g.heights.fallen(me(self).up_to::<Mob>(), b.by.peek()); }
         }
         if !self.belly.peek().is_null() {
-            for s in self.belly.peek().s.iter() {
+            for s in self.belly.peek().s.slice() {
                 if !s.is_null() {
-                    self.g.drop_(&s, self.m.x(), self.m.y() + 0.5, self.m.z(), self.rnd.next_gaussian(), 4., self.rnd.next_gaussian());
+                    self.g.drop_(s, self.m.x(), self.m.y() + 0.5, self.m.z(), self.rnd.next_gaussian(), 4., self.rnd.next_gaussian());
                 }
             }
         }

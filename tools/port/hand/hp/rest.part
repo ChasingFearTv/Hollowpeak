@@ -88,7 +88,7 @@ static ALL: [std::sync::OnceLock<crate::hand::Font>; 2] = [const { std::sync::On
 ALL[face as usize].get_or_init(|| crate::hand::Font::open(if face == 0 { &["seguisb.ttf", "segoeui.ttf", "arial.ttf"] } else { &["palab.ttf", "constanb.ttf", "georgiab.ttf", "timesbd.ttf"] }))
 }
 //# hp.Main.age
-pub fn age() -> i64 { static T: std::sync::OnceLock<i64> = std::sync::OnceLock::new(); current_time_millis() - *T.get_or_init(current_time_millis) }
+pub fn age() -> i64 { crate::hand::age() }
 //# hp.Gen.generate
 pub fn generate(&self, ck: &Ref<Chunk>) {
 if self.filler.peek().is_null() { self.filler.set(crate::hp::core::Filler::new()); }

@@ -75,7 +75,7 @@ impl Horse {
     pub fn begin_rest(a: &Ref<Mob>, b: &Ref<Mob>) { a.horse.peek().rest.set(b.horse.peek().rest.put(Horse::REST)); }
     pub fn save(pets: &List<Ref<Mob>>, out: &Output) {
         out.write_int(Horse::MAGIC);
-        for m in pets.iter() {
+        for m in pets.look() {
             if !m.horse.peek().is_null() {
                 let h: Ref<Horse> = m.horse.get();
                 out.write_double(h.speed.get());
@@ -89,7 +89,7 @@ impl Horse {
     pub fn load(pets: &List<Ref<Mob>>, in_: &Input) {
         let legacy: bool = in_.available() == 0;
         if !legacy && in_.read_int() != Horse::MAGIC { Ex::text(ExKind::Io, &s!("Unknown horse data")).throw(); }
-        for m in pets.iter() {
+        for m in pets.look() {
             if !m.horse.peek().is_null() {
                 let h: Ref<Horse> = m.horse.get();
                 if legacy {
@@ -102,7 +102,7 @@ impl Horse {
                     h.childhood.set(in_.read_double());
                     h.rest.set(in_.read_double());
                 }
-                h.resize(&m, m.scale());
+                h.resize(m, m.scale());
             }
         }
     }

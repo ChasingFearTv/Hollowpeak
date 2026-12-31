@@ -162,7 +162,7 @@ impl Growth {
     pub fn calm(&self) -> bool {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
         !self.g.fighting() && !self.g.menu.is_open() && !a.dead() && (a.m.ground() || !self.g.player.peek().boat.peek().is_null()) && !self.g.build.on.get()
-            && !self.g.player.get().locked_foe()
+            && !self.g.player.peek().locked_foe()
     }
     pub fn explode(&self, a: &Ref<Actor>) {
         let x: f64 = a.m.x();
@@ -178,7 +178,7 @@ impl Growth {
         a.feel(face::Feel::JOY, 3.);
         a.set_hp(a.max());
         a.f.peek().stamina.set(a.f.peek().max_stamina.get());
-        self.g.player.peek().mana.set(self.g.player.get().max_mana());
+        self.g.player.peek().mana.set(self.g.player.peek().max_mana());
         self.g.sound.ui(&s!("level"), 0.8, 1.);
         self.g.later(0.8, &{
             let this = me(self);

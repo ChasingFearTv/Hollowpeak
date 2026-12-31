@@ -80,10 +80,10 @@ impl Marks {
     /// Marks the spot where the hero stands.
     pub fn here(&self) -> Ref<Mark> {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        for m in self.own.iter() {
+        for m in self.own.look() {
             if hypot(m.x.get() - a.m.x(), m.z.get() - a.m.z()) < 3. && (m.y.get() - a.m.y()).abs() < 4. {
                 self.g.toast(&cat!(m.name.get(), " is marked already"));
-                return m;
+                return m.clone();
             }
         }
         let m: Ref<Mark> = self.add(&self.title(a.m.x(), a.m.y(), a.m.z()), a.m.x(), a.m.y(), a.m.z(), true);
@@ -97,7 +97,7 @@ impl Marks {
         let mut s: Str = Str::NULL;
         let t: Ref<Town> = self.g.world.peek().main.town_at(x, z, 20.);
         if !self.g.places.here.peek().is_null() { s = self.g.places.here.peek().site.name.get(); } else if !self.g.places.ruin.peek().is_null() { s = self.g.places.ruin.peek().name.clone(); } else if !t.is_null() { s = t.site.name.get(); } else if self.g.delve.holds(x, y + 1., z) { s = s!("Dungeon"); } else if y < self.g.world.peek().main.column(x, z, &gen_::Col::new()).h.get() - 8. { s = cat!("Cave, ", max(1., (Blocks::SEA + 8) as f64 - y) as i32, " m down"); } else {
-            let mut b: i32 = self.g.world.get().biome(x, z);
+            let mut b: i32 = self.g.world.peek().biome(x, z);
             if b < 0 { b = self.g.world.peek().main.column(x, z, &gen_::Col::new()).bio.get(); }
             // too far away to be loaded
             s = Gen::st().BIOMES[b].clone();
@@ -110,8 +110,8 @@ impl Marks {
         q
     }
     pub fn taken(&self, s: &Str) -> bool {
-        for m in self.own.iter() {
-            if m.name.get().equals(s) { return true; }
+        for m in self.own.look() {
+            if m.name.peek().equals(s) { return true; }
         }
         false
     }
@@ -124,7 +124,7 @@ impl Marks {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
         if !a.dead() {
             self.buried.set(false);
-            if a.m.ground() && self.g.space.get().medium(a.m.x(), a.m.y() + 0.2, a.m.z()) == 0 { self.safe.set(arr![a.m.x(), a.m.y(), a.m.z()]); }
+            if a.m.ground() && self.g.space.peek().medium(a.m.x(), a.m.y() + 0.2, a.m.z()) == 0 { self.safe.set(arr![a.m.x(), a.m.y(), a.m.z()]); }
         } else if !self.buried.get() && a.die_age() > 1.2 {
             self.buried.set(true);
             self.bury();
@@ -134,7 +134,7 @@ impl Marks {
             q.age.add(dt);
             let d: f64 = hypot(q.x.get() - a.m.x(), q.z.get() - a.m.z());
             if a.dead() || q.age.get() < 2.5 { continue; }
-            if !q.kept.peek().is_null() && !q.haunted.get() && d < 46. && (q.y.get() - a.m.y()).abs() < 20. && self.g.world.get().ready(q.x.get(), q.z.get()) {
+            if !q.kept.peek().is_null() && !q.haunted.get() && d < 46. && (q.y.get() - a.m.y()).abs() < 20. && self.g.world.peek().ready(q.x.get(), q.z.get()) {
                 q.haunted.set(true);
                 self.g.road.loiter(&q);
             }
@@ -143,7 +143,7 @@ impl Marks {
         self.mote.sub(dt);
         if self.mote.get() < 0. {
             self.mote.set(0.16);
-            for q in self.graves.iter() {
+            for q in self.graves.look() {
                 if hypot(q.x.get() - a.m.x(), q.z.get() - a.m.z()) < 50. {
                     self.g.fx.add(Fx::STAR, q.x.get() + self.g.rnd.next_gaussian() * 0.4, q.y.get() + 0.2 + self.g.rnd.next_double() * 0.8, q.z.get()
                         + self.g.rnd.next_gaussian() * 0.4, 0., 0.35, 0., 0.05, 2.2, 0xffc8d8ff_u32 as i32, 4., -0.05, 0.3);
@@ -159,7 +159,7 @@ impl Marks {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
         if self.laid.get() {
             a.worn.fill(Ref::NULL);
-            self.g.player.get().limits();
+            self.g.player.peek().limits();
         }
         self.laid.set(false);
     }
@@ -170,17 +170,17 @@ impl Marks {
         let mut any: bool = false;
         self.g.menu.drop_();
         // what the cursor, the pot or the enchanter still held
-        for s in p.bag.s.iter() { any |= !s.is_null(); }
-        for w in a.worn.iter() { any |= !w.is_null(); }
-        for s in p.trinkets.s.iter() { any |= !s.is_null(); }
+        for s in p.bag.s.slice() { any |= !s.is_null(); }
+        for w in a.worn.slice() { any |= !w.is_null(); }
+        for s in p.trinkets.s.slice() { any |= !s.is_null(); }
         if !any { return; }
         let q: Ref<Grave> = Grave::new();
-        let y: f64 = self.g.world.get().floor(a.m.x(), a.m.y() + 1.4, a.m.z());
-        let bad: bool = y < 0. || a.m.y() - y > 5. || self.g.space.get().medium(a.m.x(), a.m.y() + 0.3, a.m.z()) == 2 || self.g.space.get().medium(a.m.x(), y
+        let y: f64 = self.g.world.peek().floor(a.m.x(), a.m.y() + 1.4, a.m.z());
+        let bad: bool = y < 0. || a.m.y() - y > 5. || self.g.space.peek().medium(a.m.x(), a.m.y() + 0.3, a.m.z()) == 2 || self.g.space.peek().medium(a.m.x(), y
             + 0.3, a.m.z()) == 2;
         let mut at: Arr<f64> = if bad && !self.safe.peek().is_null() { self.safe.get() } else { arr![a.m.x(), if y < 0. { a.m.y() } else { y }, a.m.z()] };
         for i in 0_i32..8 {
-            for o in self.graves.iter() {
+            for o in self.graves.look() {
                 if hypot(o.x.get() - at[0], o.z.get() - at[2]) < 1.2 && (o.y.get() - at[1]).abs() < 2. { at = arr![at[0] + 1.3, at[1], at[2] + 0.4]; }
             }
         }
@@ -202,7 +202,7 @@ impl Marks {
         {
             let mut i: i32 = 0;
             while i < a.worn.len() {
-                if !a.worn[i].is_null() { q.bag.s.set(36 + i, items::Stack::new_1(&a.worn[i].clone())); }
+                if !a.worn[i].is_null() { q.bag.s.set(36 + i, items::Stack::new_1(&a.worn[i])); }
                 i += 1;
             }
         }
@@ -219,7 +219,7 @@ impl Marks {
             let mut v: f64 = 24.;
             for i in 0..36 {
                 if !q.bag.s[i].is_null() {
-                    let w: f64 = Shop::value(&q.bag.s[i].clone()) * q.bag.s[i].n.get() as f64;
+                    let w: f64 = Shop::value(&q.bag.s[i]) * q.bag.s[i].n.get() as f64;
                     if w > v {
                         v = w;
                         best = i;
@@ -258,7 +258,7 @@ impl Marks {
                     me.worn.set(i, q.bag.s[36 + i].wear.get());
                     q.bag.s.set(36 + i, Ref::NULL);
                     n += 1;
-                    self.g.player.get().dressed();
+                    self.g.player.peek().dressed();
                 }
                 i += 1;
             }
@@ -303,7 +303,7 @@ impl Marks {
             self.glitter(q.x.get(), q.y.get(), q.z.get(), 0.8, if i % 3 == 0 { 0xffffffff_u32 as i32 } else { 0xffb9c8ff_u32 as i32 });
         }
         self.g.fx.burst(Fx::CHUNK, 14, q.x.get(), q.y.get() + 0.5, q.z.get(), 0.3, 2.4, 0.08, 1., 0xff9aa0a8_u32 as i32, 0., 9.);
-        if !q.kept.peek().is_null() { self.g.toast(&cat!(q.thief.get(), " still has your ", q.kept.get().name())); }
+        if !q.kept.peek().is_null() { self.g.toast(&cat!(q.thief.get(), " still has your ", q.kept.peek().name())); }
     }
     /// The headstone.
     pub fn stone(s: &Ref<Shape>) {
@@ -330,7 +330,7 @@ impl Marks {
         s.paint(Sculpt::CLOTH, 0xf4f0ff).gem(-0.24, 0.24, 0.36, 0.05).gem(-0.12, 0.20, 0.40, 0.04).paint(Sculpt::CLOTH, 0xffd45a).gem(-0.24, 0.27, 0.38, 0.02);
     }
     pub fn draw(&self) {
-        for q in self.graves.iter() {
+        for q in self.graves.look() {
             let x: f64 = q.x.get() - self.g.cam.x.get();
             let y: f64 = q.y.get() - self.g.cam.y.get();
             let z: f64 = q.z.get() - self.g.cam.z.get();
@@ -350,7 +350,7 @@ impl Marks {
     pub fn held(&self) -> Str {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
         if a.dead() || !self.trip.peek().is_null() { return s!("Not now"); }
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.foe() && !m.dead() && m.target() == a && m.dist(&a) < 30. { return s!("Not while somebody is after you"); }
         }
         if a.m.ground() || !self.g.player.peek().boat.peek().is_null() || self.g.fly.get()
@@ -393,7 +393,7 @@ impl Marks {
         if t.is_null() { return; }
         t.t.add(dt);
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        let c: i32 = t.to.get().argb();
+        let c: i32 = t.to.peek().argb();
         a.m.set_vx(a.m.set_vz(0.));
         if t.step.get() == 0 {
             // two bands of light wind up around the hero
@@ -437,20 +437,20 @@ impl Marks {
             let mut ready: bool = true;
             for i in -1..=1 {
                 for k in -1..=1 {
-                    ready &= self.g.world.get().ready(t.to.peek().x.get() + (i * 24) as f64, t.to.peek().z.get() + (k * 24) as f64);
+                    ready &= self.g.world.peek().ready(t.to.peek().x.get() + (i * 24) as f64, t.to.peek().z.get() + (k * 24) as f64);
                 }
             }
             a.m.set_y(if t.to.peek().exact.get() { t.to.peek().y.get() + 0.06 } else { a.m.y() });
             if !ready && t.t.get() < 20. || t.t.get() < 0.35 { return; }
-            let mut y: f64 = if t.to.peek().exact.get() { t.to.peek().y.get() } else { self.g.world.get().floor(t.to.peek().x.get(), (Blocks::H - 6) as f64,
+            let mut y: f64 = if t.to.peek().exact.get() { t.to.peek().y.get() } else { self.g.world.peek().floor(t.to.peek().x.get(), (Blocks::H - 6) as f64,
                 t.to.peek().z.get()) };
             if t.to.peek().exact.get() {
-                let f: f64 = self.g.world.get().floor(t.to.peek().x.get(), t.to.peek().y.get() + 1.2, t.to.peek().z.get());
+                let f: f64 = self.g.world.peek().floor(t.to.peek().x.get(), t.to.peek().y.get() + 1.2, t.to.peek().z.get());
                 if f >= 0. && (f - t.to.peek().y.get()).abs() < 6. { y = f; }
                 {
                     let mut i: i32 = 0;
-                    while i < 40 && (self.g.world.get().solid_at(t.to.peek().x.get(), y + 0.4, t.to.peek().z.get())
-                        || self.g.world.get().solid_at(t.to.peek().x.get(), y + 1.4, t.to.peek().z.get())) {
+                    while i < 40 && (self.g.world.peek().solid_at(t.to.peek().x.get(), y + 0.4, t.to.peek().z.get())
+                        || self.g.world.peek().solid_at(t.to.peek().x.get(), y + 1.4, t.to.peek().z.get())) {
                         y += 1.;
                         i += 1;
                     }
@@ -471,7 +471,7 @@ impl Marks {
             self.g.light(a.m.x(), a.m.y() + 1., a.m.z(), 1.6 * (1.2 - t.t.get()), 1.7 * (1.2 - t.t.get()), 2.2 * (1.2 - t.t.get()), 11.);
             if t.t.get() > 1.2 {
                 self.trip.set(Ref::NULL);
-                self.g.toast(&t.to.peek().name.get());
+                self.g.toast(t.to.peek().name.peek());
             }
         }
     }
@@ -525,9 +525,9 @@ impl Marks {
     // ------------------------------------------------------------ keeping it
     pub fn write(&self, o: &Output) {
         o.write_int(self.own.size());
-        for m in self.own.iter() { Marks::put(o, &m); }
+        for m in self.own.look() { Marks::put(o, m); }
         o.write_int(self.graves.size());
-        for q in self.graves.iter() {
+        for q in self.graves.look() {
             Marks::put(o, q.up_to::<Mark>());
             o.write_int(q.day.get());
             o.write_utf(&q.how.get());

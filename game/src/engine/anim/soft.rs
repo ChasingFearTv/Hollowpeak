@@ -40,7 +40,7 @@ impl Soft {
         self.gravity.set(9.);
         self.since.set(chance() * 60.);
         let mut n: i32 = 0;
-        for b in r.bones.iter() {
+        for b in r.bones.look() {
             if b.soft.get() && b.hang.get() == 0. { n += 1; } else if b.hang.get() > 0.
                 && !(r.get(b.parent.get()).hang.get() > 0.) { self.strands.add(Strand::new(r, b.id.get())); }
         }
@@ -49,18 +49,18 @@ impl Soft {
         Fin::init(&self.tip, grid![f64; n, 3]);
         Fin::init(&self.old, grid![f64; n, 3]);
         n = 0;
-        for b in r.bones.iter() {
+        for b in r.bones.look() {
             if b.soft.get() && b.hang.get() == 0. { self.ids.set(rt::num::inc(&mut n), b.id.get()); }
         }
     }
     pub fn reset(&self) {
         self.fresh.set(self.again.put(true));
-        for s in self.strands.iter() { s.reset(); }
+        for s in self.strands.look() { s.reset(); }
     }
     /// Something is worn over the back: long hair lies on it instead of under it.
     pub fn over(&self, metres: f64) {
         self.pad.set(metres);
-        for s in self.strands.iter() { s.pad.set(metres); }
+        for s in self.strands.look() { s.pad.set(metres); }
     }
     pub fn moved(&self, p: &Ref<Pose>, s: f64, dt: f64, wx: f64, wz: f64) -> bool {
         let o: Ref<Solver> = Solver::st().core.get();
@@ -69,12 +69,12 @@ impl Soft {
         if self.core_of.get() != o || self.rig.get() != p.rig {
             self.rig.set(p.rig.clone());
             let l: Arr<i32> = Arr::<i32>::new(Solver::st().LIES.len());
-            for i in 0..l.len() { l.set(i, self.rig.get().find(&Solver::st().LIES[i].clone())); }
+            for i in 0..l.len() { l.set(i, self.rig.peek().find(&Solver::st().LIES[i])); }
             self.core.set(o.soft(&r, &l, self.since.get()));
             self.core_of.set(o.clone());
             let mut n: i32 = 0;
-            self.moves.set(Arr::<i32>::new(self.rig.get().size()));
-            for b in self.rig.peek().bones.iter() {
+            self.moves.set(Arr::<i32>::new(self.rig.peek().size()));
+            for b in self.rig.peek().bones.look() {
                 if b.soft.get() || b.mid.get() > 0 { self.moves.get().set(rt::num::inc(&mut n), b.id.get()); }
             }
             self.moves.set(self.moves.get().copy_of(n));
@@ -83,7 +83,7 @@ impl Soft {
             let o = o.clone();
             let r = r.clone();
             let this = me(self);
-            fun!(move |q: &Arr<f64>, wq: &Arr<f64>, wp: &Arr<f64>, had: &Arr<f64>, quick: f64| o.soft_9(&this.core.get(), &r, &arr![s, dt, wx, wz,
+            fun!(move |q: &Arr<f64>, wq: &Arr<f64>, wp: &Arr<f64>, had: &Arr<f64>, quick: f64| o.soft_9(this.core.peek(), &r, &arr![s, dt, wx, wz,
                 this.stiff.get(), this.gravity.get(), this.pad.get()], this.again.get(), q, wq, wp, had, quick))
         }, &self.moves.get()) { return false; }
         self.again.set(false);
@@ -91,7 +91,7 @@ impl Soft {
     }
     pub fn update(&self, p: &Ref<Pose>, s: f64, mut dt: f64, wx: f64, wz: f64) {
         if self.moved(p, s, dt, wx, wz) { return; }
-        for h in self.strands.iter() { h.update(p, s, min(dt, 0.05), wx, wz); }
+        for h in self.strands.look() { h.update(p, s, min(dt, 0.05), wx, wz); }
         dt = min(dt, 0.033);
         for i in 0_i32..self.ids.len() {
             let b: Ref<rig::Bone> = p.rig.get(self.ids[i]);
@@ -100,7 +100,7 @@ impl Soft {
             let o: Arr<f64> = Q::rot(&pw, (b.x.get() - a.x.get()) * s, (b.y.get() - a.y.get()) * s, (b.z.get() - a.z.get()) * s);
             let h: Arr<f64> = p.wp[b.id.get()].clone();
             for k in 0..3 { h.set(k, p.wp[b.parent.get()][k] + o[k]); }
-            let d: Arr<f64> = Q::rot(&({ pw = Q::mul(&pw, &p.q[b.id.get()].clone()); pw.clone() }), (b.tx.get() - b.x.get()) * s, (b.ty.get() - b.y.get()) * s,
+            let d: Arr<f64> = Q::rot(&({ pw = Q::mul(&pw, &p.q[b.id.get()]); pw.clone() }), (b.tx.get() - b.x.get()) * s, (b.ty.get() - b.y.get()) * s,
                 (b.tz.get() - b.z.get()) * s);
             let L: f64 = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
             let t: Arr<f64> = self.tip[i].clone();
@@ -151,9 +151,9 @@ impl Soft {
                 sw = Q::lerp(&Q::id(), &sw, (Soft::FREE + (Soft::MOST - Soft::FREE) * (1. - (-(a0 - Soft::FREE) / (Soft::MOST - Soft::FREE)).exp())) / a0);
             }
             if !self.fresh.get() && !self.was[i].is_null() {
-                sw = Pose::near(&Q::mul(&Q::mul(&p.wq[b.parent.get()].clone(), &self.was[i].clone()), &Q::inv(&p.wq[b.parent.get()].clone())), &sw, 26. * dt);
+                sw = Pose::near(&Q::mul(&Q::mul(&p.wq[b.parent.get()], &self.was[i]), &Q::inv(&p.wq[b.parent.get()])), &sw, 26. * dt);
             }
-            self.was.set(i, Q::mul(&Q::mul(&Q::inv(&p.wq[b.parent.get()].clone()), &sw), &p.wq[b.parent.get()].clone()));
+            self.was.set(i, Q::mul(&Q::mul(&Q::inv(&p.wq[b.parent.get()]), &sw), &p.wq[b.parent.get()]));
             let e: Arr<f64> = Q::rot(&sw, d[0], d[1], d[2]);
             for m in 0..3 { t.set(m, h[m] + e[m]); }
             p.wq.set(b.id.get(), Q::mul(&sw, &pw));

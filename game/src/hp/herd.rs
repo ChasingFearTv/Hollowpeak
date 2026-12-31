@@ -73,7 +73,7 @@ impl Herd {
         // patches lie a little proud of the coat, different on each side
         let spots: Arr<Arr<f64>> = arr![arr![0.17, 0.06, 0.16, 0.085, 0.15, 0.17], arr![-0.17, 0.10, 0.30, 0.09, 0.13, 0.13], arr![-0.18, -0.02, -0.20, 0.085,
             0.17, 0.17], arr![0.17, 0.08, -0.30, 0.09, 0.14, 0.14], arr![0.02, 0.22, -0.05, 0.13, 0.07, 0.14]];
-        for p in spots.iter() {
+        for p in spots.slice() {
             s.ball(&(if p[2] > 0. { s!("chest") } else { s!("hips") }), p[0], b + p[1], p[2], p[3], p[4], p[5], Herd::W, 0.006).tint(2);
         }
         s.ball(&s!("head"), 0.064, hx + 0.03, hz + 0.055, 0.058, 0.072, 0.082, Herd::W, 0.006).tint(2);

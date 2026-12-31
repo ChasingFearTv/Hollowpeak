@@ -25,7 +25,7 @@ impl Separation {
     }
     pub fn fixed(a: &Ref<Actor>) -> bool {
         let mut m: Ref<Mob> = Default::default();
-        a.sitting() || a.bind_to(&mut m) && (m.slumber() > 0. || !m.life.peek().is_null() && m.life.get().asleep() || !m.horse.peek().is_null()
+        a.sitting() || a.bind_to(&mut m) && (m.slumber() > 0. || !m.life.peek().is_null() && m.life.peek().asleep() || !m.horse.peek().is_null()
             && (m.horse.peek().busy.get() || !m.tame.peek().is_null() && !m.running()))
     }
     pub fn separate(a: &Ref<Actor>, b: &Ref<Actor>) {

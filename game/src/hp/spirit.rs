@@ -148,12 +148,12 @@ impl Spirit {
         self.wait.sub(dt);
         self.stay.sub(dt);
         self.hit_t.sub(dt);
-        if !self.foe.peek().is_null() && self.foe.get().dead() { self.foe.set(Ref::NULL); }
+        if !self.foe.peek().is_null() && self.foe.peek().dead() { self.foe.set(Ref::NULL); }
         let fight: bool = self.g.fighting();
         let want: f64 = if self.act.get() >= 0. || self.hits.get() > 0 { 0.78 } else if self.g.player.peek().first.get() { 0. } else if fight { 0.42 } else if self.stay.get() > 0. { 0.62 } else { 0. };
         self.show.add((want - self.show.get()) * min(1., dt * (if self.act.get() >= 0. { 12 } else { 4 }) as f64));
         for i in (0..=self.arms.size() - 1).rev() {
-            if self.arms.get(i).put(3, self.arms.get(i)[3] + dt * 6.) > 1. { self.arms.remove_at(i); }
+            if self.arms.at(i).put(3, self.arms.at(i)[3] + dt * 6.) > 1. { self.arms.remove_at(i); }
         }
         if self.show.get() < 0.015 && want == 0. { return; }
         let b: Ref<Actor> = self.body.get();
@@ -211,20 +211,20 @@ impl Spirit {
         let fz: f64 = -y.cos();
         let rx: f64 = y.cos();
         let rz: f64 = y.sin();
-        let s: f64 = -1.15 * self.body.get().scale().sqrt();
+        let s: f64 = -1.15 * self.body.peek().scale().sqrt();
         let k: f64 = -0.55;
         self.gx.set(h.m.x() + fx * k + rx * s);
         self.gz.set(h.m.z() + fz * k + rz * s);
         self.gy.set(h.m.y() + 0.30 + 0.10 * (self.g.clock.get() * 1.7).sin());
         if self.kind.get() == Perk::STAG {
-            self.gy.set(max(self.g.world.get().floor(self.gx.get(), h.m.y() + 1.5, self.gz.get()), h.m.y() - 1.2));
+            self.gy.set(max(self.g.world.peek().floor(self.gx.get(), h.m.y() + 1.5, self.gz.get()), h.m.y() - 1.2));
         }
         self.face.set(fx.atan2(fz));
     }
     pub fn enemy(&self, mut r: f64) -> Ref<Mob> {
         let h: Ref<Actor> = self.g.player.peek().a.clone();
         let mut best: Ref<Mob> = Ref::NULL;
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if o.engaged() && o.dist(&h) < r {
                 r = o.dist(&h);
                 best = o.clone();
@@ -238,7 +238,7 @@ impl Spirit {
             if self.wait.get() <= 0. && fight && !self.foe.put(self.enemy(9.)).is_null() {
                 self.act.set(0.);
                 self.struck.set(false);
-                b.f.get().press(2);
+                b.f.peek().press(2);
                 self.g.sound.at(&s!("bigswing"), b.m.x(), b.m.y() + 2., b.m.z(), 0.8, 0.5);
             }
             return;
@@ -257,7 +257,7 @@ impl Spirit {
             self.run.set(1, self.foe.peek().m.y());
             self.run.set(2, self.foe.peek().m.z());
         }
-        if !self.struck.get() && (self.act.get() > 0.3 && b.f.get().live() || self.act.get() > 1.) {
+        if !self.struck.get() && (self.act.get() > 0.3 && b.f.peek().live() || self.act.get() > 1.) {
             self.struck.set(true);
             let n: i32 = self.p.n(Perk::ANVIL);
             self.p.shock(self.run[0], self.run[1] + 0.5, self.run[2], 3.4, (18 * n) as f64, 7., 4.5, &Ref::NULL, Spirit::color(self.kind.get()));
@@ -293,12 +293,12 @@ impl Spirit {
         let y: f64 = e[1] - q[1];
         let z: f64 = e[2] - q[2];
         let l: f64 = (x * x + y * y + z * z).sqrt() + 1e-6;
-        if !self.g.space.get().ray(q[0], q[1], q[2], x / l, y / l, z / l, l - o.m.w(), false).is_null() {
+        if !self.g.space.peek().ray(q[0], q[1], q[2], x / l, y / l, z / l, l - o.m.w(), false).is_null() {
             self.wait.set(0.4);
             return;
         }
         self.wait.set(1.7);
-        b.f.get().shot(0.05);
+        b.f.peek().shot(0.05);
         self.p.line(q[0], q[1], q[2], e[0], e[1], e[2], Spirit::color(self.kind.get()), 0.035, 0.16);
         self.p.hurt(&o, (5 * self.p.n(Perk::MARROW)) as f64, x, z, 1.2, 0., 0);
         self.g.fx.add(Fx::STAR, q[0], q[1], q[2], 0., 0., 0., 0.34, 0.1, Spirit::color(self.kind.get()), 6., 0., 0.);
@@ -329,7 +329,7 @@ impl Spirit {
         b.m.set_vz(self.run[1] * v);
         b.m.set_x(b.m.x() + b.m.vx() * dt);
         b.m.set_z(b.m.z() + b.m.vz() * dt);
-        let y: f64 = self.g.world.get().floor(b.m.x(), b.m.y() + 2.2, b.m.z());
+        let y: f64 = self.g.world.peek().floor(b.m.x(), b.m.y() + 2.2, b.m.z());
         if y > 0. && (y - b.m.y()).abs() < 3. { b.m.set_y(b.m.y() + (y - b.m.y()) * min(1., dt * 14.)); }
         self.run.sub(2, v * dt);
         for i in 0..3 {
@@ -373,7 +373,7 @@ impl Spirit {
         self.gx.set(h.m.x() + dx / l * 0.3 - dz / l * 0.8);
         self.gz.set(h.m.z() + dz / l * 0.3 + dx / l * 0.8);
         self.gy.set(h.m.y() + 0.35);
-        if b.f.peek().attack.peek().is_null() { b.f.get().press(1); }
+        if b.f.peek().attack.peek().is_null() { b.f.peek().press(1); }
         if self.hit_t.get() > 0. { return; }
         self.hit_t.set(0.07);
         self.hits.sub(1);
@@ -398,8 +398,8 @@ impl Spirit {
         self.body.peek().m.set_x(h.m.x() - b.dx.get() * 0.8);
         self.body.peek().m.set_y(h.m.y() + 0.2);
         self.body.peek().m.set_z(h.m.z() - b.dz.get() * 0.8);
-        self.body.get().set_yaw((-b.dx.get()).atan2(-b.dz.get()));
-        if !self.body.peek().f.peek().is_null() { self.body.peek().f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 0.8); }
+        self.body.peek().set_yaw((-b.dx.get()).atan2(-b.dz.get()));
+        if !self.body.peek().f.peek().is_null() { self.body.peek().f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 0.8); }
         let x: f64 = self.body.peek().m.x() - b.dx.get() * 0.5;
         let y: f64 = h.m.y() + 1.2;
         let z: f64 = self.body.peek().m.z() - b.dz.get() * 0.5;
@@ -427,7 +427,7 @@ impl Spirit {
         self.g.magic.still.set(max(self.g.magic.still.get(), 3.));
         self.act.set(0.);
         let h: Ref<Actor> = self.g.player.peek().a.clone();
-        self.body.peek().f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 0.5);
+        self.body.peek().f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 0.5);
         self.g.fx.add(Fx::RING, h.m.x(), h.m.y() + 0.2, h.m.z(), 0., 0., 0., 11., 0.8, Spirit::color(self.kind.get()), 3., 0., 0.);
         self.g.fx.add(Fx::RING, h.m.x(), h.m.y() + 1.2, h.m.z(), 0., 0., 0., 7., 1.1, Spirit::color(self.kind.get()), 3., 0., 0.);
         self.g.sound.ui(&s!("slowtime"), 0.8, 0.7);
@@ -438,7 +438,7 @@ impl Spirit {
         for a in self.arms.iter() {
             let k: f64 = 1. - (1. - min(1., a[3] * 1.6)).powf(3.);
             let back: f64 = (1. - k) * 1.3;
-            let q: Arr<f64> = self.body.get().hand(0, self.body.peek().model.peek().scale.get() * self.body.get().scale());
+            let q: Arr<f64> = self.body.peek().hand(0, self.body.peek().model.peek().scale.get() * self.body.peek().scale());
             self.body.get().arm(a[0] - a[4] * back - q[0], a[1] - q[1], a[2] - a[5] * back - q[2], max(0.2,
                 1. - (if a[3] > 0.6 { (1. - a[3]) * 2.2 } else { 0.85 })) as f32);
         }

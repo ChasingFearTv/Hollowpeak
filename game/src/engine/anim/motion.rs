@@ -272,7 +272,7 @@ impl Motion {
         a
     }
     pub fn stand(k: i32, t: f64, o: &Arr<f64>) {
-        let c: Ref<Clip> = Moves::of(&Motion::st().STANDS[floor_mod(k, Motion::st().STANDS.len())].clone());
+        let c: Ref<Clip> = Moves::of(&Motion::st().STANDS[floor_mod(k, Motion::st().STANDS.len())]);
         let x: f64 = t % c.length.get();
         c.at(if x < 0. { x + c.length.get() } else { x }, o);
         Motion::upright(o);
@@ -660,13 +660,13 @@ impl Motion {
             let mut pole: Arr<f64> = Motion::carry(&Motion::st().BELOW, &arr![yaw.sin() + (if f == 0 { 0.10 } else { -0.10 }), 0., yaw.cos()], &ld);
             pole = Q::rot(&hw, pole[0], pole[1], pole[2]);
             let w: Arr<Arr<f64>> = Motion::limb(&r, &j, a, b, d, &t, &pole);
-            p.q.set(a, Q::mul(&Q::inv(&Wh), &w[0].clone()));
-            p.q.set(b, Q::mul(&Q::inv(&w[0].clone()), &w[1].clone()));
+            p.q.set(a, Q::mul(&Q::inv(&Wh), &w[0]));
+            p.q.set(b, Q::mul(&Q::inv(&w[0]), &w[1]));
             let mut ft: Arr<f64> = Q::mul(&Q::axis(0., 1., 0., yaw), &Q::axis(1., 0., 0., pit));
-            if c[Motion::TUCK] > 0. { ft = Q::lerp(&ft, &w[1].clone(), c[Motion::TUCK]); }
+            if c[Motion::TUCK] > 0. { ft = Q::lerp(&ft, &w[1], c[Motion::TUCK]); }
             let reach: f64 = w[2][0];
-            if reach > 0. { ft = Q::lerp(&ft, &w[1].clone(), rt::names::min(1., reach * 4.)); }
-            p.q.set(d, Q::mul(&Q::inv(&w[1].clone()), &ft));
+            if reach > 0. { ft = Q::lerp(&ft, &w[1], rt::names::min(1., reach * 4.)); }
+            p.q.set(d, Q::mul(&Q::inv(&w[1]), &ft));
         }
         let as_: f64 = I.arm.get();
         let mid: f64 = 1.385;
@@ -750,8 +750,8 @@ impl Motion {
         let mut d: Arr<f64> = Q::rot(&h, t[0] - j[0], t[1] - j[1], t[2] - j[2]);
         let l: f64 = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
         if l < 1e-6 { d = Motion::st().BELOW.clone(); }
-        let e: Arr<f64> = Motion::carry(&Motion::st().AHEAD[if side > 0 { 0 } else { 1 }].clone(), &arr![side as f64 * (0.55 + flare * 0.8), -1.
-            + flare * 1.35, 0.], &d);
+        let e: Arr<f64> = Motion::carry(&Motion::st().AHEAD[if side > 0 { 0 } else { 1 }], &arr![side as f64 * (0.55 + flare * 0.8), -1. + flare * 1.35, 0.],
+            &d);
         Q::rot(half, e[0], e[1], e[2])
     }
     pub fn arm(p: &Ref<Pose>, r: &Ref<Rig>, Wc: &Arr<f64>, cp: &Arr<f64>, chest: i32, a: i32, b: i32, h: i32, t: &Arr<f64>, flare: f64, side: i32,
@@ -771,8 +771,8 @@ impl Motion {
         let mut mid: Arr<f64> = Arr::NULL;
         for it in 0..3 {
             w = Motion::limb(r, &j, a, b, h, &aim, &Motion::elbow(&half, &j, &aim, side, flare));
-            let g: Arr<f64> = Q::rot(&w[1].clone(), 0., 0., 1.);
-            W = Q::mul(&Q::between(g[0], g[1], g[2], B[0], B[1], B[2]), &w[1].clone());
+            let g: Arr<f64> = Q::rot(&w[1], 0., 0., 1.);
+            W = Q::mul(&Q::between(g[0], g[1], g[2], B[0], B[1], B[2]), &w[1]);
             if !edge.is_null() {
                 let e: Arr<f64> = Q::rot(&W, 0., -1., 0.);
                 let d: f64 = edge[0] * B[0] + edge[1] * B[1] + edge[2] * B[2];
@@ -784,12 +784,12 @@ impl Motion {
                     W = Q::mul(&Q::lerp(&Q::id(), &Q::between(e[0], e[1], e[2], x, y, z), rt::names::min(1., l * 1.4 - 0.2)), &W);
                 }
             }
-            H = Motion::wrist(&w[1].clone(), &W, side, true);
+            H = Motion::wrist(&w[1], &W, side, true);
             if open > 0. {
                 let f: Arr<f64> = Motion::unit(c[G + 1], c[G + 2], c[G + 3]);
                 let n: Arr<f64> = Motion::unit(c[G + 4], c[G + 5], c[G + 6]);
                 let O: Arr<f64> = Q::mul(&Q::frame(&f, &n), &Q::inv(&Q::frame(&arr![0.5 * side as f64, -0.866, 0.], &arr![-0.866 * side as f64, -0.5, 0.])));
-                H = Q::lerp(&H, &Motion::wrist(&w[1].clone(), &O, side, false), open);
+                H = Q::lerp(&H, &Motion::wrist(&w[1], &O, side, false), open);
             }
             // the handle stays where it was meant to be, whatever the wrist does
             let was: Arr<f64> = Q::rot(&W, side as f64 * 0.010 * k, -0.053 * k, 0.);
@@ -806,9 +806,9 @@ impl Motion {
             if it == 2 { break; }
             aim = to.clone();
         }
-        p.q.set(a, Q::mul(&Q::inv(Wc), &w[0].clone()));
-        p.q.set(b, Q::mul(&Q::inv(&w[0].clone()), &w[1].clone()));
-        p.q.set(h, Q::mul(&Q::inv(&w[1].clone()), &H));
+        p.q.set(a, Q::mul(&Q::inv(Wc), &w[0]));
+        p.q.set(b, Q::mul(&Q::inv(&w[0]), &w[1]));
+        p.q.set(h, Q::mul(&Q::inv(&w[1]), &H));
         p.slant.set(if side < 0 { 0 } else { 1 }, if open > 0.5 { Q::id() } else { Q::mul(&Q::inv(&H), &W) });
         arr![w[3].clone(), mid.clone()]
     }
@@ -1030,9 +1030,9 @@ impl Clip {
         Fin::init(&self.k, Arr::<Arr<f64>>::new(lines.len()));
         let mut p: Arr<f64> = base.clone();
         for i in 0..lines.len() {
-            let c: i32 = lines[i].clone().index_of(':' as u16 as i32);
-            self.t.set(i, parse_double(&lines[i].clone().substring_to(0, c).trim()));
-            let mut s: Str = lines[i].clone().substring(c + 1).trim();
+            let c: i32 = lines[i].index_of(':' as u16 as i32);
+            self.t.set(i, parse_double(&lines[i].substring_to(0, c).trim()));
+            let mut s: Str = lines[i].substring(c + 1).trim();
             if s.starts_with(&s!("end")) {
                 p = base.clone();
                 s = s.substring(3);
@@ -1094,7 +1094,7 @@ impl Clip {
     }
     pub fn mirrored(&self) -> Ref<Clip> {
         let q: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(self.k.len());
-        for i in 0..q.len() { q.set(i, Motion::mirror(&self.k[i].clone())); }
+        for i in 0..q.len() { q.set(i, Motion::mirror(&self.k[i])); }
         Clip::new_2(&self.t, &q)
     }
 }

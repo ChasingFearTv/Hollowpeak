@@ -51,7 +51,7 @@ impl Shop {
             Shop::w(18., &arr![Items::AMBER_GEM, Blocks::ANCIENTWOOD, Items::GOLD_BAR, Blocks::LAMP, Props::RUG, Props::BANNER, Props::HIVE, Props::GRINDSTONE,
                 Props::CAULDRON, Props::FISHRACK, Props::DUMMY]);
             for t in Trinket::st().ALL.iter() { Shop::w(arr![60, 120, 260, 620, 1800][t.rarity.get().ordinal()] as f64, &arr![t.item.get()]); }
-            for h in Home::st().ALL.iter() { Shop::w(arr![14, 26, 60, 140, 400][h.step.ordinal()] as f64, &arr![h.id]); }
+            for h in Home::st().ALL.look() { Shop::w(arr![14, 26, 60, 140, 400][h.step.ordinal()] as f64, &arr![h.id]); }
             Shop::w(3., &arr![Items::BUTTER, Items::APPLE]);
             Shop::w(10., &arr![Items::TEACUPS, Items::DROWSE]);
             Shop::w(16., &arr![Items::QUILTS, Items::MENDING]);
@@ -112,8 +112,8 @@ impl Shop {
         if s.id.get() == Items::PESO { return 1.; }
         if !s.tool.peek().is_null() {
             let t: Ref<items::Tool> = s.tool.get();
-            let b: f64 = 7. * (1.85_f64).powf(Items::st().HEADS[t.head.get()].clone().tier as f64) + (3 * t.handle.get()) as f64
-                + (if t.gem.get() > 0 { Shop::st().WORTH[Items::st().GEMS[t.gem.get()].clone().item] * 0.8 } else { 0. });
+            let b: f64 = 7. * (1.85_f64).powf(Items::st().HEADS[t.head.get()].tier as f64) + (3 * t.handle.get()) as f64
+                + (if t.gem.get() > 0 { Shop::st().WORTH[Items::st().GEMS[t.gem.get()].item] * 0.8 } else { 0. });
             return b * Shop::st().RARE[t.rarity.get().ordinal()] * (if t.type_.get().gun() { 1.6 } else { 1. }) * (1. - 0.6 * t.used.get() as f64 / max(1,
                 t.uses()) as f64);
         }
@@ -170,7 +170,7 @@ impl Shop {
     }
     // ------------------------------------------------------------ goods
     pub fn add(&self, s: &Ref<items::Stack>, left: i32, k: f64) {
-        for o in self.offers.iter() {
+        for o in self.offers.look() {
             if o.s.id.get() == s.id.get() && o.s.name().equals(&s.name()) { return; }
         }
         self.offers.add(Offer::new(s, max(1, ((Shop::price_2(s, k) * max(1, if s.tool.peek().is_null()
@@ -180,7 +180,7 @@ impl Shop {
     /// Furniture from Hearthvale, or from the old places.
     pub fn homely(&self, r: &Random, many: i32, vale: bool) {
         let l: List<i32> = List::new();
-        for h in Home::st().ALL.iter() {
+        for h in Home::st().ALL.look() {
             if h.vale == vale { l.add(h.id); }
         }
         l.shuffle(r);
@@ -400,7 +400,7 @@ impl Shop {
         let any: f64 = 0.30;
         let liked: bool = match self.job.get() {
             Job::SMITH => {
-                !s.tool.peek().is_null() || !s.wear.peek().is_null() && s.wear.get().line() == wear::Line::PLATE || id >= Items::RAW_COPPER
+                !s.tool.peek().is_null() || !s.wear.peek().is_null() && s.wear.peek().line() == wear::Line::PLATE || id >= Items::RAW_COPPER
                     && id <= Items::GOLD_BAR || id >= Items::RAW_EMBER && id <= Items::STAR_BAR || id == Items::COALS
             }
             Job::GUNSMITH => {
@@ -478,7 +478,7 @@ impl Shop {
         {
             let mut k: i32 = 0;
             while k < self.offers.size() {
-                q.set(k + 2, self.offers.get(k).left.get());
+                q.set(k + 2, self.offers.at(k).left.get());
                 k += 1;
             }
         }
@@ -509,7 +509,7 @@ impl Shop {
         {
             let mut k: i32 = 0;
             while k < self.offers.size() {
-                self.offers.get(k).left.set(r[k + 2]);
+                self.offers.at(k).left.set(r[k + 2]);
                 k += 1;
             }
         }

@@ -39,7 +39,7 @@ impl Quests {
     pub fn offer(&self, m: &Ref<Mob>) -> Ref<Quest> {
         if m.life.peek().is_null() || m.town().is_null() || m.trust() < 0. || self.open.size() >= Quests::MOST
             || self.g.renown(&m.town().site) <= Game::OUTLAW { return Ref::NULL; }
-        for q in self.open.iter() {
+        for q in self.open.look() {
             if q.who.get() == m.npc_key() { return Ref::NULL; }
         }
         if self.offers_for.get() != self.g.day.get() {
@@ -65,11 +65,11 @@ impl Quests {
         let can: List<Ask> = List::new();
         let mut other: Ref<town::Site> = Ref::NULL;
         let asked: Set<Ask> = Set::sorted();
-        for o in self.g.mobs.iter() {
-            let q: Ref<Quest> = if o == *m || o.town() != t { Ref::NULL } else { self.offers.get(&o.npc_key()) };
+        for o in self.g.mobs.look() {
+            let q: Ref<Quest> = if *o == *m || o.town() != t { Ref::NULL } else { self.offers.get(&o.npc_key()) };
             if !q.is_null() { asked.add(q.ask.get()); }
         }
-        for q in self.open.iter() {
+        for q in self.open.look() {
             if q.town.get() == Settle::key(s.x.get(), s.z.get()) { asked.add(q.ask.get()); }
         }
         for a in Ask::st().ALL.iter() {
@@ -94,7 +94,7 @@ impl Quests {
         q.seed.set(r.next_long());
         loop {
             q.name.set(Mob::st().NAMES[r.next_int_below(Mob::st().NAMES.len())].clone());
-            if !(m.name.get().starts_with(&q.name.get())) { break; }
+            if !(m.name.peek().starts_with(&q.name.get())) { break; }
         }
         if !lair.is_null() {
             q.lair.set(lair.name.get());
@@ -134,7 +134,7 @@ impl Quests {
         let mut d: f64 = 1e9;
         for i in -3..=3 {
             for j in -3..=3 {
-                let o: Ref<town::Site> = if i == 0 && j == 0 { Ref::NULL } else { self.g.world.get().gen_().site(gx + i, gz + j) };
+                let o: Ref<town::Site> = if i == 0 && j == 0 { Ref::NULL } else { self.g.world.peek().gen_().site(gx + i, gz + j) };
                 if o.is_null() { continue; }
                 let e: f64 = hypot((o.x.get() - s.x.get()) as f64, (o.z.get() - s.z.get()) as f64);
                 if e < d {
@@ -148,7 +148,7 @@ impl Quests {
     // ------------------------------------------------------------ how it goes
     pub fn lair(&self, q: &Ref<Quest>) -> Ref<dungeon::Site> {
         let C: i32 = self.g.world.peek().main.spacing();
-        self.g.world.get().gen_().deep(0, floor_div(q.hx.get(), C), floor_div(q.hz.get(), C))
+        self.g.world.peek().gen_().deep(0, floor_div(q.hx.get(), C), floor_div(q.hz.get(), C))
     }
     pub fn have(&self, q: &Ref<Quest>) -> i32 {
         match q.ask.get().kind.get() {
@@ -230,7 +230,7 @@ impl Quests {
             q.hz.get() as f64] } else if q.place.get() { arr![q.tx.get() as f64, q.tz.get() as f64] } else { Arr::NULL }
     }
     pub fn killed(&self, m: &Ref<Mob>) {
-        for q in self.open.iter() {
+        for q in self.open.look() {
             if q.ask.get().kind.get() != ask::Kind::HUNT || q.ask.get().what.get() != m.kind.get().ordinal() || q.have.get() >= q.ask.get().n.get()
                 || hypot(m.m.x() - q.hx.get() as f64, m.m.z() - q.hz.get() as f64) > Quests::NEAR { continue; }
             q.have.add(1);
@@ -238,7 +238,7 @@ impl Quests {
                 q.ask.get().n.get()) } else { cat!("go back to ", q.giver.get()) }));
             if q.have.get() == q.ask.get().n.get() {
                 self.g.sound.ui(&s!("goal"), 0.35, 1.1);
-                self.guide(&q);
+                self.guide(q);
             }
         }
     }
@@ -265,24 +265,24 @@ impl Quests {
         if self.tracked.get() == *q { self.tracked.set(if self.open.is_empty() { Ref::NULL } else { self.open.get(0) }); }
         self.g.done.add(cat!("asked ", q.who.get(), " ", (self.g.day.get() + floor_mod_l(q.who.get(), 3) as i32) / 3));
         self.offers.remove(&q.who.get());
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.npc_key() == q.who.get() && !m.life.peek().is_null() { m.set_trust(m.trust() - 1.); }
         }
     }
     /// The open promise this person is waiting for, or can take a delivery of.
     pub fn at(&self, m: &Ref<Mob>) -> Ref<Quest> {
         if m.life.peek().is_null() { return Ref::NULL; }
-        for q in self.open.iter() {
-            if q.ask.get().kind.get() != ask::Kind::CARRY && q.who.get() == m.npc_key() { return q; }
+        for q in self.open.look() {
+            if q.ask.get().kind.get() != ask::Kind::CARRY && q.who.get() == m.npc_key() { return q.clone(); }
         }
         if m.job() == Job::ELDER && !m.town().is_null() {
-            for q in self.open.iter() {
+            for q in self.open.look() {
                 if q.ask.get().kind.get() == ask::Kind::CARRY && Settle::key(q.tx.get(), q.tz.get()) == Settle::key(m.town().site.x.get(),
-                    m.town().site.z.get()) { return q; }
+                    m.town().site.z.get()) { return q.clone(); }
             }
         }
-        for q in self.open.iter() {
-            if q.who.get() == m.npc_key() { return q; }
+        for q in self.open.look() {
+            if q.who.get() == m.npc_key() { return q.clone(); }
         }
         Ref::NULL
     }
@@ -307,12 +307,12 @@ impl Quests {
         self.g.done.add(cat!("quest ", q.who.get(), " ", a.name()));
         self.g.done.add(cat!("asked ", q.who.get(), " ", (self.g.day.get() + floor_mod_l(q.who.get(), 3) as i32) / 3));
         self.offers.remove(&q.who.get());
-        self.past.add(Past::new(&a.title, &q.giver.get(), &q.home.get(), &say, self.g.day.get()));
+        self.past.add(Past::new(&a.title, q.giver.peek(), q.home.peek(), &say, self.g.day.get()));
         self.later.put_quiet(q.who.get(), q.fill(&a.later));
-        for o in self.g.mobs.iter() {
-            if !o.life.peek().is_null() && (o.npc_key() == q.who.get() || o == *m) { o.set_trust(min(20., o.trust() + 4.)); }
+        for o in self.g.mobs.look() {
+            if !o.life.peek().is_null() && (o.npc_key() == q.who.get() || *o == *m) { o.set_trust(min(20., o.trust() + 4.)); }
         }
-        let home: Ref<town::Site> = self.g.world.get().gen_().site(floor_div(q.hx.get(), self.g.world.peek().main.spacing()), floor_div(q.hz.get(),
+        let home: Ref<town::Site> = self.g.world.peek().gen_().site(floor_div(q.hx.get(), self.g.world.peek().main.spacing()), floor_div(q.hz.get(),
             self.g.world.peek().main.spacing()));
         if !home.is_null() { self.g.renown_2(&home, 2); }
         if a.kind.get() == ask::Kind::CARRY && !m.town().is_null() { self.g.renown_2(&m.town().site, 2); }
@@ -399,7 +399,7 @@ impl Quests {
     }
     pub fn write(&self, o: &Output) {
         o.write_int(self.open.size());
-        for q in self.open.iter() {
+        for q in self.open.look() {
             o.write_utf(&q.ask.get().name());
             o.write_long(q.who.get());
             o.write_long(q.town.get());
@@ -410,7 +410,7 @@ impl Quests {
         }
         o.write_int(self.open.index_of(&self.tracked.get()));
         o.write_int(self.past.size());
-        for q in self.past.iter() {
+        for q in self.past.look() {
             o.write_utf(&q.title);
             o.write_utf(&q.giver);
             o.write_utf(&q.home);

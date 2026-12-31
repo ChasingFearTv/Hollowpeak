@@ -36,7 +36,7 @@ impl Lizard {
                 b.knee.set(0.5);
                 b.ankle.set(0.17);
                 b.cape.set(b.tail.put(false));
-                Models::measure(&Lizard::st().NAMES[i].clone(), &b);
+                Models::measure(&Lizard::st().NAMES[i], &b);
             }
         }
         Fin::init(&st.CALLED, arr![s!("Sskarn"), s!("Ithka"), s!("Orrusk"), s!("Tessik"), s!("Vash"), s!("Quillu"), s!("Rhazz"), s!("Nimsa"), s!("Korrith"),
@@ -48,7 +48,7 @@ impl Lizard {
     pub fn body(i: i32) -> Ref<cast::Model> {
         let b: Ref<Biped> = Lizard::st().BODY[i].clone();
         let r: Ref<Rig> = b.rig();
-        r.place(&Models::joints(&Lizard::st().NAMES[i].clone()));
+        r.place(&Models::joints(&Lizard::st().NAMES[i]));
         let sh: f64 = b.leg.get() + b.torso.get();
         let top: f64 = sh + b.neck.get() + b.head.get();
         let s: Ref<Sculpt> = Sculpt::new(&r);
@@ -65,21 +65,21 @@ impl Lizard {
     pub fn live(a: &Ref<Mob>, dt: f64) {
         let r: Ref<Rig> = a.model.peek().rig.get();
         if a.pose.peek().is_null() || a.dead() { return; }
-        let low: bool = a.g.world.get().solid_at(a.m.x(), a.m.y() + 2.12, a.m.z()) || a.g.world.get().solid_at(a.m.x() + a.yaw().sin() * 0.35, a.m.y() + 2.12,
-            a.m.z() + a.yaw().cos() * 0.35);
+        let low: bool = a.g.world.peek().solid_at(a.m.x(), a.m.y() + 2.12, a.m.z()) || a.g.world.peek().solid_at(a.m.x() + a.yaw().sin() * 0.35, a.m.y()
+            + 2.12, a.m.z() + a.yaw().cos() * 0.35);
         a.set_bow(a.bow() + ((if low { 1 } else { 0 }) as f64 - a.bow()) * min(1., dt * 7.));
         if a.bow() > 0.01 {
             let s: i32 = r.find(&s!("spine"));
             let h: i32 = r.find(&s!("head"));
-            if s >= 0 { a.pose.peek().q.set(s, Q::mul(&a.pose.peek().q[s].clone(), &Q::euler(0.42 * a.bow(), 0., 0.))); }
-            if h >= 0 { a.pose.peek().q.set(h, Q::mul(&a.pose.peek().q[h].clone(), &Q::euler(-0.20 * a.bow(), 0., 0.))); }
+            if s >= 0 { a.pose.peek().q.set(s, Q::mul(&a.pose.peek().q[s], &Q::euler(0.42 * a.bow(), 0., 0.))); }
+            if h >= 0 { a.pose.peek().q.set(h, Q::mul(&a.pose.peek().q[h], &Q::euler(-0.20 * a.bow(), 0., 0.))); }
         }
         // the tail: swings against the steps, sinks to rest, lashes when they are angry, and flies out straight when they whirl
         let go: f64 = min(1., hypot(a.m.vx(), a.m.vz()) / 1.5);
         let ph: f64 = a.f.peek().travel.phase.get() * 6.2832;
         let t: f64 = a.age() + a.phase();
         let angry: f64 = (if !a.target().is_null() { 1 } else { 0 }) as f64;
-        let w: f64 = if a.f.get().playing(&s!("whip")) { (min(1., a.f.get().play_time() / 0.66) * PI).sin() } else { 0. };
+        let w: f64 = if a.f.peek().playing(&s!("whip")) { (min(1., a.f.peek().play_time() / 0.66) * PI).sin() } else { 0. };
         for i in 0..4 {
             let k: i32 = r.find(&cat!("tail", i + 1));
             if k < 0 { continue; }
@@ -91,8 +91,8 @@ impl Lizard {
     }
     /// How far round they are in a blow with the tail.
     pub fn whirl(a: &Ref<Mob>) -> f64 {
-        if a.f.peek().is_null() || !a.f.get().playing(&s!("whip")) { return 0.; }
-        let u: f64 = max(0., min(1., (a.f.get().play_time() - 0.16) / 0.42));
+        if a.f.peek().is_null() || !a.f.peek().playing(&s!("whip")) { return 0.; }
+        let u: f64 = max(0., min(1., (a.f.peek().play_time() - 0.16) / 0.42));
         6.2832 * u * u * (3. - 2. * u)
     }
 }

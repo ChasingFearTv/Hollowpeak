@@ -41,7 +41,7 @@ impl Openings {
     }
     pub fn tick(&self, g: &Ref<Game>) {
         if g.menu.screen.get() != Menu::CHEST { self.close(g); }
-        if !self.swings.is_empty() { self.swings.values().remove_if(|m: &Ref<Motion>| g.clock.get() - m.start > 1.); }
+        if !self.swings.is_empty() { self.swings.remove_values(|m: &Ref<Motion>| g.clock.get() - m.start > 1.); }
     }
     pub fn value(&self, g: &Ref<Game>, x: i32, y: i32, z: i32, open: bool) -> f64 {
         let k: i64 = Game::key(x, y, z);
@@ -51,7 +51,7 @@ impl Openings {
         }
     }
     pub fn secondary(id: i32) -> bool {
-        Home::is(id) && (Home::st().OF[id].clone().name.equals(&s!("Raven Bureau")) || Home::st().OF[id].clone().name.equals(&s!("Saint Reliquary")))
+        Home::is(id) && (Home::st().OF[id].name.equals(&s!("Raven Bureau")) || Home::st().OF[id].name.equals(&s!("Saint Reliquary")))
     }
     pub fn storage(v: i32) -> bool {
         let id: i32 = v & 255;
@@ -133,7 +133,7 @@ impl Lid {
         Fin::init(&self.bones, Arr::<f32>::new(24));
         Fin::init(&self.drawer, drawer);
         let src: Arr<i32> = l.mesh.peek().v.get();
-        let idx: Arr<i32> = l.mesh.peek().i.get().copy();
+        let idx: Arr<i32> = l.mesh.peek().i.peek().copy();
         let mut lo: f64 = 1e8;
         let mut hi: f64 = -1e8;
         let mut min_z: f64 = 1e8;

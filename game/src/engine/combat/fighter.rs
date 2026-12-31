@@ -89,7 +89,7 @@ impl Fighter {
         self.weapon.set(w.clone());
     }
     pub fn style(&self) -> Ref<Style> {
-        if !self.off.peek().is_null() { Style::get(&s!("Tempest")) } else { self.weapon.get().style() }
+        if !self.off.peek().is_null() { Style::get(&s!("Tempest")) } else { self.weapon.peek().style() }
     }
     pub fn busy(&self) -> bool { !self.attack.peek().is_null() || self.dodge.get() >= 0. }
     /// 1 light, 2 heavy. Presses made a little too early are kept and used as soon as the current move allows it.
@@ -129,7 +129,7 @@ impl Fighter {
         self.flow.change();
     }
     pub fn act(&self) -> Ref<motion::Clip> { self.act.get() }
-    pub fn playing(&self, n: &Str) -> bool { !self.act.peek().is_null() && self.action.get().equals(n) }
+    pub fn playing(&self, n: &Str) -> bool { !self.act.peek().is_null() && self.action.peek().equals(n) }
     pub fn play_time(&self) -> f64 { if self.act.peek().is_null() { -1. } else { self.act_t.get() } }
     pub fn stop_play(&self) {
         if !self.act.peek().is_null() {
@@ -161,9 +161,9 @@ impl Fighter {
             &(if hard { Motion::st().ALL.clone() } else { Motion::st().UPPER.clone() }), 1.);
     }
     /// True while the current attack can hurt; each swing has a new number so nobody is hit twice by one swing.
-    pub fn live(&self) -> bool { !self.attack.peek().is_null() && self.attack.get().live(self.time.get()) }
+    pub fn live(&self) -> bool { !self.attack.peek().is_null() && self.attack.peek().live(self.time.get()) }
     pub fn hit_id(&self) -> i32 {
-        self.swing.get() * 4 + (if self.attack.peek().is_null() { 0 } else { self.attack.get().window(self.time.get()) })
+        self.swing.get() * 4 + (if self.attack.peek().is_null() { 0 } else { self.attack.peek().window(self.time.get()) })
     }
     /// How fast the current move carries the body forward.
     pub fn drive(&self) -> f64 {
@@ -192,7 +192,7 @@ impl Fighter {
         let n: Arr<f64> = arr![self.time.get(), self.stamina.get(), self.max_stamina.get(), self.ready.get(), self.tired.get(), self.chain.get() as f64,
             self.since.get(), self.queued.get() as f64, self.queued_at.get(), Fighter::num(self.guard.get()), Fighter::num(self.aiming.get()),
             self.guard_time.get(), self.aim_yaw.get(), self.aim_pitch.get(), self.recoil.get(), self.recoil_up.get(), self.aim_w.get(), self.guard_w.get(),
-            self.act_t.get(), self.act_speed.get(), Fighter::num(self.action.get().equals(&s!("hurt"))), mask as f64, self.safe.get(), self.dodge.get(),
+            self.act_t.get(), self.act_speed.get(), Fighter::num(self.action.peek().equals(&s!("hurt"))), mask as f64, self.safe.get(), self.dodge.get(),
             self.freeze.get(), self.swing.get() as f64, self.tempo.get(), self.recover.get(), Fighter::num(self.rolling.get()),
             Fighter::num(self.air_end.get()), self.st_w.get(), self.shoot_t.get(), Fighter::num(self.shooting.get()), Fighter::num(self.shield.get()),
             w.speed.get(), w.effort.get(), Fighter::num(w.kind.get().two.get()), Fighter::num(w.kind.get().gun()), Fighter::num(w.kind.get().one_hand()),
@@ -203,7 +203,7 @@ impl Fighter {
         Solver::put(&self.travel, &n, 49);
         let m: Arr<f64> = self.flow.numbers();
         if !o.fight(&g, &k, &(if a.is_null() { Any::NULL } else { o.of(&a.clip) }),
-            &(if self.act.peek().is_null() { Any::NULL } else { o.of(&self.act.get()) }),
+            &(if self.act.peek().is_null() { Any::NULL } else { o.of(self.act.peek()) }),
             &o.of(&(if self.rolling.get() { Style::st().ROLL.clone() } else { Style::st().SIDESTEP.clone() })), &n, &m, &self.flow.out, dt) { return false; }
         self.flow.set_numbers(&m);
         Solver::get(&self.travel, &n, 49);
@@ -338,19 +338,19 @@ impl Fighter {
         if !self.act.peek().is_null() {
             self.act_t.add(dt * self.act_speed.get());
             if self.act_t.get() >= self.act.peek().length.get() { self.stop_play(); } else {
-                self.act.get().at(self.act_t.get(), &self.over);
+                self.act.peek().at(self.act_t.get(), &self.over);
                 let moving: f64 = min(1., hypot(self.travel.left.get(), self.travel.forward.get()) / 2.);
                 let rs: Arr<f64> = Motion::rest();
                 let w: f64 = min(1., self.act_t.get() * 12.) * min(1., (self.act.peek().length.get() - self.act_t.get()) * 8.);
                 let m: Arr<f64> = if self.act_mask.get() == Motion::st().ALL && (moving > 0.3
                     || self.travel.seat.get() > 0.) { Motion::st().UPPER.clone() } else { self.act_mask.get() };
-                if self.travel.seat.get() > 0. && !self.action.get().equals(&s!("hurt")) {
+                if self.travel.seat.get() > 0. && !self.action.peek().equals(&s!("hurt")) {
                     self.over.add(Motion::RY, self.base[Motion::HY]);
                     self.over.add(Motion::LY, self.base[Motion::HY]);
                     self.over.add(Motion::RZ, self.base[Motion::HZ]);
                     self.over.add(Motion::LZ, self.base[Motion::HZ]);
                 }
-                if self.action.get().equals(&s!("hurt")) {
+                if self.action.peek().equals(&s!("hurt")) {
                     for i in 0..Motion::N { self.base.add(i, (self.over[i] - rs[i]) * m[i]); }
                 } else { Motion::mix(&self.base, &self.over, w, &m); }
             }
@@ -372,7 +372,7 @@ impl Fighter {
         }
         if self.shield.get() && side == 1 && (!armed || k.one_hand()) { return Fingers::st().GRIP.clone(); }
         if k == weapon::Kind::FISTS && (!self.attack.peek().is_null() || self.guard.get() || self.st_w.get() > 0.5 && (self.act.peek().is_null()
-            || self.action.get().equals(&s!("hurt")))) { Fingers::st().FIST.clone() } else { Arr::NULL }
+            || self.action.peek().equals(&s!("hurt")))) { Fingers::st().FIST.clone() } else { Arr::NULL }
     }
     /// How far the guard is up, 0 to 1.
     pub fn guarding(&self) -> f64 { self.guard_w.get() }

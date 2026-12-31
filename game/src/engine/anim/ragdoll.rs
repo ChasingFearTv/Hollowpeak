@@ -62,7 +62,7 @@ impl Ragdoll {
             self.head.set(i, self.tip_p.put(i, -1));
             if self.mask.get() >> b.part.get() & 1 == 0 || b.rides() { continue; }
             self.has.set(i, true);
-            self.wq.set(i, p.wq[i].clone().copy());
+            self.wq.set(i, p.wq[i].copy());
             let h: Arr<f64> = p.wp[i].clone();
             let mut found: i32 = -1;
             {
@@ -113,8 +113,7 @@ impl Ragdoll {
                 pt.add(arr![t[0], t[1], t[2], b.r.get() * self.s.get() * 0.8]);
             }
             self.tip_p.set(i, f2);
-            self.rel_dir.set(i, Q::rot(&Q::inv(&self.wq[i].clone()), pt.get(f2)[0] - pt.get(found)[0], pt.get(f2)[1] - pt.get(found)[1],
-                pt.get(f2)[2] - pt.get(found)[2]));
+            self.rel_dir.set(i, Q::rot(&Q::inv(&self.wq[i]), pt.at(f2)[0] - pt.at(found)[0], pt.at(f2)[1] - pt.at(found)[1], pt.at(f2)[2] - pt.at(found)[2]));
         }
         Fin::init(&self.np, pt.size());
         Fin::init(&self.x, Arr::<f64>::new(self.np.get()));
@@ -202,7 +201,7 @@ impl Ragdoll {
     }
     pub fn rod(&self, a: i32, b: i32, k: f64, t: i32) {
         if a == b { return; }
-        for r in self.rods.iter() {
+        for r in self.rods.look() {
             if r[3] == 0. && (r[0] == a as f64 && r[1] == b as f64 || r[0] == b as f64 && r[1] == a as f64) { return; }
         }
         let d: f64 = self.dist(a, b);
@@ -240,9 +239,9 @@ impl Ragdoll {
             if self.has[i] {
                 let a: i32 = self.head[i];
                 let b: i32 = self.tip_p[i];
-                let d: Arr<f64> = Q::rot(&self.wq[i].clone(), self.rel_dir[i][0], self.rel_dir[i][1], self.rel_dir[i][2]);
+                let d: Arr<f64> = Q::rot(&self.wq[i], self.rel_dir[i][0], self.rel_dir[i][1], self.rel_dir[i][2]);
                 self.wq.set(i, Q::norm(&Q::mul(&Q::between(d[0], d[1], d[2], self.x[b] - self.x[a], self.y[b] - self.y[a], self.z[b] - self.z[a]),
-                    &self.wq[i].clone())));
+                    &self.wq[i])));
             }
         }
         self.twist();
@@ -252,7 +251,7 @@ impl Ragdoll {
             self.joints.set(Arr::<f64>::new(self.np.get() * 7));
             self.rod_list.set(Arr::<f64>::new(self.rods.size() * 4));
             let mut o: i32 = 0;
-            for r in self.rods.iter() {
+            for r in self.rods.look() {
                 for k in 0..4 { self.rod_list.get().set(rt::num::inc(&mut o), r[k]); }
             }
         }
@@ -271,7 +270,7 @@ impl Ragdoll {
                 i += 1;
             }
         }
-        if !g.limp(&j, &self.rod_list.get(), steps, &self.knock) { Ragdoll::steps(&j, &self.rod_list.get(), steps, g, &self.knock); }
+        if !g.limp(&j, self.rod_list.peek(), steps, &self.knock) { Ragdoll::steps(&j, self.rod_list.peek(), steps, g, &self.knock); }
         {
             let mut i: i32 = 0;
             let mut o: i32 = 0;
@@ -368,7 +367,7 @@ impl Ragdoll {
                 if l < 0 || r < 0 { continue; }
                 let rest: Arr<f64> = arr![self.rig.get(l).x.get() - self.rig.get(r).x.get(), self.rig.get(l).y.get() - self.rig.get(r).y.get(),
                     self.rig.get(l).z.get() - self.rig.get(r).z.get()];
-                let cur: Arr<f64> = Q::rot(&self.wq[t].clone(), rest[0], rest[1], rest[2]);
+                let cur: Arr<f64> = Q::rot(&self.wq[t], rest[0], rest[1], rest[2]);
                 let a: i32 = self.head[t];
                 let b: i32 = self.tip_p[t];
                 let mut ax: f64 = self.x[b] - self.x[a];
@@ -390,7 +389,7 @@ impl Ragdoll {
                 wx -= c * ax;
                 wy -= c * ay;
                 wz -= c * az;
-                self.wq.set(t, Q::norm(&Q::mul(&Q::between(cur[0], cur[1], cur[2], wx, wy, wz), &self.wq[t].clone())));
+                self.wq.set(t, Q::norm(&Q::mul(&Q::between(cur[0], cur[1], cur[2], wx, wy, wz), &self.wq[t])));
             }
         }
     }
@@ -398,7 +397,7 @@ impl Ragdoll {
     pub fn apply(&self, p: &Ref<Pose>) {
         for i in 0..self.head.len() {
             if self.has[i] {
-                p.wq.set(i, self.wq[i].clone().copy());
+                p.wq.set(i, self.wq[i].copy());
                 p.wp[i].set(0, self.x[self.head[i]]);
                 p.wp[i].set(1, self.y[self.head[i]]);
                 p.wp[i].set(2, self.z[self.head[i]]);
@@ -410,7 +409,7 @@ impl Ragdoll {
             // cut through here: both ends follow what is left
             let from: i32 = if self.has[b.mid.get()] { b.mid.get() } else { b.parent.get() };
             let to: i32 = if self.has[b.mid.get()] { b.parent.get() } else { b.mid.get() };
-            p.wq.set(to, p.wq[from].clone().copy());
+            p.wq.set(to, p.wq[from].copy());
             if from == b.mid.get() { p.wp[from].clone().copy_to(0, &p.wp[to].clone(), 0, 3); } else { p.wp.set(to, p.point(from, b.x.get(), b.y.get(),
                 b.z.get(), self.s.get())); }
         }
@@ -434,7 +433,7 @@ impl Ragdoll {
     /// Largest stretch of any rod, as a share of its length. Used by the physics test.
     pub fn strain(&self) -> f64 {
         let mut m: f64 = 0.;
-        for r in self.rods.iter() {
+        for r in self.rods.look() {
             if r[3] == 0. { m = max(m, (self.dist(r[0] as i32, r[1] as i32) - r[2]).abs() / r[2]); }
         }
         m

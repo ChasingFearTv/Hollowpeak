@@ -151,7 +151,7 @@ impl Gesture {
         Fin::init(&self.ways, w.to_arr());
         Fin::init(&self.clip, self.ways[0].clone());
         let mut q: f64 = 0.;
-        for c in self.ways.iter() { q += c.length.get() / self.ways.len() as f64; }
+        for c in self.ways.slice() { q += c.length.get() / self.ways.len() as f64; }
         Fin::init(&self.seconds, if self.recorded.get() { q } else { s });
     }
     pub fn any(self, r: &Random) -> Ref<motion::Clip> { self.ways[r.next_int_below(self.ways.len())].clone() }

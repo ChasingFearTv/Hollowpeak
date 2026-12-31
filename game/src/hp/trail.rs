@@ -112,7 +112,7 @@ impl Post {
     pub fn text(&self) -> Str {
         let b: Text = Text::new();
         let mut way: i32 = -1;
-        for a in self.arrows.iter() {
+        for a in self.arrows.look() {
             if b.len() > 0 { b.append(&(if a.way == way { s!("\n") } else { s!("\n\n") })); }
             b.append(&(if a.way == way { s!("Further on: ") } else { cat!(Trail::st().WAYS[a.way].clone(),
                 ": ") })).append(&a.name).append(&s!(", ")).append(&Trail::st().KINDS[a.kind].clone()).append(&s!(". ")).append(&Trail::far(a.far));

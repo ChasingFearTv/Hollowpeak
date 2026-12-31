@@ -102,11 +102,11 @@ impl Brew {
     /// Does exactly this lie in the pot (at least the right amounts and nothing else)?
     pub fn fits(self, pot: &Arr<Ref<items::Stack>>) -> bool {
         let mut kinds: i32 = 0;
-        for s in pot.iter() {
+        for s in pot.slice() {
             if !s.is_null() {
                 kinds += 1;
                 let mut ok: bool = false;
-                for q in self.in_.iter() { ok |= Items::fits(q[0], s.id.get()) && s.n.get() >= q[1]; }
+                for q in self.in_.slice() { ok |= Items::fits(q[0], s.id.get()) && s.n.get() >= q[1]; }
                 if !ok { return false; }
             }
         }
@@ -115,11 +115,11 @@ impl Brew {
     /// The same things, but too few of them.
     pub fn nearly(self, pot: &Arr<Ref<items::Stack>>) -> bool {
         let mut kinds: i32 = 0;
-        for s in pot.iter() {
+        for s in pot.slice() {
             if !s.is_null() {
                 kinds += 1;
                 let mut ok: bool = false;
-                for q in self.in_.iter() { ok |= Items::fits(q[0], s.id.get()); }
+                for q in self.in_.slice() { ok |= Items::fits(q[0], s.id.get()); }
                 if !ok { return false; }
             }
         }

@@ -78,8 +78,8 @@ impl Ui {
         ();
     }
     pub fn pick(h: &Set<Str>, f: &Arr<Str>) -> Str {
-        for s in f.iter() {
-            if h.contains(&s) { return s; }
+        for s in f.slice() {
+            if h.contains(s) { return s.clone(); }
         }
         f[f.len() - 1].clone()
     }
@@ -134,7 +134,7 @@ impl Ui {
     pub fn no_clip(&self) { self.clip(0., 0., 1e5, 1e5); }
     pub fn q(&self, x: f32, y: f32, qw: f32, qh: f32, u0: f32, v0: f32, u1: f32, v1: f32, c0: i32, c1: i32, rad: f32, brd: f32, kind: i32) {
         if self.n.get() >= 16000 { return; }
-        self.b.get().put_float(x).put_float(y).put_float(qw).put_float(qh).put_float(u0).put_float(v0).put_float(u1).put_float(v1).put_int(Ui::abgr(c0,
+        self.b.peek().put_float(x).put_float(y).put_float(qw).put_float(qh).put_float(u0).put_float(v0).put_float(u1).put_float(v1).put_int(Ui::abgr(c0,
             self.alpha.get() * self.veil.get())).put_int(Ui::abgr(c1, self.alpha.get() * self.veil.get())).put_float(rad).put_float(brd).put_float(self.clip[0]).put_float(self.clip[1]).put_float(self.clip[2]).put_float(self.clip[3]).put_int(kind).put_int(0).put_int(0).put_int(0);
         self.n.add(1);
     }
@@ -239,7 +239,7 @@ impl Ui {
         if pw <= 0. || ph <= 0. { return; }
         let was: i32 = self.n.get();
         self.q(x * self.mul.get(), y * self.mul.get(), pw * self.mul.get(), ph * self.mul.get(), u0, v0, u1, v1, tint, 0, 0., 0., 13);
-        if self.n.get() > was { self.b.get().put_int_at(self.b.get().position() - 12, layer); }
+        if self.n.get() > was { self.b.peek().put_int_at(self.b.peek().position() - 12, layer); }
     }
     pub fn rect(&self, x: f32, y: f32, pw: f32, ph: f32, rad: f32, fill: i32) { self.panel(x, y, pw, ph, rad, fill, 0, 0.); }
     pub fn gradient(&self, x: f32, y: f32, pw: f32, ph: f32, rad: f32, top: i32, bottom: i32) {
@@ -293,7 +293,7 @@ impl Ui {
     }
     pub fn width(&self, s: &Str, size: f32, face: i32) -> f32 {
         let mut s = s.clone();
-        s = (self.words.get())(&s);
+        s = (self.words.peek())(&s);
         let px: i32 = rt::names::max(6, round_f(size * self.mul.get()));
         let mut t: f32 = 0.;
         {
@@ -308,7 +308,7 @@ impl Ui {
     /// Draws text with its baseline at y. align 0 left, .5 centre, 1 right.
     pub fn text(&self, s: &Str, x: f32, y: f32, size: f32, col: i32, align: f32, face: i32) {
         let mut s = s.clone();
-        s = (self.words.get())(&s);
+        s = (self.words.peek())(&s);
         let px: i32 = rt::names::max(6, round_f(size * self.mul.get()));
         let mut cx: f32 = x * self.mul.get() - (if align == 0. { 0. } else { self.width(&s, size, face) * self.mul.get() * align });
         let by: f32 = round_f(y * self.mul.get()) as f32;
@@ -330,7 +330,7 @@ impl Ui {
     }
     pub fn wrap(&self, s: &Str, x: f32, mut y: f32, max: f32, size: f32, col: i32, face: i32) -> f32 {
         let mut s = s.clone();
-        s = (self.words.get())(&s);
+        s = (self.words.peek())(&s);
         let l: Text = Text::new();
         for wd in s.split(&s!(" ")).iter() {
             if l.len() > 0 && self.width(&cat!(l, " ", wd), size, face) > max {

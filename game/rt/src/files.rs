@@ -194,6 +194,10 @@ impl Files {
         l.sort_by(|a, b| crate::Key::order(a, b).cmp(&0));
         List::from_vec(l)
     }
+    /// The names in a folder.
+    pub fn names(p: &Path) -> crate::Arr<crate::Str> {
+        crate::Arr::from_vec(Files::list(p).iter().map(|q| q.get_file_name().to_str()).collect())
+    }
     /// The folder and everything in it, this many levels deep.
     pub fn walk(p: &Path, deep: i32) -> List<Path> {
         fn go(p: &Path, deep: i32, o: &mut Vec<Path>) {

@@ -149,7 +149,7 @@ impl Set {
         Fin::init(&self.p, p.clone());
     }
     pub fn has(&self, t: Trinket) -> bool {
-        for q in self.s.iter() {
+        for q in self.s.slice() {
             if !q.is_null() && q.id.get() == t.item.get() { return true; }
         }
         false
@@ -275,7 +275,7 @@ impl Set {
         }
         if self.has(Trinket::GRIMOIRE) && !a.dead() {
             let night: bool = (g.sky.day.get() as f64) < 0.3;
-            let dark: f64 = if night { 1. } else { 1. - g.world.get().light(a.m.x(), a.m.y() + 1.5, a.m.z())[0] };
+            let dark: f64 = if night { 1. } else { 1. - g.world.peek().light(a.m.x(), a.m.y() + 1.5, a.m.z())[0] };
             self.sum.set(perk::Bonus::SPELL.ordinal(), if night { 0.25 } else { 0.10 });
             if dark > 0.4 {
                 g.light(a.m.x(), a.m.y() + 2.3, a.m.z(), 0.55 * dark, 0.62 * dark, 1. * dark, 11.);
@@ -293,7 +293,7 @@ impl Set {
     /// Where the compass points: x, z, or null.
     pub fn points(&self) -> Arr<f64> { if self.has(Trinket::COMPASS) { self.lair.get() } else { Arr::NULL } }
     pub fn write(&self, o: &Output) {
-        for q in self.s.iter() { Bag::write_2(o, &q); }
+        for q in self.s.slice() { Bag::write_2(o, q); }
         o.write_double(max(0., self.vow.get()));
     }
     pub fn read(&self, i: &Input) {

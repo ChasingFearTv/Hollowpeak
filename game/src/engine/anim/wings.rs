@@ -117,9 +117,9 @@ impl Wings {
         let back: f64 = 1. - self.hang.get();
         if !self.perch.peek().is_null() {
             let flap: f64 = self.open.get() * self.open.get();
-            Wings::turn(p, &s!("wingA"), &Q::lerp(&self.perch.peek()[0].clone(), &Q::axis(0., 0., 1., 0.10 + (a * 0.62 + 0.12) * self.beat.get()), flap));
-            Wings::turn(p, &s!("wingB"), &Q::lerp(&self.perch.peek()[1].clone(), &Q::euler(0., 0., late * 0.42 * self.beat.get()), flap));
-            Wings::turn(p, &s!("wingC"), &Q::lerp(&self.perch.peek()[2].clone(), &Q::euler(0., 0., last * 0.50 * self.beat.get()), flap));
+            Wings::turn(p, &s!("wingA"), &Q::lerp(&self.perch.peek()[0], &Q::axis(0., 0., 1., 0.10 + (a * 0.62 + 0.12) * self.beat.get()), flap));
+            Wings::turn(p, &s!("wingB"), &Q::lerp(&self.perch.peek()[1], &Q::euler(0., 0., late * 0.42 * self.beat.get()), flap));
+            Wings::turn(p, &s!("wingC"), &Q::lerp(&self.perch.peek()[2], &Q::euler(0., 0., last * 0.50 * self.beat.get()), flap));
             return;
         }
         Wings::turn(p, &s!("wingA"), &Q::mul(&Q::euler(-self.hang.get() * shut * 1.35, 0., 0.), &Q::mul(&Q::axis(0., 0., 1., lift + shut * (0.95 * back

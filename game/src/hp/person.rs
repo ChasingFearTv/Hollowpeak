@@ -536,7 +536,7 @@ impl Person {
         self.face_ink.get() | self.body_ink.get() << 4 | (rt::names::round(self.tone() * 31.) as i32) << 11 | (rt::names::round(self.abs() * 31.) as i32) << 16
     }
     pub fn write(&self, o: &Output) {
-        for v in arr![self.skin.get() | 7_i32 << 28 | (if self.pronouns.get().is_blank() && self.identity.get().is_blank() { 0 } else { 1_i32 << 27 }),
+        for v in arr![self.skin.get() | 7_i32 << 28 | (if self.pronouns.peek().is_blank() && self.identity.peek().is_blank() { 0 } else { 1_i32 << 27 }),
             self.hair.get(), self.hair_color.get(), self.beard.get(), self.eyes.get(), self.ears.get(), self.lashes.get(), self.face_ink.get(),
             self.body_ink.get(), self.ink.get(), self.pierced.get(), self.metal.get(), self.eye_size.get(), self.slant.get(), self.brows.get(),
             self.arch.get(), self.paint.get(), self.age.get(), self.dots.get(), self.lips.get(), self.shade.get()].iter() { o.write_int(v); }
@@ -551,7 +551,7 @@ impl Person {
         o.write_int(self.head.len());
         for v in self.head.iter() { o.write_double(v); }
         o.write_int(self.voice_set.get());
-        if !self.pronouns.get().is_blank() || !self.identity.get().is_blank() {
+        if !self.pronouns.peek().is_blank() || !self.identity.peek().is_blank() {
             o.write_utf(&self.pronouns.get());
             o.write_utf(&self.identity.get());
         }

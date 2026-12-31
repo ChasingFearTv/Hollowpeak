@@ -37,7 +37,7 @@ impl Air {
                     let this = me(self);
                     fun!(move || {
                         let p: Arr<f64> = this.at(6., 0.5);
-                        if this.g.space.get().medium(p[0], p[1], p[2]) == 1 {
+                        if this.g.space.peek().medium(p[0], p[1], p[2]) == 1 {
                             f.add(f.or(&s!("Bubbles"), Fx::STAR), p[0], p[1], p[2], this.r.next_gaussian() * 0.1, 0.7, this.r.next_gaussian() * 0.1, 0.05, 1.6,
                                 0xb0e0f4ff_u32 as i32, 0.6, 0., 0.);
                         }
@@ -54,7 +54,7 @@ impl Air {
         let night: bool = t < 0.23 || t > 0.79;
         if self.due.put(self.due.get() - dt) <= 0. {
             self.due.set(1.);
-            self.bio.set(self.g.world.get().biome(c.x.get(), c.z.get()));
+            self.bio.set(self.g.world.peek().biome(c.x.get(), c.z.get()));
         }
         let cold: bool = self.bio.get() == 7 || self.bio.get() == 9 || c.y.get() > 330.;
         let dry: bool = self.bio.get() == 4 || self.bio.get() == 5 || self.bio.get() == 17;
@@ -93,7 +93,7 @@ impl Air {
                     let p: Arr<f64> = this.at(8., 0.);
                     let x: i32 = p[0].floor() as i32;
                     let z: i32 = p[2].floor() as i32;
-                    let l: f32 = this.g.world.get().level(x, z);
+                    let l: f32 = this.g.world.peek().level(x, z);
                     if l > 0. && (l as f64 - c.y.get()).abs() < 14. {
                         f.floor(&s!("Rain Ring"), p[0], l as f64 + 0.03, p[2], 0.22, this.r.next_double() * 6., 0.5, 0x90ffffff_u32 as i32, 0.3);
                     }
@@ -124,7 +124,7 @@ impl Air {
                 let this = me(self);
                 fun!(move || {
                     let p: Arr<f64> = this.at(16., 0.);
-                    if this.g.space.get().medium(p[0], p[1] + 1., p[2]) == 0 {
+                    if this.g.space.peek().medium(p[0], p[1] + 1., p[2]) == 0 {
                         f.between(&s!("Sun Ray"), &arr![p[0] + 1.2, p[1] - 0.5, p[2]], &arr![p[0] - 1.2, p[1] + 7., p[2] + 0.6], 0.32, 6., 0x30fff0c8, 1.);
                     }
                 })
@@ -164,7 +164,7 @@ impl Air {
     /// Nothing falls through a roof: the way straight up has to be free.
     pub fn open(&self, p: &Arr<f64>) -> bool {
         for i in 0..9 {
-            if self.g.space.get().medium(p[0], p[1] + i as f64 * 1.5, p[2]) != 0 { return false; }
+            if self.g.space.peek().medium(p[0], p[1] + i as f64 * 1.5, p[2]) != 0 { return false; }
         }
         true
     }

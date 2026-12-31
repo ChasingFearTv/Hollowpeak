@@ -156,7 +156,7 @@ impl Town {
         Fin::init(&self.site, s.clone());
         Fin::init(&self.f, f.clone());
         Fin::init(&self.r, Random::new(s.seed.get() as i64));
-        Fin::init(&self.draw, Houses::new(&s.style.get(), &self.r, s.state.peek().a.get(), s.state.peek().b.get()));
+        Fin::init(&self.draw, Houses::new(s.style.peek(), &self.r, s.state.peek().a.get(), s.state.peek().b.get()));
         Fin::init(&self.plaza, 10 + s.size.get());
         f.x.set(s.x.get());
         f.y.set(s.y.get());
@@ -202,7 +202,7 @@ impl Town {
         self.share();
         let w: Ref<Ward> = Ward::new_5(&me(self), f, &self.draw, &self.r, level);
         let ways: List<Arr<f64>> = List::copy_all(&self.road);
-        for l in self.lots.iter() { ways.add(arr![l.x.get() as f64 + 0.5, l.z.get() as f64 + 0.5]); }
+        for l in self.lots.look() { ways.add(arr![l.x.get() as f64 + 0.5, l.z.get() as f64 + 0.5]); }
         if w.plan(&List::copy_all(&self.streets.sub_list(0, min(n, self.streets.size()))), &ways, &self.fields) {
             self.ward.set(w.clone());
             for q in w.gatehouses().iter() {
@@ -217,7 +217,7 @@ impl Town {
                 }
                 let mut best: f64 = 1e9;
                 let mut to: Arr<f64> = arr![s.x.get() as f64 + 0.5, s.z.get() as f64 + 0.5];
-                for p in self.road.iter() {
+                for p in self.road.look() {
                     let d: f64 = hypot(p[0] - q[0], p[1] - q[1]);
                     if d < best {
                         best = d;
@@ -237,9 +237,9 @@ impl Town {
             w.build();
         }
         self.lamps();
-        for l in self.lots.iter() {
-            f.stamp(g, &l.p.peek().b.get(), l.x.get(), l.y.get(), l.z.get());
-            for q in l.p.peek().smoke.iter() {
+        for l in self.lots.look() {
+            f.stamp(g, l.p.peek().b.peek(), l.x.get(), l.y.get(), l.z.get());
+            for q in l.p.peek().smoke.look() {
                 self.smoke.add(arr![(l.x.get() + q[0]) as f64 + 0.5, (l.y.get() + q[1]) as f64 + 0.8, (l.z.get() + q[2]) as f64 + 0.5]);
             }
         }
@@ -474,8 +474,8 @@ impl Town {
     pub fn ruler(&self) -> Str {
         if self.ruler.peek().is_null() {
             let mut s: Str = s!("");
-            for n in self.f.npcs.iter() {
-                if Job::of(n[7]) == Job::RULER { s = self.name_2(&n, 0); }
+            for n in self.f.npcs.look() {
+                if Job::of(n[7]) == Job::RULER { s = self.name_2(n, 0); }
             }
             self.ruler.set(s.clone());
         }
@@ -485,7 +485,7 @@ impl Town {
     pub fn folk(&self) -> List<Arr<i32>> { self.f.npcs.clone() }
     /// The door of the house this bed stands in, or null.
     pub fn door(&self, bx: i32, bz: i32) -> Arr<f64> {
-        for l in self.lots.iter() {
+        for l in self.lots.look() {
             if bx >= l.x0.get() && bx <= l.x1.get() && bz >= l.z0.get() && bz <= l.z1.get() { return arr![l.x.get() as f64 + 0.5, l.y.get() as f64,
                 l.z.get() as f64 + 0.5]; }
         }
@@ -493,7 +493,7 @@ impl Town {
     }
     pub fn called(&self, n: &Arr<i32>, i: i32) -> Str {
         let mut at: i32 = 0;
-        for q in self.f.npcs.iter() {
+        for q in self.f.npcs.look() {
             if q[0] == n[i] && q[1] == n[i + 1] && q[2] == n[i + 2] { break; }
             at += 1;
         }
@@ -605,10 +605,10 @@ impl Town {
     }
     // ------------------------------------------------------------ square and streets
     pub fn overlaps(&self, x0: i32, z0: i32, x1: i32, z1: i32, street: f64) -> bool {
-        for l in self.lots.iter() {
+        for l in self.lots.look() {
             if x0 <= l.x1.get() && x1 >= l.x0.get() && z0 <= l.z1.get() && z1 >= l.z0.get() { return true; }
         }
-        for q in self.fields.iter() {
+        for q in self.fields.look() {
             if x0 <= q[2] + 1 && x1 >= q[0] - 1 && z0 <= q[3] + 1 && z1 >= q[1] - 1 { return true; }
         }
         let m: i32 = street.ceil() as i32;
@@ -616,7 +616,7 @@ impl Town {
             for k in z0 - m >> 4..=z1 + 1 + m >> 4 {
                 let l: List<Arr<f64>> = self.road_at.get(&Settle::key(i, k));
                 if !l.is_null() {
-                    for p in l.iter() {
+                    for p in l.look() {
                         let dx: f64 = max(0., max(x0 as f64 - p[0], p[0] - x1 as f64 - 1.));
                         let dz: f64 = max(0., max(z0 as f64 - p[1], p[1] - z1 as f64 - 1.));
                         if dx * dx + dz * dz < street * street { return true; }
@@ -739,7 +739,7 @@ impl Town {
                     let w: Arr<f64> = self.at(X.floor() as i32, Z.floor() as i32);
                     let mut s: f64 = (w[0] - y).abs() * 0.6 + k.abs() as f64 * 0.05 + (q - a).abs() * 0.30 + (if w[0] < Blocks::SEA as f64 + 1.4
                         || w[1] < 3. { 50 } else { 0 }) as f64 + self.r.next_double() * 0.12;
-                    for o in self.lots.iter() {
+                    for o in self.lots.look() {
                         if X > (o.x0.get() - 3) as f64 && X < (o.x1.get() + 4) as f64 && Z > (o.z0.get() - 3) as f64 && Z < (o.z1.get()
                             + 4) as f64 { s += 20.; }
                     }
@@ -770,7 +770,7 @@ impl Town {
             let z: f64 = self.site.z.get() as f64 + 0.5 + hpcore::exact::sin(a) * q;
             let w: Arr<f64> = self.at(x.floor() as i32, z.floor() as i32);
             let mut bad: bool = w[0] < Blocks::SEA as f64 + 1.4 || w[1] < 3. || y0 >= 0. && (w[0] - y0).abs() > 2.2;
-            for o in self.lots.iter() {
+            for o in self.lots.look() {
                 bad |= x > (o.x0.get() - 3) as f64 && x < (o.x1.get() + 4) as f64 && z > (o.z0.get() - 3) as f64 && z < (o.z1.get() + 4) as f64;
             }
             y0 = w[0];
@@ -824,7 +824,7 @@ impl Town {
                 }
                 o.shuffle(&self.r);
                 let mut most: i32 = 0;
-                for s in self.streets.iter() { most = max(most, s.size()); }
+                for s in self.streets.look() { most = max(most, s.size()); }
                 'l3: for t in 0..most {
                     for i in o.iter() {
                         let s: List<Arr<f64>> = self.streets.get(i);
@@ -855,7 +855,7 @@ impl Town {
         self.lots.add(l.clone());
         let mut best: f64 = 1e9;
         let mut to: Arr<f64> = arr![self.site.x.get() as f64 + 0.5, self.site.z.get() as f64 + 0.5];
-        for q in self.road.iter() {
+        for q in self.road.look() {
             let d: f64 = hypot(q[0] - l.x.get() as f64 - 0.5, q[1] - l.z.get() as f64 - 0.5);
             if d < best {
                 best = d;
@@ -866,7 +866,7 @@ impl Town {
     }
     /// The house of the ruler: as close to the square as the ground allows. It comes last and rolls its own dice, so that the rest of the town stays as it was.
     pub fn manor(&self) {
-        let p: Ref<houses::Plan> = Houses::new(&self.site.style.get(), &Random::new(self.site.seed.get() as i64 * 31 + 7), self.site.state.peek().a.get(),
+        let p: Ref<houses::Plan> = Houses::new(self.site.style.peek(), &Random::new(self.site.seed.get() as i64 * 31 + 7), self.site.state.peek().a.get(),
             self.site.state.peek().b.get()).build(Job::RULER);
         let q: Arr<Ref<houses::Plan>> = Arr::<Ref<houses::Plan>>::new(4);
         for t in 0..4 { q.set(t, p.turned(t)); }
@@ -884,8 +884,8 @@ impl Town {
                                 let nx: f64 = hpcore::exact::cos(a);
                                 let nz: f64 = hpcore::exact::sin(a);
                                 let t: i32 = if nx.abs() > nz.abs() { if nx > 0. { 1 } else { 3 } } else if nz > 0. { 2 } else { 0 };
-                                l = self.fit(&q[t].clone(), (self.site.x.get() as f64 + nx * d).floor() as i32, (self.site.z.get() as f64
-                                    + nz * d).floor() as i32, if pass == 0 { 2.8 } else { (if pass == 1 { 4 } else { 6 }) as f64 }, 1.9);
+                                l = self.fit(&q[t], (self.site.x.get() as f64 + nx * d).floor() as i32, (self.site.z.get() as f64 + nz * d).floor() as i32,
+                                    if pass == 0 { 2.8 } else { (if pass == 1 { 4 } else { 6 }) as f64 }, 1.9);
                                 i += 1;
                             }
                         }
@@ -899,7 +899,7 @@ impl Town {
         self.lots.add(l.clone());
         let mut best: f64 = 1e9;
         let mut to: Arr<f64> = arr![self.site.x.get() as f64 + 0.5, self.site.z.get() as f64 + 0.5];
-        for o in self.road.iter() {
+        for o in self.road.look() {
             let e: f64 = hypot(o[0] - l.x.get() as f64 - 0.5, o[1] - l.z.get() as f64 - 0.5);
             if e < best {
                 best = e;
@@ -918,7 +918,7 @@ impl Town {
         let l: List<Ref<Lot>> = List::copy_all(&self.lots);
         l.shuffle(&q);
         for pass in 0..2 {
-            for o in l.iter() {
+            for o in l.look() {
                 if homes >= most { return; }
                 let j: Job = o.p.peek().job.get();
                 if o.scaly.get() > 0 || o.p.peek().beds.is_empty() || j == Job::RULER { continue; }
@@ -936,8 +936,8 @@ impl Town {
                 homes += 1;
                 for c in List::copy_all(&o.p.peek().b.peek().cells).iter() {
                     if c[3] & 255 == Blocks::DOOR && c[1] == 1 {
-                        let v: i32 = o.p.peek().b.get().get(c[0], 2, c[2]);
-                        if Blocks::st().KIND[v & 255] as i32 == Blocks::K_CUBE as i32 { o.p.peek().b.get().set(c[0], 2, c[2], Blocks::AIR); }
+                        let v: i32 = o.p.peek().b.peek().get(c[0], 2, c[2]);
+                        if Blocks::st().KIND[v & 255] as i32 == Blocks::K_CUBE as i32 { o.p.peek().b.peek().set(c[0], 2, c[2], Blocks::AIR); }
                     }
                 }
             }
@@ -998,10 +998,10 @@ impl Town {
     }
     /// A trade that has both a workshop and a stall would stand twice in the village: such a stall sells what the fields give.
     pub fn staff(&self) {
-        for l in self.lots.iter() {
+        for l in self.lots.look() {
             if l.p.peek().beds.is_empty() && !l.p.peek().work.peek().is_null() {
-                for o in self.lots.iter() {
-                    if o != l && o.p.peek().job.get() == l.p.peek().job.get() {
+                for o in self.lots.look() {
+                    if *o != *l && o.p.peek().job.get() == l.p.peek().job.get() {
                         l.p.peek().job.set(Job::FARMER);
                         break;
                     }
@@ -1029,7 +1029,7 @@ impl Town {
                         x1 + 1, z1 + 1, 2.6) { break 'c4; }
                     if self.g.S.wilds.get() {
                         let mut crossed: bool = false;
-                        for p in self.paths.iter() {
+                        for p in self.paths.look() {
                             crossed |= p[0] > (x0 - 2) as f64 && p[0] < (x1 + 3) as f64 && p[1] > (z0 - 2) as f64 && p[1] < (z1 + 3) as f64;
                         }
                         if crossed { break 'c4; }
@@ -1083,7 +1083,7 @@ impl Town {
     pub fn lamps(&self) {
         let fine: bool = self.site.style.get() != Houses::st().PINE && self.site.style.get() != Houses::st().STEPPE
             && self.site.style.get() != Houses::st().FEN && self.site.size.get() > 0;
-        for s in self.streets.iter() {
+        for s in self.streets.look() {
             {
                 let mut i: i32 = 3;
                 while i < s.size() {
@@ -1092,7 +1092,7 @@ impl Town {
                         let e: i32 = if i / 7 % 2 == 0 { 1 } else { -1 };
                         let x: i32 = (p[0] - p[3] * e as f64 * 2.3).floor() as i32;
                         let z: i32 = (p[1] + p[2] * e as f64 * 2.3).floor() as i32;
-                        if self.overlaps(x, z, x, z, 0.) || !self.ward.peek().is_null() && self.ward.get().on(x, z) { break 'c5; }
+                        if self.overlaps(x, z, x, z, 0.) || !self.ward.peek().is_null() && self.ward.peek().on(x, z) { break 'c5; }
                         let ax: bool = p[3].abs() > p[2].abs();
                         let side: i32 = if ax { if -p[3] * e as f64 > 0. { 0 } else { 1 } } else if p[2] * e as f64 > 0. { 2 } else { 3 };
                         if fine { self.f.paint(x, self.floor(x as f64, z as f64), z, 0, Props::at(Props::LAMPPOST, side), 0); } else {
@@ -1111,8 +1111,8 @@ impl Town {
                     let d: f64 = self.plaza.get() as f64 + self.r.next_double() * (self.site.radius.get() - self.plaza.get() as f64 - 14.);
                     let x: i32 = (self.site.x.get() as f64 + hpcore::exact::cos(a) * d) as i32;
                     let z: i32 = (self.site.z.get() as f64 + hpcore::exact::sin(a) * d) as i32;
-                    if self.overlaps(x - 1, z - 1, x + 1, z + 1, 1.9) || !self.ward.peek().is_null() && (self.ward.get().on(x, z) || self.ward.get().on(x + 2,
-                        z) || self.ward.get().on(x - 2, z) || self.ward.get().on(x, z + 2) || self.ward.get().on(x, z - 2)) { break 'c6; }
+                    if self.overlaps(x - 1, z - 1, x + 1, z + 1, 1.9) || !self.ward.peek().is_null() && (self.ward.peek().on(x, z) || self.ward.peek().on(x
+                        + 2, z) || self.ward.peek().on(x - 2, z) || self.ward.peek().on(x, z + 2) || self.ward.peek().on(x, z - 2)) { break 'c6; }
                     let k: Arr<i32> = arr![Props::BARREL, Props::SHRUB, Props::HAY, Props::LOGPILE, Props::CRATE, Props::SHRUB, Props::SACKS, Props::TROUGH];
                     self.f.paint(x, self.floor(x as f64, z as f64), z, 0, Props::at_3(k[self.r.next_int_below(k.len())], self.r.next_int_below(4), arr![1, 3,
                         8, 10, 2][self.r.next_int_below(5)]), 0);
@@ -1143,7 +1143,7 @@ impl Town {
         }
     }
     pub fn way(&self, x: i32, z: i32) {
-        for q in self.fields.iter() {
+        for q in self.fields.look() {
             if x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3] { return; }
         }
         self.f.paint(x, self.floor(x as f64, z as f64), z, Blocks::PATH, 0, 0);
@@ -1233,16 +1233,16 @@ impl Town {
                 i += 1;
             }
         }
-        for l in self.lots.iter() {
+        for l in self.lots.look() {
             if l.p.peek().beds.size() > 0 { self.spots.add(arr![l.x.get() as f64 + 0.5, l.y.get() as f64, l.z.get() as f64 + 0.5]); }
         }
     }
     /// Trees and boulders stay away from everything built.
     pub fn clear(&self) {
-        for l in self.lots.iter() { self.f.busy(l.x0.get() - 4, l.z0.get() - 4, l.x1.get() + 4, l.z1.get() + 4); }
-        for q in self.fields.iter() { self.f.busy(q[0] - 3, q[1] - 3, q[2] + 3, q[3] + 3); }
-        for p in self.road.iter() { self.f.busy(p[0] as i32 - 3, p[1] as i32 - 3, p[0] as i32 + 3, p[1] as i32 + 3); }
-        for p in self.paths.iter() { self.f.busy(p[0] as i32 - 2, p[1] as i32 - 2, p[0] as i32 + 2, p[1] as i32 + 2); }
+        for l in self.lots.look() { self.f.busy(l.x0.get() - 4, l.z0.get() - 4, l.x1.get() + 4, l.z1.get() + 4); }
+        for q in self.fields.look() { self.f.busy(q[0] - 3, q[1] - 3, q[2] + 3, q[3] + 3); }
+        for p in self.road.look() { self.f.busy(p[0] as i32 - 3, p[1] as i32 - 3, p[0] as i32 + 3, p[1] as i32 + 3); }
+        for p in self.paths.look() { self.f.busy(p[0] as i32 - 2, p[1] as i32 - 2, p[0] as i32 + 2, p[1] as i32 + 2); }
         self.f.busy(self.site.x.get() - self.plaza.get() - 3, self.site.z.get() - self.plaza.get() - 3, self.site.x.get() + self.plaza.get() + 3,
             self.site.z.get() + self.plaza.get() + 3);
     }
@@ -1253,7 +1253,7 @@ impl Town {
         let l: List<Arr<i32>> = List::new();
         Town::scan(w, &l, self.site.x.get() - self.plaza.get() - 6, self.h(self.site.x.get() as f64, self.site.z.get() as f64) as i32,
             self.site.z.get() - self.plaza.get() - 6, self.site.x.get() + self.plaza.get() + 6, self.site.z.get() + self.plaza.get() + 6);
-        for q in self.lots.iter() {
+        for q in self.lots.look() {
             if q.p.peek().job.get() == Job::INNKEEPER || q.p.peek().job.get() == Job::ELDER { Town::scan(w, &l, q.x0.get(), q.y.get() + 2, q.z0.get(),
                 q.x1.get(), q.z1.get()); }
         }
@@ -1268,7 +1268,7 @@ impl Town {
                         if Props::seat(v & 255) > 0. {
                             let q: Arr<i32> = arr![x, k, z, v >> 8 & 3];
                             let mut had: bool = false;
-                            for o in l.iter() {
+                            for o in l.look() {
                                 if o[0] == x && o[1] == k && o[2] == z {
                                     had = true;
                                     break;
@@ -1283,7 +1283,7 @@ impl Town {
     }
     /// Is this place inside one of the houses or right next to it?
     pub fn indoors(&self, x: f64, z: f64) -> bool {
-        for l in self.lots.iter() {
+        for l in self.lots.look() {
             if x >= l.x0.get() as f64 && x <= l.x1.get() as f64 && z >= l.z0.get() as f64 && z <= l.z1.get() as f64 { return true; }
         }
         false
@@ -1323,7 +1323,7 @@ impl Site {
     pub fn about(&self) -> Str {
         let s: Str = if self.size.get() == 0 { cat!("small ", self.style.get().town) } else if self.size.get() == Town::LARGE { cat!("great ",
             self.style.get().town) } else { self.style.get().town.clone() };
-        cat!(upper(s.char_at(0)), s.substring(1), " of the ", self.state.get().full())
+        cat!(upper(s.char_at(0)), s.substring(1), " of the ", self.state.peek().full())
     }
 }
 

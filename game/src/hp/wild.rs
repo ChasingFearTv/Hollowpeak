@@ -120,9 +120,9 @@ impl Wild {
             let nk: i32 = r.find(&s!("neck"));
             let s: f64 = if nk >= 0 { 0.5 } else { 1. };
             if nk >= 0 {
-                a.pose.peek().q.set(nk, Q::mul(&a.pose.peek().q[nk].clone(), &Q::euler(-a.look_up.get() * 0.4, a.look_yaw.get() * 0.5, 0.)));
+                a.pose.peek().q.set(nk, Q::mul(&a.pose.peek().q[nk], &Q::euler(-a.look_up.get() * 0.4, a.look_yaw.get() * 0.5, 0.)));
             }
-            a.pose.peek().q.set(hd, Q::mul(&a.pose.peek().q[hd].clone(), &Q::euler(-a.look_up.get() * 0.6 * (if nk >= 0 { 0.6 } else { 1. }),
+            a.pose.peek().q.set(hd, Q::mul(&a.pose.peek().q[hd], &Q::euler(-a.look_up.get() * 0.6 * (if nk >= 0 { 0.6 } else { 1. }),
                 a.look_yaw.get() * s * 0.85, 0.)));
         }
         // the mouth
@@ -155,11 +155,11 @@ impl Wild {
             if !a.f.peek().is_null() && !a.f.peek().attack.peek().is_null() {
                 w = max(w, (min(1., a.f.peek().time.get() / max(0.1, a.f.peek().attack.peek().cancel.get())) * PI).sin() * 0.9);
             }
-            if !a.f.peek().is_null() && a.f.get().playing(&s!("lunge")) {
-                let p: f64 = a.f.get().play_time();
+            if !a.f.peek().is_null() && a.f.peek().playing(&s!("lunge")) {
+                let p: f64 = a.f.peek().play_time();
                 w = if p < 0.26 { p * 3.8 } else if p < 0.36 { 1. } else if p < 0.42 { 1. - (p - 0.36) * 16. } else { 0.05 };
             }
-            if !a.f.peek().is_null() && a.f.get().playing(&s!("roar")) { w = 1.; }
+            if !a.f.peek().is_null() && a.f.peek().playing(&s!("roar")) { w = 1.; }
             let mut z: Ref<Fiend> = Default::default();
             if a.bind_to(&mut z) { w = max(w, z.gape()); }
         }
@@ -369,7 +369,7 @@ impl Wild {
         c.add(Motion::HROL, s * sway * 0.6);
         c.add(Motion::CROL, s * sway * 0.7);
         c.sub(Motion::NROL, s * sway * 0.6);
-        if a.f.peek().attack.peek().is_null() && a.f.get().act().is_null() {
+        if a.f.peek().attack.peek().is_null() && a.f.peek().act().is_null() {
             c.sub(Motion::RX, arms);
             c.add(Motion::LX, arms);
         }
@@ -457,8 +457,8 @@ impl Wild {
                 // calls the pack, and all of them run faster for a while
                 if gap < 5. || gap > 22. || !m.sees(o, 24.) { return false; }
                 let mut n: i32 = 0;
-                for b in g.mobs.iter() {
-                    if b != *m && b.kind.get() == m.kind.get() && !b.dead() && b.slumber() <= 0.
+                for b in g.mobs.look() {
+                    if *b != *m && b.kind.get() == m.kind.get() && !b.dead() && b.slumber() <= 0.
                         && Tame::own(b.up_to::<Actor>()) == Tame::own(m.up_to::<Actor>()) && b.dist(m.up_to::<Actor>()) < 26. { n += 1; }
                 }
                 if n == 0 && m.rnd.next_int_below(3) > 0 {
@@ -473,12 +473,12 @@ impl Wild {
                     let o = o.clone();
                     fun!(move || {
                         if m.dead() { return; }
-                        for b in g.mobs.iter() {
+                        for b in g.mobs.look() {
                             if b.kind.get() == m.kind.get() && !b.dead() && b.slumber() <= 0. && Tame::own(b.up_to::<Actor>()) == Tame::own(m.up_to::<Actor>())
                                 && b.dist(m.up_to::<Actor>()) < 26. {
                                 b.set_haste(7.);
                                 if b.target().is_null() && !Tame::own(b.up_to::<Actor>()) { b.set_target(&o); }
-                                if b != m {
+                                if *b != m {
                                     b.cry.set(0.8);
                                     if b.dist(&g.player.peek().a) < 40. { g.sound.at(&s!("bark"), b.m.x(), b.m.y() + 0.8, b.m.z(), 0.7, 0.8
                                         + b.rnd.next_double() * 0.3); }
@@ -707,7 +707,7 @@ impl Wild {
     /// A blow of its own besides the weapon: claws, horns, teeth, feet, wings. True if it starts one.
     pub fn feat(m: &Ref<Mob>, o: &Ref<Actor>, gap: f64, ux: f64, uz: f64) -> bool {
         let mut z: Ref<Fiend> = Default::default();
-        if m.feat() > 0. || m.stun() > 0. || !m.f.peek().attack.peek().is_null() || !m.f.get().act().is_null() || !m.m.ground() && !(m.bind_to(&mut z)
+        if m.feat() > 0. || m.stun() > 0. || !m.f.peek().attack.peek().is_null() || !m.f.peek().act().is_null() || !m.m.ground() && !(m.bind_to(&mut z)
             && z.aloft.get()) { return false; }
         let bare: bool = m.tool.peek().is_null();
         let r: i32 = m.rnd.next_int_below(10);
@@ -717,8 +717,8 @@ impl Wild {
                 // the lizard folk: between two blows of their weapon they whirl round and strike with the tail, or bite, and the bite is poisonous
                 if m.lizard() < 0 { return false; }
                 let mut near: i32 = 0;
-                for x in m.g.mobs.iter() {
-                    if x != *m && !x.dead() && x.dist(m.up_to::<Actor>()) < 3.2 && (x.same_as(o) || m.g.hostile(m.up_to::<Actor>(),
+                for x in m.g.mobs.look() {
+                    if *x != *m && !x.dead() && x.dist(m.up_to::<Actor>()) < 3.2 && (x.same_as(o) || m.g.hostile(m.up_to::<Actor>(),
                         x.up_to::<Actor>())) { near += 1; }
                 }
                 if gap > 2. || r < 4 {
@@ -734,7 +734,7 @@ impl Wild {
                 }
                 m.set_feat(3. + m.rnd.next_double() * 3.);
                 m.spent();
-                m.f.get().play(&s!("whip"), &Wild::st().WHIP, &Motion::st().ALL, 1.);
+                m.f.peek().play(&s!("whip"), &Wild::st().WHIP, &Motion::st().ALL, 1.);
                 m.cry.set(0.4);
                 m.g.sound.at(&m.voice(false), m.m.x(), m.m.y() + m.m.h() * 0.8, m.m.z(), 0.8, 0.9);
                 m.g.later(0.22, &{
@@ -847,7 +847,7 @@ impl Wild {
     }
     pub fn roar(m: &Ref<Mob>, sound: &Str) {
         m.set_feat(12.);
-        m.f.get().play(&s!("roar"), &Wild::st().ROAR, &Motion::st().ALL, 1.);
+        m.f.peek().play(&s!("roar"), &Wild::st().ROAR, &Motion::st().ALL, 1.);
         m.cry.set(1.2);
         m.set_haste(5.);
         m.set_pause(1.1);
@@ -860,7 +860,7 @@ impl Wild {
     pub fn stamp(m: &Ref<Mob>, c: &Ref<motion::Clip>, at: f64, r: f64, hurts: f64) {
         m.set_feat(6. + m.rnd.next_double() * 4.);
         m.spent();
-        m.f.get().play(&s!("stamp"), c, &Motion::st().ALL, 1.);
+        m.f.peek().play(&s!("stamp"), c, &Motion::st().ALL, 1.);
         m.cry.set(0.5);
         m.g.sound.at(&m.voice(false), m.m.x(), m.m.y() + m.m.h() * 0.8, m.m.z(), 0.9, 0.85);
         m.g.later(at, &{
@@ -873,7 +873,7 @@ impl Wild {
     pub fn go(m: &Ref<Mob>, o: &Ref<Actor>, name: &Str, c: &Ref<motion::Clip>, first: f64, second: f64, reach: f64, part: f64, push: f64, kind: i32) {
         m.set_feat(3. + m.rnd.next_double() * 3.);
         m.spent();
-        m.f.get().play(name, c, &Motion::st().ALL, 1.);
+        m.f.peek().play(name, c, &Motion::st().ALL, 1.);
         m.g.sound.at(&m.voice(false), m.m.x(), m.m.y() + m.m.h() * 0.8, m.m.z(), 0.85, 1.05);
         m.g.sound.at(&s!("swing"), m.m.x(), m.m.y() + 1., m.m.z(), 0.5, 0.8);
         for t in (if second > 0. { arr![first, second] } else { arr![first] }).iter() {
@@ -882,7 +882,7 @@ impl Wild {
                 let o = o.clone();
                 let name = name.clone();
                 fun!(move || {
-                    if m.dead() || m.stun() > 0. || o.dead() || !m.f.get().playing(&name) { return; }
+                    if m.dead() || m.stun() > 0. || o.dead() || !m.f.peek().playing(&name) { return; }
                     let dx: f64 = o.m.x() - m.m.x();
                     let dz: f64 = o.m.z() - m.m.z();
                     let d: f64 = hypot(dx, dz) + 1e-6;
@@ -895,7 +895,7 @@ impl Wild {
     }
     /// The tail comes round and sweeps away whoever stands near and means harm.
     pub fn whip(m: &Ref<Mob>, o: &Ref<Actor>) {
-        if m.dead() || m.stun() > 0. || !m.f.get().playing(&s!("whip")) { return; }
+        if m.dead() || m.stun() > 0. || !m.f.peek().playing(&s!("whip")) { return; }
         let l: List<Ref<Actor>> = List::copy_all(m.g.mobs.up_to::<Actor>());
         l.add(m.g.player.peek().a.clone());
         for x in l.iter() {

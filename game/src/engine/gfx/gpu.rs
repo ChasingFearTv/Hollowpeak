@@ -36,13 +36,13 @@ impl Gpu {
     }
     /// Recompiles every program; a broken edit keeps the old version running.
     pub fn reload() {
-        for p in Gpu::st().PROGS.iter() { p.build(false); }
+        for p in Gpu::st().PROGS.look() { p.build(false); }
     }
     pub fn include(f: &Str, b: &Text, seen: &Set<Str>, names: &List<Str>, stamp: &Arr<i64>) {
         if !seen.add(f.clone()) { return; }
         let n: i32 = names.size();
         names.add(cat!(n, "=", f));
-        let p: Path = Gpu::st().res.get().resolve(&s!("shaders")).resolve(f);
+        let p: Path = Gpu::st().res.peek().resolve(&s!("shaders")).resolve(f);
         {
             let end = attempt(|| -> Flow<()> {
                 stamp.set(0, max(stamp[0], Files::modified(&p)));

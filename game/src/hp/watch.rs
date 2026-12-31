@@ -67,7 +67,7 @@ impl Watch {
     /// For tests: raiders still standing.
     pub fn raiders(&self) -> i32 {
         let mut n: i32 = 0;
-        for m in self.raid.iter() {
+        for m in self.raid.look() {
             if !m.dead() { n += 1; }
         }
         n
@@ -111,15 +111,15 @@ impl Watch {
         self.bash(dt);
         if self.beat.put(self.beat.get() - dt) > 0. { return; }
         self.beat.set(0.4);
-        let q: Ref<Town> = self.g.world.get().gen_().town_at(self.g.player.peek().a.m.x(), self.g.player.peek().a.m.z(), 34.);
+        let q: Ref<Town> = self.g.world.peek().gen_().town_at(self.g.player.peek().a.m.x(), self.g.player.peek().a.m.z(), 34.);
         if q != self.t.get() {
             let keep: i64 = self.raid_day.get();
             self.clear();
             self.raid_day.set(keep);
             self.t.set(q.clone());
             if !self.t.peek().is_null() && !self.t.peek().ward.peek().is_null() {
-                for o in self.t.peek().ward.peek().gates.iter() {
-                    for b in o.bars.iter() { self.g.world.peek().gates.add(Game::key(b[0], b[1], b[2])); }
+                for o in self.t.peek().ward.peek().gates.look() {
+                    for b in o.bars.look() { self.g.world.peek().gates.add(Game::key(b[0], b[1], b[2])); }
                 }
             }
         }
@@ -128,7 +128,7 @@ impl Watch {
         // who is a danger here?
         let mut worst: Ref<Mob> = Ref::NULL;
         let mut near: f64 = 1e9;
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() && m.foe() && m.den.peek().is_null() && (m.m.y() - self.t.peek().site.y.get() as f64).abs() < 26. {
                 let d: f64 = hypot(m.m.x() - self.t.peek().site.x.get() as f64, m.m.z() - self.t.peek().site.z.get() as f64);
                 if d < self.t.peek().site.radius.get() + 40. && d < near && (!m.march.peek().is_null() || !m.target().is_null()
@@ -144,8 +144,8 @@ impl Watch {
     }
     // ------------------------------------------------------------ gates
     pub fn shut(&self, o: &Ref<ward::Gate>) -> bool {
-        for b in o.bars.iter() {
-            if self.g.world.get().get(b[0], b[1], b[2]) == b[3] { return true; }
+        for b in o.bars.look() {
+            if self.g.world.peek().get(b[0], b[1], b[2]) == b[3] { return true; }
         }
         false
     }
@@ -155,14 +155,14 @@ impl Watch {
         if o.side.get() < 2 { arr![dz, if o.side.get() == 1 { dx } else { -dx }] } else { arr![dx, if o.side.get() == 3 { dz } else { -dz }] }
     }
     pub fn gate(&self, o: &Ref<ward::Gate>) {
-        if !self.g.world.get().ready((o.x.get() - 8) as f64, (o.z.get() - 8) as f64) || !self.g.world.get().ready((o.x.get() + 8) as f64, (o.z.get()
+        if !self.g.world.peek().ready((o.x.get() - 8) as f64, (o.z.get() - 8) as f64) || !self.g.world.peek().ready((o.x.get() + 8) as f64, (o.z.get()
             + 8) as f64) { return; }
         if !self.night() { self.broken.remove(o); }
         let mut close: bool = !self.broken.contains(o) && (self.night() || self.alarm.get() > 0.) && self.ajar.get_or_default(o, 0.) <= 0.;
         let mut in_: bool = false;
         let mut foe: bool = false;
         let half: f64 = if self.t.peek().ward.peek().level.get() == 0 { 1.6 } else { 2.6 };
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() && (m.m.y() - o.y.get() as f64).abs() < 4. {
                 let p: Arr<f64> = self.local(o, m.m.x(), m.m.z());
                 if p[0].abs() > half + 4. || p[1].abs() > 7. { continue; }
@@ -190,9 +190,9 @@ impl Watch {
     /// Is this cell part of a town gate?
     pub fn gate_3(&self, x: i32, y: i32, z: i32) -> Ref<ward::Gate> {
         if self.t.peek().is_null() || self.t.peek().ward.peek().is_null() || !self.g.world.peek().gates.contains(&Game::key(x, y, z)) { return Ref::NULL; }
-        for o in self.t.peek().ward.peek().gates.iter() {
-            for b in o.bars.iter() {
-                if b[0] == x && b[1] == y && b[2] == z { return o; }
+        for o in self.t.peek().ward.peek().gates.look() {
+            for b in o.bars.look() {
+                if b[0] == x && b[1] == y && b[2] == z { return o.clone(); }
             }
         }
         Ref::NULL
@@ -222,7 +222,7 @@ impl Watch {
         let rout: bool = !self.night() || self.raiders.get() > 2 && self.raiders() * 3 <= self.raiders.get();
         if rout && !self.fled.get() {
             self.fled.set(true);
-            if self.night() { self.g.hud.banner(&s!("They run!"), &cat!(self.t.get().many(), " do not like these odds")); }
+            if self.night() { self.g.hud.banner(&s!("They run!"), &cat!(self.t.peek().many(), " do not like these odds")); }
         }
         for i in (0..=self.raid.size() - 1).rev() {
             let m: Ref<Mob> = self.raid.get(i);
@@ -240,8 +240,8 @@ impl Watch {
                 m.set_target(&Ref::NULL);
                 m.march.set(arr![m.m.x() + dx / l * 40., m.m.z() + dz / l * 40.]);
                 if m.dist(&self.g.player.peek().a) > 60. && l > self.t.peek().site.radius.get() || m.lost.inc() + 1 > 60 { self.g.mobs.remove(&m); }
-            } else if !self.at.peek().is_null() && (self.broken.contains(&self.at.get()) || !self.shut(&self.at.get())) {
-                let p: Arr<f64> = self.local(&self.at.get(), m.m.x(), m.m.z());
+            } else if !self.at.peek().is_null() && (self.broken.contains(&self.at.get()) || !self.shut(self.at.peek())) {
+                let p: Arr<f64> = self.local(self.at.peek(), m.m.x(), m.m.z());
                 m.march.set(if p[1] > 1. { arr![self.at.peek().x.get() as f64 + 0.5, self.at.peek().z.get() as f64
                     + 0.5] } else { arr![self.t.peek().site.x.get() as f64 + 0.5, self.t.peek().site.z.get() as f64 + 0.5] });
             }
@@ -249,7 +249,7 @@ impl Watch {
         if !self.raid.is_empty() { return; }
         if self.raiders.get() <= 0 { return; }
         let n: Str = self.t.peek().site.name.get();
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.life.peek().is_null() && !m.dead() && m.life.peek().town == self.t.get() {
                 m.feel(face::Feel::GLAD, 6.);
                 if m.dist(&self.g.player.peek().a) < 40. { m.act(Gesture::CHEER); }
@@ -270,14 +270,14 @@ impl Watch {
     pub fn day(&self) -> i64 { (if self.g.time.get() < 0.5 { self.g.day.get() - 1 } else { self.g.day.get() }) as i64 }
     /// The enemy gathers outside the gate that faces its home. For tests too.
     pub fn begin(&self) -> bool {
-        if self.t.peek().is_null() || self.t.peek().ward.peek().is_null() || self.g.delve.tamed(&self.t.get()) { return false; }
+        if self.t.peek().is_null() || self.t.peek().ward.peek().is_null() || self.g.delve.tamed(self.t.peek()) { return false; }
         if self.raided() { return true; }
         let mut best: f64 = -9.;
         self.at.set(Ref::NULL);
-        for o in self.t.peek().ward.peek().gates.iter() {
+        for o in self.t.peek().ward.peek().gates.look() {
             let a: f64 = ((o.z.get() - self.t.peek().site.z.get()) as f64).atan2((o.x.get() - self.t.peek().site.x.get()) as f64);
             let c: f64 = (a - self.t.peek().lair.get()).cos();
-            if c > best && self.g.world.get().ready(o.x.get() as f64, o.z.get() as f64) {
+            if c > best && self.g.world.peek().ready(o.x.get() as f64, o.z.get() as f64) {
                 best = c;
                 self.at.set(o.clone());
             }
@@ -298,8 +298,8 @@ impl Watch {
                     let s: f64 = (self.g.rnd.next_double() - 0.5) * 18.;
                     let x: f64 = self.at.peek().x.get() as f64 + 0.5 + dx as f64 * d + dz as f64 * s;
                     let z: f64 = self.at.peek().z.get() as f64 + 0.5 + dz as f64 * d + dx as f64 * s;
-                    if !self.g.world.get().ready(x, z) { break 'c1; }
-                    let y: f64 = self.g.world.get().floor(x, (Blocks::H - 6) as f64, z);
+                    if !self.g.world.peek().ready(x, z) { break 'c1; }
+                    let y: f64 = self.g.world.peek().floor(x, (Blocks::H - 6) as f64, z);
                     if y < Blocks::SEA as f64 + 0.5 || (y - self.at.peek().y.get() as f64).abs() > 14. { break 'c1; }
                     let m: Ref<Mob> = Mob::of(&self.g, self.t.peek().foe.get(), x, y + 0.05, z);
                     if !m.m.free_3(x, y + 0.3, z) { break 'c1; }
@@ -313,20 +313,20 @@ impl Watch {
         self.raiders.set(self.raid.size());
         if self.raiders.get() == 0 { return false; }
         self.side.set(Watch::of(((self.at.peek().z.get() - self.t.peek().site.z.get()) as f64).atan2((self.at.peek().x.get() - self.t.peek().site.x.get()) as f64)));
-        self.g.hud.banner(&cat!("The bell of ", self.t.peek().site.name.get(), " rings"), &cat!(self.t.get().many(), " at the ", self.side.get(), " gate"));
+        self.g.hud.banner(&cat!("The bell of ", self.t.peek().site.name.get(), " rings"), &cat!(self.t.peek().many(), " at the ", self.side.get(), " gate"));
         self.call((self.at.peek().x.get() + dx * 12) as f64, self.at.peek().y.get() as f64, (self.at.peek().z.get() + dz * 12) as f64, 12.);
         true
     }
     /// Attackers in front of a shut gate beat on it until it breaks.
     pub fn bash(&self, dt: f64) {
         if self.at.peek().is_null() || self.raid.is_empty() || self.broken.contains(&self.at.get()) || self.t.peek().is_null()
-            || !self.shut(&self.at.get()) { return; }
+            || !self.shut(self.at.peek()) { return; }
         let mut n: i32 = 0;
-        for m in self.raid.iter() {
-            let p: Arr<f64> = self.local(&self.at.get(), m.m.x(), m.m.z());
+        for m in self.raid.look() {
+            let p: Arr<f64> = self.local(self.at.peek(), m.m.x(), m.m.z());
             if !m.dead() && m.target().is_null() && p[0].abs() < 3.4 && p[1] > 0. && p[1] < 3.4 {
                 n += 1;
-                if !m.f.peek().is_null() && m.f.peek().attack.peek().is_null() && self.g.rnd.next_double() < dt * 0.8 { m.f.get().press(1); }
+                if !m.f.peek().is_null() && m.f.peek().attack.peek().is_null() && self.g.rnd.next_double() < dt * 0.8 { m.f.peek().press(1); }
             }
         }
         if n == 0 { return; }
@@ -357,7 +357,7 @@ impl Watch {
             || self.g.time.get() > 0.68 && self.g.time.get() < 0.93;
         let mut n: i32 = 0;
         let mut k: i32 = 0;
-        for c in self.t.peek().smoke.iter() {
+        for c in self.t.peek().smoke.look() {
             let d: f64 = (c[0] - self.g.cam.x.get()).abs() + (c[2] - self.g.cam.z.get()).abs();
             if d > 170. || !busy && rt::num::inc(&mut k) % 3 != 0 || rt::num::inc(&mut n) > 13 { continue; }
             let q: i32 = 0xb0 + self.g.rnd.next_int_below(40);

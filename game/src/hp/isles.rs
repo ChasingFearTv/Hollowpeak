@@ -158,7 +158,7 @@ impl Isles {
         // rubble that broke off
         s.lobes.set(l.to_arr());
         let mut deepest: f64 = 0.;
-        for q in s.lobes.get().iter() {
+        for q in s.lobes.peek().slice() {
             s.reach.set(max(s.reach.get(), hypot(q.x.get() - s.x.get(), q.z.get() - s.z.get()) + q.r.get() * 1.45 + 2.));
             deepest = max(deepest, if q.loose.get() { q.deep.get() - q.top.get() } else { q.deep.get() - q.top.get() });
         }
@@ -175,7 +175,7 @@ impl Isles {
         let peak: f64 = if s.kind.get() == Isles::CRAG { R * (0.62 + 0.4 * r.next()) } else { 0. };
         s.hi.set((s.y.get() + peak * 1.2 + 9.) as i32);
         if s.hi.get() > Blocks::H - 34 { return Ref::NULL; }
-        for q in s.lobes.get().iter() {
+        for q in s.lobes.peek().slice() {
             if q.loose.get() { q.top.add(s.y.get()); }
         }
         let a: f64 = r.next() * 6.283;
@@ -286,7 +286,7 @@ impl Isles {
             let Z: f64 = s.z.get() + hpcore::exact::sin(a) * q;
             if s.brook.get() && hypot(X - s.pool_x.get(), Z - s.pool_z.get()) < 14. { continue; }
             let mut free: bool = true;
-            for l in s.lobes.get().iter() {
+            for l in s.lobes.peek().slice() {
                 if l.loose.get() && hypot(l.x.get() - X, l.z.get() - Z) < l.r.get() * 1.4 + Isles::WIND { free = false; }
             }
             self.g.column(X, Z, &self.c);
@@ -326,7 +326,7 @@ impl Isles {
                     let y: i32 = self.ground(s, x, z);
                     if y < 0 { break 'c3; }
                     let mut close: bool = false;
-                    for t in s.trees.iter() { close |= (t.x.get() - x).abs() + (t.z.get() - z).abs() < 5; }
+                    for t in s.trees.look() { close |= (t.x.get() - x).abs() + (t.z.get() - z).abs() < 5; }
                     if close { break 'c3; }
                     let p: f64 = r.next();
                     let t: Ref<gen_::Tree> = gen_::Tree::new();
@@ -350,7 +350,7 @@ impl Isles {
                     if self.g.S.ecology.get() {
                         let cold: bool = s.bio.get() == 7 || s.bio.get() == 29 || y > Blocks::SEA + 200;
                         t.t.set(if cold { s!("pine") } else { Ecology::of(s.bio.get()).pick(p) });
-                        if t.t.peek().is_null() || t.t.get().equals(&s!("giant")) || t.t.get().equals(&s!("willow")) { t.t.set(Ecology::of(13).pick(p)); }
+                        if t.t.peek().is_null() || t.t.peek().equals(&s!("giant")) || t.t.peek().equals(&s!("willow")) { t.t.set(Ecology::of(13).pick(p)); }
                         if q > 0.8 || s.kind.get() == Isles::RUIN && hypot(x as f64 - s.x.get(), z as f64 - s.z.get()) < 14. { break 'c3; }
                         Grove::size(&t, 13, 0.5 + 0.45 * q, &self.N, 0, self.g.S.wilds.get());
                         t.snowy.set(cold);
@@ -663,7 +663,7 @@ impl Isles {
     /// Adds the brooks that leave their isle near a chunk to its waterfalls.
     pub fn falls(f: &Arr<f32>, list: &List<Ref<Isle>>, X0: i32, Z0: i32) -> Arr<f32> {
         let mut f = f.clone();
-        for s in list.iter() {
+        for s in list.look() {
             if s.brook.get() && Isles::close(s.lx.get(), s.lz.get(), X0, Z0, 14.) {
                 f = f.copy_of(f.len() + Chunk::FALL);
                 let q: Arr<f32> = arr![s.lx.get() as f32, s.lz.get() as f32, s.dx.get() as f32, s.dz.get() as f32, s.w.get() as f32, s.level.get() as f32,

@@ -261,7 +261,7 @@ impl Items {
             Items::d_4(Items::SHADEHEART, &s!("Shade Heart"), &s!("Dark magic beats in it. The last step for a weapon, a tool or armor: [use>] an anvil or a workbench."), 20);
             Items::d_4(Items::WINTERHEART, &s!("Winter Heart"), &s!("It has never thawed. The last step for a weapon, a tool or armor: [use>] an anvil or a workbench."), 20);
             Items::d_4(Items::CINDERHEART, &s!("Cinder Heart"), &s!("It has never gone out. The last step for a weapon, a tool or armor: [use>] an anvil or a workbench."), 20);
-            for h in Home::st().ALL.iter() { Items::d_4(h.id, &h.name, &h.about, 99); }
+            for h in Home::st().ALL.look() { Items::d_4(h.id, &h.name, &h.about, 99); }
             Items::d_4(Items::BUTTER, &s!("Butter"), &s!("Fresh from the churn. Good on bread, better on a troll's good side."), 40);
             Items::d_4(Items::APPLE, &s!("Apple"), &s!("Red, round and a little sour."), 40);
             Items::d_4(Items::GRAVEBELL, &s!("Gravebell"), &s!("[Use.] to ring it: every pet you have comes to you at once, wherever it was."), 1);
@@ -401,7 +401,7 @@ impl Items {
             Items::r(Props::LOOM, 1, true, &arr![Items::ANYPLANK, 4, Items::FIBER, 6]);
             Items::r(Props::EASEL, 1, true, &arr![Items::STICK, 4, Blocks::WOOL, 1, Blocks::FL_BLUE, 1, Blocks::FL_RED, 1]);
             Items::r(Props::CHAIN, 3, true, &arr![Items::IRON_BAR, 1]);
-            for h in Home::st().ALL.iter() {
+            for h in Home::st().ALL.look() {
                 if h.in_.len() > 0 { Items::r(h.id, 1, true, &h.in_); }
             }
             Items::r(Items::GRAVEBELL, 1, true, &arr![Items::GOLD_BAR, 3, Items::BONES, 4]);
@@ -613,7 +613,7 @@ impl Items {
         o
     }
     pub fn smelt(id: i32) -> i32 {
-        for s in Items::st().SMELT.iter() {
+        for s in Items::st().SMELT.slice() {
             if s[0] == id { return s[1]; }
         }
         if id >= Blocks::LOG_OAK && id <= Blocks::LOG_CHERRY { Items::COALS } else { 0 }
@@ -896,19 +896,19 @@ impl Tool {
         self.name.set(cat!(if a != Power::NONE { cat!(a.title, " ") } else if g > 0 { cat!(Items::st().GEMS[g].title, " ") } else { s!("") },
             Items::st().HEADS[h].clone().name, " ", t.label));
         let dmg: f64 = (if t.gun() {
-            2.2 + Items::st().HEADS[h].clone().damage * (if t == Type::RIFLE { 1.25 } else if t == Type::SCATTER { 0.42 } else { 0.75 })
-        } else { Items::st().HEADS[h].clone().damage * t.power.get() * Items::st().HANDLES[d].clone().damage }) * r.might.get();
+            2.2 + Items::st().HEADS[h].damage * (if t == Type::RIFLE { 1.25 } else if t == Type::SCATTER { 0.42 } else { 0.75 })
+        } else { Items::st().HEADS[h].damage * t.power.get() * Items::st().HANDLES[d].damage }) * r.might.get();
         Fin::init(&self.weapon, Weapon::new(&t.label, t.kind.get(), dmg));
         if t == Type::PICK { self.weapon.primary.set(s!("Stonehook")); }
         if t == Type::SHOVEL { self.weapon.primary.set(s!("Spade")); }
-        self.weapon.speed.set(t.kind.get().speed.get() * (if g == 1 { 1.18 } else { 1. }) * (if t.gun() { 1. } else { Items::st().HEADS[h].clone().swing * (1.
-            + (Items::st().HANDLES[d].clone().speed - 1.) * 0.4) }));
+        self.weapon.speed.set(t.kind.get().speed.get() * (if g == 1 { 1.18 } else { 1. }) * (if t.gun() { 1. } else { Items::st().HEADS[h].swing * (1.
+            + (Items::st().HANDLES[d].speed - 1.) * 0.4) }));
         self.weapon.effort.set(Materials::effort(&me(self)));
         if self.has(Power::QUICK) {
             self.weapon.speed.mul(1.2);
             self.weapon.effort.mul(0.6);
         }
-        let q: i32 = if h == 4 || Items::st().HEADS[h].clone().tier >= 5 { 3 } else if Items::st().HEADS[h].clone().tier == 4 { if h == 3 { 2 } else { 3 } } else if Items::st().HEADS[h].clone().tier >= 3 { 1 } else { 0 };
+        let q: i32 = if h == 4 || Items::st().HEADS[h].tier >= 5 { 3 } else if Items::st().HEADS[h].tier == 4 { if h == 3 { 2 } else { 3 } } else if Items::st().HEADS[h].tier >= 3 { 1 } else { 0 };
         // how far the gunsmith gets with this material
         if t == Type::PICK { self.weapon.sever.set(0.4); }
         if t == Type::PISTOL {
@@ -931,12 +931,13 @@ impl Tool {
     }
     pub fn has(&self, p: Power) -> bool { self.power.get() == p || self.power2.get() == p }
     pub fn uses(&self) -> i32 {
-        (Items::st().HEADS[self.head.get()].clone().uses as f64 * Items::st().HANDLES[self.handle.get()].clone().uses * (if self.gem.get() == 3 { 1.8 } else { 1. }) * (if self.type_.get().gun() { 1.6 } else { 1. }) * self.rarity.get().lasts.get()) as i32
+        (Items::st().HEADS[self.head.get()].uses as f64 * Items::st().HANDLES[self.handle.get()].uses * (if self.gem.get() == 3 { 1.8 } else { 1. }) * (if self.type_.get().gun() { 1.6 } else { 1. }) * self.rarity.get().lasts.get()) as i32
     }
     pub fn dig_speed(&self) -> f64 {
-        Items::st().HEADS[self.head.get()].clone().speed * Items::st().HANDLES[self.handle.get()].clone().speed * (if self.gem.get() == 1 { 1.35 } else { 1. }) * (0.5 + self.rarity.get().might.get() * 0.5)
+        Items::st().HEADS[self.head.get()].speed * Items::st().HANDLES[self.handle.get()].speed * (if self.gem.get() == 1 { 1.35 } else { 1. }) * (0.5
+            + self.rarity.get().might.get() * 0.5)
     }
-    pub fn tier(&self) -> i32 { Items::st().HEADS[self.head.get()].clone().tier }
+    pub fn tier(&self) -> i32 { Items::st().HEADS[self.head.get()].tier }
     pub fn key(&self) -> Str {
         cat!(self.type_.get(), "/", self.head.get(), "/", self.handle.get(), "/", self.gem.get(), "/", self.rarity.get().ordinal())
     }
@@ -992,8 +993,8 @@ impl Stack {
     }
     pub fn copy(&self, k: i32) -> Ref<Stack> {
         let s: Ref<Stack> = Stack::new_2(self.id.get(), k);
-        if !self.tool.peek().is_null() { s.tool.set(self.tool.get().copy()); }
-        if !self.wear.peek().is_null() { s.wear.set(self.wear.get().copy()); }
+        if !self.tool.peek().is_null() { s.tool.set(self.tool.peek().copy()); }
+        if !self.wear.peek().is_null() { s.wear.set(self.wear.peek().copy()); }
         s
     }
     pub fn max(&self) -> i32 {

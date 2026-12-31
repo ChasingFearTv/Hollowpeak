@@ -72,7 +72,7 @@ impl Decor {
     }
     // ------------------------------------------------------------ putting down and taking
     pub fn toggle(&self) {
-        let h: Ref<items::Stack> = self.g.player.get().held();
+        let h: Ref<items::Stack> = self.g.player.peek().held();
         if !self.on.get() && h.is_null() {
             self.g.toast(&s!("Hold what you want to place"));
             return;
@@ -86,7 +86,7 @@ impl Decor {
     pub fn control(&self, active: bool) -> bool {
         if !self.on.get() { return false; }
         let w: Ref<Window> = self.g.win.clone();
-        let h: Ref<items::Stack> = self.g.player.get().held();
+        let h: Ref<items::Stack> = self.g.player.peek().held();
         if h.is_null() || self.g.player.peek().a.dead() || self.g.build.on.get() || !self.g.player.peek().boat.peek().is_null() {
             self.on.set(false);
             self.ghost.set(Ref::NULL);
@@ -175,11 +175,11 @@ impl Decor {
     }
     /// Nothing solid where its middle is.
     pub fn room(&self, t: &Ref<Thing>) -> bool { !self.solid_at(t.cx.get(), t.cy.get(), t.cz.get()) }
-    pub fn solid_at(&self, x: f64, y: f64, z: f64) -> bool { self.g.world.get().solid_at(x, y, z) }
+    pub fn solid_at(&self, x: f64, y: f64, z: f64) -> bool { self.g.world.peek().solid_at(x, y, z) }
     /// The thing somebody looks at, nearer than max.
     pub fn at(&self, ox: f64, oy: f64, oz: f64, dx: f64, dy: f64, dz: f64, mut max: f64) -> Ref<Thing> {
         let mut best: Ref<Thing> = Ref::NULL;
-        for t in self.all.iter() {
+        for t in self.all.look() {
             let x: f64 = t.x.get() - ox;
             let y: f64 = t.y.get() - oy;
             let z: f64 = t.z.get() - oz;
@@ -195,7 +195,7 @@ impl Decor {
     pub fn take(&self, t: &Ref<Thing>) {
         self.all.remove(t);
         self.facing.set(Ref::NULL);
-        if !self.g.creative.get() && self.g.player.peek().bag.add(&t.s.get()) > 0 { self.g.drop_(&t.s.get(), t.cx.get(), t.cy.get(), t.cz.get(), 0., 1., 0.); }
+        if !self.g.creative.get() && self.g.player.peek().bag.add(t.s.peek()) > 0 { self.g.drop_(t.s.peek(), t.cx.get(), t.cy.get(), t.cz.get(), 0., 1., 0.); }
         self.g.sound.ui(&s!("pickup"), 0.6, 1.);
         self.g.fx.burst(Fx::SPARK, 5, t.cx.get(), t.cy.get(), t.cz.get(), 0.1, 0.6, 0.04, 0.4, 0xffffe8b0_u32 as i32, 1.5, 0.);
     }
@@ -208,12 +208,12 @@ impl Decor {
                 'c1: {
                     self.next.set((self.next.get() + 1) % self.all.size());
                     let t: Ref<Thing> = self.all.get(self.next.get());
-                    if !self.g.world.get().ready(t.x.get(), t.z.get()) { break 'c1; }
-                    if self.g.world.get().solid_at(t.x.get() - t.nx.get() * 0.015, t.y.get() - t.ny.get() * 0.015, t.z.get() - t.nz.get() * 0.015)
+                    if !self.g.world.peek().ready(t.x.get(), t.z.get()) { break 'c1; }
+                    if self.g.world.peek().solid_at(t.x.get() - t.nx.get() * 0.015, t.y.get() - t.ny.get() * 0.015, t.z.get() - t.nz.get() * 0.015)
                         && !(!t.q.peek().is_null() && self.solid_at(t.cx.get(), t.cy.get(), t.cz.get())) { break 'c1; }
                     self.all.remove_at(self.next.get());
                     if t == self.facing.get() { self.facing.set(Ref::NULL); }
-                    self.g.drop_(&t.s.get(), t.x.get() + t.nx.get() * 0.3, t.y.get() + rt::names::max(0., t.ny.get()) * 0.3 + 0.05, t.z.get()
+                    self.g.drop_(t.s.peek(), t.x.get() + t.nx.get() * 0.3, t.y.get() + rt::names::max(0., t.ny.get()) * 0.3 + 0.05, t.z.get()
                         + t.nz.get() * 0.3, t.nx.get() * 0.5, 0.6, t.nz.get() * 0.5);
                     self.g.sound.at(&s!("cloth"), t.x.get(), t.y.get(), t.z.get(), 0.5, 1.);
                 }
@@ -234,7 +234,7 @@ impl Decor {
             let d: f64 = x * x + y * y + z * z;
             if d > (110 * 110) as f64 { continue; }
             if !t.settle(&self.g.gear) { continue; }
-            let size: f64 = t.scale(&t.l.get());
+            let size: f64 = t.scale(t.l.peek());
             let far: f64 = 26. + size * 60.;
             if d > far * far || x * fx + y * fy + z * fz < -size - 3. { continue; }
             self.one(&t, 0., if t == self.facing.get() { 0.16 } else { 0. });
@@ -255,15 +255,15 @@ impl Decor {
     }
     pub fn one(&self, t: &Ref<Thing>, hurt: f32, glow: f32) {
         let c: Ref<Camera> = self.g.cam.clone();
-        let k: f64 = t.scale(&t.l.get());
+        let k: f64 = t.scale(t.l.peek());
         if !t.s.peek().tool.peek().is_null() && t.s.peek().tool.peek().type_.get() == items::Type::FLAIL {
             self.flail(t, k / t.l.peek().size.get() as f64, hurt, glow);
             return;
         }
-        self.g.gear.draw_9(&t.l.get(), t.cx.get() - c.x.get(), t.cy.get() - c.y.get(), t.cz.get() - c.z.get(), &t.q.get(), k, hurt, -1., glow);
+        self.g.gear.draw_9(t.l.peek(), t.cx.get() - c.x.get(), t.cy.get() - c.y.get(), t.cz.get() - c.z.get(), t.q.peek(), k, hurt, -1., glow);
         if t.l.peek().pair.get() {
-            let o: Arr<f64> = Q::rot(&t.q.get(), 0., 0.16 * k, 0.);
-            self.g.gear.draw_9(&t.l.get(), t.cx.get() + o[0] - c.x.get(), t.cy.get() + o[1] - c.y.get(), t.cz.get() + o[2] - c.z.get(), &Q::mul(&t.q.get(),
+            let o: Arr<f64> = Q::rot(t.q.peek(), 0., 0.16 * k, 0.);
+            self.g.gear.draw_9(t.l.peek(), t.cx.get() + o[0] - c.x.get(), t.cy.get() + o[1] - c.y.get(), t.cz.get() + o[2] - c.z.get(), &Q::mul(t.q.peek(),
                 &Q::axis(1., 0., 0., 0.35)), k, hurt, -1., glow);
         }
     }
@@ -271,20 +271,20 @@ impl Decor {
     pub fn flail(&self, t: &Ref<Thing>, k: f64, hurt: f32, glow: f32) {
         let c: Ref<Camera> = self.g.cam.clone();
         let l: Ref<gear::Look> = t.l.get();
-        self.g.gear.draw_9(&l, t.cx.get() - c.x.get(), t.cy.get() - c.y.get(), t.cz.get() - c.z.get(), &t.q.get(), k * l.size.get() as f64, hurt, -1., glow);
-        let a: Arr<f64> = Q::rot(&t.q.get(), -l.cx.get() as f64 * k, -l.cy.get() as f64 * k, (l.ring_z.get() - l.cz.get() as f64) * k);
+        self.g.gear.draw_9(&l, t.cx.get() - c.x.get(), t.cy.get() - c.y.get(), t.cz.get() - c.z.get(), t.q.peek(), k * l.size.get() as f64, hurt, -1., glow);
+        let a: Arr<f64> = Q::rot(t.q.peek(), -l.cx.get() as f64 * k, -l.cy.get() as f64 * k, (l.ring_z.get() - l.cz.get() as f64) * k);
         let b: Ref<gear::Look> = self.g.gear.ball(&t.s.peek().tool.get());
         let n: Ref<gear::Look> = self.g.gear.link();
         if b.is_null() || n.is_null() { return; }
         let mut e: Arr<f64> = Default::default();
-        if t.pose.get() == Decor::FLAT && t.ny.get().abs() > 0.5 { e = Q::rot(&t.q.get(), 0., -0.34 * k, -0.12 * k); } else { e = arr![0., -0.36 * k, 0.]; }
+        if t.pose.get() == Decor::FLAT && t.ny.get().abs() > 0.5 { e = Q::rot(t.q.peek(), 0., -0.34 * k, -0.12 * k); } else { e = arr![0., -0.36 * k, 0.]; }
         for i in 1..7 {
             let u: f64 = i as f64 / 7.;
             self.g.gear.draw_9(&n, t.cx.get() + a[0] + e[0] * u - c.x.get(), t.cy.get() + a[1] + e[1] * u - c.y.get(), t.cz.get() + a[2]
                 + e[2] * u - c.z.get(), &Q::mul(&Q::between(0., 0., 1., e[0], e[1], e[2]), &Q::axis(0., 0., 1., i as f64 * PI / 2.)), n.size.get() as f64 * k,
                 hurt, -1., glow);
         }
-        self.g.gear.draw_9(&b, t.cx.get() + a[0] + e[0] - c.x.get(), t.cy.get() + a[1] + e[1] - c.y.get(), t.cz.get() + a[2] + e[2] - c.z.get(), &t.q.get(),
+        self.g.gear.draw_9(&b, t.cx.get() + a[0] + e[0] - c.x.get(), t.cy.get() + a[1] + e[1] - c.y.get(), t.cz.get() + a[2] + e[2] - c.z.get(), t.q.peek(),
             b.size.get() as f64 * k, hurt, -1., glow);
     }
     // ------------------------------------------------------------ saving, in a file of its own so that older worlds stay readable
@@ -296,8 +296,8 @@ impl Decor {
                 let end = attempt(|| -> Flow<()> {
                     o.write_int(0x48504431);
                     o.write_int(self.all.size());
-                    for i in self.all.iter() {
-                        Bag::write_2(&o, &i.s.get());
+                    for i in self.all.look() {
+                        Bag::write_2(&o, i.s.peek());
                         for v in arr![i.x.get(), i.y.get(), i.z.get(), i.yaw.get(), i.nx.get(), i.ny.get(), i.nz.get()].iter() { o.write_double(v); }
                         o.write_byte(i.pose.get());
                         o.write_byte(i.size.get());
@@ -393,14 +393,14 @@ impl Thing {
         let it = Ref::<Thing>::alloc(); it.construct(); it
     }
     pub fn construct(&self) { self.size.set(2); }
-    pub fn scale(&self, k: &Ref<gear::Look>) -> f64 { Decor::natural(&self.s.get(), k) * Decor::st().SIZES[self.size.get()] }
+    pub fn scale(&self, k: &Ref<gear::Look>) -> f64 { Decor::natural(self.s.peek(), k) * Decor::st().SIZES[self.size.get()] }
     /// Works out the turn and the middle from where it touches.
     pub fn settle(&self, g: &Ref<Gear>) -> bool {
         let k: Ref<gear::Look> = g.of(&self.s.get());
         if k.is_null() || k.size.get() <= 0. { return false; }
         if k == self.l.get() && !self.q.peek().is_null() { return true; }
         self.l.set(k.clone());
-        let f: Arr<Arr<f64>> = Decor::axes(&self.s.get());
+        let f: Arr<Arr<f64>> = Decor::axes(self.s.peek());
         let n: Arr<f64> = arr![self.nx.get(), self.ny.get(), self.nz.get()];
         let wall: bool = self.ny.get().abs() < 0.5;
         let mut t: Arr<f64> = Default::default();
@@ -427,14 +427,14 @@ impl Thing {
         }
         // first the turn that takes x to the front and z up, then the thing's own front and top to x and z
         let world: Arr<f64> = Q::frame(&front, &up);
-        let own: Arr<f64> = Q::frame(&f[0].clone(), &f[1].clone());
+        let own: Arr<f64> = Q::frame(&f[0], &f[1]);
         self.q.set(Q::mul(&world, &Q::inv(&own)));
-        let m: f64 = self.scale(&self.l.get()) / self.l.peek().size.get() as f64;
+        let m: f64 = self.scale(self.l.peek()) / self.l.peek().size.get() as f64;
         self.hx.set(self.l.peek().dx.get() / 2. * m);
         self.hy.set(self.l.peek().dy.get() / 2. * m);
         self.hz.set(self.l.peek().dz.get() / 2. * m);
         let mut out: f64 = 0.;
-        let e: Arr<Arr<f64>> = arr![Q::rot(&self.q.get(), 1., 0., 0.), Q::rot(&self.q.get(), 0., 1., 0.), Q::rot(&self.q.get(), 0., 0., 1.)];
+        let e: Arr<Arr<f64>> = arr![Q::rot(self.q.peek(), 1., 0., 0.), Q::rot(self.q.peek(), 0., 1., 0.), Q::rot(self.q.peek(), 0., 0., 1.)];
         let h: Arr<f64> = arr![self.hx.get(), self.hy.get(), self.hz.get()];
         for i in 0_i32..3 { out += (e[i][0] * n[0] + e[i][1] * n[1] + e[i][2] * n[2]).abs() * h[i]; }
         // blades that stand on their tip go into the ground a little
@@ -449,7 +449,7 @@ impl Thing {
     /// Where a ray meets its box, or -1.
     pub fn ray(&self, ox: f64, oy: f64, oz: f64, dx: f64, dy: f64, dz: f64) -> f64 {
         if self.q.peek().is_null() { return -1.; }
-        let i: Arr<f64> = Q::inv(&self.q.get());
+        let i: Arr<f64> = Q::inv(self.q.peek());
         let o: Arr<f64> = Q::rot(&i, ox - self.cx.get(), oy - self.cy.get(), oz - self.cz.get());
         let d: Arr<f64> = Q::rot(&i, dx, dy, dz);
         let h: Arr<f64> = arr![rt::names::max(self.hx.get(), 0.05), rt::names::max(self.hy.get(), 0.05), rt::names::max(self.hz.get(), 0.05)];

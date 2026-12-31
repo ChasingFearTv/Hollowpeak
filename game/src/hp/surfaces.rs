@@ -128,7 +128,7 @@ impl Surfaces {
     pub fn value(pixel: i32, k: i32) -> f32 { (pixel >> 16 - 8 * k & 255) as f32 / 255. }
     pub fn relative(tile: &Ref<Tile>, i: i32, k: i32) -> f32 { ((Surfaces::value(tile.color[i], k) * 255.) as f64 / max(tile.mean[k], 15.)) as f32 }
     pub fn terrain(l: i32, r: &Arr<f32>, g: &Arr<f32>, b: &Arr<f32>, h: &Arr<f32>) {
-        let tile: Ref<Tile> = if l < Surfaces::st().LAND.len() { Surfaces::read(&Surfaces::st().LAND[l].clone(), true) } else { Ref::NULL };
+        let tile: Ref<Tile> = if l < Surfaces::st().LAND.len() { Surfaces::read(&Surfaces::st().LAND[l], true) } else { Ref::NULL };
         if tile.is_null() { return; }
         let strength: f32 = match l {
             Grounds::SNOW | Grounds::ICE | Grounds::SAND => { 0.38 }
@@ -360,7 +360,7 @@ impl Surfaces {
             {
                 let mut s: i32 = Surfaces::RES;
                 while s < near {
-                    maps.set(l, Textures::twice(&maps[l].clone()));
+                    maps.set(l, Textures::twice(&maps[l]));
                     s *= 2;
                 }
             }

@@ -64,8 +64,8 @@ impl Bag {
             {
                 let mut i: i32 = 0;
                 while i < self.s.len() && n > 0 {
-                    if !self.s[i].is_null() && self.s[i].clone().same(in_) && self.s[i].n.get() < self.s[i].clone().max() {
-                        let k: i32 = min(n, self.s[i].clone().max() - self.s[i].n.get());
+                    if !self.s[i].is_null() && self.s[i].same(in_) && self.s[i].n.get() < self.s[i].max() {
+                        let k: i32 = min(n, self.s[i].max() - self.s[i].n.get());
                         self.s[i].n.add(k);
                         n -= k;
                     }
@@ -94,9 +94,9 @@ impl Bag {
             self.s.set(i, Ref::NULL);
         }
         let b: Ref<Bag> = Bag::new(self.s.len());
-        for q in l.iter() { b.add(&q); }
+        for q in l.look() { b.add(q); }
         l.clear();
-        for q in b.s.iter() {
+        for q in b.s.slice() {
             if !q.is_null() { l.add(q.clone()); }
         }
         l.sort(rt::list::then(rt::list::then(rt::list::then(rt::list::by_int(|a0: &Ref<items::Stack>| Bag::group(a0)),
@@ -115,7 +115,7 @@ impl Bag {
     }
     pub fn room(&self, in_: &Ref<items::Stack>) -> bool {
         if self.wallet.get() && in_.id.get() == Items::PESO { return true; }
-        for q in self.s.iter() {
+        for q in self.s.slice() {
             if q.is_null() || q.same(in_) && q.n.get() < q.max() { return true; }
         }
         false
@@ -123,16 +123,16 @@ impl Bag {
     /// How many items satisfy a recipe entry (an item, or a group such as any planks).
     pub fn count(&self, want: i32) -> i32 {
         let mut n: i32 = if want == Items::PESO { self.purse.get() } else { 0 };
-        for q in self.s.iter() {
+        for q in self.s.slice() {
             if !q.is_null() && q.tool.peek().is_null() && Items::fits(want, q.id.get()) { n += q.n.get(); }
         }
-        for b in self.near.get().iter() { n += b.count(want); }
+        for b in self.near.peek().look() { n += b.count(want); }
         n
     }
     pub fn take(&self, want: i32, mut n: i32) -> bool {
         if self.count(want) < n { return false; }
         n = self.own(want, n);
-        for b in self.near.get().iter() {
+        for b in self.near.peek().look() {
             let k: i32 = min(n, b.count(want));
             if k > 0 {
                 b.take(want, k);
@@ -164,7 +164,7 @@ impl Bag {
         n
     }
     pub fn has(&self, in_: &Arr<Arr<i32>>, times: i32) -> bool {
-        for q in in_.iter() {
+        for q in in_.slice() {
             if self.count(q[0]) < q[1] * times { return false; }
         }
         true
@@ -181,7 +181,7 @@ impl Bag {
         o.write_byte(w.boon.get().ordinal());
         o.write_int(w.used.get());
         o.write_int(w.dye.get());
-        o.write_utf(&Charm::pack(&w.name.get(), &w.charms));
+        o.write_utf(&Charm::pack(w.name.peek(), &w.charms));
     }
     pub fn wear(i: &Input) -> Ref<Wear> {
         let w: Ref<Wear> = Wear::new(wear::Slot::values()[i.read_byte() as i32], i.read_byte() as i32, Rarity::at(i.read_byte() as i32),
@@ -208,8 +208,8 @@ impl Bag {
             o.write_int(t.used.get());
             o.write_byte(t.weapon.style.get());
             o.write_short(if t.weapon.gun.peek().is_null() { 0 } else { t.weapon.gun.peek().loaded.get() });
-            o.write_utf(&Charm::pack(&t.name.get(), &t.charms));
-        } else if !q.wear.peek().is_null() { Bag::wear_2(o, &q.wear.get()); }
+            o.write_utf(&Charm::pack(t.name.peek(), &t.charms));
+        } else if !q.wear.peek().is_null() { Bag::wear_2(o, q.wear.peek()); }
     }
     pub fn read(i: &Input) -> Ref<items::Stack> {
         let id: i32 = i.read_short() as i32;
@@ -234,7 +234,7 @@ impl Bag {
     }
     pub fn write(&self, o: &Output) {
         o.write_int(self.s.len() + (if self.purse.get() > 0 { 1 } else { 0 }));
-        for q in self.s.iter() { Bag::write_2(o, &q); }
+        for q in self.s.slice() { Bag::write_2(o, q); }
         if self.purse.get() > 0 { Bag::write_2(o, &items::Stack::new_2(Items::PESO, self.purse.get())); }
     }
     pub fn read_into(&self, i: &Input) {

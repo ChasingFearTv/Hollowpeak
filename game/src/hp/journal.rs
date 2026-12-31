@@ -96,7 +96,7 @@ impl Journal {
             u.text(&cat!(i + 1), q + 18., y + 30., 15., if on { Hud::TEAL } else { Hud::DIM }, 0.5, 0);
             let news: bool = i == 0 && self.p().growth.open.get() > 0 || i == 2 && self.p().lore.fresh.get() > 0;
             if news { u.panel(q + w - 26., y + 17., 13., 13., 6.5, 0xffffc845_u32 as i32, 0xffffffff_u32 as i32, 1.5); }
-            if self.m.pressed(&Journal::st().PAGES[i].clone(), q, y, w, 48.) && !on { self.turn(i); }
+            if self.m.pressed(&Journal::st().PAGES[i], q, y, w, 48.) && !on { self.turn(i); }
         }
     }
     // ------------------------------------------------------------ 1: who the hero is
@@ -167,7 +167,7 @@ impl Journal {
             u.text(&cat!(v), mx + 36., my + 41., 24., s.color.get(), 0.5, 1);
             u.text(&s.title, mx + 78., my + 21., 20., Hud::CREAM, 0., 1);
             let e: Arr<Str> = s.effects(v);
-            u.text(&cat!(e[0].clone(), ", ", Journal::low(&e[1].clone())), mx + 78., my + 41., 14., Hud::DIM, 0., 0);
+            u.text(&cat!(e[0].clone(), ", ", Journal::low(&e[1])), mx + 78., my + 41., 14., Hud::DIM, 0., 0);
             u.text(&e[2].clone(), mx + 78., my + 58., 14., Hud::DIM, 0., 0);
             if o {
                 self.m.tell(&cat!(s.title, " ", v), &cat!(s.about, ". 10 is ordinary. ", p.born[s.ordinal()], " of your own",
@@ -186,8 +186,8 @@ impl Journal {
             while i < l.size() {
                 let fx: f32 = mx + (i % 2) as f32 * hw;
                 let fy: f32 = my + 20. + (i / 2 * 24) as f32;
-                u.text(&l.get(i)[0].clone(), fx, fy, 16., Hud::DIM, 0., 0);
-                u.text(&l.get(i)[1].clone(), fx + hw - 18., fy, 16., Hud::CREAM, 1., 0);
+                u.text(&l.at(i)[0].clone(), fx, fy, 16., Hud::DIM, 0., 0);
+                u.text(&l.at(i)[1].clone(), fx + hw - 18., fy, 16., Hud::CREAM, 1., 0);
                 i += 1;
             }
         }
@@ -231,7 +231,7 @@ impl Journal {
                 if q != Power::NONE { l.add(arr![Any::of(cat!(q.title, ": ", q.about)), Any::of(0xffc8a8ff_u32 as i32)]); }
             }
         }
-        for k in self.p().a.worn.iter() {
+        for k in self.p().a.worn.slice() {
             if !k.is_null() && k.boon.get() != wear::Boon::NONE {
                 l.add(arr![Any::of(cat!(k.boon.get().title, ": ", k.boon.get().about)), Any::of(0xffa8d8ff_u32 as i32)]);
             }
@@ -345,13 +345,13 @@ impl Journal {
     pub fn list(&self, l: &List<Ref<Row>>, x: f32, y: f32, w: f32, h: f32) -> Ref<Row> {
         let u: Ref<Ui> = self.u();
         if l.is_empty() { return Ref::NULL; }
-        while self.line.get() < l.size() && l.get(self.line.get()).head { self.line.add(1); }
+        while self.line.get() < l.size() && l.at(self.line.get()).head { self.line.add(1); }
         if self.line.get() >= l.size() {
             self.line.set(0);
-            while self.line.get() < l.size() - 1 && l.get(self.line.get()).head { self.line.add(1); }
+            while self.line.get() < l.size() - 1 && l.at(self.line.get()).head { self.line.add(1); }
         }
         let mut all: f32 = 0.;
-        for r in l.iter() { all += (if r.head { 44 } else { 64 }) as f32; }
+        for r in l.look() { all += (if r.head { 44 } else { 64 }) as f32; }
         if self.m.over(x, y, w, h) { self.scroll.set(self.scroll.get() - self.g().win.wheel.get() as f32 * 70.); }
         self.scroll.set(max(0., min(max(0., all - h), self.scroll.get())));
         let mut q: f32 = y - self.scroll.get();
@@ -421,17 +421,17 @@ impl Journal {
         l.add(Row::new(&s!("The long story"), &s!(""), 0, true, &Any::NULL));
         l.add(Row::new(&s!("The Foreman's Leaves"), &f.task(), 0xffc8a8ff_u32 as i32, false, &Any::of(f.clone())));
         if !q.open.is_empty() { l.add(Row::new(&s!("Promises"), &s!(""), 0, true, &Any::NULL)); }
-        for k in q.open.iter() {
-            l.add(Row::new(&k.ask.get().title, &q.task(&k), if q.ready(&k) { Hud::GREEN } else if k == q.tracked.get() { Hud::TEAL } else { Hud::GOLD }, false,
+        for k in q.open.look() {
+            l.add(Row::new(&k.ask.get().title, &q.task(k), if q.ready(k) { Hud::GREEN } else if *k == q.tracked.get() { Hud::TEAL } else { Hud::GOLD }, false,
                 &Any::of(k.clone())));
         }
         let next: Str = self.g().next_goal();
         if !next.is_null() {
             l.add(Row::new(&s!("First steps"), &s!(""), 0, true, &Any::NULL));
             let mut n: i32 = 0;
-            for s in Game::st().GOALS.iter() {
+            for s in Game::st().GOALS.slice() {
                 if !self.g().done.contains(&s[0].clone()) && rt::num::inc(&mut n) < 4 {
-                    l.add(Row::new(&s[1].clone(), &s!("Teaches you the ways of this world"), Hud::CREAM, false, &Any::of(s.clone())));
+                    l.add(Row::new(&s[1], &s!("Teaches you the ways of this world"), Hud::CREAM, false, &Any::of(s.clone())));
                 }
             }
         }
@@ -492,7 +492,7 @@ impl Journal {
                 n.day.get()), n.text.clone()])));
         }
         for s in self.g().leaves.pages().iter() {
-            l.add(Row::new(&s[0].clone(), &s!("A loose leaf"), 0xffc8a8ff_u32 as i32, false, &Any::of(arr![s[0].clone(), s!("One of the Foreman's leaves"),
+            l.add(Row::new(&s[0], &s!("A loose leaf"), 0xffc8a8ff_u32 as i32, false, &Any::of(arr![s[0].clone(), s!("One of the Foreman's leaves"),
                 s[1].clone()])));
         }
         for e in Spirit::st().TALES.entries().iter() {
@@ -608,7 +608,7 @@ impl Journal {
             let have: i32 = self.p().bag.count(q[0]);
             u.icon(self.g().gear.icon_1(q[0]), ix, iy, 34., 0xffffffff_u32 as i32);
             u.text(&cat!(min(99, have), "/", q[1]), ix + 38., iy + 23., 16., if have >= q[1] { Hud::GREEN } else { Hud::RED }, 0., 0);
-            if self.m.over(ix, iy, 80., 36.) { self.m.tell(&Items::st().DEF[q[0]].clone().name, &cat!("Needed: ", q[1]), Rarity::NULL); }
+            if self.m.over(ix, iy, 80., 36.) { self.m.tell(&Items::st().DEF[q[0]].name, &cat!("Needed: ", q[1]), Rarity::NULL); }
             ix += 104.;
         }
     }
@@ -713,7 +713,7 @@ impl Journal {
             if b.fits(&self.pot.s) { now = b; }
         }
         let mut kinds: i32 = 0;
-        for s in self.pot.s.iter() {
+        for s in self.pot.s.slice() {
             if !s.is_null() { kinds += 1; }
         }
         if !now.is_null() && p.lore.knows(now) { col = now.color.get(); } else if kinds > 0 { col = 0x6a7a5a; }
@@ -737,7 +737,7 @@ impl Journal {
         for b in Brew::st().ALL.iter() {
             let known: bool = p.lore.knows(b);
             let mut all: bool = true;
-            for q in b.in_.iter() { all &= p.bag.count(q[0]) + self.in_(q[0]) >= q[1]; }
+            for q in b.in_.slice() { all &= p.bag.count(q[0]) + self.in_(q[0]) >= q[1]; }
             let o: bool = self.m.over(rx, ry, rw, rh);
             u.panel(rx, ry, rw, rh, 12., if o && known { 0xe02c3a42_u32 as i32 } else if known { 0xb0182026_u32 as i32 } else { 0x70101619 }, if o
                 && known { Hud::TEAL } else if known { 0x90000000_u32 as i32 | b.color.get() } else { 0x30d9b468 }, 1.5);
@@ -762,7 +762,7 @@ impl Journal {
     }
     pub fn in_(&self, id: i32) -> i32 {
         let mut n: i32 = 0;
-        for s in self.pot.s.iter() {
+        for s in self.pot.s.slice() {
             if !s.is_null() && Items::fits(id, s.id.get()) { n += s.n.get(); }
         }
         n
@@ -775,7 +775,7 @@ impl Journal {
             let mut i: i32 = 0;
             while i < b.in_.len() {
                 let mut id: i32 = b.in_[i][0];
-                for q in self.p().bag.s.iter() {
+                for q in self.p().bag.s.slice() {
                     if !q.is_null() && q.tool.peek().is_null() && Items::fits(b.in_[i][0], q.id.get()) && q.n.get() >= b.in_[i][1] { id = q.id.get(); }
                 }
                 // the very thing that is taken goes into the pot
@@ -792,7 +792,7 @@ impl Journal {
             if b.fits(&self.pot.s) {
                 let fresh: bool = !self.p().lore.knows(b);
                 for i in 0..3 {
-                    for q in b.in_.iter() {
+                    for q in b.in_.slice() {
                         if !self.pot.s[i].is_null() && Items::fits(q[0], self.pot.s[i].id.get()) {
                             if self.pot.s[i].n.put(self.pot.s[i].n.get() - q[1]) <= 0 { self.pot.s.set(i, Ref::NULL); }
                             break;
@@ -822,10 +822,10 @@ impl Journal {
         for b in Brew::st().ALL.iter() {
             let mut k: i32 = 0;
             let mut n: i32 = 0;
-            for s in self.pot.s.iter() {
+            for s in self.pot.s.slice() {
                 if !s.is_null() {
                     n += 1;
-                    for q in b.in_.iter() {
+                    for q in b.in_.slice() {
                         if Items::fits(q[0], s.id.get()) { k += 1; }
                     }
                 }
@@ -953,7 +953,7 @@ impl Journal {
                 p.bag.take(Items::PESO, cost);
             }
             self.slab.s.set(0, if wear { Rune::enchant_2(&k, self.pick_b.get()) } else { Rune::enchant(&t, self.pick_p.get()) });
-            self.say(&cat!("It holds. ", self.slab.s[0].clone().name(), "."));
+            self.say(&cat!("It holds. ", self.slab.s[0].name(), "."));
             self.g().sound.ui(&s!("spell_soft"), 0.8, 1.1);
             self.g().sound.ui(&s!("goal"), 0.4, 0.9);
             self.glow(0xc8a8ff);

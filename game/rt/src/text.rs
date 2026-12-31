@@ -409,6 +409,18 @@ impl<T: Say + Clone + 'static> Parted for List<T> {
         Part::Text(crate::cat!(self).as_str().into())
     }
 }
+impl Parted for Text {
+    fn part(&self) -> Part {
+        Part::Text(self.to_str().as_str().into())
+    }
+}
+impl<K: crate::Key + Say + 'static, V: Clone + Say + 'static> Parted for crate::Map<K, V> {
+    fn part(&self) -> Part {
+        let mut o = String::new();
+        self.say_to(&mut o);
+        Part::Text(o)
+    }
+}
 impl<T> Parted for Ref<T> {
     fn part(&self) -> Part {
         Part::Text(self.to_str().to_string())

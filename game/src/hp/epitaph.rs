@@ -213,7 +213,7 @@ impl Epitaph {
         let l: List<Str> = List::new();
         let mut n: Str = s!("Somebody");
         if !b.is_null() {
-            if !b.why.peek().is_null() { Epitaph::add(&l, &b.why.get(), 1); }
+            if !b.why.peek().is_null() { Epitaph::add(&l, b.why.peek(), 1); }
             let o: Ref<Actor> = b.by.get();
             if !o.is_null() {
                 n = Epitaph::called(&o);
@@ -234,7 +234,7 @@ impl Epitaph {
         Epitaph::st().SAID.add_last(s.clone());
         if Epitaph::st().SAID.size() > 40 { Epitaph::st().SAID.pop(); }
         let p: Arr<Str> = s.replace(&s!("{n}"), &n).split_most(&s!("\\|"), 2);
-        Page::new(&cat!(upper(p[0].clone().char_at(0)), p[0].clone().substring(1)), &p[1].clone())
+        Page::new(&cat!(upper(p[0].char_at(0)), p[0].substring(1)), &p[1])
     }
     pub fn add(l: &List<Str>, k: &Str, times: i32) {
         let a: Arr<Str> = Epitaph::st().ALL.get(k);
@@ -245,7 +245,7 @@ impl Epitaph {
     /// Who it was, in words for the smallest line.
     pub fn by(b: &Ref<actor::Blow>) -> Str {
         if b.is_null() { return Str::NULL; }
-        if !b.by.peek().is_null() && b.by.peek().kind.get() != actor::Kind::HERO { return cat!("Defeated by ", Epitaph::called(&b.by.get())); }
+        if !b.by.peek().is_null() && b.by.peek().kind.get() != actor::Kind::HERO { return cat!("Defeated by ", Epitaph::called(b.by.peek())); }
         if b.why.peek().is_null() { Str::NULL } else {
             match b.why.get().as_str() {
                 "FALL" => { s!("Fell from a high place") }
@@ -261,10 +261,10 @@ impl Epitaph {
     }
     pub fn called(o: &Ref<Actor>) -> Str {
         let mut m: Ref<Mob> = Default::default();
-        if o.bind_to(&mut m) && !m.name.peek().is_null() && !m.name.get().is_blank() { return m.name.get(); }
+        if o.bind_to(&mut m) && !m.name.peek().is_null() && !m.name.peek().is_blank() { return m.name.get(); }
         if o.kind.get() == actor::Kind::FOLK { return s!("a stranger"); }
         let mut m: Ref<Mob> = Default::default();
-        if o.bind_to(&mut m) && !m.kin.peek().is_null() { return Epitaph::article(&m.kin.get().name); }
+        if o.bind_to(&mut m) && !m.kin.peek().is_null() { return Epitaph::article(&m.kin.peek().name); }
         let f: Arr<Str> = Facts::beast(o.kind.get());
         Epitaph::article(&(if f.is_null() { o.kind.get().model.clone() } else { f[0].clone() }))
     }

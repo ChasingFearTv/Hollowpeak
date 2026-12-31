@@ -74,8 +74,8 @@ impl Choir {
     }
     pub fn voices(&self) -> i32 {
         let mut n: i32 = 0;
-        for m in self.singers.iter() {
-            if self.on.get() && m.life.get().duty() == Folk::SING && m.life.get().there() { n += 1; }
+        for m in self.singers.look() {
+            if self.on.get() && m.life.peek().duty() == Folk::SING && m.life.peek().there() { n += 1; }
         }
         n
     }
@@ -85,7 +85,7 @@ impl Choir {
         self.hum_t.set(min(self.hum_t.get(), 0.));
     }
     /// Is somebody singing within so many blocks?
-    pub fn near(&self, a: &Ref<Actor>, d: f64) -> bool { self.on.get() && !self.singers.is_empty() && self.singers.get(0).dist(a) < d }
+    pub fn near(&self, a: &Ref<Actor>, d: f64) -> bool { self.on.get() && !self.singers.is_empty() && self.singers.at(0).dist(a) < d }
     /// A recorded part, read when it is first needed. Returns its length, or 0 while it is not there.
     pub fn need(&self, n: &Str) -> f64 {
         let l: Option<f64> = self.length.get(n);
@@ -97,7 +97,7 @@ impl Choir {
                 fun!(move || {
                     {
                         let end = attempt(|| -> Flow<()> {
-                            let q: Ref<Qoa> = Qoa::open(&Files::read_all_bytes(&Gpu::st().res.get().resolve(&s!("sing")).resolve(&cat!(n, ".qoa"))));
+                            let q: Ref<Qoa> = Qoa::open(&Files::read_all_bytes(&Gpu::st().res.peek().resolve(&s!("sing")).resolve(&cat!(n, ".qoa"))));
                             this.g.sound.define_3(&cat!("sing_", n), &q.all(), q.rate.get());
                             this.length.put_quiet(n.clone(), q.samples.get() as f64 / q.rate.get() as f64);
                             #[allow(unreachable_code)] Flow::On
@@ -121,19 +121,19 @@ impl Choir {
         let l: Arr<Str> = if m.lizard() >= 0 { arr![v.clone(), s!("l3"), s!("l1"), s!("l2"), s!("h_l2"), s!("h_l1"),
             s!("h_l3")] } else if m.person.peek().female.get() { arr![v.clone(), s!("w1"), s!("w2"), s!("h_w1"), s!("h_w2")] } else { arr![v.clone(), s!("m1"),
             s!("m2"), s!("g1"), s!("h_m1"), s!("h_m2"), s!("h_g1")] };
-        for s in l.iter() {
-            if !self.part.contains_value(&s) { return s; }
+        for s in l.slice() {
+            if !self.part.contains_value(s) { return s.clone(); }
         }
         Str::NULL
     }
     pub fn may(&self, m: &Ref<Mob>, t: &Ref<Town>, p: &Ref<Place>) -> bool {
         !m.life.peek().is_null() && !m.dead() && m.tame.peek().is_null() && m.life.peek().town == *t && m.life.peek().place == *p
             && m.life.peek().job.get() != Job::CHILD && m.life.peek().job.get() != Job::GUARD && m.life.peek().job.get() != Job::RULER && m.target().is_null()
-            && m.flee() <= 0. && m.trust() >= 0. && !m.life.get().grieving() && m.life.get().duty() != Folk::BED && m.life.get().duty() != Folk::ALARM
+            && m.flee() <= 0. && m.trust() >= 0. && !m.life.peek().grieving() && m.life.peek().duty() != Folk::BED && m.life.peek().duty() != Folk::ALARM
             && self.g.talking.get() != *m && !self.g.voices.of(m).is_null()
     }
     pub fn stop(&self) {
-        for m in self.singers.iter() {
+        for m in self.singers.look() {
             if !m.life.peek().is_null() { m.life.peek().slot.set(Arr::NULL); }
             self.g.voices.quiet(m.up_to::<Actor>());
         }
@@ -147,9 +147,9 @@ impl Choir {
     pub fn place(&self, a: f64, r: f64) -> Arr<f64> {
         let x: f64 = self.spot.peek()[0] + a.sin() * r;
         let z: f64 = self.spot.peek()[2] + a.cos() * r;
-        if !self.g.world.get().ready(x, z) { return Arr::NULL; }
-        let y: f64 = self.g.world.get().floor(x, self.spot.peek()[1] + 1.4, z);
-        if y < 0. || (y - self.spot.peek()[1]).abs() > 1.1 || self.g.world.get().solid_at(x, y + 0.6, z) || self.g.world.get().solid_at(x, y + 1.6,
+        if !self.g.world.peek().ready(x, z) { return Arr::NULL; }
+        let y: f64 = self.g.world.peek().floor(x, self.spot.peek()[1] + 1.4, z);
+        if y < 0. || (y - self.spot.peek()[1]).abs() > 1.1 || self.g.world.peek().solid_at(x, y + 0.6, z) || self.g.world.peek().solid_at(x, y + 1.6,
             z) { Arr::NULL } else { arr![x, y, z, (self.spot.peek()[0] - x).atan2(self.spot.peek()[2] - z)] }
     }
     pub fn call(&self, m: &Ref<Mob>) -> bool {
@@ -194,7 +194,7 @@ impl Choir {
                     self.song.set(all[self.g.rnd.next_int_below(all.len())].clone());
                     if !(self.lately.contains(&self.song.peek()[0].clone())) { break; }
                 }
-                self.whole.set(self.song.peek()[0].clone().equals(&s!("badonkers")) && self.g.sound.knows(&s!("choir_badonkers")));
+                self.whole.set(self.song.peek()[0].equals(&s!("badonkers")) && self.g.sound.knows(&s!("choir_badonkers")));
             }
             let mut lead: Ref<Mob> = Ref::NULL;
             self.spot.set(Arr::NULL);
@@ -213,8 +213,8 @@ impl Choir {
             }
             if self.spot.peek().is_null() { self.spot.set(l.get(0)); }
             if hypot(h.m.x() - self.spot.peek()[0], h.m.z() - self.spot.peek()[2]) > 65. { return; }
-            for m in self.g.mobs.iter() {
-                if self.may(&m, &t, &p) {
+            for m in self.g.mobs.look() {
+                if self.may(m, &t, &p) {
                     let d: f64 = hypot(m.m.x() - self.spot.peek()[0], m.m.z() - self.spot.peek()[2]) - (if m.life.peek().job.get() == Job::BARD { 25 } else { 0 }) as f64;
                     if d < best {
                         best = d;
@@ -236,8 +236,8 @@ impl Choir {
         }
         let lead: Ref<Mob> = self.singers.get(0);
         self.wait_t.add(dt);
-        if !lead.life.get().there() && !self.on.get() && self.wait_t.get() > 40. || lead.dead() || lead.left() || !lead.target().is_null() || lead.flee() > 0.
-            || self.g.fighting() || lead.dist(&h) > 80. || lead.life.get().duty() == Folk::ALARM || self.g.talking.get() == lead {
+        if !lead.life.peek().there() && !self.on.get() && self.wait_t.get() > 40. || lead.dead() || lead.left() || !lead.target().is_null() || lead.flee() > 0.
+            || self.g.fighting() || lead.dist(&h) > 80. || lead.life.peek().duty() == Folk::ALARM || self.g.talking.get() == lead {
             self.stop();
             self.rest.set(40. + self.g.rnd.next_double() * 40.);
             return;
@@ -255,7 +255,7 @@ impl Choir {
             }
         }
         if !self.on.get() {
-            if lead.life.get().duty() != Folk::SING || !lead.life.get().there() { return; }
+            if lead.life.peek().duty() != Folk::SING || !lead.life.peek().there() { return; }
             if !self.whole.get() && self.need(&cat!(self.part.get(&lead), "_", self.song.peek()[0].clone())) <= 0. { return; }
             self.on.set(true);
             self.begun.add(1);
@@ -278,17 +278,17 @@ impl Choir {
             let P: Ref<Place> = p.clone();
             let mut next: Ref<Mob> = Ref::NULL;
             let mut best: f64 = 40.;
-            for m in self.g.mobs.iter() {
-                if !self.singers.contains(&m) && self.may(&m, &T, &P) && m.dist(lead.up_to::<Actor>()) < best {
+            for m in self.g.mobs.look() {
+                if !self.singers.contains(m) && self.may(m, &T, &P) && m.dist(lead.up_to::<Actor>()) < best {
                     best = m.dist(lead.up_to::<Actor>());
                     next = m.clone();
                 }
             }
             if next.is_null() || !self.call(&next) { self.want.set(self.singers.size()); }
         }
-        for m in self.singers.iter() {
-            let at: bool = m.life.get().duty() == Folk::SING && m.life.get().there();
-            if at && !self.g.voices.speaking(m.up_to::<Actor>()) { self.sing(&m, self.pass_t.get()); }
+        for m in self.singers.look() {
+            let at: bool = m.life.peek().duty() == Folk::SING && m.life.peek().there();
+            if at && !self.g.voices.speaking(m.up_to::<Actor>()) { self.sing(m, self.pass_t.get()); }
             if at { m.feel(face::Feel::JOY, 2.); }
         }
         if self.whole.get() {
@@ -299,17 +299,17 @@ impl Choir {
         } else if self.pass_t.get() >= self.pass.get() {
             if (self.passes.inc() + 1) as f64 * self.pass.get() > 48. { self.end(); } else {
                 self.pass_t.set(0.);
-                for m in self.singers.iter() {
-                    if m.life.get().there() && m.life.get().duty() == Folk::SING {
+                for m in self.singers.look() {
+                    if m.life.peek().there() && m.life.peek().duty() == Folk::SING {
                         self.g.voices.quiet(m.up_to::<Actor>());
-                        self.sing(&m, 0.);
+                        self.sing(m, 0.);
                     }
                 }
             }
         }
     }
     pub fn end(&self) {
-        for m in self.singers.iter() { m.act(if m.rnd.next_boolean() { Gesture::BOW } else { Gesture::LAUGH }); }
+        for m in self.singers.look() { m.act(if m.rnd.next_boolean() { Gesture::BOW } else { Gesture::LAUGH }); }
         self.on.set(false);
         self.stop();
         self.rest.set(70. + self.g.rnd.next_double() * 120.);

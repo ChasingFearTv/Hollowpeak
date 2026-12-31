@@ -555,7 +555,7 @@ impl Grounds {
     /// Paints all layers on every core and uploads them as one array texture.
     pub fn build() -> i32 {
         let mut some: bool = false;
-        for q in Art::st().land.iter() { some |= !q.is_null(); }
+        for q in Art::st().land.slice() { some |= !q.is_null(); }
         let fine: bool = some;
         let S: i32 = if fine { Grounds::N * 2 } else { Grounds::N };
         let lv: i32 = if fine { 11 } else { 10 };
@@ -580,7 +580,7 @@ impl Grounds {
         let bb: Buf = Buf::new_big(S * S * 4);
         for l in 0..Grounds::COUNT {
             bb.clear();
-            bb.put_bytes(&(if !Art::st().land[l].is_null() { Art::st().land[l].clone() } else if fine { Textures::twice(&px[l].clone()) } else { px[l].clone() })).flip();
+            bb.put_bytes(&(if !Art::st().land[l].is_null() { Art::st().land[l].clone() } else if fine { Textures::twice(&px[l]) } else { px[l].clone() })).flip();
             Gl::gl_texture_sub_image3_d(id, 0, 0, 0, l, S, S, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &bb);
         }
         Gl::gl_generate_texture_mipmap(id);

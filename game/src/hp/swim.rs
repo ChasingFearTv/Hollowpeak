@@ -46,7 +46,7 @@ impl Swim {
     }
     /// One grown villager in six never learned it. Companions of the hero always can.
     pub fn able(&self) -> bool {
-        Tame::own(self.o.up_to::<Actor>()) || self.o.lizard() >= 0 || !self.o.kin.peek().is_null() && Kin::wet(&self.o.kin.get())
+        Tame::own(self.o.up_to::<Actor>()) || self.o.lizard() >= 0 || !self.o.kin.peek().is_null() && Kin::wet(self.o.kin.peek())
             || (if self.o.kind.get() == actor::Kind::FOLK && !self.o.life.peek().is_null() { self.o.life.peek().job.get() == Job::CHILD
             || (floor_mod_l(self.o.npc_key(), 6 as i64) as i32) != 0 } else { Swim::swims(self.o.kind.get()) })
     }
@@ -55,9 +55,9 @@ impl Swim {
         let mut top: i32 = -1;
         let y0: i32 = (self.o.m.y() + 1.3).floor() as i32;
         for y in (y0 - 9 + 1..=y0).rev() {
-            if self.o.g.space.get().medium(x, y as f64 + 0.2, z) == 1 {
+            if self.o.g.space.peek().medium(x, y as f64 + 0.2, z) == 1 {
                 if top < 0 { top = y; }
-            } else if self.o.g.world.get().solid_at(x, y as f64 + 0.5, z) { return (if top < 0 { 0 } else { top - y }) as f64; } else if top >= 0 { return (top - y) as f64; }
+            } else if self.o.g.world.peek().solid_at(x, y as f64 + 0.5, z) { return (if top < 0 { 0 } else { top - y }) as f64; } else if top >= 0 { return (top - y) as f64; }
         }
         (if top < 0 { 0 } else { 9 }) as f64
     }
@@ -72,8 +72,8 @@ impl Swim {
             while r < far {
                 let x: f64 = self.o.m.x() + dx * r;
                 let z: f64 = self.o.m.z() + dz * r;
-                if !self.o.g.world.get().ready(x, z) { return Arr::NULL; }
-                if self.deep(x, z) { wet = true; } else if wet && self.depth(x, z) < 0.5 && (self.o.g.world.get().floor(x, self.o.m.y() + 3.,
+                if !self.o.g.world.peek().ready(x, z) { return Arr::NULL; }
+                if self.deep(x, z) { wet = true; } else if wet && self.depth(x, z) < 0.5 && (self.o.g.world.peek().floor(x, self.o.m.y() + 3.,
                     z) - self.o.m.y()).abs() < 3. { return arr![x + dx * 1.5, z + dz * 1.5]; }
                 r += 1.5;
             }
@@ -92,7 +92,7 @@ impl Swim {
                 while r < min(best, 34.) {
                     let x: f64 = self.o.m.x() + sx * r;
                     let z: f64 = self.o.m.z() + sz * r;
-                    if !self.deep(x, z) && self.o.g.world.get().floor(x, self.o.m.y() + 2.6, z) < self.o.m.y() + 2.4 {
+                    if !self.deep(x, z) && self.o.g.world.peek().floor(x, self.o.m.y() + 2.6, z) < self.o.m.y() + 2.4 {
                         best = r;
                         self.set_shore_x(x + sx * 0.8);
                         self.set_shore_z(z + sz * 0.8);
@@ -108,7 +108,7 @@ impl Swim {
         let m: Ref<Mover> = self.o.m.clone();
         let was: bool = self.in_();
         self.set_in_(if self.in_() {
-            !(m.ground() && m.wet() < 0.6) && (m.wet() > 0.2 || self.deep(m.x(), m.z()) && self.o.g.world.get().floor(m.x(), m.y() + 0.5, m.z()) < m.y() - 0.8)
+            !(m.ground() && m.wet() < 0.6) && (m.wet() > 0.2 || self.deep(m.x(), m.z()) && self.o.g.world.peek().floor(m.x(), m.y() + 0.5, m.z()) < m.y() - 0.8)
         } else { m.wet() > 0.55 });
         if !self.o.f.peek().is_null() && self.in_() != was {
             self.o.f.peek().travel.swim.set(self.in_());

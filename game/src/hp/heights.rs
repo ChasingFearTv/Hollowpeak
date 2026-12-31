@@ -68,7 +68,7 @@ impl Heights {
             self.found.set(Default::default());
             (news)();
         }
-        if !self.near.peek().is_null() { self.shine(&self.near.get(), dt); }
+        if !self.near.peek().is_null() { self.shine(self.near.peek(), dt); }
         if self.t.get() > 0. { return; }
         self.t.set(0.4);
         let a: Ref<Actor> = self.g.player.peek().a.clone();
@@ -102,13 +102,13 @@ impl Heights {
                 best = d;
                 self.near.set(s.clone());
             }
-            if d > 90. || !self.g.world.get().ready(s.site.x.get() as f64, s.site.z.get() as f64) { continue; }
+            if d > 90. || !self.g.world.peek().ready(s.site.x.get() as f64, s.site.z.get() as f64) { continue; }
             if d < 24. && (a.m.y() - s.top.get() as f64).abs() < 14. {
                 self.here.set(s.clone());
                 if !self.is(&s, &s!("seen")) {
                     self.mark(&s, &s!("seen"));
                     self.learn(&s);
-                    self.g.hud.banner(&s.site.name.get(), &s.site.type_.get().about);
+                    self.g.hud.banner(s.site.name.peek(), &s.site.type_.get().about);
                     self.g.sound.ui(&s!("goal"), 0.5, 0.6);
                     self.g.goal(&s!("summit"));
                     self.g.player.peek().growth.find(Growth::PLACE);
@@ -119,7 +119,7 @@ impl Heights {
         }
     }
     pub fn there(&self, s: &Ref<Summit>, k: actor::Kind) -> bool {
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.peak.get() == *s && m.kind.get() == k { return true; }
         }
         false
@@ -130,7 +130,7 @@ impl Heights {
                 if self.g.peaceful.get() || self.is(s, &s!("slain")) || self.there(s, actor::Kind::DRAGON) { return; }
                 let f: Ref<Fiend> = Fiend::new(&self.g, actor::Kind::DRAGON, s.bed.peek()[0], s.bed.peek()[1], s.bed.peek()[2]);
                 let r: Random = Random::new(s.site.seed.get() as i64);
-                f.hue(fiend::Breath::of(self.g.warmth(s.site.x.get() as f64, s.site.z.get() as f64), self.g.world.get().biome(s.site.x.get() as f64,
+                f.hue(fiend::Breath::of(self.g.warmth(s.site.x.get() as f64, s.site.z.get() as f64), self.g.world.peek().biome(s.site.x.get() as f64,
                     s.site.z.get() as f64), &r));
                 f.set_yaw(r.next_double() * 6.28);
                 f.peak.set(s.clone());
@@ -161,7 +161,7 @@ impl Heights {
                 m.peak.set(s.clone());
                 m.set_rooted(true);
                 m.set_yaw(p[3]);
-                m.name.set(cat!(Mob::st().NAMES[floor_mod(s.site.seed.get(), Mob::st().NAMES.len())].clone(), " of the ", s.site.name.get().substring(6),
+                m.name.set(cat!(Mob::st().NAMES[floor_mod(s.site.seed.get(), Mob::st().NAMES.len())].clone(), " of the ", s.site.name.peek().substring(6),
                     " Garden"));
                 self.g.mobs.add(m.clone());
             }
@@ -228,13 +228,13 @@ impl Heights {
     pub fn same(p: &Arr<i32>, x: i32, y: i32, z: i32) -> bool { !p.is_null() && p[0] == x && p[1] == y && p[2] == z }
     pub fn use_(&self, x: i32, y: i32, z: i32) -> Str {
         if self.here.peek().is_null() || self.here.peek().site.type_.get() != summit::Type::FORGE { return Str::NULL; }
-        if Heights::same(&self.here.peek().book.get(), x, y, z) { return s!("read the smith's page"); }
-        if !Heights::same(&self.here.peek().altar.get(), x, y, z) || self.is(&self.here.get(), &s!("blade")) { return Str::NULL; }
-        if self.watched(&self.here.get()) { cat!("take ", self.blade(&self.here.get()).name()) } else if self.g.player.peek().bag.count(Items::RAW_STAR) >= 3 { cat!("give 3 star metal for ", self.blade(&self.here.get()).name()) } else { cat!("take ", self.blade(&self.here.get()).name()) }
+        if Heights::same(self.here.peek().book.peek(), x, y, z) { return s!("read the smith's page"); }
+        if !Heights::same(self.here.peek().altar.peek(), x, y, z) || self.is(self.here.peek(), &s!("blade")) { return Str::NULL; }
+        if self.watched(self.here.peek()) { cat!("take ", self.blade(self.here.peek()).name()) } else if self.g.player.peek().bag.count(Items::RAW_STAR) >= 3 { cat!("give 3 star metal for ", self.blade(self.here.peek()).name()) } else { cat!("take ", self.blade(self.here.peek()).name()) }
     }
     /// Do the watchers still live?
     pub fn watched(&self, s: &Ref<Summit>) -> bool {
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.peak.get() == *s && m.kind.get() == actor::Kind::GARGOYLE && !m.dead() { return !m.down_to::<Fiend>().last().is_null(); }
         }
         false
@@ -242,21 +242,21 @@ impl Heights {
     pub fn used(&self, x: i32, y: i32, z: i32) -> bool {
         if self.use_(x, y, z).is_null() { return false; }
         let s: Ref<Summit> = self.here.get();
-        if Heights::same(&s.book.get(), x, y, z) {
+        if Heights::same(s.book.peek(), x, y, z) {
             if !self.is(&s, &s!("read")) {
                 self.mark(&s, &s!("read"));
                 self.g.player.peek().growth.find(Growth::PAGES);
             }
-            self.g.menu.read(&s.site.name.get(), &s.page.get());
+            self.g.menu.read(s.site.name.peek(), s.page.peek());
             return true;
         }
         let mut alive: bool = false;
-        for m in self.g.mobs.iter() { alive |= m.peak.get() == s && m.kind.get() == actor::Kind::GARGOYLE && !m.dead(); }
+        for m in self.g.mobs.look() { alive |= m.peak.get() == s && m.kind.get() == actor::Kind::GARGOYLE && !m.dead(); }
         if alive && !self.watched(&s) && self.g.player.peek().bag.count(Items::RAW_STAR) >= 3 {
             self.g.player.peek().bag.take(Items::RAW_STAR, 3);
             self.hand(&s);
             self.g.toast(&s!("The fire takes the metal. The watchers close their eyes"));
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 let mut f: Ref<Fiend> = Default::default();
                 if m.peak.get() == s && m.bind_to(&mut f) {
                     f.watcher.set(true);
@@ -275,7 +275,7 @@ impl Heights {
         if alive {
             self.g.shake(0.5);
             self.g.hud.banner(&s!("The watchers wake"), &s!("Four of them, and they have waited a long time"));
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 let mut f: Ref<Fiend> = Default::default();
                 if m.peak.get() == s && m.bind_to(&mut f) && !f.dead() { f.rouse(); }
             }
@@ -284,7 +284,7 @@ impl Heights {
     }
     pub fn hand(&self, s: &Ref<Summit>) {
         let b: Ref<items::Stack> = self.blade(s).copy(1);
-        b.tool.set(self.blade(s).tool.get().copy());
+        b.tool.set(self.blade(s).tool.peek().copy());
         self.mark(s, &s!("blade"));
         if self.g.player.peek().bag.room(&b) {
             self.g.player.peek().bag.add(&b);
@@ -303,18 +303,18 @@ impl Heights {
     }
     /// Somebody who belongs to a summit fell.
     pub fn fallen(&self, m: &Ref<Mob>, by: &Ref<Actor>) {
-        if m.kind.get() != actor::Kind::DRAGON || self.is(&m.peak.get(), &s!("slain")) { return; }
-        self.mark(&m.peak.get(), &s!("slain"));
+        if m.kind.get() != actor::Kind::DRAGON || self.is(m.peak.peek(), &s!("slain")) { return; }
+        self.mark(m.peak.peek(), &s!("slain"));
         if *by != self.g.player.peek().a { return; }
         self.g.hud.banner(&s!("The hoard is yours"), &cat!(m.name.get(), " will not wake again"));
         self.g.player.peek().growth.gain(200.);
         self.g.goal(&s!("dragon"));
-        self.g.delve.note(&m.peak.peek().site.name.get(), &cat!(m.name.get(), " slept here on the gold of many years. Not any more. People in the valleys will say that the smoke is gone, and somebody will ask who climbed up there."));
+        self.g.delve.note(m.peak.peek().site.name.peek(), &cat!(m.name.get(), " slept here on the gold of many years. Not any more. People in the valleys will say that the smoke is gone, and somebody will ask who climbed up there."));
     }
     /// What the great chest of a summit holds on top of the rest: very rare at least, and often legendary.
     pub fn hoard(g: &Ref<Game>, b: &Ref<Bag>, r: &Random, x: i32, y: i32, z: i32) {
-        for s in g.world.get().gen_().summits_near(x as f64, z as f64, 30.).iter() {
-            if Heights::same(&s.chest.get(), x, y, z) {
+        for s in g.world.peek().gen_().summits_near(x as f64, z as f64, 30.).iter() {
+            if Heights::same(s.chest.peek(), x, y, z) {
                 {
                     let mut k: i32 = 0;
                     let n: i32 = if s.site.type_.get() == summit::Type::LAIR { 2 } else { 1 };
@@ -353,7 +353,7 @@ impl Heights {
                 fun!(move || { this.rest(&m); })
             }));
             l.add(choice::Answer::new(&s!("Go down again"), &s!("The kettle stays warm"), &Ref::NULL, Heights::GOLD, &none));
-            self.g.menu.choice.ask(m, &m.name.get(), &s!("You again. Good. The tea is the same as last time, and so is the view. Most things that matter are."), &l);
+            self.g.menu.choice.ask(m, m.name.peek(), &s!("You again. Good. The tea is the same as last time, and so is the view. Most things that matter are."), &l);
             return true;
         }
         if !self.is(&s, &s!("duel")) {
@@ -364,10 +364,10 @@ impl Heights {
                 fun!(move || { this.duel(&m, &s); })
             }));
             l.add(choice::Answer::new(&s!("Not yet"), &s!("Nobody up here is in a hurry"), &Ref::NULL, Heights::GOLD, &none));
-            self.g.menu.choice.ask(m, &m.name.get(), &s!("You climbed all this way, so you want something. They all do. I have three gifts, and I give one of them to whoever has beaten the only thing that ever really stood in their way.\nShall I ask it to stand up?"), &l);
+            self.g.menu.choice.ask(m, m.name.peek(), &s!("You climbed all this way, so you want something. They all do. I have three gifts, and I give one of them to whoever has beaten the only thing that ever really stood in their way.\nShall I ask it to stand up?"), &l);
             return true;
         }
-        let held: Ref<items::Tool> = self.g.player.get().tool();
+        let held: Ref<items::Tool> = self.g.player.peek().tool();
         let type_: items::Type = if held.is_null() || held.type_.get().digs() { items::Type::SWORD } else { held.type_.get() };
         let arm: Ref<items::Stack> = items::Stack::new(&Loot::weapon_4(&Random::new(s.site.seed.get() as i64 * 7 + type_.ordinal() as i64), type_,
             Rarity::LEGENDARY, 5.));
@@ -404,7 +404,7 @@ impl Heights {
                 this.survey(s.site.x.get() as f64, s.site.z.get() as f64, 3000.);
             })
         }));
-        self.g.menu.choice.ask(m, &m.name.get(), &s!("So. That was you, and you are still standing. Then you know something now that most people only suspect.\nChoose. I would not hurry."), &l);
+        self.g.menu.choice.ask(m, m.name.peek(), &s!("So. That was you, and you are still standing. Then you know something now that most people only suspect.\nChoose. I would not hurry."), &l);
         true
     }
     pub fn give(&self, s: &Ref<Summit>, m: &Ref<Mob>) {
@@ -415,7 +415,7 @@ impl Heights {
         self.g.goal(&s!("sage"));
     }
     pub fn rest(&self, m: &Ref<Mob>) {
-        self.g.player.get().rest();
+        self.g.player.peek().rest();
         self.g.toast(&s!("You are well rested for 30 minutes"));
         m.act(Gesture::NOD);
     }
@@ -429,19 +429,19 @@ impl Heights {
         f.set_scale(1.04);
         f.set_might(0.4 + self.g.player.peek().growth.level.get() as f64 * 0.06);
         f.set_max(f.set_hp(a.max() * 2.2 + 40.));
-        if !self.g.player.get().tool().is_null() { f.hold(&self.g.player.get().tool().copy()); }
+        if !self.g.player.peek().tool().is_null() { f.hold(&self.g.player.peek().tool().copy()); }
         f.f.peek().weapon.peek().damage.set(min(a.max() * 0.28, f.f.peek().weapon.peek().damage.get()));
         f.set_target(&f.set_last(&a));
         f.set_yaw(f.yaw_to(a.m.x(), a.m.z()));
         self.g.mobs.add(f.up_to::<Mob>().clone());
-        self.g.hud.banner(&f.name.get(), &s!("It knows everything you are going to do"));
+        self.g.hud.banner(f.name.peek(), &s!("It knows everything you are going to do"));
         self.g.sound.at(&s!("wraith"), f.m.x(), f.m.y() + 1., f.m.z(), 1., 0.7);
         self.g.fx.burst(Fx::PUFF, 30, f.m.x(), f.m.y() + 0.8, f.m.z(), 0.5, 1.4, 0.7, 1.4, 0xb0302848_u32 as i32, 0., -0.1);
         m.feel(face::Feel::CALM, 6.);
     }
     pub fn beaten(&self, shadow: &Ref<Mob>) {
         if shadow.peak.peek().is_null() { return; }
-        self.mark(&shadow.peak.get(), &s!("duel"));
+        self.mark(shadow.peak.peek(), &s!("duel"));
         self.g.hud.banner(&s!("It lies at your feet again"), &s!("Go and talk to the sage"));
         self.g.sound.ui(&s!("goal"), 0.6, 0.9);
     }
@@ -473,14 +473,14 @@ impl Heights {
                     let this = this.clone();
                     fun!(move || {
                         let mut n: i32 = 0;
-                        for s in l.iter() {
+                        for s in l.look() {
                             if !s.deep.get() {
-                                this.g.delve.deed(&s).flags.or(Delve::HEARD);
+                                this.g.delve.deed(s).flags.or(Delve::HEARD);
                                 n += 1;
                             }
                         }
-                        for s in m.iter() {
-                            this.learn(&s);
+                        for s in m.look() {
+                            this.learn(s);
                             n += 1;
                         }
                         this.g.toast(&cat!(n, " places are on your map now"));

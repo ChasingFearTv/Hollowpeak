@@ -182,21 +182,21 @@ impl Gossip {
         let lizards: List<Arr<Str>> = self.people(m, true);
         if who.is_empty() { return l; }
         for i in 0..7 {
-            for s in Gossip::some(&Gossip::st().PEOPLE[i].clone(), 3, &q).iter() { l.get(i).add(self.fill(&s, &t, &who, &lizards, &q)); }
+            for s in Gossip::some(&Gossip::st().PEOPLE[i], 3, &q).iter() { l.at(i).add(self.fill(&s, &t, &who, &lizards, &q)); }
         }
         if !p.is_null() {
-            for s in Gossip::some(&Gossip::st().DEEP, 5, &q).iter() { l.get(7).add(self.fill(&s, &t, &who, &lizards, &q)); }
+            for s in Gossip::some(&Gossip::st().DEEP, 5, &q).iter() { l.at(7).add(self.fill(&s, &t, &who, &lizards, &q)); }
         } else {
             let k: i32 = List::of([Houses::st().VALE.clone(), Houses::st().HILL.clone(), Houses::st().PINE.clone(), Houses::st().DESERT.clone(),
                 Houses::st().BLOSSOM.clone(), Houses::st().FEN.clone(), Houses::st().STEPPE.clone(), Houses::st().GROVE.clone()]).index_of(&t.site.style.get());
-            for s in Gossip::some(&Gossip::st().LAND[max(0, k)].clone(), 3, &q).iter() { l.get(7).add(s.clone()); }
+            for s in Gossip::some(&Gossip::st().LAND[max(0, k)], 3, &q).iter() { l.at(7).add(s.clone()); }
             if !t.ruler().is_empty() {
-                for s in Gossip::some(&Gossip::st().RULER, 2, &q).iter() { l.get(7).add(self.fill(&s, &t, &who, &lizards, &q)); }
+                for s in Gossip::some(&Gossip::st().RULER, 2, &q).iter() { l.at(7).add(self.fill(&s, &t, &who, &lizards, &q)); }
             }
             if scaled {
-                for s in Gossip::some(&Gossip::st().SCALED, 3, &q).iter() { l.get(8).add(self.fill(&s, &t, &who, &lizards, &q)); }
+                for s in Gossip::some(&Gossip::st().SCALED, 3, &q).iter() { l.at(8).add(self.fill(&s, &t, &who, &lizards, &q)); }
             } else if !lizards.is_empty() {
-                for s in Gossip::some(&Gossip::st().BOTH, 2, &q).iter() { l.get(8).add(self.fill(&s, &t, &who, &lizards, &q)); }
+                for s in Gossip::some(&Gossip::st().BOTH, 2, &q).iter() { l.at(8).add(self.fill(&s, &t, &who, &lizards, &q)); }
             }
         }
         self.day_key.set(key * 2 + (if scaled { 1 } else { 0 }) as i64);
@@ -218,7 +218,7 @@ impl Gossip {
             }
             return l;
         }
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if !o.life.peek().is_null() && o.life.peek().place == m.life.peek().place && (!scaled || o.lizard() >= 0) { l.add(arr![o.name.get(),
                 o.job().title.to_lower_case()]); }
         }
@@ -230,7 +230,7 @@ impl Gossip {
         let mut b: Arr<Str> = who.get(q.next_int_below(who.size()));
         {
             let mut i: i32 = 0;
-            while i < 9 && b[0].clone().equals(&a[0].clone()) {
+            while i < 9 && b[0].equals(&a[0].clone()) {
                 b = who.get(q.next_int_below(who.size()));
                 i += 1;
             }
@@ -263,7 +263,7 @@ impl Gossip {
                     for j in -1..=1 {
                         if i != 0 || j != 0 {
                             let s: Ref<town::Site> = w.gen_().site(gx + i, gz + j);
-                            if !s.is_null() && !s.name.get().equals(&t.site.name.get()) { l.add(s.name.get()); }
+                            if !s.is_null() && !s.name.peek().equals(&t.site.name.get()) { l.add(s.name.get()); }
                         }
                     }
                 }
@@ -289,15 +289,15 @@ impl Gossip {
         self.today.set(List::new());
     }
     pub fn help(&self, to: &Ref<Mob>) -> Str {
-        Gossip::st().HELP[self.rnd.next_int_below(Gossip::st().HELP.len())].clone().replace(&s!("{a}"), &Gossip::first(&to.name.get()))
+        Gossip::st().HELP[self.rnd.next_int_below(Gossip::st().HELP.len())].clone().replace(&s!("{a}"), &Gossip::first(to.name.peek()))
     }
     pub fn thanks(&self, to: &Ref<Mob>) -> Str {
-        Gossip::st().THANKS[self.rnd.next_int_below(Gossip::st().THANKS.len())].clone().replace(&s!("{a}"), &Gossip::first(&to.name.get()))
+        Gossip::st().THANKS[self.rnd.next_int_below(Gossip::st().THANKS.len())].clone().replace(&s!("{a}"), &Gossip::first(to.name.peek()))
     }
     pub fn greet(&self, to: &Ref<Mob>) -> Str {
         if to.job() == Job::RULER { return cat!("Good day, ", to.name.get(), "."); }
         let l: Arr<Str> = if self.g.time.get() > 0.68 { Gossip::st().LATE.clone() } else if self.g.time.get() < 0.45 { Gossip::st().GREET.clone() } else { Gossip::st().GREET.copy_of_range(1, Gossip::st().GREET.len()) };
-        l[self.rnd.next_int_below(l.len())].clone().replace(&s!("{a}"), &Gossip::first(&to.name.get()))
+        l[self.rnd.next_int_below(l.len())].clone().replace(&s!("{a}"), &Gossip::first(to.name.peek()))
     }
     pub fn vigil(&self, name: &Str) -> Str {
         Gossip::st().VIGIL[self.rnd.next_int_below(Gossip::st().VIGIL.len())].clone().replace(&s!("{a}"), &Gossip::first(name))

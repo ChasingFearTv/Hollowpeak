@@ -154,17 +154,17 @@ impl Materials {
             &s!("Now and then inside Emberite ore, in dragons, and in burning lords of old halls"), &s!("Iron pickaxe or better, or win the fight"))]);
         Fin::init(&st.COLORS, Map::new());
         {
-            for h in Materials::st().HEADS.iter() { Materials::st().COLORS.put_quiet(h.item, h.color); }
+            for h in Materials::st().HEADS.slice() { Materials::st().COLORS.put_quiet(h.item, h.color); }
             let raw: Arr<Arr<i32>> = arr![arr![Items::RAW_COPPER, 0xd0764a], arr![Items::RAW_IRON, 0xc8a888], arr![Items::RAW_GOLD, 0xf0b840],
                 arr![Items::RAW_EMBER, 0xff6a2a], arr![Items::RAW_FROST, 0xa8dcff], arr![Items::RAW_MOON, 0xcdb8ff], arr![Items::RAW_SKY, 0xb8f4dc],
                 arr![Items::RAW_STAR, 0x7a60ff]];
-            for r in raw.iter() { Materials::st().COLORS.put_quiet(r[0], r[1]); }
+            for r in raw.slice() { Materials::st().COLORS.put_quiet(r[0], r[1]); }
         }
     }
     pub fn v(d: &Arr<f64>) -> Arr<f64> { d.clone() }
     pub fn source(item: i32) -> Ref<Source> {
-        for s in Materials::st().SOURCES.iter() {
-            if s.item == item { return s; }
+        for s in Materials::st().SOURCES.slice() {
+            if s.item == item { return s.clone(); }
         }
         Ref::NULL
     }

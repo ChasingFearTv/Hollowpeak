@@ -22,7 +22,7 @@ impl Moves {
     pub fn look(name: &Str) -> Ref<motion::Clip> {
         let mut c: Ref<motion::Clip> = Moves::st().ALL.get(name);
         if !c.is_null() { return c; }
-        let f: Path = Gpu::st().res.get().resolve(&s!("moves")).resolve(&cat!(name, ".bin"));
+        let f: Path = Gpu::st().res.peek().resolve(&s!("moves")).resolve(&cat!(name, ".bin"));
         if !Files::exists(&f) { return Ref::NULL; }
         {
             let end = attempt(|| -> Flow<()> {

@@ -58,7 +58,7 @@ impl Tree {
     pub fn next_1(w: &Ref<Wear>) -> Arr<i32> {
         if w.slot.get() == wear::Slot::SHIELD {
             let n: Arr<i32> = Tree::st().MORE[w.made.get()].clone();
-            return List::of_arr(&n).filter(|&i: &i32| Materials::st().GUARDS[i].clone().mat != Sculpt::CLOTH).to_arr();
+            return List::of_arr(&n).filter(|&i: &i32| Materials::st().GUARDS[i].mat != Sculpt::CLOTH).to_arr();
         }
         Tree::st().MORE[w.made.get()].clone()
     }
@@ -107,7 +107,7 @@ impl Tree {
         for q in arr![more.clone(), own.clone()].iter() {
             for i in (0..q.len()).step_by(2) {
                 let mut in_: bool = false;
-                for o in l.iter() {
+                for o in l.look() {
                     if o[0] == q[i] {
                         o.add(1, q[i + 1]);
                         in_ = true;
@@ -120,7 +120,7 @@ impl Tree {
     }
     /// Price of the step: the core stays, so it takes less than forging anew. What the thing is for adds its own part.
     pub fn price(t: &Ref<items::Tool>, to: i32) -> Arr<Arr<i32>> {
-        let item: i32 = Items::st().HEADS[to].clone().item;
+        let item: i32 = Items::st().HEADS[to].item;
         let two: bool = t.type_.get().kind.get().two.get();
         let n: i32 = if Tree::last(to) { if two { 2 } else { 1 } } else { max(1, t.type_.get().heads.get() - 1) };
         if t.type_.get().gun() { Tree::list(item, n, &Tree::besides(item), &arr![Items::POWDER,
@@ -129,7 +129,7 @@ impl Tree {
             n, &Tree::besides(item), &Arr::<i32>::new(0)) }
     }
     pub fn price_2(w: &Ref<Wear>, to: i32) -> Arr<Arr<i32>> {
-        let item: i32 = Materials::st().GUARDS[to].clone().item;
+        let item: i32 = Materials::st().GUARDS[to].item;
         let n: i32 = if Tree::last_guard(to) { if w.slot.get() == wear::Slot::CHEST { 2 } else { 1 } } else { max(1, w.slot.get().parts.get() - 1) };
         if w.slot.get() == wear::Slot::CLOAK { Tree::list(item, n, &Tree::besides(item), &arr![Blocks::WOOL, 2]) } else { Tree::list(item, n,
             &Tree::besides(item), &Arr::<i32>::new(0)) }

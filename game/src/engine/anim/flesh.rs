@@ -42,7 +42,7 @@ impl Flesh {
         self.farthest.set(-1.);
         Fin::init(&self.blow, Arr::<f64>::new(3));
         let mut n: i32 = 0;
-        for b in r.bones.iter() {
+        for b in r.bones.look() {
             if b.flesh.get() { n += 1; }
         }
         Fin::init(&self.ids, Arr::<i32>::new(n));
@@ -54,7 +54,7 @@ impl Flesh {
         Fin::init(&self.heft, Arr::<f64>::new(n));
         Fin::init(&self.held, Arr::<f64>::new(n));
         n = 0;
-        for b in r.bones.iter() {
+        for b in r.bones.look() {
             if b.flesh.get() {
                 self.heft.set(n, 1.);
                 self.ids.set(rt::num::inc(&mut n), b.id.get());
@@ -85,8 +85,8 @@ impl Flesh {
             self.weight.peek().set(i * 2 + 1, self.held[i]);
             self.out.peek().set(i * 4 + 3, p.swell.peek()[self.ids[i]]);
         }
-        let d: f64 = o.flesh_9(&self.core.get(), &r, &arr![s, dt, self.firm.get(), (if self.again.get() { 1 } else { 0 }) as f64, self.blow[0], self.blow[1],
-            self.blow[2]], &p.world_turns(), &p.world_places(), &p.widths(), &p.shapes(), &self.weight.get(), &self.out.get());
+        let d: f64 = o.flesh_9(self.core.peek(), &r, &arr![s, dt, self.firm.get(), (if self.again.get() { 1 } else { 0 }) as f64, self.blow[0], self.blow[1],
+            self.blow[2]], &p.world_turns(), &p.world_places(), &p.widths(), &p.shapes(), self.weight.peek(), self.out.peek());
         if d < 0. { return false; }
         self.farthest.set(d);
         self.again.set(false);
@@ -101,7 +101,7 @@ impl Flesh {
     pub fn most(&self) -> f64 {
         if self.farthest.get() >= 0. { return self.farthest.get(); }
         let mut m: f64 = 0.;
-        for o in self.off.iter() { m = max(m, (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]).sqrt()); }
+        for o in self.off.slice() { m = max(m, (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]).sqrt()); }
         m
     }
     /// A blow or a hard landing: everything soft is thrown that way.

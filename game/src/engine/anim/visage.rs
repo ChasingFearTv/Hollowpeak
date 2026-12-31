@@ -38,7 +38,7 @@ impl Visage {
     }
     pub fn construct(&self, n: &Str) {
         Fin::init(&self.level, Arr::<Arr<Ref<Piece>>>::new(2));
-        let a: Arr<i8> = Files::read_all_bytes(&Gpu::st().res.get().resolve(&s!("bodies")).resolve(&cat!(n, ".mesh")));
+        let a: Arr<i8> = Files::read_all_bytes(&Gpu::st().res.peek().resolve(&s!("bodies")).resolve(&cat!(n, ".mesh")));
         Fin::init(&self.solid, crate::engine::anim::body::Body::of(n));
         let c: Crc = Crc::new();
         c.update(&a);

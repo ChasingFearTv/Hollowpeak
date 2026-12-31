@@ -84,16 +84,16 @@ impl Library {
             0.7, 0.]), ('M' as u16, arr![1., 3.2, 2.]), ('R' as u16, arr![1., 1.3, 0.]), ('T' as u16, arr![0., 0.35, 0.]), ('I' as u16, arr![1., 0.6, 0.]),
             ('C' as u16, arr![1., 1.8, 1.]), ('X' as u16, arr![1., 1.6, 1.]), ('G' as u16, arr![0., 0.3, 0.])]));
         {
-            for m in 0..Library::st().COUNT.get() { Library::st().ROW.set(m, Library::st().LIST[m].clone().split(&s!("\\|"))); }
+            for m in 0..Library::st().COUNT.get() { Library::st().ROW.set(m, Library::st().LIST[m].split(&s!("\\|"))); }
             // names first: Items may ask for them while the rest is looked up
             for m in 0..Library::st().COUNT.get() {
                 let p: Arr<Str> = Library::st().ROW[m].clone();
                 let id: i32 = Blocks::LIB0 + m;
                 let l: i32 = parse_int(&p[3].clone());
                 if l > 0 { Blocks::st().EMW.set(id, l as i8); } else { Blocks::st().EMC.set(id, -l as i8); }
-                let f: Arr<i32> = Blocks::st().FACE[Library::number(&p[5].clone())].clone();
+                let f: Arr<i32> = Blocks::st().FACE[Library::number(&p[5])].clone();
                 Blocks::st().FACE.set(id, if !f.is_null() { f.copy() } else { arr![Blocks::X_STONE, Blocks::X_STONE, Blocks::X_STONE, 0xffffff] });
-                let c: Arr<i32> = Blocks::st().MAT[Library::number(&p[5].clone())].clone();
+                let c: Arr<i32> = Blocks::st().MAT[Library::number(&p[5])].clone();
                 Blocks::st().MAT.set(id, if !c.is_null() { c.copy() } else { arr![150, 146, 140] });
             }
         }
@@ -120,7 +120,7 @@ impl Library {
         let id: i32 = Library::of(file);
         Blocks::clear(id - Blocks::LIB0, how, pane, body, tint);
         if id - Blocks::LIB0 >= Library::PICTURED {
-            let f: Arr<i32> = Blocks::st().FACE[id].clone().copy();
+            let f: Arr<i32> = Blocks::st().FACE[id].copy();
             f.set(3, tint);
             Blocks::st().FACE.set(id, f.clone());
             Blocks::st().MAT.set(id, arr![tint >> 16 & 255, tint >> 8 & 255, tint & 255]);
@@ -128,20 +128,19 @@ impl Library {
     }
     pub fn ready() {}
     pub fn name(id: i32) -> Str { Library::st().ROW[id - Blocks::LIB0][1].clone() }
-    pub fn kind(id: i32) -> u16 { Library::st().ROW[id - Blocks::LIB0][2].clone().char_at(0) }
+    pub fn kind(id: i32) -> u16 { Library::st().ROW[id - Blocks::LIB0][2].char_at(0) }
     pub fn tool(id: i32) -> i32 { Library::st().KINDS.get(&Library::kind(id))[0] as i32 }
     pub fn hardness(id: i32) -> f64 { Library::st().KINDS.get(&Library::kind(id))[1] }
     pub fn tier(id: i32) -> i32 { Library::st().KINDS.get(&Library::kind(id))[2] as i32 }
     /// What it is made of: four of the first, one of the second.
     pub fn recipe(id: i32) -> Arr<i32> {
         let p: Arr<Str> = Library::st().ROW[id - Blocks::LIB0].clone();
-        if p[6].clone().equals(&s!("0")) { arr![Library::number(&p[5].clone()), 4] } else { arr![Library::number(&p[5].clone()), 4,
-            Library::number(&p[6].clone()), 1] }
+        if p[6].equals(&s!("0")) { arr![Library::number(&p[5]), 4] } else { arr![Library::number(&p[5]), 4, Library::number(&p[6]), 1] }
     }
     /// The item with this file name.
     pub fn of(file: &Str) -> i32 {
         for m in 0..Library::st().COUNT.get() {
-            if Library::st().ROW[m][0].clone().equals(file) { return Blocks::LIB0 + m; }
+            if Library::st().ROW[m][0].equals(file) { return Blocks::LIB0 + m; }
         }
         Ex::text(ExKind::IllegalArgument, &cat!("no material ", file)).throw();
     }
@@ -150,7 +149,7 @@ impl Library {
             field)).throw())
     }
     pub fn file(m: i32, map: &Str) -> Path {
-        Pictures::st().dir.get().resolve(&s!("library")).resolve(&Library::st().ROW[m][0].clone()).resolve(&cat!(map, ".png"))
+        Pictures::st().dir.peek().resolve(&s!("library")).resolve(&Library::st().ROW[m][0].clone()).resolve(&cat!(map, ".png"))
     }
     pub fn there() -> bool {
         for m in 0..Library::PICTURED {
@@ -166,7 +165,7 @@ impl Library {
         Library::st().first.set(layer);
         Library::st().layers.set(Library::PICTURED);
         for m in 0..Library::PICTURED {
-            let bark: bool = Library::st().ROW[m][4].clone().equals(&s!("b"));
+            let bark: bool = Library::st().ROW[m][4].equals(&s!("b"));
             Blocks::st().FACE.set(Blocks::LIB0 + m, arr![if bark { Blocks::X_LOGTOP } else { layer + m }, layer + m, if bark { Blocks::X_LOGTOP } else { layer
                 + m }, 0xffffff]);
         }

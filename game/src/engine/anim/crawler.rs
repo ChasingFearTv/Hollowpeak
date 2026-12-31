@@ -235,8 +235,8 @@ impl Crawler {
                         + up * on * self.high.get() * 0.38 + s.lift[i * 2 + k] + th * self.high.get() * (1.5 + 0.2 * (t * 9. + k as f64).sin()), g.z.get()
                         + zz * amp + th * self.fan.get() * 0.55 + z * 0.35 - sg as f64 * zz * s.turn.get() * self.reach.get() * 0.5];
                     let q: Arr<Arr<f64>> = Motion::limb(&r, &jp, a, b, e, &tg, &arr![sg as f64 * 0.25, 1., 0.]);
-                    p.q.set(a, Q::mul(&Q::inv(&W), &q[0].clone()));
-                    p.q.set(b, Q::mul(&Q::inv(&q[0].clone()), &q[1].clone()));
+                    p.q.set(a, Q::mul(&Q::inv(&W), &q[0]));
+                    p.q.set(b, Q::mul(&Q::inv(&q[0]), &q[1]));
                     p.q.set(e, Q::id());
                 }
                 i += 1;

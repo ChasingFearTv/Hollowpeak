@@ -28,11 +28,11 @@ impl Music {
                 s!("lair")], arr![s!("tune_battle"), s!("battle"), s!("fight"), s!("combat")], arr![s!("tune_boss"), s!("boss"), s!("bossfight"),
                 s!("bossbattle")], arr![s!("tune_deepwell"), s!("deepwell"), s!("lizardvillage"), s!("lizards")], arr![s!("tune_snow"), s!("snow")],
                 arr![s!("tune_desert"), s!("desert")], arr![s!("tune_forest"), s!("forest")]];
-            for a in m.iter() {
+            for a in m.slice() {
                 for i in 1..a.len() { Music::st().MOMENT.put_quiet(a[i].clone(), a[0].clone()); }
             }
             for i in 0..Gen::st().BIOMES.len() {
-                let k: Str = Music::key(&Gen::st().BIOMES[i].clone());
+                let k: Str = Music::key(&Gen::st().BIOMES[i]);
                 Music::st().MOMENT.put_quiet(k.clone(), cat!("tune_", k));
                 Music::st().MOMENT.put_quiet(cat!(k, "night"), cat!("tune_", k, "night"));
             }
@@ -44,7 +44,7 @@ impl Music {
     /// For which moment a file is, or null: numbers and brackets at the end only tell pieces apart.
     pub fn moment(file: &Str) -> Str { Music::st().MOMENT.get(&Music::key(&file.replace_all(&s!("\\.[^.]*$"), &s!("")))) }
     pub fn load(j: &Ref<Jobs>, a: &Ref<Audio>, m: &Map<Str, List<Path>>) {
-        let dir: Path = Path::of(&rt::text::setting_or(&s!("engine.music"), &Pictures::st().dir.get().resolve(&s!("music")).to_str()));
+        let dir: Path = Path::of(&rt::text::setting_or(&s!("engine.music"), &Pictures::st().dir.peek().resolve(&s!("music")).to_str()));
         if !Files::is_directory(&dir) { return; }
         let got: Map<Str, List<Path>> = Map::sorted();
         {

@@ -97,7 +97,7 @@ impl Furniture {
         for id in 1..256 {
             if Den::is(id) || Furniture::st().TRUE[id] { continue; }
             Furniture::st().OWN.set(id, false);
-            if !Furniture::can(id) || !Models::has(&Items::st().DEF[id].clone().name) { continue; }
+            if !Furniture::can(id) || !Models::has(&Items::st().DEF[id].name) { continue; }
             let l: Ref<gear::Look> = g.item(id);
             if l.is_null() || l.far.peek().is_null() { continue; }
             Furniture::st().LOOK.set(id, l.clone());
@@ -116,7 +116,7 @@ impl Furniture {
         Furniture::st().K.set(Blocks::GLASS, 1.);
         Furniture::st().lids.clear();
         for i in 1..256 {
-            if !Den::is(i) && Openings::storage(i) { Furniture::lid(&Furniture::st().LOOK[i].clone(), Home::is(i) && Home::st().OF[i].clone().h > 1.15); }
+            if !Den::is(i) && Openings::storage(i) { Furniture::lid(&Furniture::st().LOOK[i], Home::is(i) && Home::st().OF[i].h > 1.15); }
         }
         for d in arr![Den::CHEST, Den::BEADS, Den::PANTRY].iter() { Furniture::lid(&Den::look(d.voxel(3)), d != Den::CHEST); }
         if Furniture::st().any.get() {
@@ -130,7 +130,7 @@ impl Furniture {
     /// The pieces in a chunk (the middle one of nine) as x, y, z, voxel; null when there are none. Any thread.
     pub fn find(n: &Arr<Ref<Chunk>>) -> Arr<i32> {
         if !Furniture::st().any.get() { return Arr::NULL; }
-        let t: Arr<i16> = n[4].clone().t();
+        let t: Arr<i16> = n[4].t();
         let mut a: Arr<i32> = Arr::<i32>::new(64);
         let mut c: i32 = 0;
         for i in 0..t.len() {
@@ -164,7 +164,7 @@ impl Furniture {
     /// Whether a reed wall goes on into this block.
     pub fn reed(n: &Arr<Ref<Chunk>>, x: i32, y: i32, z: i32) -> bool {
         let c: i32 = 4 + (if x < 0 { -1 } else if x > 31 { 1 } else { 0 }) + (if z < 0 { -3 } else if z > 31 { 3 } else { 0 });
-        let v: i32 = n[c].clone().t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 0xffff;
+        let v: i32 = n[c].t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 0xffff;
         v & 255 == Props::REEDWALL || Blocks::st().KIND[v & 255] as i32 == Blocks::K_CUBE as i32
     }
     /// Which way something without a direction looks: into the open, with a wall behind it.
@@ -184,15 +184,15 @@ impl Furniture {
     }
     pub fn free(n: &Arr<Ref<Chunk>>, x: i32, y: i32, z: i32) -> bool {
         let c: i32 = 4 + (if x < 0 { -1 } else if x > 31 { 1 } else { 0 }) + (if z < 0 { -3 } else if z > 31 { 3 } else { 0 });
-        let v: i32 = n[c].clone().t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 255;
+        let v: i32 = n[c].t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 255;
         v == Blocks::AIR || v == Props::RUG
     }
     pub fn solid(n: &Arr<Ref<Chunk>>, x: i32, y: i32, z: i32) -> bool {
         let c: i32 = 4 + (if x < 0 { -1 } else if x > 31 { 1 } else { 0 }) + (if z < 0 { -3 } else if z > 31 { 3 } else { 0 });
-        Blocks::st().FOP[n[c].clone().t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 0xffff]
+        Blocks::st().FOP[n[c].t()[y + Blocks::H * ((x & 31) + 32 * (z & 31))] as i32 & 0xffff]
     }
     pub fn side(g: &Ref<Game>, x: i32, y: i32, z: i32) -> i32 {
-        let c: Ref<Chunk> = g.world.get().chunk(x >> 5, z >> 5);
+        let c: Ref<Chunk> = g.world.peek().chunk(x >> 5, z >> 5);
         if !c.is_null() && !c.fixed.get().is_null() {
             {
                 let mut i: i32 = 0;
@@ -225,12 +225,12 @@ impl Furniture {
         let s: i32 = v >> 8 & 3;
         let wide: f64 = (if s < 2 { depth } else { width }) as f64;
         let deep: f64 = (if s < 2 { width } else { depth }) as f64;
-        g.gear.carpet(l, x + (width - 1) as f64 * 0.5, y + 0.002, z + (depth - 1) as f64 * 0.5, &Furniture::st().TURN[s].clone(), wide, deep,
+        g.gear.carpet(l, x + (width - 1) as f64 * 0.5, y + 0.002, z + (depth - 1) as f64 * 0.5, &Furniture::st().TURN[s], wide, deep,
             if dye == 0 { 0xffffff } else { Props::st().DYE[dye] });
     }
     pub fn hinge(g: &Ref<Game>, l: &Ref<gear::Look>, bx: i32, by: i32, bz: i32, v: i32, x: f64, y: f64, z: f64, near: bool) {
         let door: bool = v & 255 == Blocks::DOOR;
-        let live: i32 = g.world.get().get(bx, by, bz);
+        let live: i32 = g.world.peek().get(bx, by, bz);
         let meta: i32 = live >> 8 & 127;
         let s: i32 = if door { meta & 3 } else { Openings::facing(meta, v >> 16 & 3) };
         let t: f64 = g.openings.value(g, bx, by, bz, if door { meta & 4 != 0 } else { meta >= 122 });
@@ -244,7 +244,7 @@ impl Furniture {
         }
         // Rotate around the meeting corner of the two collision boxes.
         let a: Arr<f64> = Q::rot(&closed, 0., 0., 0.41);
-        let b: Arr<f64> = Q::rot(&Furniture::st().TURN[s ^ 2].clone(), 0., 0., 0.41);
+        let b: Arr<f64> = Q::rot(&Furniture::st().TURN[s ^ 2], 0., 0., 0.41);
         let turn: f64 = (PI * 0.5).copysign(b[2] * a[0] - b[0] * a[2]);
         let q: Arr<f64> = Q::mul(&Q::axis(0., 1., 0., turn * t), &closed);
         let offset: Arr<f64> = Q::rot(&Q::mul(&q, &Q::inv(&closed)), -b[0], 0., -b[2]);
@@ -264,7 +264,7 @@ impl Furniture {
         let Z: i32 = c.z.get().floor() as i32 >> 5;
         for cz in Z - 4..=Z + 4 {
             for cx in X - 4..=X + 4 {
-                let h: Ref<Chunk> = g.world.get().chunk(cx, cz);
+                let h: Ref<Chunk> = g.world.peek().chunk(cx, cz);
                 let f: Arr<i32> = if h.is_null() { Arr::NULL } else { h.fixed.get() };
                 if f.is_null() { continue; }
                 for i in (0..f.len()).step_by(4) {
@@ -292,12 +292,12 @@ impl Furniture {
                             let k: f64 = if den || Furniture::st().TRUE[id] { 1. } else { Furniture::st().K[id] };
                             let side: i32 = if den || Props::is(id) { v >> 8 & 3 } else { v >> 16 & 3 };
                             let offset: f64 = if Props::is(id) { Furniture::lift(g, f[i], f[i + 1], f[i + 2], id) } else { 0. };
-                            Furniture::st().lids.get(&l).draw(g, x, y + offset - Furniture::st().LOW[id] * k, z, &Furniture::st().TURN[side].clone(), k, t);
+                            Furniture::st().lids.get(&l).draw(g, x, y + offset - Furniture::st().LOW[id] * k, z, &Furniture::st().TURN[side], k, t);
                             continue;
                         }
                     }
                     if den {
-                        g.gear.stand(&l, x, y, z, &Furniture::st().TURN[v >> 8 & 3].clone(), 1., d < (18 * 18) as f64);
+                        g.gear.stand(&l, x, y, z, &Furniture::st().TURN[v >> 8 & 3], 1., d < (18 * 18) as f64);
                         continue;
                     }
                     if Furniture::st().TRUE[id] {
@@ -345,31 +345,31 @@ impl Furniture {
         } else if id == Props::REEDWALL {
             let k: i32 = v >> 16 & 15;
             if k & 12 == 0 || k & 3 != 0 && k & 12 != 0 {
-                if k & 12 == 0 { g.gear.stand(l, x, y, z, &Furniture::st().TURN[3].clone(), 1., near); } else {
+                if k & 12 == 0 { g.gear.stand(l, x, y, z, &Furniture::st().TURN[3], 1., near); } else {
                     for e in 0..4 {
                         if k >> e & 1 != 0 {
                             let o: f64 = if e % 2 == 0 { -0.25 } else { 0.25 };
                             g.gear.stand_9(l, x + (if e < 2 { o } else { 0. }), y, z + (if e < 2 { 0. } else { o }),
-                                &Furniture::st().TURN[if e < 2 { 3 } else { 1 }].clone(), 0.5, 1., near, 0xffffff);
+                                &Furniture::st().TURN[if e < 2 { 3 } else { 1 }], 0.5, 1., near, 0xffffff);
                         }
                     }
                 }
-            } else { g.gear.stand(l, x, y, z, &Furniture::st().TURN[1].clone(), 1., near); }
+            } else { g.gear.stand(l, x, y, z, &Furniture::st().TURN[1], 1., near); }
             return;
         } else if id == Props::SIGN && m >> 2 & 15 > 0 {
             // the thing a trade is known for hangs from the bracket, to be seen from both ends of the street
             let k: i32 = m >> 2 & 15;
             let t: Ref<gear::Look> = Furniture::st().TRADE[k].clone();
             if Furniture::st().bracket.peek().is_null() || t.is_null() { return; }
-            g.gear.stand(&Furniture::st().bracket.get(), x, y, z, &Furniture::st().TURN[s].clone(), 1., near);
+            g.gear.stand(Furniture::st().bracket.peek(), x, y, z, &Furniture::st().TURN[s], 1., near);
             let q: f64 = 0.56 / max(t.dy.get(), max(t.dx.get(), t.dz.get()) * 0.8);
             let o: f64 = 0.05;
             if s == 0 { x -= o; } else if s == 1 { x += o; } else if s == 2 { z -= o; } else { z += o; }
-            g.gear.stand(&t, x, y + 0.66 - (t.cy.get() as f64 + t.dy.get() / 2.) * q, z, &Furniture::st().TURN[(s + 2) % 4].clone(), q, near);
+            g.gear.stand(&t, x, y + 0.66 - (t.cy.get() as f64 + t.dy.get() / 2.) * q, z, &Furniture::st().TURN[(s + 2) % 4], q, near);
             return;
         }
         let lift: f64 = if Props::is(id) && !Props::hangs(id) || id == Blocks::TORCH { Furniture::lift(g, bx, by, bz, id) } else { 0. };
-        g.gear.stand_9(l, x, y + lift, z, &Furniture::st().TURN[s].clone(), 1., 1., near, if Furniture::dyed(id)
+        g.gear.stand_9(l, x, y + lift, z, &Furniture::st().TURN[s], 1., 1., near, if Furniture::dyed(id)
             && m >> 2 & 15 > 0 { Props::st().DYE[m >> 2 & 15] } else { 0xffffff });
     }
     /// The fire in a bowl whose model has none.
@@ -386,7 +386,7 @@ impl Furniture {
     }
     /// Things stand on tables, not above them.
     pub fn lift(g: &Ref<Game>, x: i32, y: i32, z: i32, id: i32) -> f64 {
-        let t: f64 = Props::top(g.world.get().get(x, y - 1, z) & 255);
+        let t: f64 = Props::top(g.world.peek().get(x, y - 1, z) & 255);
         if t > 0. && id != Props::TABLE { t - 1. } else { 0. }
     }
 }

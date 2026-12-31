@@ -39,7 +39,7 @@ impl Rarity {
         Fin::init(&st.OF, Arr::<Rarity>::new(Items::COUNT));
         {
             Rarity::st().OF.fill(Rarity::COMMON);
-            for h in Home::st().ALL.iter() { Rarity::st().OF.set(h.id, h.step); }
+            for h in Home::st().ALL.look() { Rarity::st().OF.set(h.id, h.step); }
             for t in Trinket::st().ALL.iter() { Rarity::st().OF.set(t.item.get(), t.rarity.get()); }
             Rarity::set(Rarity::RARE, &arr![Items::GRAVEBELL]);
             Rarity::set(Rarity::UNCOMMON, &arr![Items::DROWSE, Items::MENDING, Items::QUILTS, Items::IRON_BAR, Items::RAW_GOLD, Items::GOLD_BAR,

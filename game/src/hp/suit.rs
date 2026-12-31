@@ -71,12 +71,12 @@ impl Suit {
     pub fn clear(&self, o: &Arr<f64>) {
         if self.d.hull.peek().is_null() { return; }
         for i in 0..3 {
-            let e: f64 = self.roomy.get() - self.d.hull.get().at(o[0], o[1], o[2]);
+            let e: f64 = self.roomy.get() - self.d.hull.peek().at(o[0], o[1], o[2]);
             let h: f64 = 0.004;
             if e <= 0. { return; }
-            let x: f64 = self.d.hull.get().at(o[0] + h, o[1], o[2]) - self.d.hull.get().at(o[0] - h, o[1], o[2]);
-            let y: f64 = self.d.hull.get().at(o[0], o[1] + h, o[2]) - self.d.hull.get().at(o[0], o[1] - h, o[2]);
-            let z: f64 = self.d.hull.get().at(o[0], o[1], o[2] + h) - self.d.hull.get().at(o[0], o[1], o[2] - h);
+            let x: f64 = self.d.hull.peek().at(o[0] + h, o[1], o[2]) - self.d.hull.peek().at(o[0] - h, o[1], o[2]);
+            let y: f64 = self.d.hull.peek().at(o[0], o[1] + h, o[2]) - self.d.hull.peek().at(o[0], o[1] - h, o[2]);
+            let z: f64 = self.d.hull.peek().at(o[0], o[1], o[2] + h) - self.d.hull.peek().at(o[0], o[1], o[2] - h);
             let l: f64 = (x * x + y * y + z * z).sqrt();
             if l < 1e-6 { return; }
             o.add(0, x / l * e);
@@ -103,7 +103,7 @@ impl Suit {
         if !both { return; }
         let m: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(g.len());
         for i in 0..m.len() {
-            m.set(i, g[i].clone().copy());
+            m.set(i, g[i].copy());
             m[i].set(0, -m[i][0]);
         }
         let other: Arr<Str> = Arr::<Str>::new(bones.len());
@@ -702,7 +702,7 @@ impl Suit {
                     0.008], arr![0.105, 0.150, -0.020, 0.110, 0.235, 0.000, 0.008, 0.002], arr![0.050, 0.085, -0.020, 0.035, 0.165, 0.010, 0.008, 0.002],
                     arr![0.105, 0.150, -0.020, 0.175, 0.190, -0.040, 0.007, 0.002], arr![0.078, 0.118, -0.020, 0.130, 0.115, 0.020, 0.007, 0.002]];
                 self.s.group_2(0.0056, Sculpt::WOOD);
-                for a in p.iter() {
+                for a in p.slice() {
                     self.s.cone(&s!("head"), x * 0.86 + a[0] * m * g, y + a[1] * m * g, z + a[2] * m * g, x * 0.86 + a[3] * m * g, y + a[4] * m * g, z
                         + a[5] * m * g, a[6] * m, a[7] * m, if self.own.get() { 0x9a7448 } else { 0xffffff }, 0.006).tint(self.tint.get()).mirror();
                 }

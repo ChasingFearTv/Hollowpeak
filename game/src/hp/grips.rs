@@ -69,7 +69,7 @@ impl Grips {
         if x1 < x0 { Ref::NULL } else { Section::new((x1 + x0) / 2., (y1 + y0) / 2., (x1 - x0) / 2., (y1 - y0) / 2.) }
     }
     pub fn fit(l: &Ref<gear::Look>, type_: items::Type) {
-        let key: Str = if l.own.get() { Pictures::key(&l.model_name.get()) } else { s!("") };
+        let key: Str = if l.own.get() { Pictures::key(l.model_name.peek()) } else { s!("") };
         let mut s: Ref<Shaft> = Grips::shaft(&key);
         if s.is_null() {
             // New shapes default to a long, even taper, with no name-based opt-out.
@@ -83,13 +83,13 @@ impl Grips {
             s = Shaft::new(0., span, span, if type_.gun() { 0.045 } else { span + 0.035 });
         }
         let basket: bool = key.equals(&s!("rapier"));
-        let grip: Ref<Section> = Grips::section(&l.mesh.get(), s.seat, if basket { 0.037 } else { 0.13 });
+        let grip: Ref<Section> = Grips::section(l.mesh.peek(), s.seat, if basket { 0.037 } else { 0.13 });
         if grip.is_null() || grip.radius() < 0.001 { return; }
         let scale: f64 = min(1., Grips::TARGET / grip.radius());
-        Grips::reshape(&l.mesh.get(), &s, &grip, scale, basket);
-        if !l.far.peek().is_null() && l.far.get() != l.mesh.get() { Grips::reshape(&l.far.get(), &s, &grip, scale, basket); }
+        Grips::reshape(l.mesh.peek(), &s, &grip, scale, basket);
+        if !l.far.peek().is_null() && l.far.get() != l.mesh.get() { Grips::reshape(l.far.peek(), &s, &grip, scale, basket); }
         // Long edges may bridge a transition. Pose the fingers from the final cut.
-        let finished: Ref<Section> = Grips::section(&l.mesh.get(), 0., if basket { 0.032 } else { 0.13 });
+        let finished: Ref<Section> = Grips::section(l.mesh.peek(), 0., if basket { 0.032 } else { 0.13 });
         l.radius.set(if finished.is_null() { grip.radius() * scale } else { finished.radius() });
         Grips::bounds(l);
         if type_.gun() {

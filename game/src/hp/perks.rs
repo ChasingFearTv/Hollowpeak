@@ -126,7 +126,7 @@ impl Perks {
     pub fn has(&self, p: Perk) -> bool { self.n[p.ordinal()] > 0 }
     /// Cards and potions together.
     pub fn of(&self, b: perk::Bonus) -> f64 {
-        self.sum[b.ordinal()] + (if self.lore.peek().is_null() { 0. } else { self.lore.get().of(b) })
+        self.sum[b.ordinal()] + (if self.lore.peek().is_null() { 0. } else { self.lore.peek().of(b) })
             + (if self.g.player.peek().is_null() { 0. } else { self.g.player.peek().trinkets.of(b) })
     }
     /// Factor for something the bonus makes smaller, never below a fifth.
@@ -142,7 +142,7 @@ impl Perks {
         }
         let full: bool = self.slots.size() >= self.places();
         let out: List<Perk> = List::new();
-        let luck: f64 = max(0., self.g.player.get().luck());
+        let luck: f64 = max(0., self.g.player.peek().luck());
         while out.size() < 3 && !pool.is_empty() {
             let mut all: f64 = 0.;
             let w: Arr<f64> = Arr::<f64>::new(pool.size());
@@ -179,7 +179,7 @@ impl Perks {
         self.lines.clear();
         self.hide.set(self.dash.put(self.spring.put(0.)));
         self.count();
-        self.g.player.get().limits();
+        self.g.player.peek().limits();
     }
     /// Takes a card.
     pub fn take(&self, p: Perk) {
@@ -221,7 +221,7 @@ impl Perks {
         }
         if p == Perk::HUNTER || p.way.get() == perk::Way::PET { self.away.remove(&p); }
         self.count();
-        self.g.player.get().limits();
+        self.g.player.peek().limits();
     }
     /// Puts a card aside with all its copies.
     pub fn lay(&self, p: Perk) {
@@ -244,7 +244,7 @@ impl Perks {
             self.guardian.set(self.next(perk::Way::SPIRIT, Perk::NULL));
         }
         self.count();
-        self.g.player.get().limits();
+        self.g.player.peek().limits();
     }
     /// Carries a card again that was put aside.
     pub fn raise(&self, p: Perk) -> bool {
@@ -263,7 +263,7 @@ impl Perks {
         } else if self.n[i] > 1 {
             self.n.sub(i, 1);
             self.count();
-            self.g.player.get().limits();
+            self.g.player.peek().limits();
         } else if self.n[i] == 1 { self.gone(p); }
     }
     pub fn count(&self) {
@@ -309,7 +309,7 @@ impl Perks {
     // ------------------------------------------------------------ fighting
     pub fn night(&self) -> bool { (self.g.sky.day.get() as f64) < 0.3 }
     pub fn below(&self) -> bool {
-        self.me_().m.y() < 60. && self.g.world.get().light(self.me_().m.x(), self.me_().m.y() + 1., self.me_().m.z())[0] < 0.2
+        self.me_().m.y() < 60. && self.g.world.peek().light(self.me_().m.x(), self.me_().m.y() + 1., self.me_().m.z())[0] < 0.2
     }
     pub fn weak(&self) -> bool { self.me_().hp() < self.me_().max() / 3. }
     /// Nobody can see the hero.
@@ -354,8 +354,8 @@ impl Perks {
         if self.has(Perk::COLLECTOR) { k += 0.01 * self.slots.size() as f64; }
         if self.has(Perk::DUELIST) {
             let mut q: i32 = 0;
-            for f in self.g.mobs.iter() {
-                if !f.dead() && f.target() == self.me_() && f != *o { q += 1; }
+            for f in self.g.mobs.look() {
+                if !f.dead() && f.target() == self.me_() && *f != *o { q += 1; }
             }
             if q == 0 { k += 0.18 * self.n(Perk::DUELIST) as f64; }
         }
@@ -467,8 +467,8 @@ impl Perks {
     /// The nearest foe a helper may strike, other than one.
     pub fn closest(&self, x: f64, y: f64, z: f64, mut r: f64, not: &Ref<Mob>) -> Ref<Mob> {
         let mut b: Ref<Mob> = Ref::NULL;
-        for o in self.g.mobs.iter() {
-            if o == *not || !o.fair() || !self.g.hostile(&self.me_(), o.up_to::<Actor>()) { continue; }
+        for o in self.g.mobs.look() {
+            if *o == *not || !o.fair() || !self.g.hostile(&self.me_(), o.up_to::<Actor>()) { continue; }
             let d: f64 = (Actor::sq(o.m.x() - x) + Actor::sq(o.m.y() + o.m.h() * 0.5 - y) + Actor::sq(o.m.z() - z)).sqrt();
             if d < r {
                 r = d;
@@ -544,7 +544,7 @@ impl Perks {
     }
     pub fn vanish(&self, t: f64) {
         self.hide.set(max(self.hide.get(), t));
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if o.target() == self.me_() && o.role() != Dungeon::BOSS { o.set_target(&Ref::NULL); }
         }
     }
@@ -647,7 +647,7 @@ impl Perks {
                 self.g.sound.at(&s!("bell"), x, y + 1., z, 0.5, 1.6);
                 self.g.sound.at(&s!("growl"), x, y + 1., z, 0.9, 0.7);
                 self.g.fx.add(Fx::RING, x, y + 1., z, 0., 0., 0., 5., 0.6, 0xffffb060_u32 as i32, 3., 0., 0.);
-                for o in self.g.mobs.iter() {
+                for o in self.g.mobs.look() {
                     if o.foe() && !o.dead() && o.dist(&a) < 12. {
                         o.stagger(0.9);
                         o.feel(face::Feel::FEAR, 1.5);
@@ -673,7 +673,7 @@ impl Perks {
                 self.g.sound.at(&s!("bigswing"), x, y + 1., z, 1., 1.5);
             }
             Perk::SLAM => {
-                a.f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 1.6);
+                a.f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().UPPER, 1.6);
                 self.g.later(0.28, &{
                     let a = a.clone();
                     let this = me(self);
@@ -692,7 +692,7 @@ impl Perks {
             Perk::SPRINGWELL => {
                 self.spring.set(10.);
                 self.well.set(0, x);
-                self.well.set(1, self.g.world.get().floor(x, y + 1., z));
+                self.well.set(1, self.g.world.peek().floor(x, y + 1., z));
                 self.well.set(2, z);
                 self.g.sound.at(&s!("spell_soft"), x, y, z, 1., 0.8);
                 self.g.sound.at(&s!("splash"), x, y, z, 0.5, 1.3);
@@ -743,17 +743,17 @@ impl Perks {
             self.g.sound.ui(&s!("spell_soft"), 0.4, 1.4);
         }
         if self.has(Perk::SUNBORN) && !self.night() {
-            let sun: f64 = self.g.world.get().light(a.m.x(), a.m.y() + 1.5, a.m.z())[0];
+            let sun: f64 = self.g.world.peek().light(a.m.x(), a.m.y() + 1.5, a.m.z())[0];
             if sun > 0.8 {
                 p.mana.set(min(p.max_mana(), p.mana.get() + dt * self.n(Perk::SUNBORN) as f64));
                 if a.hurt_by() > 7. { self.heal(dt * 0.10 * self.n(Perk::SUNBORN) as f64); }
             }
         }
-        if self.has(Perk::CAT_EYES) && self.g.world.get().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.35 || self.has(Perk::CAT_EYES)
+        if self.has(Perk::CAT_EYES) && self.g.world.peek().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.35 || self.has(Perk::CAT_EYES)
             && self.night() { self.g.light(a.m.x(), a.m.y() + 1.9, a.m.z(), 0.50, 0.56, 0.72, 13.); }
         self.moth_on.sub(dt);
         for i in (0..=self.lines.size() - 1).rev() {
-            if self.lines.get(i).put(8, self.lines.get(i)[8] - dt) <= 0. { self.lines.remove_at(i); }
+            if self.lines.at(i).put(8, self.lines.at(i)[8] - dt) <= 0. { self.lines.remove_at(i); }
         }
         if self.dash.get() > 0. { self.dashing(&a, dt); }
         if self.spring.get() > 0. { self.springing(&a, dt); }
@@ -796,7 +796,7 @@ impl Perks {
         if self.rnd.next_double() < dt * 2.5 { self.g.fx.add(Fx::RING, x, y + 0.08, z, 0., 0., 0., 2.6, 0.9, 0xff8af8d8_u32 as i32, 2., 0., 0.); }
         let v: f64 = dt * self.n(Perk::SPRINGWELL) as f64;
         if hypot(a.m.x() - x, a.m.z() - z) < 3.4 && (a.m.y() - y).abs() < 2.5 { self.heal(v); }
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if !o.dead() && !o.foe() && hypot(o.m.x() - x, o.m.z() - z) < 3.4 { o.set_hp(min(o.max(), o.hp() + v)); }
         }
     }
@@ -850,7 +850,7 @@ impl Perks {
     pub fn line(&self, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64, color: i32, wide: f64, t: f64) { self.lines.add(arr![x0, y0, z0, x1, y1, z1,
         color as f64, wide, t, t]); }
     pub fn moth(&self, dt: f64) {
-        if !self.has(Perk::MOTH) || !(self.night() || self.g.world.get().light(self.me_().m.x(), self.me_().m.y() + 1., self.me_().m.z())[0] < 0.5) { return; }
+        if !self.has(Perk::MOTH) || !(self.night() || self.g.world.peek().light(self.me_().m.x(), self.me_().m.y() + 1., self.me_().m.z())[0] < 0.5) { return; }
         let a: Ref<Actor> = self.me_();
         let t: f64 = self.g.clock.get() * 1.3;
         let tx: f64 = a.m.x() + t.sin() * 0.9;
@@ -888,7 +888,7 @@ impl Perks {
             }
             let w: f64 = self.away.get_or_default(&p, 0.) - dt;
             self.away.put_quiet(p, w);
-            if q.is_null() && w <= 0. && room && self.me_().m.ground() && self.g.world.get().ready(self.me_().m.x(), self.me_().m.z()) {
+            if q.is_null() && w <= 0. && room && self.me_().m.ground() && self.g.world.peek().ready(self.me_().m.x(), self.me_().m.z()) {
                 q = Pet::new(&self.g, p, self.n(p));
                 q.beside();
                 self.pets.put_quiet(p, q.clone());
@@ -917,7 +917,7 @@ impl Perks {
                 for z in -9..=9 {
                     for x in -9..=9 {
                         if x * x + y * y + z * z > 81 { continue; }
-                        let v: i32 = self.g.world.get().get(cx + x, cy + y, cz + z);
+                        let v: i32 = self.g.world.peek().get(cx + x, cy + y, cz + z);
                         if Growth::ore(v & 255) > 0. && self.ores.size() < 40 {
                             self.ores.add(arr![(cx + x) as f64 + 0.5, (cy + y) as f64 + 0.5, (cz + z) as f64 + 0.5, Harvest::color(v & 255) as f64]);
                         }
@@ -929,7 +929,7 @@ impl Perks {
             let x: i32 = self.slice.get() - 40;
             for z in -40..=40 {
                 for y in -14..=14 {
-                    if self.g.world.get().get(cx + x, cy + y, cz + z) & 255 == Blocks::CHEST { self.found.add(arr![(cx + x) as f64 + 0.5, (cz + z) as f64
+                    if self.g.world.peek().get(cx + x, cy + y, cz + z) & 255 == Blocks::CHEST { self.found.add(arr![(cx + x) as f64 + 0.5, (cz + z) as f64
                         + 0.5]); }
                 }
             }
@@ -952,7 +952,7 @@ impl Perks {
             fun!(move || {
                 if who[0].is_null() {
                     who.set(0, if p.way.get() == perk::Way::PET { Pet::new(&this.g, p, 1).up_to::<Actor>().clone() } else { this.spirit.make(p) });
-                    who[0].clone().set_yaw(0.62_f64 - 0.5);
+                    who[0].set_yaw(0.62_f64 - 0.5);
                 }
                 let a: Ref<Actor> = who[0].clone();
                 if a.person.peek().is_null() { return true; }
@@ -972,10 +972,10 @@ impl Perks {
                 let sc: f64 = a.model.peek().scale.get() * a.scale();
                 {
                     let mut i: i32 = 0;
-                    while i < a.model.peek().rig.get().size() {
+                    while i < a.model.peek().rig.peek().size() {
                         'c1: {
-                            if man && !a.model.peek().rig.get().get(i).name.matches(&s!("head|chest|spine")) { break 'c1; }
-                            for q in arr![a.pose.peek().wp[i].clone(), a.pose.get().tip(i, sc)].iter() {
+                            if man && !a.model.peek().rig.peek().get(i).name.matches(&s!("head|chest|spine")) { break 'c1; }
+                            for q in arr![a.pose.peek().wp[i].clone(), a.pose.peek().tip(i, sc)].iter() {
                                 for j in 0..3 {
                                     lo.set(j, min(lo[j], q[j]));
                                     hi.set(j, max(hi[j], q[j]));
@@ -995,7 +995,7 @@ impl Perks {
     }
     pub fn draw(&self) {
         self.spirit.draw();
-        for l in self.lines.iter() {
+        for l in self.lines.look() {
             let k: f64 = l[8] / l[9];
             self.g.beam(l[0], l[1], l[2], l[3], l[4], l[5], l[7], l[6] as i32 & 0xffffff | ((220. * max(0., k)) as i32) << 24, 5.);
         }
@@ -1010,7 +1010,7 @@ impl Perks {
         }
         if self.blades.is_empty() { return; }
         let l: Ref<gear::Look> = self.g.gear.tool(&Perks::st().BLADE);
-        for b in self.blades.iter() {
+        for b in self.blades.look() {
             self.g.gear.draw_9(&l, b[0] - self.g.cam.x.get(), b[1] - self.g.cam.y.get(), b[2] - self.g.cam.z.get(), &Q::euler(0., -b[3], PI / 2.), 0.8, 0.,
                 -1., 0.8);
         }
@@ -1018,7 +1018,7 @@ impl Perks {
     /// Lets an animal leave; nobody goes on fighting it.
     pub fn send(&self, q: &Ref<Pet>) {
         self.g.mobs.remove(q.up_to::<Mob>());
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if o.target().same_as(q) { o.set_target(&Ref::NULL); }
         }
     }

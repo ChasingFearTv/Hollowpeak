@@ -210,7 +210,7 @@ impl Home {
     /// An item of the world that is a piece of furniture from here.
     pub fn is(id: i32) -> bool { id > 0 && id < 256 && !Home::st().OF[id].is_null() }
     pub fn id(name: &Str) -> i32 {
-        for p in Home::st().ALL.iter() {
+        for p in Home::st().ALL.look() {
             if p.name.equals(name) { return p.id; }
         }
         Ex::text(ExKind::IllegalArgument, name).throw();
@@ -394,7 +394,7 @@ impl Home {
         for X in x - 7..=x + 7 {
             for Z in z - 7..=z + 7 {
                 for Y in y - 2..=y + 4 {
-                    let id: i32 = self.g.world.get().get(X, Y, Z) & 255;
+                    let id: i32 = self.g.world.peek().get(X, Y, Z) & 255;
                     if Home::is(id) || Props::is(id) && !Props::crop(id) { s.add(id); }
                 }
             }
@@ -409,10 +409,10 @@ impl Home {
         for X in x - 4..=x + 4 {
             for Z in z - 4..=z + 4 {
                 for Y in y - 1..=y + 1 {
-                    let id: i32 = self.g.world.get().get(X, Y, Z) & 255;
+                    let id: i32 = self.g.world.peek().get(X, Y, Z) & 255;
                     if Home::is(id) {
-                        for n in names.iter() {
-                            if Home::st().OF[id].name.equals(&n) { return id; }
+                        for n in names.slice() {
+                            if Home::st().OF[id].name.equals(n) { return id; }
                         }
                     }
                 }
@@ -428,11 +428,11 @@ impl Home {
         let a: Ref<Actor> = q.a.clone();
         if a.dead() { return; }
         if a.hp() < a.max() && a.hurt_by() > 4. && self.near(&arr![s!("Inglenook Hearth")]) != 0 { a.set_hp(min(a.max(), a.hp() + 0.25)); }
-        if a.sitting() && Home::is(self.g.world.get().get(a.seat.peek()[5] as i32, a.seat.peek()[6] as i32, a.seat.peek()[7] as i32) & 255)
-            && Home::st().OF[self.g.world.get().get(a.seat.peek()[5] as i32, a.seat.peek()[6] as i32,
+        if a.sitting() && Home::is(self.g.world.peek().get(a.seat.peek()[5] as i32, a.seat.peek()[6] as i32, a.seat.peek()[7] as i32) & 255)
+            && Home::st().OF[self.g.world.peek().get(a.seat.peek()[5] as i32, a.seat.peek()[6] as i32,
             a.seat.peek()[7] as i32) & 255].clone().name.equals(&s!("Book Nook")) { q.mana.set(min(q.max_mana(), q.mana.get() + 2.)); }
         if self.near(&arr![s!("Cat Hearth Basket")]) != 0 {
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 if Tame::own(m.up_to::<Actor>()) && !m.dead() && m.hp() < m.max() && m.dist(&a) < 9. { m.set_hp(min(m.max(), m.hp() + 0.5)); }
             }
         }

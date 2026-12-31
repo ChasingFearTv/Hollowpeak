@@ -100,7 +100,7 @@ impl Voices {
         b.lines.get()
     }
     pub fn read(&self, v: &Str) -> Map<Str, Arr<Ref<Line>>> {
-        let d: Path = Gpu::st().res.get().resolve(&s!("voices"));
+        let d: Path = Gpu::st().res.peek().resolve(&s!("voices"));
         let q: Ref<Qoa> = Qoa::open(&Files::read_all_bytes(&d.resolve(&cat!(v, ".qoa"))));
         let s: Arr<i16> = q.all();
         let m: Map<Str, List<Ref<Line>>> = Map::new();
@@ -113,7 +113,7 @@ impl Voices {
             if b - a < 400 { continue; }
             let n: Str = cat!("say_", v, rt::num::inc(&mut i));
             self.g.sound.define_3(&n, &s.copy_of_range(a, b), q.rate.get());
-            m.compute_if_absent(p[0].clone(), |k: &Str| List::new()).add(Line::new(&n, &p[3].clone(), (b - a) as f64 / q.rate.get() as f64));
+            m.compute_if_absent(p[0].clone(), |k: &Str| List::new()).add(Line::new(&n, &p[3], (b - a) as f64 / q.rate.get() as f64));
         }
         let o: Map<Str, Arr<Ref<Line>>> = Map::new();
         m.for_each(|k: &Str, l: &List<Ref<Line>>| { o.put(k.clone(), l.to_arr()); });
@@ -135,7 +135,7 @@ impl Voices {
         if p.is_null() || p.voice_set.get() <= 0 || p.voice_set.get() >= Voices::st().HERO.len() { Str::NULL } else { cat!("h", p.voice_set.get()) }
     }
     pub fn speaking(&self, a: &Ref<Actor>) -> bool {
-        for s in self.now.iter() {
+        for s in self.now.look() {
             if s.who.get() == *a { return true; }
         }
         false
@@ -214,7 +214,7 @@ impl Voices {
                 if !recorded.is_null() {
                     this.play_line(m.up_to::<Actor>(), &voice, &kind, &recorded, 0.9, 1. + (m.tone() - 1.) * 0.25, false);
                 } else {
-                    m.say(min(4., 1. + m.response.get().len() as f64 * 0.045));
+                    m.say(min(4., 1. + m.response.peek().len() as f64 * 0.045));
                     this.g.sound.at(&cat!("folk", m.sex()), m.m.x(), m.m.y() + 1.2, m.m.z(), 0.45 * this.g.opt.voices.get() as f64, m.tone());
                 }
             })
@@ -227,15 +227,15 @@ impl Voices {
             while i.has_next() {
                 let s: Ref<Said> = i.next();
                 if s.who.get() == *a {
-                    if !s.name.peek().is_null() { self.g.sound.stop(&s.name.get()); }
+                    if !s.name.peek().is_null() { self.g.sound.stop(s.name.peek()); }
                     i.remove();
                 }
             }
         }
     }
     pub fn clear(&self) {
-        for s in self.now.iter() {
-            if !s.name.peek().is_null() { self.g.sound.stop(&s.name.get()); }
+        for s in self.now.look() {
+            if !s.name.peek().is_null() { self.g.sound.stop(s.name.peek()); }
         }
         self.now.clear();
     }
@@ -250,8 +250,8 @@ impl Voices {
         if b.is_null() || !b.contains_key(kind) { return false; }
         if self.speaking(m.up_to::<Actor>()) && !urgent { return true; }
         let mut others: i32 = 0;
-        for s in self.now.iter() {
-            if !s.who.get().same_as(m) && s.who.get() != self.g.player.peek().a && s.who.get().dist(m.up_to::<Actor>()) < 14. { others += 1; }
+        for s in self.now.look() {
+            if !s.who.get().same_as(m) && s.who.get() != self.g.player.peek().a && s.who.peek().dist(m.up_to::<Actor>()) < 14. { others += 1; }
         }
         if others > (if urgent { 1 } else { 2 }) { return true; }
         // not everybody at once
@@ -289,7 +289,7 @@ impl Voices {
     }
     pub fn quiet(&self, a: &Ref<Actor>) { self.hush(a); }
     pub fn left(&self, a: &Ref<Actor>) -> f64 {
-        for s in self.now.iter() {
+        for s in self.now.look() {
             if s.who.get() == *a { return s.left.get(); }
         }
         0.
@@ -373,13 +373,13 @@ impl Voices {
                         i.remove();
                         break 'c1;
                     }
-                    if s.who.get().dead() && s.who.get() != self.g.player.peek().a {
-                        if !s.name.peek().is_null() { self.g.sound.stop(&s.name.get()); }
+                    if s.who.peek().dead() && s.who.get() != self.g.player.peek().a {
+                        if !s.name.peek().is_null() { self.g.sound.stop(s.name.peek()); }
                         i.remove();
                         break 'c1;
                     }
                     if !s.name.peek().is_null() {
-                        self.g.sound.move_(&s.name.get(), s.who.peek().m.x(), s.who.peek().m.y() + 1.6, s.who.peek().m.z());
+                        self.g.sound.move_(s.name.peek(), s.who.peek().m.x(), s.who.peek().m.y() + 1.6, s.who.peek().m.z());
                     }
                 }
             }
@@ -388,9 +388,9 @@ impl Voices {
         if self.look.get() > 0. { return; }
         let el: f64 = 0.5 - self.look.get();
         self.look.set(0.5);
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() && m.kind.get() == actor::Kind::FOLK && m.dist(&self.g.player.peek().a) < 10. {
-                let voice: Str = self.of(&m);
+                let voice: Str = self.of(m);
                 if !voice.is_null() { self.book(&voice); }
             }
         }
@@ -448,7 +448,7 @@ impl Voices {
         if set <= 0 || set >= Voices::st().HERO.len() { return true; }
         let v: Str = cat!("h", set);
         if self.book(&v).is_null() { return false; }
-        if !self.sampled.peek().is_null() { self.g.sound.stop(&self.sampled.get()); }
+        if !self.sampled.peek().is_null() { self.g.sound.stop(self.sampled.peek()); }
         let l: Ref<Line> = self.pick(&v, &arr![s!("hello"), s!("idle"), s!("attack"), s!("win"), s!("level"), s!("loot")][self.taste.put((self.taste.get()
             + 1) % 6)].clone());
         if l.is_null() { return true; }

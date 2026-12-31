@@ -126,10 +126,10 @@ impl Deck {
     }
     // ------------------------------------------------------------ trading
     /// pesoGems the hero pays for a card.
-    pub fn asks(&self, o: &Ref<Mob>, c: Perk) -> i32 { max(1, round(Shop::worth(c) * 1.3 * self.g().player.get().haggle(o)) as i32) }
+    pub fn asks(&self, o: &Ref<Mob>, c: Perk) -> i32 { max(1, round(Shop::worth(c) * 1.3 * self.g().player.peek().haggle(o)) as i32) }
     /// pesoGems a villager gives for one: more when the card is about their own trade.
     pub fn gives(&self, o: &Ref<Mob>, c: Perk) -> i32 {
-        max(1, round(Shop::worth(c) * (if o.shop().likes(c) { 0.70 } else { 0.50 }) / self.g().player.get().haggle(o).sqrt()) as i32)
+        max(1, round(Shop::worth(c) * (if o.shop().likes(c) { 0.70 } else { 0.50 }) / self.g().player.peek().haggle(o).sqrt()) as i32)
     }
     /// What changes hands besides the cards: above 0 the hero pays, below 0 the villager does, as far as the purse goes.
     pub fn balance(&self, o: &Ref<Mob>, get: Perk, give: Perk) -> i32 {

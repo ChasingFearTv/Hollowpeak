@@ -48,7 +48,7 @@ impl Ease {
             let p: Arr<i32> = self.at(e.get_key());
             if (p[0] as f64 + 0.5 - m.x()).abs() > Ease::REACH || (p[2] as f64 + 0.5 - m.z()).abs() > Ease::REACH
                 || (p[1] as f64 - m.y()).abs() > 5. { continue; }
-            let v: i32 = self.g.world.get().get(p[0], p[1], p[2]);
+            let v: i32 = self.g.world.peek().get(p[0], p[1], p[2]);
             if v & 255 == Blocks::CHEST && v & Blocks::PLACED != 0 { l.add(e.get_value()); }
         }
         l
@@ -64,10 +64,10 @@ impl Ease {
                 'c1: {
                     let q: Ref<items::Stack> = from.s[i].clone();
                     if q.is_null() || !q.tool.peek().is_null() || !q.wear.peek().is_null() { break 'c1; }
-                    for b in to.iter() {
+                    for b in to.look() {
                         if q.n.get() <= 0 { break; }
                         let mut has: bool = false;
-                        for o in b.s.iter() { has |= !o.is_null() && o.same(&q); }
+                        for o in b.s.slice() { has |= !o.is_null() && o.same(&q); }
                         if !has { continue; }
                         let left: i32 = b.add(&q);
                         n += q.n.get() - left;
@@ -110,7 +110,7 @@ impl Ease {
             for i in 9..36 {
                 let q: Ref<items::Stack> = p.bag.s[i].clone();
                 if q.is_null() || !(if !self.was.peek().tool.peek().is_null() { !q.tool.peek().is_null()
-                    && q.tool.peek().type_.get() == self.was.peek().tool.peek().type_.get() } else { q.same(&self.was.get()) }) { continue; }
+                    && q.tool.peek().type_.get() == self.was.peek().tool.peek().type_.get() } else { q.same(self.was.peek()) }) { continue; }
                 p.bag.s.set(p.slot.get(), q.clone());
                 p.bag.s.set(i, Ref::NULL);
                 p.bag.changes.add(1);
@@ -139,8 +139,8 @@ impl Ease {
         for i in 0..9 {
             let q: Ref<items::Stack> = p.bag.s[i].clone();
             if q.is_null() || q.tool.peek().is_null() || !q.tool.peek().type_.get().digs() { continue; }
-            let mut t: f64 = Player::time(&q.tool.get(), id);
-            if !Player::yields(&q.tool.get(), id) { t *= 4.; }
+            let mut t: f64 = Player::time(q.tool.peek(), id);
+            if !Player::yields(q.tool.peek(), id) { t *= 4.; }
             if t < best {
                 best = t;
                 at = i;

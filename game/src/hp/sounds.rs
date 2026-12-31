@@ -54,12 +54,12 @@ impl Sounds {
         }
     }
     /// Is there a recording for this name (or for its woman's and man's voice)?
-    pub fn has(n: &Str) -> bool { Sounds::st().real.get().contains(n) || Sounds::st().real.get().contains(&cat!(n, "_f")) }
+    pub fn has(n: &Str) -> bool { Sounds::st().real.peek().contains(n) || Sounds::st().real.peek().contains(&cat!(n, "_f")) }
     /// Loads the recordings in res/sounds (name.number.qoa, made by tools/snd; where they come from is written in CREDITS.txt). Long ones are read while they
     /// play. Whatever has no recording is drawn.
     pub fn load(j: &Ref<Jobs>, a: &Ref<Audio>) {
         let m: Map<Str, List<Path>> = Map::sorted();
-        let dir: Path = Gpu::st().res.get().resolve(&s!("sounds"));
+        let dir: Path = Gpu::st().res.peek().resolve(&s!("sounds"));
         if Files::is_directory(&dir) {
             {
                 let end = attempt(|| -> Flow<()> {
@@ -1074,7 +1074,7 @@ impl Sounds {
                 })
             };
         }));
-        if !Sounds::st().real.get().contains_all(&Sounds::st().LONG.to_list()) {
+        if !Sounds::st().real.peek().contains_all(&Sounds::st().LONG.to_list()) {
             j.submit(31, &{
                 let a = a.clone();
                 fun!(move || { Sounds::ambience(&a); })

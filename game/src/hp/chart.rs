@@ -147,7 +147,7 @@ impl Chart {
         let pins: List<Ref<Pin>> = self.pins(&u);
         let mut near: Ref<Pin> = Ref::NULL;
         let mut nd: f64 = 15.;
-        for p in pins.iter() {
+        for p in pins.look() {
             let d: f64 = hypot((self.px(p.m.x.get()) - self.m.mx.get()) as f64, (self.py(p.m.z.get()) - self.m.my.get()) as f64);
             if in_ && d < nd {
                 nd = d;
@@ -240,7 +240,7 @@ impl Chart {
             for t in self.g.atlas.peek().towns.get().iter() {
                 self.dot(u, t.x.get() as f64, t.z.get() as f64, 0xff000000_u32 as i32 | t.state.peek().a.get(), (5 + t.size.get() * 2) as f32);
                 self.tag(u, &t.name.get(), t.x.get() as f64, t.z.get() as f64, 0xfffff0c8_u32 as i32, 2600.);
-                l.add(Pin::new(&Chart::fixed(&t.name.get(), t.x.get() as f64 + 0.5, 0., t.z.get() as f64 + 0.5, false, 5), false, (6
+                l.add(Pin::new(&Chart::fixed(t.name.peek(), t.x.get() as f64 + 0.5, 0., t.z.get() as f64 + 0.5, false, 5), false, (6
                     + t.size.get() * 2) as f32));
             }
             for p in self.g.places.known().iter() {
@@ -279,45 +279,45 @@ impl Chart {
                 self.tag(u, &cat!(&p[3].clone()), X as f64, Z as f64, 0xffd8e8f8_u32 as i32, 1800.);
                 l.add(Pin::new(&Chart::fixed(&cat!(&p[3].clone()), X as f64 + 0.5, 0., Z as f64 + 0.5, false, 5), false, 7.));
             }
-            for b in self.g.boats.iter() { self.dot(u, b.x.get(), b.z.get(), 0xffc89060_u32 as i32, 6.); }
-            for q in self.g.quests.open.iter() {
-                let to: Arr<f64> = self.g.quests.to(&q);
+            for b in self.g.boats.look() { self.dot(u, b.x.get(), b.z.get(), 0xffc89060_u32 as i32, 6.); }
+            for q in self.g.quests.open.look() {
+                let to: Arr<f64> = self.g.quests.to(q);
                 if !to.is_null() {
-                    self.dot(u, to[0], to[1], 0xffffc845_u32 as i32, (if q == self.g.quests.tracked.get() { 8 } else { 6 }) as f32);
+                    self.dot(u, to[0], to[1], 0xffffc845_u32 as i32, (if *q == self.g.quests.tracked.get() { 8 } else { 6 }) as f32);
                 }
             }
         }
         for d in self.g.delve.known().iter() {
             self.dot(u, d.x.get() as f64, d.z.get() as f64, if d.is(Delve::WON | Delve::PEACE | Delve::SOLVED) { 0xff8a9a8a_u32 as i32 } else { 0xffb8505a_u32 as i32 }, 6.);
             self.tag(u, &d.name.get(), d.x.get() as f64, d.z.get() as f64, 0xfff0c8b8_u32 as i32, 1600.);
-            l.add(Pin::new(&Chart::fixed(&d.name.get(), d.x.get() as f64 + 0.5, 0., d.z.get() as f64 + 0.5, false, 3), false, 6.));
+            l.add(Pin::new(&Chart::fixed(d.name.peek(), d.x.get() as f64 + 0.5, 0., d.z.get() as f64 + 0.5, false, 3), false, 6.));
         }
         self.dot(u, sx, sz, 0xff5a8ae0_u32 as i32, 8.);
         l.add(Pin::new(&Chart::fixed(&s!("Home"), sx, self.g.player.peek().spawn_y.get(), sz, true, 1), false, 8.));
-        for q in self.g.marks.own.iter() {
-            if !self.caves.get() || (q.y.get() - self.g.player.peek().a.m.y() - self.down.get()).abs() < 60. || self.span.get() > 200. { l.add(Pin::new(&q,
+        for q in self.g.marks.own.look() {
+            if !self.caves.get() || (q.y.get() - self.g.player.peek().a.m.y() - self.down.get()).abs() < 60. || self.span.get() > 200. { l.add(Pin::new(q,
                 true, 8.)); }
         }
-        for q in self.g.marks.graves.iter() { l.add(Pin::new(q.up_to::<marks::Mark>(), true, 11.)); }
+        for q in self.g.marks.graves.look() { l.add(Pin::new(q.up_to::<marks::Mark>(), true, 11.)); }
         l
     }
     pub fn names(&self, u: &Ref<Ui>) {
         let A: Ref<Atlas> = self.g.atlas.get();
         let taken: List<Arr<f32>> = List::new();
         'l1: for l in A.labels.get().iter() {
-            let sea: bool = l.text.get().contains(&s!("Sea")) || l.text.get().contains(&s!("Ocean"));
+            let sea: bool = l.text.peek().contains(&s!("Sea")) || l.text.peek().contains(&s!("Ocean"));
             let lx: f32 = self.px(l.x.get());
             let ly: f32 = self.py(l.z.get());
-            let half: f32 = if l.region.get() { l.text.get().len() as f32 * 9.5 } else { l.text.get().len() as f32 * 5. };
+            let half: f32 = if l.region.get() { l.text.peek().len() as f32 * 9.5 } else { l.text.peek().len() as f32 * 5. };
             if (lx - half < self.x.get() || lx + half > self.x.get() + self.s.get() || ly < self.y.get() + 20. || ly > self.y.get() + self.s.get() - 12.)
                 && l.region.get() { continue; }
-            for q in taken.iter() {
+            for q in taken.look() {
                 if (q[0] - lx).abs() < q[2] + half && (q[1] - ly).abs() < (if l.region.get() { 44 } else { 20 }) as f32 { continue 'l1; }
             }
             taken.add(arr![lx, ly, half]);
             if l.region.get() {
                 u.alpha.set(0.62);
-                u.label(&Str::join_arr(&s!(" "), &l.text.get().to_upper_case().split(&s!(""))), lx, ly + (if sea { 0 } else { -26 }) as f32, 21.,
+                u.label(&Str::join_arr(&s!(" "), &l.text.peek().to_upper_case().split(&s!(""))), lx, ly + (if sea { 0 } else { -26 }) as f32, 21.,
                     if sea { 0xffa8d4e8_u32 as i32 } else { 0xffffe8b0_u32 as i32 }, 0.5, 1);
                 u.alpha.set(1.);
             } else {
@@ -439,7 +439,7 @@ impl Chart {
             cat!(Hud::far(hypot(self.sel.peek().x.get() - a.m.x(), self.sel.peek().z.get() - a.m.z())), " from you")
         }), sx, ty, 16., Hud::DIM, 0., 0);
         ty += 14.;
-        let no: Str = if self.g.creative.get() || self.own.get() || self.sel.peek().name.get().equals(&s!("Home"))
+        let no: Str = if self.g.creative.get() || self.own.get() || self.sel.peek().name.peek().equals(&s!("Home"))
             || self.g.known.contains(&Atlas::cell(self.sel.peek().x.get(), self.sel.peek().z.get())) { Str::NULL } else { s!("You have not been there yet") };
         if self.m.button(&(if no.is_null() { s!("Travel there") } else { no.clone() }), sx, ty, bw * 2. + 8., 42., no.is_null()) {
             let to: Ref<marks::Mark> = self.sel.get();

@@ -49,10 +49,10 @@ impl Vk {
             let p: Arr<Str> = l.split_most(&s!("\\|"), -1);
             let m: Map<Str, i32> = Map::new();
             let mut o: i32 = 0;
-            for u in p[3].clone().split(&s!(";")).iter() {
+            for u in p[3].split(&s!(";")).iter() {
                 if u.is_blank() { continue; }
                 let w: Arr<Str> = u.trim().split_most(&s!("\\s+"), 2);
-                let mut n: Str = w[1].clone().replace_all(&s!("\\s"), &s!(""));
+                let mut n: Str = w[1].replace_all(&s!("\\s"), &s!(""));
                 let mut many: i32 = 0;
                 if n.ends_with(&s!("]")) {
                     many = parse_int(&n.substring_to(n.index_of('[' as u16 as i32) + 1, n.len() - 1));
@@ -72,7 +72,7 @@ impl Vk {
                 o += if many > 0 { many * 16 } else { size };
             }
             if o > 1024 { Ex::text(ExKind::IllegalState, &cat!(p[2].clone(), " has too many uniforms")).throw(); }
-            Vk::st().KNOWN.put_quiet(cat!(p[0].clone(), "|", p[1].clone()), Known::new(&p[2].clone(), &m));
+            Vk::st().KNOWN.put_quiet(cat!(p[0].clone(), "|", p[1].clone()), Known::new(&p[2], &m));
         }
     }
     pub fn program(defs: &Str, files: &Arr<Str>) -> i32 {

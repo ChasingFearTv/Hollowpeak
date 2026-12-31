@@ -102,7 +102,7 @@ impl Gear {
     pub fn prepare(r: &Ref<Renderer>) {
         if Gear::st().done.get() == *r { return; }
         Gear::st().done.set(r.clone());
-        Relief::load(&Gpu::st().res.get().resolve(&s!("gear")));
+        Relief::load(&Gpu::st().res.peek().resolve(&s!("gear")));
         Relief::upload(r);
     }
     /// The same, wider or narrower and in the colour of a dye.
@@ -158,7 +158,7 @@ impl Gear {
         s.paint(Sculpt::CLOTH, 0x808080).box_((b[0] + b[3]) / 2., (b[1] + b[4]) / 2., (b[2] + b[5]) / 2., (b[3] - b[0]) / 2., (b[4] - b[1]) / 2.,
             (b[5] - b[2]) / 2.);
         let l: Ref<Look> = Gear::finish(&s);
-        let m: Ref<models::Made> = Models::fit_4(name, &l.mesh.get(), models::How::FACING, 900);
+        let m: Ref<models::Made> = Models::fit_4(name, l.mesh.peek(), models::How::FACING, 900);
         if m.is_null() || m.far.is_null() { return Ref::NULL; }
         for q in (if m.near == m.far { arr![m.near.clone()] } else { arr![m.near.clone(), m.far.clone()] }).iter() {
             {
@@ -177,9 +177,9 @@ impl Gear {
     }
     pub fn own(&self, l: &Ref<Look>, how: models::How, names: &Arr<Str>) -> Ref<Look> {
         if l.is_null() { return Ref::NULL; }
-        for n in names.iter() {
-            if Models::has(&n) {
-                let m: Ref<models::Made> = self.own.compute_if_absent(n.clone(), |k: &Str| Models::fit(k, &l.mesh.get(), how));
+        for n in names.slice() {
+            if Models::has(n) {
+                let m: Ref<models::Made> = self.own.compute_if_absent(n.clone(), |k: &Str| Models::fit(k, l.mesh.peek(), how));
                 if m.is_null() { return l.clone(); }
                 l.own.set(true);
                 l.model_name.set(n.clone());
@@ -541,8 +541,8 @@ impl Gear {
     }
     /// Colour of the light inside a precious weapon: its gem, else the nature of its metal, else its rarity.
     pub fn shine(t: &Ref<items::Tool>) -> i32 {
-        if t.gem.get() > 0 { return Items::st().GEMS[t.gem.get()].clone().color; }
-        match Items::st().HEADS[t.head.get()].clone().trait_ {
+        if t.gem.get() > 0 { return Items::st().GEMS[t.gem.get()].color; }
+        match Items::st().HEADS[t.head.get()].trait_ {
             materials::Trait::EMBER => { 0xff7a2a }
             materials::Trait::FROST => { 0x9ae0ff }
             materials::Trait::MOON => { 0xc8a8ff }
@@ -889,7 +889,7 @@ impl Gear {
         let side: i32 = if id == Blocks::GRASS { Blocks::X_TURF_SIDE } else { f[1] };
         let lay: Arr<i32> = arr![top, side, f[2]];
         if s >= Blocks::S_SLOPE_TOP && s < Blocks::S_END {
-            for a in Shapes::st().FACES[s].clone().iter() {
+            for a in Shapes::st().FACES[s].slice() {
                 o.texture(lay[a.lay], f[3]).glow(Blocks::st().GLOW[id] as f64);
                 if id == Blocks::GLASS { o.cut(); }
                 let p: Arr<Arr<f64>> = a.p.clone();
@@ -904,7 +904,7 @@ impl Gear {
             let b: Arr<Arr<f32>> = if s >= Blocks::S_SLOPE && s < Blocks::S_SLOPE + 4 || s >= Blocks::S_CORNER
                 && s < Blocks::S_COUNT { Arr::NULL } else { Blocks::boxes(v) };
             if b.is_null() { Gear::roof(&o, s, &lay, f[3]); } else {
-                for c in b.iter() {
+                for c in b.slice() {
                     for k in 0..6 {
                         let q: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(4);
                         let t: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(4);
@@ -944,7 +944,7 @@ impl Gear {
         let t: Arr<Arr<i32>> = if s < Blocks::S_CORNER { arr![arr![0, 1, 2, 3]] } else if odd { arr![arr![1, 2, 3, 3], arr![3, 0, 1, 1]] } else { arr![arr![0,
             1, 2, 2], arr![2, 3, 0, 0]] };
         o.texture(lay[0], tint);
-        for q in t.iter() { Gear::skin(o, &arr![c[q[0]].clone(), c[q[1]].clone(), c[q[2]].clone(), c[q[3]].clone()]); }
+        for q in t.slice() { Gear::skin(o, &arr![c[q[0]].clone(), c[q[1]].clone(), c[q[2]].clone(), c[q[3]].clone()]); }
         o.texture(lay[1], tint);
         for i in 0..4 {
             let a: Arr<f64> = c[i].clone();
@@ -1061,7 +1061,7 @@ impl Gear {
     pub fn shrink(v: i32) -> f64 {
         let mut lo: f64 = 0.;
         let mut hi: f64 = 1.;
-        for a in Props::of(v).parts.iter() {
+        for a in Props::of(v).parts.look() {
             if a.kind == Props::BOX {
                 hi = max(hi, a.p[4]);
                 lo = min(lo, min(a.p[0], a.p[2]));
@@ -1071,9 +1071,9 @@ impl Gear {
     }
     pub fn furnishing(s: &Ref<Shape>, v: i32) {
         let k: f64 = Gear::shrink(v);
-        for a in Props::of(v).parts.iter() {
+        for a in Props::of(v).parts.look() {
             let p: Arr<f64> = a.p.clone();
-            if a.tex > 0 { s.texture(a.tex, Props::color(&a, v)); } else { s.paint(if a.glow > 0.3 { Sculpt::GLOW } else { Sculpt::CLOTH }, Props::color(&a,
+            if a.tex > 0 { s.texture(a.tex, Props::color(a, v)); } else { s.paint(if a.glow > 0.3 { Sculpt::GLOW } else { Sculpt::CLOTH }, Props::color(a,
                 v)).glow(a.glow); }
             let X: f64 = (p[0] - 0.5) * k;
             let Y: f64 = p[1] * k - 0.5;
@@ -1137,7 +1137,7 @@ impl Gear {
     }
     pub fn carpet(&self, l: &Ref<Look>, x: f64, y: f64, z: f64, q: &Arr<f64>, w: f64, d: f64, dye: i32) {
         Pose::put(&self.m, 0, q, x, y, z, 0., 0., 0., w, 1., d);
-        self.R.bodies.draw(&l.mesh.get(), &self.m, -1, 0, 0, dye, 0xffffff, 0., 0., 0., -1.);
+        self.R.bodies.draw(l.mesh.peek(), &self.m, -1, 0, 0, dye, 0xffffff, 0., 0., 0., -1.);
     }
     pub fn cut_cube() -> Ref<Look> {
         let s: Ref<Shape> = Shape::new();
@@ -1205,9 +1205,9 @@ impl Gear {
         let k: i32 = b.ordinal() % 3;
         let glass: Arr<Arr<f64>> = arr![arr![-0.30, 0., -0.29, 0.15, -0.12, 0.23, 0.04, 0.15, 0.10, 0.07, 0.24, 0.07], arr![-0.30, 0., -0.30, 0.17, 0.02, 0.17,
             0.08, 0.07, 0.24, 0.07], arr![-0.30, 0., -0.30, 0.22, -0.20, 0.20, 0.02, 0.08, 0.12, 0.06, 0.24, 0.065]];
-        s.paint(Sculpt::GLOSS, b.color.get()).glow(0.45).lathe(if k == 1 { 6 } else { 14 }, 1., 1., &glass[k].clone()).paint(Sculpt::GLOSS, 0xe8f4f8).lathe(12,
-            1., 1., &arr![0.20, 0.09, 0.25, 0.09]).paint(Sculpt::WOOD, 0x9a7048).lathe(10, 1., 1., &arr![0.24, 0.06, 0.34, 0.07, 0.345,
-            0.]).paint(Sculpt::LEATHER, 0x6a4830).lathe(10, 1., 1., &arr![0.13, 0.085, 0.16, 0.085]).z_up();
+        s.paint(Sculpt::GLOSS, b.color.get()).glow(0.45).lathe(if k == 1 { 6 } else { 14 }, 1., 1., &glass[k]).paint(Sculpt::GLOSS, 0xe8f4f8).lathe(12, 1., 1.,
+            &arr![0.20, 0.09, 0.25, 0.09]).paint(Sculpt::WOOD, 0x9a7048).lathe(10, 1., 1., &arr![0.24, 0.06, 0.34, 0.07, 0.345, 0.]).paint(Sculpt::LEATHER,
+            0x6a4830).lathe(10, 1., 1., &arr![0.13, 0.085, 0.16, 0.085]).z_up();
     }
     /// A piece of meat: each cut has its own shape, roasted ones are darker with a browned rim.
     pub fn meat(s: &Ref<Shape>, k: meat::Cut, c: i32, raw: bool) {
@@ -1706,12 +1706,12 @@ impl Gear {
             for j in 0..3 {
                 let c: i32 = if j == 2 { Gear::mixed(color, 0xfff5cf, 0.46) } else if j == 0 { Gear::dark(color,
                     0.64) } else if i & 1 == 1 { Gear::mixed(color, 0xffe4bb, 0.22) } else { color };
-                s.paint(Sculpt::METAL, c).face(&rings[j][i].clone(), &rings[j + 1][i].clone(), &rings[j + 1][n].clone(), &rings[j][n].clone());
+                s.paint(Sculpt::METAL, c).face(&rings[j][i], &rings[j + 1][i], &rings[j + 1][n], &rings[j][n]);
             }
             let top: Arr<f64> = arr![0., 0.09, 0.];
             let bottom: Arr<f64> = arr![0., -0.09, 0.];
-            s.paint(Sculpt::METAL, Gear::mixed(color, 0xffffff, 0.14)).face(&top, &rings[3][n].clone(), &rings[3][i].clone(), &top);
-            s.paint(Sculpt::METAL, Gear::dark(color, 0.65)).face(&bottom, &rings[0][i].clone(), &rings[0][n].clone(), &bottom);
+            s.paint(Sculpt::METAL, Gear::mixed(color, 0xffffff, 0.14)).face(&top, &rings[3][n], &rings[3][i], &top);
+            s.paint(Sculpt::METAL, Gear::dark(color, 0.65)).face(&bottom, &rings[0][i], &rings[0][n], &bottom);
         }
         for sign in arr![-1, 1].iter() {
             for end in arr![-1, 1].iter() {
@@ -1736,13 +1736,11 @@ impl Gear {
             let a: i32 = Gear::mixed(c, 0x241441, (i % 3) as f64 * 0.21 + 0.12);
             let b: i32 = Gear::mixed(c, 0xfaffff, if i % 3 == 0 { 0.63 } else { 0.22 });
             let glow: f64 = if luminous { 0.48 } else { 0.095 };
-            s.paint(Sculpt::GLOSS, a).glow(glow).face(&tip, &ring[0][next].clone(), &ring[0][i].clone(), &tip);
-            s.paint(Sculpt::GLOSS, b).glow(glow).face(&ring[0][i].clone(), &ring[0][next].clone(), &ring[1][next].clone(), &ring[1][i].clone());
-            s.paint(Sculpt::GLOSS, if i % 2 == 0 { c } else { b }).glow(glow).face(&ring[1][i].clone(), &ring[1][next].clone(), &ring[2][i].clone(),
-                &ring[2][i].clone());
-            s.paint(Sculpt::GLOSS, if i % 2 == 0 { b } else { a }).glow(glow).face(&ring[1][next].clone(), &ring[2][next].clone(), &ring[2][i].clone(),
-                &ring[2][i].clone());
-            s.paint(Sculpt::GLOSS, Gear::mixed(c, 0xffffff, 0.23)).glow(glow).face(&table, &ring[2][i].clone(), &ring[2][next].clone(), &table);
+            s.paint(Sculpt::GLOSS, a).glow(glow).face(&tip, &ring[0][next], &ring[0][i], &tip);
+            s.paint(Sculpt::GLOSS, b).glow(glow).face(&ring[0][i], &ring[0][next], &ring[1][next], &ring[1][i]);
+            s.paint(Sculpt::GLOSS, if i % 2 == 0 { c } else { b }).glow(glow).face(&ring[1][i], &ring[1][next], &ring[2][i], &ring[2][i]);
+            s.paint(Sculpt::GLOSS, if i % 2 == 0 { b } else { a }).glow(glow).face(&ring[1][next], &ring[2][next], &ring[2][i], &ring[2][i]);
+            s.paint(Sculpt::GLOSS, Gear::mixed(c, 0xffffff, 0.23)).glow(glow).face(&table, &ring[2][i], &ring[2][next], &table);
         }
         s.z_up();
     }
@@ -1835,14 +1833,14 @@ impl Gear {
                 i += 1;
             }
         }
-        self.R.bodies.draw_15(&l.mesh.get(), &self.m, -1, 0, 0, &Arr::NULL, l.a.get(), l.b.get(), l.c.get(), hurt, 0., glow, light, 0, l.aura.get());
+        self.R.bodies.draw_15(l.mesh.peek(), &self.m, -1, 0, 0, &Arr::NULL, l.a.get(), l.b.get(), l.c.get(), hurt, 0., glow, light, 0, l.aura.get());
     }
     /// Draws a held weapon with its grip at the given point.
     pub fn hold(&self, l: &Ref<Look>, x: f64, y: f64, z: f64, q: &Arr<f64>, s: f64, hurt: f32) { self.hold_9(l, x, y, z, q, s, hurt, 0., 0.); }
     /// gone and glow as for Bodies.draw, so that ghosts carry ghostly things.
     pub fn hold_9(&self, l: &Ref<Look>, x: f64, y: f64, z: f64, q: &Arr<f64>, s: f64, hurt: f32, gone: f32, glow: f32) {
         Pose::put(&self.m, 0, q, x, y, z, 0., 0., 0., s, s, s);
-        self.R.bodies.draw_15(&l.mesh.get(), &self.m, -1, 0, 0, &Arr::NULL, l.a.get(), l.b.get(), 0, hurt, gone, glow, -1., 0,
+        self.R.bodies.draw_15(l.mesh.peek(), &self.m, -1, 0, 0, &Arr::NULL, l.a.get(), l.b.get(), 0, hurt, gone, glow, -1., 0,
             if glow >= 2. { 0 } else { l.aura.get() });
     }
     // Icon cell of an item, rendering it the first time it is needed (outside a frame: call ready() first).
@@ -1852,7 +1850,7 @@ impl Gear {
         if !c.is_none() { self.seen(c.unwrap_or_else(|| rt::shared::null())) } else { self.take(key, &Job::new(ready, draw, &Ref::NULL)) }
     }
     pub fn icon(&self, s: &Ref<items::Stack>) -> i32 {
-        self.icon_2(&(if s.id.get() == Items::PESO { cat!("peso", Peso::step(s.n.get())) } else if !s.tool.peek().is_null() { s.tool.get().key() } else if !s.wear.peek().is_null() { s.wear.get().key() } else { cat!("i", s.id.get()) }), s)
+        self.icon_2(&(if s.id.get() == Items::PESO { cat!("peso", Peso::step(s.n.get())) } else if !s.tool.peek().is_null() { s.tool.peek().key() } else if !s.wear.peek().is_null() { s.wear.peek().key() } else { cat!("i", s.id.get()) }), s)
     }
     pub fn icon_1(&self, id: i32) -> i32 { self.icon_2(&cat!("i", id), &items::Stack::new_2(id, 1)) }
     /// The picture of an enchantment: a cell of the sheet (0 while it is being read), or -1 when art/enchantments has none.
@@ -1885,8 +1883,8 @@ impl Gear {
                 let s = s.clone();
                 let this = me(self);
                 fun!(move || {
-                    this.paint(&s, &(if !s.tool.peek().is_null() && List::of_arr(&Gear::called(&s.tool.get())).any_match(|a0: &Str| Models::has(a0)) { this.tool(&s.tool.get()) } else if !s.tool.peek().is_null() {
-                        this.made.compute_if_absent(cat!("picture ", s.tool.get().key()), |q: &Str| Gear::weapon_2(&s.tool.get(), true))
+                    this.paint(&s, &(if !s.tool.peek().is_null() && List::of_arr(&Gear::called(s.tool.peek())).any_match(|a0: &Str| Models::has(a0)) { this.tool(&s.tool.get()) } else if !s.tool.peek().is_null() {
+                        this.made.compute_if_absent(cat!("picture ", s.tool.peek().key()), |q: &Str| Gear::weapon_2(&s.tool.get(), true))
                     } else if s.id.get() == Items::BOAT {
                         this.made.compute_if_absent(s!("picture boat"), |q: &Str| {
                             let o: Ref<Shape> = Shape::new();

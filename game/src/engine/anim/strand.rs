@@ -130,13 +130,13 @@ impl Strand {
             for i in 0..self.n.get() {
                 let b: Ref<rig::Bone> = r.get(self.id[i]);
                 let o: Arr<f64> = Arr::<f64>::new(4);
-                Strand::near(&self.ca[c].clone(), b.tx.get(), b.ty.get(), b.tz.get(), &o);
+                Strand::near(&self.ca[c], b.tx.get(), b.ty.get(), b.tz.get(), &o);
                 self.clear[c].set(i, min(self.ca[c][6], o[3] - 0.001));
             }
         }
     }
     pub fn next(r: &Ref<Rig>, b: i32) -> i32 {
-        for c in r.bones.iter() {
+        for c in r.bones.look() {
             if c.parent.get() == b && c.hang.get() > 0. { return c.id.get(); }
         }
         -1
@@ -183,8 +183,8 @@ impl Strand {
         for c in 0..self.cb.len() {
             let b: Ref<rig::Bone> = self.rig.get(self.cb[c]);
             for m in 0..2 {
-                let w: Arr<f64> = Q::rot(&p.wq[self.cb[c]].clone(), (self.ca[c][m * 3] - b.x.get()) * s, (self.ca[c][m * 3 + 1] - b.y.get()) * s,
-                    (self.ca[c][m * 3 + 2] - b.z.get()) * s);
+                let w: Arr<f64> = Q::rot(&p.wq[self.cb[c]], (self.ca[c][m * 3] - b.x.get()) * s, (self.ca[c][m * 3 + 1] - b.y.get()) * s, (self.ca[c][m * 3
+                    + 2] - b.z.get()) * s);
                 for k in 0..3 { self.cq.peek()[c].set(m * 3 + k, p.wp[self.cb[c]][k] + w[k]); }
             }
         }
@@ -196,7 +196,7 @@ impl Strand {
                 }
             }
             h.copy_to(0, &self.root, 0, 3);
-            for c in 0..self.cb.len() { self.cp.get().set(c, self.cq.peek()[c].clone().copy()); }
+            for c in 0..self.cb.len() { self.cp.get().set(c, self.cq.peek()[c].copy()); }
             self.fresh.set(false);
         } else if dt > 1e-5 {
             let m: i32 = max(1, min(10, (dt * Strand::STEPS as f64).ceil() as i32));
@@ -239,12 +239,12 @@ impl Strand {
                 }
                 for g in 0..Strand::TURNS {
                     for i in 0..self.n.get() {
-                        Strand::tie(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i].clone(), self.len[i] * s,
-                            if i == 0 { 0. } else { 0.5 }, false);
+                        Strand::tie(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i], self.len[i] * s, if i == 0 { 0. } else { 0.5 },
+                            false);
                     }
                     for i in 1..self.n.get() {
-                        Strand::tie(&(if i == 1 { r.clone() } else { self.at[i - 2].clone() }), &self.at[i].clone(), (self.len[i]
-                            + self.len[i - 1]) * s * 0.90, if i == 1 { 0. } else { 0.4 }, true);
+                        Strand::tie(&(if i == 1 { r.clone() } else { self.at[i - 2].clone() }), &self.at[i], (self.len[i] + self.len[i - 1]) * s * 0.90,
+                            if i == 1 { 0. } else { 0.4 }, true);
                     }
                     for c in 0..self.cb.len() {
                         for d in 0..6 { cap.set(d, self.cp.peek()[c][d] + (self.cq.peek()[c][d] - self.cp.peek()[c][d]) * k); }
@@ -266,7 +266,7 @@ impl Strand {
                         }
                     }
                     if self.behind.get() {
-                        let bk: Arr<f64> = Q::rot(&p.wq[self.up.get()].clone(), 0., 0., -1.);
+                        let bk: Arr<f64> = Q::rot(&p.wq[self.up.get()], 0., 0., -1.);
                         for i in 0..self.n.get() {
                             let x: Arr<f64> = self.at[i].clone();
                             let in_: f64 = 0.25 * self.len[i] * s * 0.2 - (x[0] - r[0]) * bk[0] - (x[1] - r[1]) * bk[1] - (x[2] - r[2]) * bk[2];
@@ -277,9 +277,8 @@ impl Strand {
                     }
                 }
                 for i in 0..self.n.get() {
-                    Strand::bend(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i].clone(), &e[i].clone(),
-                        if i == 0 { 0.42 } else { 0.20 });
-                    Strand::tie(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i].clone(), self.len[i] * s, 0., false);
+                    Strand::bend(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i], &e[i], if i == 0 { 0.42 } else { 0.20 });
+                    Strand::tie(&(if i == 0 { r.clone() } else { self.at[i - 1].clone() }), &self.at[i], self.len[i] * s, 0., false);
                 }
                 // never longer than it is
             }

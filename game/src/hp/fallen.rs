@@ -35,7 +35,7 @@ impl Fallen {
         let l: List<Ref<Piece>> = List::new();
         if !Fallen::may(a) { return l; }
         if !a.tool.peek().is_null() {
-            l.add(Piece::new(&s!("In the hand"), &items::Stack::new(&a.tool.get()), &{
+            l.add(Piece::new(&s!("In the hand"), &items::Stack::new(a.tool.peek()), &{
                 let a = a.clone();
                 fun!(move || { a.hold(&Ref::NULL); })
             }));
@@ -43,7 +43,7 @@ impl Fallen {
         for s in wear::Slot::values().iter() {
             let i: i32 = s.ordinal();
             if !a.worn[i].is_null() {
-                l.add(Piece::new(&s.label, &items::Stack::new_1(&a.worn[i].clone()), &{
+                l.add(Piece::new(&s.label, &items::Stack::new_1(&a.worn[i]), &{
                     let a = a.clone();
                     fun!(move || { a.worn.set(i, Ref::NULL); })
                 }));
@@ -95,7 +95,7 @@ impl Fallen {
     pub fn best(a: &Ref<Actor>) -> i32 {
         let mut b: i32 = -1;
         if !a.tool.peek().is_null() { b = a.tool.peek().rarity.get().ordinal(); }
-        for w in a.worn.iter() {
+        for w in a.worn.slice() {
             if !w.is_null() { b = max(b, w.rarity.get().ordinal()); }
         }
         if b < 0 && !Fallen::pieces(a).is_empty() { b = 0; }
@@ -109,7 +109,7 @@ impl Fallen {
             return;
         }
         if !a.tool.peek().is_null() {
-            let t: Ref<items::Tool> = a.tool.get().copy();
+            let t: Ref<items::Tool> = a.tool.peek().copy();
             t.used.set((t.uses() as f64 * (0.30 + a.rnd.next_double() * 0.40)) as i32);
             a.hold2(&t);
         }
@@ -117,7 +117,7 @@ impl Fallen {
             let mut i: i32 = 0;
             while i < a.worn.len() {
                 if !a.worn[i].is_null() {
-                    let c: Ref<Wear> = a.worn[i].clone().copy();
+                    let c: Ref<Wear> = a.worn[i].copy();
                     c.used.set(max(c.used.get(), (c.uses() as f64 * (0.30 + a.rnd.next_double() * 0.40)) as i32));
                     a.worn.set(i, c.clone());
                 }
@@ -130,10 +130,10 @@ impl Fallen {
     pub fn tidy(g: &Ref<Game>) {
         let mut n: i32 = 0;
         let mut old: Ref<Mob> = Ref::NULL;
-        for q in g.mobs.iter() {
+        for q in g.mobs.look() {
             if q.dead() && q.rest() > 9. && q.die_age() < q.rest() {
                 n += 1;
-                if (old.is_null() || q.die_age() > old.die_age()) && !(g.menu.screen.get() == Menu::LOOT && q == g.menu.fallen.body.get()) { old = q.clone(); }
+                if (old.is_null() || q.die_age() > old.die_age()) && !(g.menu.screen.get() == Menu::LOOT && *q == g.menu.fallen.body.get()) { old = q.clone(); }
             }
         }
         if n > Fallen::MOST && !old.is_null() { old.set_rest(old.die_age()); }
@@ -144,26 +144,26 @@ impl Fallen {
         let me: Ref<Player> = g.player.get();
         let s: Ref<items::Stack> = p.stack.clone();
         let own: bool = p.where_.starts_with(&s!("Own")) || p.where_.equals(&s!("Simple hat"));
-        let c: Ref<items::Stack> = if !s.tool.peek().is_null() { items::Stack::new(&s.tool.get()) } else { items::Stack::new_1(&s.wear.get()) };
+        let c: Ref<items::Stack> = if !s.tool.peek().is_null() { items::Stack::new(s.tool.peek()) } else { items::Stack::new_1(s.wear.peek()) };
         if me.bag.add(&c) > 0 {
             g.toast(&s!("Your bag is full"));
             g.sound.ui(&s!("nope"), 0.5, 1.);
             return false;
         }
         (p.off)();
-        let at: Arr<f64> = if self.body.peek().limps.is_empty() { self.body.get().mid() } else { self.body.peek().limps.get(0).r.get().centre() };
-        g.sound.ui(&(if !s.tool.peek().is_null() { s!("clang") } else if s.wear.get().line() == wear::Line::PLATE { s!("clink") } else { s!("cloth") }),
+        let at: Arr<f64> = if self.body.peek().limps.is_empty() { self.body.peek().mid() } else { self.body.peek().limps.at(0).r.peek().centre() };
+        g.sound.ui(&(if !s.tool.peek().is_null() { s!("clang") } else if s.wear.peek().line() == wear::Line::PLATE { s!("clink") } else { s!("cloth") }),
             if !s.tool.peek().is_null() { 0.28 } else { 0.6 }, if !s.tool.peek().is_null() { 1.5 } else { 0.95 + g.rnd.next_double() * 0.15 });
         g.fx.burst(Fx::PUFF, 6, at[0], at[1] + 0.2, at[2], 0.3, 0.8, 0.10, 0.7, 0x60c8b898, 1., 0.);
         if Rarity::of_stack(&s).ordinal() > 1 { g.sound.ui(&s!("glitter"), 0.5, 1.1); }
         g.goal(&s!("loot"));
         // the dead of a town have friends
-        if self.body.get().civil() && self.body.peek().road.peek().is_null() && !self.body.peek().robbed.get() {
+        if self.body.peek().civil() && self.body.peek().road.peek().is_null() && !self.body.peek().robbed.get() {
             self.body.peek().robbed.set(true);
             let mut saw: Ref<Mob> = Ref::NULL;
-            for o in g.mobs.iter() {
-                if o != self.body.get() && !o.dead() && o.civil() && o.road.peek().is_null() && o.dist(self.body.get().up_to::<Actor>()) < 18. && o.sees(&me.a,
-                    18.) { saw = o.clone(); }
+            for o in g.mobs.look() {
+                if *o != self.body.get() && !o.dead() && o.civil() && o.road.peek().is_null() && o.dist(self.body.peek().up_to::<Actor>()) < 18.
+                    && o.sees(&me.a, 18.) { saw = o.clone(); }
             }
             if !saw.is_null() && !saw.town().is_null() {
                 g.renown_2(&saw.town().site, -2);
@@ -173,16 +173,16 @@ impl Fallen {
                 g.toast(&cat!(saw.name.get(), " saw you rob the dead. People will talk about it"));
             }
         }
-        if Fallen::best(self.body.get().up_to::<Actor>()) < 0 { self.body.get().set_rest(self.body.get().die_age() + Fallen::AFTER); }
+        if Fallen::best(self.body.peek().up_to::<Actor>()) < 0 { self.body.peek().set_rest(self.body.peek().die_age() + Fallen::AFTER); }
         true
     }
     pub fn take_all(&self) {
         let mut n: i32 = 0;
-        for p in Fallen::pieces(self.body.get().up_to::<Actor>()).iter() {
+        for p in Fallen::pieces(self.body.peek().up_to::<Actor>()).iter() {
             if !self.take(&p) { break; }
             n += 1;
         }
-        if n > 0 && Fallen::pieces(self.body.get().up_to::<Actor>()).is_empty() { self.m.close(); }
+        if n > 0 && Fallen::pieces(self.body.peek().up_to::<Actor>()).is_empty() { self.m.close(); }
     }
     pub fn open(&self, b: &Ref<Mob>) {
         self.body.set(b.clone());
@@ -197,17 +197,18 @@ impl Fallen {
     pub fn draw(&self, W: f32, H: f32) {
         let g: Ref<Game> = self.m.game();
         let u: Ref<Ui> = self.m.ui();
-        if self.body.peek().is_null() || !self.body.get().dead() || self.body.get().die_age() > self.body.get().rest() || !g.mobs.contains(&self.body.get()) {
+        if self.body.peek().is_null() || !self.body.peek().dead() || self.body.peek().die_age() > self.body.peek().rest()
+            || !g.mobs.contains(&self.body.get()) {
             self.m.close();
             return;
         }
-        let l: List<Ref<Piece>> = Fallen::pieces(self.body.get().up_to::<Actor>());
+        let l: List<Ref<Piece>> = Fallen::pieces(self.body.peek().up_to::<Actor>());
         let row: f32 = 74.;
         let w: f32 = 560.;
         let h: f32 = min(H - 60., 178. + max(1, l.size()) as f32 * row);
         let x: f32 = W - w - max(30., W * 0.06);
         let y: f32 = H / 2. - h / 2.;
-        let n: Str = Fallen::title(&self.body.get());
+        let n: Str = Fallen::title(self.body.peek());
         self.m.frame(x, y, w, h, &n);
         if l.is_empty() { u.text(&s!("There is nothing left to take."), x + w / 2., y + 134., 20., Hud::DIM, 0.5, 0); }
         let top: f32 = y + 88.;
@@ -232,7 +233,7 @@ impl Fallen {
                 Hud::DIM, 0., 0);
             let v: Arr<Str> = Fallen::verdict(&g, &s);
             if !v.is_null() {
-                u.text(&v[0].clone(), x + w - 42., cy + 29., 18., if v[1].clone().equals(&s!("+")) { Hud::TEAL } else if v[1].clone().equals(&s!("-")) { 0xffd88a78_u32 as i32 } else { Hud::DIM }, 1., 0);
+                u.text(&v[0].clone(), x + w - 42., cy + 29., 18., if v[1].equals(&s!("+")) { Hud::TEAL } else if v[1].equals(&s!("-")) { 0xffd88a78_u32 as i32 } else { Hud::DIM }, 1., 0);
                 u.text(&v[2].clone(), x + w - 42., cy + 52., 14., Hud::DIM, 1., 0);
             }
             if o { self.m.tell(&name, &Menu::about(&s), q); }
@@ -247,22 +248,22 @@ impl Fallen {
             && g.win.pressed(keyc::GLFW_KEY_ENTER) { self.take_all(); }
     }
     pub fn title(b: &Ref<Mob>) -> Str {
-        if !b.name.peek().is_null() && !b.name.get().is_empty() { b.name.get() } else { cat!("Fallen ", Facts::pretty(b.kind.get()).to_lower_case()) }
+        if !b.name.peek().is_null() && !b.name.peek().is_empty() { b.name.get() } else { cat!("Fallen ", Facts::pretty(b.kind.get()).to_lower_case()) }
     }
     pub fn left(s: &Ref<items::Stack>) -> Str {
-        let a: i32 = if !s.tool.peek().is_null() { s.tool.get().uses() - s.tool.peek().used.get() } else { s.wear.get().uses() - s.wear.peek().used.get() };
-        let b: i32 = if !s.tool.peek().is_null() { s.tool.get().uses() } else { s.wear.get().uses() };
+        let a: i32 = if !s.tool.peek().is_null() { s.tool.peek().uses() - s.tool.peek().used.get() } else { s.wear.peek().uses() - s.wear.peek().used.get() };
+        let b: i32 = if !s.tool.peek().is_null() { s.tool.peek().uses() } else { s.wear.peek().uses() };
         cat!(round_f(100. * a as f32 / max(1, b) as f32), "% left")
     }
     /// Is it better than what the hero uses now?
     pub fn verdict(g: &Ref<Game>, s: &Ref<items::Stack>) -> Arr<Str> {
         if !s.wear.peek().is_null() {
             let now: Ref<Wear> = g.player.peek().a.worn[s.wear.peek().slot.get().ordinal()].clone();
-            let d: f64 = (s.wear.get().armor() - (if now.is_null() { 0. } else { now.armor() })) * 100.;
+            let d: f64 = (s.wear.peek().armor() - (if now.is_null() { 0. } else { now.armor() })) * 100.;
             return arr![say!(&s!("%s%.0f%%"), if d >= 0.5 { Any::of(s!("+")) } else { Any::of(if d <= -0.5 { s!("−") } else { s!("±") }) }, d.abs()),
                 if d >= 0.5 { s!("+") } else if d <= -0.5 { s!("-") } else { s!("=") }, s!("armor")];
         }
-        let now: Ref<items::Tool> = g.player.get().tool();
+        let now: Ref<items::Tool> = g.player.peek().tool();
         let d: f64 = s.tool.peek().weapon.damage.get() - (if now.is_null() || now.type_.get().gun() != s.tool.peek().type_.get().gun() { 3. } else { now.weapon.damage.get() });
         arr![say!(&s!("%s%.1f"), if d >= 0.05 { Any::of(s!("+")) } else { Any::of(if d <= -0.05 { s!("−") } else { s!("±") }) }, d.abs()),
             if d >= 0.05 { s!("+") } else if d <= -0.05 { s!("-") } else { s!("=") }, s!("damage")]

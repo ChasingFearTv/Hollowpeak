@@ -107,7 +107,7 @@ impl Audio {
     pub fn read(&self) {
         while !self.reader.peek().is_null() {
             let mut busy: bool = false;
-            for s in self.live.iter() { busy |= s.fill(); }
+            for s in self.live.look() { busy |= s.fill(); }
             if !busy {
                 {
                     let end = attempt(|| -> Flow<()> {
@@ -288,7 +288,7 @@ impl Audio {
                 if files.len() > 1 && one == l.one.get() { one = (one + 1) % files.len(); }
                 l.one.set(one);
                 al::al_sourcei(l.src.get(), alc::AL_LOOPING, alc::AL_FALSE);
-                let s: Ref<Stream> = l.stream.put(Stream::new(&files[one].clone()));
+                let s: Ref<Stream> = l.stream.put(Stream::new(&files[one]));
                 {
                     let mut i: i32 = 0;
                     while i < s.all.len() {
@@ -303,7 +303,7 @@ impl Audio {
                         fun!(move || { this.read(); })
                     }, &s!("sound")));
                     ();
-                    self.reader.get().start();
+                    self.reader.peek().start();
                 }
             }
         }
@@ -336,7 +336,7 @@ impl Audio {
         if name.is_null() { next.clear(); } else { next.add(name.clone()); }
         {
             let end = attempt(|| -> Flow<()> {
-                Files::create_directories(&self.preferences.get().get_parent());
+                Files::create_directories(&self.preferences.peek().get_parent());
                 Files::write_lines(&self.preferences.get(), &next.to_list());
                 #[allow(unreachable_code)] Flow::On
             });
@@ -393,7 +393,7 @@ impl Audio {
             let mut one: i32 = self.rnd.next_int_below(files.len());
             if same && files.len() > 1 && one == l.one.get() { one = (one + 1 + self.rnd.next_int_below(files.len() - 1)) % files.len(); }
             l.one.set(one);
-            let s: Ref<Stream> = Stream::new(&files[one].clone());
+            let s: Ref<Stream> = Stream::new(&files[one]);
             s.once.set(true);
             l.stream.set(s.clone());
             {
@@ -410,7 +410,7 @@ impl Audio {
                     fun!(move || { this.read(); })
                 }, &s!("sound")));
                 ();
-                self.reader.get().start();
+                self.reader.peek().start();
             }
         }
         true

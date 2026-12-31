@@ -354,6 +354,17 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
     pub fn values(&self) -> List<V> {
         List::from_vec(self.with(|t| t.all(|_, v| v.clone())))
     }
+    /// Takes out whatever has such a value: values().removeIf.
+    pub fn remove_values(&self, f: impl Fn(&V) -> bool) -> bool {
+        let mut any = false;
+        for (k, v) in self.pairs() {
+            if f(&v) {
+                any = true;
+                self.take(&k);
+            }
+        }
+        any
+    }
     pub fn for_each(&self, f: impl Fn(&K, &V)) {
         for (k, v) in self.pairs() {
             f(&k, &v)
@@ -685,4 +696,8 @@ impl<K: Key + crate::Say + 'static, V: Clone + crate::Say + 'static> crate::Say 
         }
         to.push('}')
     }
+}
+/// Map.Entry.comparingByValue
+pub fn by_value<K: Key + 'static, V: Key + Clone + Null + 'static>(a: &Entry<K, V>, b: &Entry<K, V>) -> i32 {
+    a.get_value().order(&b.get_value())
 }

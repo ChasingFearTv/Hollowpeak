@@ -104,7 +104,7 @@ impl Lore {
     }
     pub fn rest(&self) {
         self.rested.set(Lore::REST);
-        self.g.player.get().limits();
+        self.g.player.peek().limits();
     }
     pub fn drink(&self, b: Brew) {
         let p: Ref<Player> = self.g.player.get();
@@ -139,7 +139,7 @@ impl Lore {
             if self.rested.put(self.rested.get() - dt) <= 0. {
                 self.rested.set(0.);
                 self.g.toast(&s!("You are no longer well rested. A night in a bed helps"));
-                self.g.player.get().limits();
+                self.g.player.peek().limits();
             }
         }
         if self.mend.get() > 0. {
@@ -154,10 +154,10 @@ impl Lore {
             if self.left.put(i, self.left[i] - dt) <= 0. {
                 self.left.set(i, 0.);
                 self.g.toast(&cat!(b.title, " wears off"));
-                self.g.player.get().limits();
+                self.g.player.peek().limits();
             }
         }
-        if self.on(Brew::OWL) && ((self.g.sky.day.get() as f64) < 0.3 || self.g.world.get().light(a.m.x(), a.m.y() + 1.,
+        if self.on(Brew::OWL) && ((self.g.sky.day.get() as f64) < 0.3 || self.g.world.peek().light(a.m.x(), a.m.y() + 1.,
             a.m.z())[0] < 0.35) { self.g.light(a.m.x(), a.m.y() + 1.9, a.m.z(), 0.62, 0.74, 0.56, 16.); }
     }
     /// For tests and new worlds.

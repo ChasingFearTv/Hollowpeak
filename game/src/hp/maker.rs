@@ -221,7 +221,7 @@ impl Maker {
             if self.m.pressed(&cat!(self.mix.get(), " shade ", i), q, p, d, d - 4.) {
                 self.mixed.set(all[i]);
                 self.split(self.mixed.get());
-                (self.mix_to.get())(self.mixed.get());
+                (self.mix_to.peek())(self.mixed.get());
             }
         }
         y += ((all.len() + per - 1) / per) as f32 * (d - 4.) + 22.;
@@ -242,7 +242,7 @@ impl Maker {
         }
         if !Arr::same_all(&was, &self.hsv) {
             self.mixed.set(max(1, Maker::join(self.hsv[0], self.hsv[1], self.hsv[2])));
-            (self.mix_to.get())(self.mixed.get());
+            (self.mix_to.peek())(self.mixed.get());
         }
         u.panel(x + w - 84., y - 168. + 18., 76., 118., 12., if self.mixed.get() == 0 { 0xff182026_u32 as i32 } else { 0xff000000_u32 as i32 | self.mixed.get() }, Hud::GOLD, 1.5);
         if self.m.button(&s!("Done with colours"), x, y + 10., 230., 48., true) { self.mix.set(Str::NULL); }
@@ -251,7 +251,7 @@ impl Maker {
         let mut active: i32 = -1;
         for i in 0..Maker::st().PRESETS.len() {
             let p: Ref<Preset> = Maker::st().PRESETS[i].clone();
-            if (self.editing.get() || self.cloth.get() == p.outfit) && p.matches(&self.who.get()) {
+            if (self.editing.get() || self.cloth.get() == p.outfit) && p.matches(self.who.peek()) {
                 active = i;
                 break;
             }
@@ -259,12 +259,12 @@ impl Maker {
         let choice: i32 = self.m.grid(&s!("Character presets"), &Maker::st().PRESET_NAMES, active, false, 4, x, y, w);
         if choice == active { return; }
         let preset: Ref<Preset> = Maker::st().PRESETS[choice].clone();
-        preset.apply(&self.who.get());
+        preset.apply(self.who.peek());
         if !self.editing.get() {
             self.cloth.set(preset.outfit);
-            self.dye(&self.clothes.get());
+            self.dye(self.clothes.peek());
         }
-        self.g().player.peek().a.feel(self.who.get().rest(), 1.6);
+        self.g().player.peek().a.feel(self.who.peek().rest(), 1.6);
     }
     /// Colours the travelling clothes of a hero that starts out.
     pub fn dye(&self, w: &Arr<Ref<Wear>>) {
@@ -273,7 +273,7 @@ impl Maker {
         for i in 0..3 {
             let k: i32 = s[i].ordinal();
             if w[k].is_null() { continue; }
-            w.set(k, w[k].clone().copy());
+            w.set(k, w[k].copy());
             w[k].dye.set(Maker::st().DYES[self.cloth.get()][i]);
         }
     }
@@ -290,7 +290,7 @@ impl Maker {
         }
         let a: Ref<Actor> = self.g().player.peek().a.clone();
         self.clothes.set(a.worn.copy());
-        self.dye(&self.clothes.get());
+        self.dye(self.clothes.peek());
         self.mix.set(Str::NULL);
         self.outfit.set(false);
         self.kept.set(0, self.kept.put(1, Arr::NULL));
@@ -299,7 +299,7 @@ impl Maker {
     /// New looks for the hero of this world: everything but the skills.
     pub fn change(&self) {
         self.old.set(self.g().player.peek().a.person.get());
-        self.who.set(self.old.get().copy());
+        self.who.set(self.old.peek().copy());
         self.before.set(Ref::NULL);
         self.tab.set(0);
         self.editing.set(true);
@@ -310,10 +310,10 @@ impl Maker {
     pub fn keep(&self, yes: bool) {
         if !self.editing.get() { return; }
         self.dress();
-        if yes && self.who.peek().name.get().is_blank() { self.who.peek().name.set(self.old.peek().name.get()); }
-        if yes { self.who.peek().name.set(self.who.peek().name.get().trim()); }
+        if yes && self.who.peek().name.peek().is_blank() { self.who.peek().name.set(self.old.peek().name.get()); }
+        if yes { self.who.peek().name.set(self.who.peek().name.peek().trim()); }
         self.g().player.peek().a.looks(&(if yes { self.who.get() } else { self.old.get() }));
-        self.g().player.get().limits();
+        self.g().player.peek().limits();
         self.who.set(Ref::NULL);
         self.old.set(Ref::NULL);
         self.editing.set(false);
@@ -326,7 +326,7 @@ impl Maker {
         n
     }
     pub fn view(tall: f64, mid: f64, l: &Arr<Str>) {
-        for s in l.iter() { Maker::st().VIEWS.put_quiet(s.clone(), arr![tall, mid]); }
+        for s in l.slice() { Maker::st().VIEWS.put_quiet(s.clone(), arr![tall, mid]); }
     }
     /// The picture goes to where something was changed.
     pub fn see(&self, label: &Str) {
@@ -350,7 +350,7 @@ impl Maker {
                 i += 1;
             }
         }
-        a.looks(&self.who.get());
+        a.looks(self.who.peek());
         self.m.figure(x + 50., y + 96., 470., 650.);
         self.who.peek().name.set(self.m.edit(&s!("Your name"), &self.who.peek().name.get(), 2, x + 50., y + 792., 300., 16));
         if self.m.button(&s!("Surprise me"), x + 364., y + 792., 156., 48., true) {
@@ -400,11 +400,11 @@ impl Maker {
         }
         if self.editing.get() {
             if self.m.button(&s!("Leave it"), rx, y + h - 90., 200., 56., true) { self.keep(false); } else if self.m.button(&s!("Done"), x + w - 330., y
-                + h - 90., 280., 56., !self.who.peek().name.get().is_blank()) { self.keep(true); }
+                + h - 90., 280., 56., !self.who.peek().name.peek().is_blank()) { self.keep(true); }
             return;
         }
         let left: i32 = self.left();
-        let named: bool = !self.who.peek().name.get().is_blank();
+        let named: bool = !self.who.peek().name.peek().is_blank();
         let hint: Str = if !named { s!("Your hero needs a name.") } else if left > 0 {
             if self.tab.get() == Maker::POINTS { s!("Spend every point to begin.") } else {
                 cat!(left, if left == 1 { s!(" skill point is") } else { s!(" skill points are") }, " still waiting on the last page.")
@@ -423,7 +423,7 @@ impl Maker {
             }
         } else if self.m.button(&s!("Begin"), x + w - 330., y + h - 90., 280., 56., named) {
             self.dress();
-            self.who.peek().name.set(self.who.peek().name.get().trim());
+            self.who.peek().name.set(self.who.peek().name.peek().trim());
             self.m.create();
             self.born();
         }
@@ -435,7 +435,7 @@ impl Maker {
     /// Gives the hero of the world that was just opened these looks and skills.
     pub fn born(&self) {
         let p: Ref<Player> = self.g().player.get();
-        p.a.looks(&self.who.get());
+        p.a.looks(self.who.peek());
         self.dye(&p.a.worn);
         self.skills.copy_to(0, &p.born, 0, self.skills.len());
         p.limits();
@@ -592,11 +592,11 @@ impl Maker {
     pub fn head(&self, x: f32, mut y: f32, w: f32) {
         let s: i32 = self.m.grid(&s!("Start from"), &Person::st().HEADS, -1, false, 5, x, y, w);
         let was: i32 = self.who.peek().mien.get();
-        if s >= 0 { self.who.get().head_from(s); }
+        if s >= 0 { self.who.peek().head_from(s); }
         y += (2 * 40 + 16) as f32;
         self.who.peek().mien.set(self.m.grid(&s!("Expression"), &Person::st().MIENS, self.who.peek().mien.get(), false, 4, x, y, w));
         y += (2 * 40 + 20) as f32;
-        if was != self.who.peek().mien.get() && !self.g().player.peek().a.face.peek().is_null() { self.g().player.peek().a.face.get().calm(); }
+        if was != self.who.peek().mien.get() && !self.g().player.peek().a.face.peek().is_null() { self.g().player.peek().a.face.peek().calm(); }
         self.sliders(&Person::st().WHOLE, x, y, w);
     }
     pub fn sliders(&self, which: &Arr<i32>, x: f32, y: f32, w: f32) -> f32 {
@@ -664,7 +664,7 @@ impl Maker {
             let c: i32 = self.m.grid(&s!("Starting clothes"), &Maker::st().CLOTHES, self.cloth.get(), false, 4, x, y, w);
             if c != self.cloth.get() {
                 self.cloth.set(c);
-                self.dye(&self.clothes.get());
+                self.dye(self.clothes.peek());
             }
             y += 90.;
         }
@@ -728,12 +728,12 @@ impl Maker {
         let now: Arr<Str> = s.effects(v);
         let then: Arr<Str> = s.effects(next);
         for i in 0..3 {
-            let a: Arr<Str> = Maker::split_1(&now[i].clone());
-            let b: Arr<Str> = Maker::split_1(&then[i].clone());
+            let a: Arr<Str> = Maker::split_1(&now[i]);
+            let b: Arr<Str> = Maker::split_1(&then[i]);
             let q: f32 = x + 266. + (i * 154) as f32;
             u.text(&a[0].clone(), q, y + 40., 15., Hud::DIM, 0., 0);
             u.text(&a[1].clone(), q, y + 64., 19., Hud::CREAM, 0., 0);
-            if !a[1].clone().equals(&b[1].clone()) {
+            if !a[1].equals(&b[1].clone()) {
                 u.text(&cat!("→ ", b[1].clone()), q + u.width(&a[1].clone(), 19., 0) + 7., y + 64., 19., Hud::TEAL, 0., 0);
             }
         }
@@ -787,7 +787,7 @@ impl Maker {
                 u.text(&s, cx + cw / 2., cy + 250., 24., Maker::st().TINTS[i], 0.5, 0);
                 u.wrap(&Maker::st().USES[i].clone(), cx + 24., cy + 296., cw - 48., 17., Hud::DIM, 0);
                 u.text(&cat!(i + 1), cx + cw / 2., cy + ch - 18., 16., Hud::GOLD, 0.5, 0);
-                if self.m.pressed(&Maker::st().GAUGES[i].clone(), cx, cy, cw, ch) || self.g().win.pressed(keyc::GLFW_KEY_1 + i) {
+                if self.m.pressed(&Maker::st().GAUGES[i], cx, cy, cw, ch) || self.g().win.pressed(keyc::GLFW_KEY_1 + i) {
                     if self.g().creative.get() {
                         q.choose(i);
                         self.m.typed();

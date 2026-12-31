@@ -28,7 +28,7 @@ impl Chooser {
     /// Which material is being shaped: that of quick building, or what the hero holds. 0 when it has no shapes.
     pub fn material(&self) -> i32 {
         if self.g.build.on.get() { return self.g.build.mat.get(); }
-        let h: Ref<items::Stack> = self.g.player.get().held();
+        let h: Ref<items::Stack> = self.g.player.peek().held();
         if !h.is_null() && h.tool.peek().is_null() && h.wear.peek().is_null() && Blocks::block(h.id.get())
             && Build::building(h.id.get()) { h.id.get() } else { 0 }
     }
@@ -53,7 +53,7 @@ impl Chooser {
         let h: f32 = rows * T + 158.;
         let x: f32 = (W - w) / 2.;
         let y: f32 = (H - h) / 2.;
-        self.m.frame(x, y, w, h, &cat!("Shape of ", Items::st().DEF[self.id.get()].clone().name.to_lower_case()));
+        self.m.frame(x, y, w, h, &cat!("Shape of ", Items::st().DEF[self.id.get()].name.to_lower_case()));
         let mut look: i32 = now;
         let mut i: i32 = 0;
         let gx: f32 = x + 28.;

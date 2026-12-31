@@ -291,8 +291,8 @@ impl Shapes {
                     for a in 0..3 {
                         let yaw: f64 = arr![PI / 4. * 3., -PI / 4. * 3., -PI / 4., PI / 4.][d];
                         if Shapes::form(k, d, yaw, t == 1, &Arr::NULL, &Arr::NULL) == s || Shapes::form(k, d, yaw, t == 1, &Arr::NULL,
-                            &Shapes::st().N[a * 2].clone()) == s || Shapes::form(k, d, yaw, t == 1, &Arr::NULL, &Shapes::st().N[a * 2
-                            + 1].clone()) == s { return Shapes::st().NAMES[k].clone(); }
+                            &Shapes::st().N[a * 2]) == s || Shapes::form(k, d, yaw, t == 1, &Arr::NULL, &Shapes::st().N[a * 2
+                            + 1]) == s { return Shapes::st().NAMES[k].clone(); }
                     }
                 }
             }
@@ -330,10 +330,10 @@ impl Shapes {
     }
     pub fn join(a: &Arr<Arr<f64>>) -> Arr<f64> {
         let mut n: i32 = 0;
-        for q in a.iter() { n += q.len(); }
+        for q in a.slice() { n += q.len(); }
         let o: Arr<f64> = Arr::<f64>::new(n);
         n = 0;
-        for q in a.iter() {
+        for q in a.slice() {
             q.copy_to(0, &o, n, q.len());
             n += q.len();
         }
@@ -461,10 +461,10 @@ impl Maker {
     pub fn skin(&self, v: &Arr<f64>) -> Ref<Maker> {
         self.box_(v);
         let c: Arr<Set<f64>> = arr![Set::sorted(), Set::sorted(), Set::sorted()];
-        for i in 0..v.len() { c[i % 3].clone().add(v[i]); }
+        for i in 0..v.len() { c[i % 3].add(v[i]); }
         let g: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(3);
         for k in 0..3 {
-            g.set(k, Arr::<f64>::new(c[k].clone().size()));
+            g.set(k, Arr::<f64>::new(c[k].size()));
             let mut i: i32 = 0;
             for d in c[k].clone().iter() { g[k].clone().set(rt::num::inc(&mut i), d); }
         }
@@ -556,7 +556,7 @@ impl Maker {
     }
     /// A flat outline drawn along the way d looks (first number, 0 to 1) and upwards, as wide as the block. Every row of tri is one convex piece of it.
     pub fn prism(&self, d: i32, o: &Arr<Arr<f64>>, tri: &Arr<Arr<i32>>, smooth: &Arr<Arr<f64>>) -> Ref<Maker> {
-        for t in tri.iter() {
+        for t in tri.slice() {
             for e in 0..2 {
                 let p: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(t.len());
                 for i in 0..t.len() { p.set(i, Maker::at(d, o[t[i]][0], o[t[i]][1], e as f64)); }

@@ -83,9 +83,8 @@ impl Facts {
         if id == Blocks::BEDROCK { return s!("unbreakable"); }
         let t: i32 = Items::tool_for(id);
         let least: i32 = Items::tier(id);
-        if t == 0 || Facts::plant(id) { s!("by hand") } else if least >= 2 {
-            cat!(Facts::cap(&Facts::st().LEAST[min(5, least)].clone()), " ", Facts::low(&Facts::st().TOOL[t].clone()))
-        } else { Facts::st().TOOL[t].clone() }
+        if t == 0 || Facts::plant(id) { s!("by hand") } else if least >= 2 { cat!(Facts::cap(&Facts::st().LEAST[min(5, least)]), " ",
+            Facts::low(&Facts::st().TOOL[t])) } else { Facts::st().TOOL[t].clone() }
     }
     /// Whether what is in hand gets the drop: 2 right tool, 1 works but slowly, 0 gives nothing.
     pub fn suits(id: i32, t: &Ref<items::Tool>) -> i32 {
@@ -108,7 +107,7 @@ impl Facts {
             for i in 0..60 {
                 let d: Arr<Arr<i32>> = Items::drops(v, &r, 0);
                 if !d.is_null() {
-                    for q in d.iter() {
+                    for q in d.slice() {
                         if q[1] > 0 && q[0] > 0 { s.add(q[0]); }
                     }
                 }
@@ -216,7 +215,7 @@ impl Facts {
         s
     }
     pub fn made(id: i32) -> bool {
-        for r in Items::st().RECIPES.iter() {
+        for r in Items::st().RECIPES.look() {
             if r.out == id { return true; }
         }
         false
@@ -245,7 +244,7 @@ impl Facts {
             let l: List<i32> = List::new();
             for g in 1..Facts::st().GROUPS.len() {
                 for i in 1..Items::COUNT {
-                    if !Items::st().DEF[i].is_null() && !Items::st().DEF[i].clone().name.is_empty() && Facts::group(i) == g { l.add(i); }
+                    if !Items::st().DEF[i].is_null() && !Items::st().DEF[i].name.is_empty() && Facts::group(i) == g { l.add(i); }
                 }
             }
             Facts::st().all.set(l.clone().map(|&i: &i32| {

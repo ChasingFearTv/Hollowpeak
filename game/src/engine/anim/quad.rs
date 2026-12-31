@@ -344,9 +344,9 @@ impl Quad {
                 if tg[1] > top - room { tg.set(1, top - room * (-(tg[1] - top + room) / room).exp()); }
             }
             let q: Arr<Arr<f64>> = Motion::leg(&r, &jp, a, b, e, &tg, &arr![0., 0., (if front { 1 } else { -1 }) as f64]);
-            p.q.set(a, Q::mul(&Q::inv(&Wp), &q[0].clone()));
-            p.q.set(b, Q::mul(&Q::inv(&q[0].clone()), &q[1].clone()));
-            p.q.set(e, Q::mul(&Q::inv(&q[1].clone()), &Q::axis(1., 0., 0., fp * on)));
+            p.q.set(a, Q::mul(&Q::inv(&Wp), &q[0]));
+            p.q.set(b, Q::mul(&Q::inv(&q[0]), &q[1]));
+            p.q.set(e, Q::mul(&Q::inv(&q[1]), &Q::axis(1., 0., 0., fp * on)));
         }
     }
 }

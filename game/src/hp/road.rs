@@ -69,7 +69,7 @@ impl Road {
         if self.g.delve.holds(x, a.m.y() + 1., z) || a.m.y() < q.column(x, z, &gen_::Col::new()).h.get() - 7. || !q.town_at(x, z, 50.).is_null()
             || !self.g.places.here.peek().is_null() { return; }
         let mut n: i32 = 0;
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.road.peek().is_null() && !m.dead() { n += 1; }
         }
         if n > 2 { return; }
@@ -87,9 +87,9 @@ impl Road {
             let r: f64 = near + self.g.rnd.next_double() * (far - near);
             let x: f64 = a.m.x() + d.sin() * r;
             let z: f64 = a.m.z() + d.cos() * r;
-            if !self.g.world.get().ready(x, z) { continue; }
-            let y: f64 = self.g.world.get().floor(x, (Blocks::H - 6) as f64, z);
-            if y > Blocks::SEA as f64 + 0.4 && (y - a.m.y()).abs() < 16. && self.g.world.get().id(x.floor() as i32, (y - 0.3).floor() as i32,
+            if !self.g.world.peek().ready(x, z) { continue; }
+            let y: f64 = self.g.world.peek().floor(x, (Blocks::H - 6) as f64, z);
+            if y > Blocks::SEA as f64 + 0.4 && (y - a.m.y()).abs() < 16. && self.g.world.peek().id(x.floor() as i32, (y - 0.3).floor() as i32,
                 z.floor() as i32) < 32 { return arr![x, y + 0.05, z]; }
         }
         Arr::NULL
@@ -108,7 +108,7 @@ impl Road {
         m.set_hy(at[1]);
         m.set_hz(at[2]);
         m.set_yaw(m.yaw_to(self.g.player.peek().a.m.x(), self.g.player.peek().a.m.z()));
-        m.road.peek().band.get().add(m.clone());
+        m.road.peek().band.peek().add(m.clone());
         self.g.mobs.add(m.clone());
         m
     }
@@ -202,7 +202,7 @@ impl Road {
         for i in 0_i32..n {
             let mut x: f64 = at[0] + (if i == 0 { 0. } else { self.g.rnd.next_gaussian() * 1.8 });
             let mut z: f64 = at[2] + (if i == 0 { 0. } else { self.g.rnd.next_gaussian() * 1.8 });
-            let mut y: f64 = self.g.world.get().floor(x, at[1] + 3., z);
+            let mut y: f64 = self.g.world.peek().floor(x, at[1] + 3., z);
             if y < 0. || (y - at[1]).abs() > 3. {
                 x = at[0];
                 z = at[2];
@@ -220,7 +220,7 @@ impl Road {
             m.nature.set(face::Feel::PROUD);
             l.add(m.clone());
         }
-        for m in l.iter() { m.road.peek().band.set(l.clone()); }
+        for m in l.look() { m.road.peek().band.set(l.clone()); }
         l
     }
     /// Robbers have found somebody else before they found the hero.
@@ -241,15 +241,15 @@ impl Road {
     }
     /// The robbers who took the best thing out of a tombstone are still around when the hero comes back for it.
     pub fn loiter(&self, q: &Ref<marks::Grave>) {
-        let y: f64 = self.g.world.get().floor(q.x.get() + 4., q.y.get() + 3., q.z.get() + 3.);
+        let y: f64 = self.g.world.peek().floor(q.x.get() + 4., q.y.get() + 3., q.z.get() + 3.);
         let at: Arr<f64> = if y < 0. || (y - q.y.get()).abs() > 3. { arr![q.x.get(), q.y.get() + 0.05, q.z.get()] } else { arr![q.x.get() + 4., y + 0.05,
             q.z.get() + 3.] };
         let l: List<Ref<Mob>> = self.band(2, &at);
         let m: Ref<Mob> = l.get_first();
-        if !q.thief.get().is_empty() { m.name.set(q.thief.get()); }
+        if !q.thief.peek().is_empty() { m.name.set(q.thief.get()); }
         m.road.peek().loot.add(q.kept.get());
         q.kept.set(Ref::NULL);
-        for o in l.iter() {
+        for o in l.look() {
             o.set_outlaw(true);
             o.road.peek().asked.set(true);
         }
@@ -270,7 +270,7 @@ impl Road {
             if w.saved.get() && !w.thanked.get() {
                 return if d < 3. { still.clone() } else { Road::to(m, h.m.x(), h.m.z(), m.kind.get().walk.get() * 1.8) };
             }
-            if w.danger.get() && w.band.get().is_empty() { w.danger.set(false); }
+            if w.danger.get() && w.band.peek().is_empty() { w.danger.set(false); }
             if d < 5. && w.hold.get() < -20. {
                 w.hold.set(2.5);
                 m.act(Gesture::WAVE);
@@ -389,7 +389,7 @@ impl Road {
     }
     /// Steps into the way, says what they want, and waits for an answer.
     pub fn rob(&self, m: &Ref<Mob>, w: &Ref<Walk>, h: &Ref<Actor>, d: f64, still: &Arr<f64>) -> Arr<f64> {
-        let boss: Ref<Mob> = w.band.get().get_first();
+        let boss: Ref<Mob> = w.band.peek().get_first();
         let lead: bool = boss == *m || boss.dead();
         let night: bool = self.g.time.get() < 0.24 || self.g.time.get() > 0.77;
         if w.waiting.get() {
@@ -402,7 +402,7 @@ impl Road {
             if night && m.rnd.next_int_below(3) == 0 { self.refuse(m, &s!("Nobody walks here at night for free")); } else { self.ask(m); }
             return still.clone();
         }
-        if d < 3.4 + (if lead { 0. } else { w.band.get().index_of(m) as f64 * 0.8 }) { return still.clone(); }
+        if d < 3.4 + (if lead { 0. } else { w.band.peek().index_of(m) as f64 * 0.8 }) { return still.clone(); }
         Road::to(m, h.m.x() + (if lead { 0. } else { m.hx().sin() * 3. }), h.m.z() + (if lead { 0. } else { m.hx().cos() * 3. }),
             if d > 16. { m.kind.get().run.get() * 0.7 } else { m.kind.get().walk.get() * 1.5 })
     }
@@ -412,7 +412,7 @@ impl Road {
         let peso: i32 = p.bag.count(Items::PESO);
         let want: i32 = max(10, min(400, 12 + peso / 3));
         let mut n: i32 = 0;
-        for o in w.band.get().iter() {
+        for o in w.band.peek().look() {
             if !o.dead() { n += 1; }
             o.road.peek().asked.set(o.road.peek().waiting.put(true));
         }
@@ -443,7 +443,7 @@ impl Road {
             fun!(move || {
                 if this.g.rnd.next_int_below(100) < odds {
                     m.act(Gesture::RECOIL);
-                    for o in w.band.get().iter() { o.feel(face::Feel::FEAR, 5.); }
+                    for o in w.band.peek().look() { o.feel(face::Feel::FEAR, 5.); }
                     this.g.toast(&s!("They look at you, then at each other, and find that they have to be somewhere else"));
                     p.growth.gain(25.);
                     this.off(&w);
@@ -474,7 +474,7 @@ impl Road {
         max(5, min(95, v))
     }
     pub fn off(&self, w: &Ref<Walk>) {
-        for o in w.band.get().iter() {
+        for o in w.band.peek().look() {
             o.road.peek().waiting.set(false);
             o.road.peek().leaving.set(true);
         }
@@ -486,14 +486,14 @@ impl Road {
     }
     /// The whole band draws its blades.
     pub fn anger(&self, m: &Ref<Mob>) {
-        for o in m.road.peek().band.get().iter() {
+        for o in m.road.peek().band.peek().look() {
             o.road.peek().waiting.set(false);
             o.road.peek().asked.set(true);
             o.road.peek().leaving.set(false);
             if o.road.peek().part.get().crook() { o.set_outlaw(true); }
             if !o.dead() && (o.road.peek().part.get() == Part::ROBBER || o.road.peek().part.get() == Part::ASSASSIN) {
                 o.set_target(&self.g.player.peek().a);
-                self.g.noticed(&o);
+                self.g.noticed(o);
             }
         }
     }
@@ -510,7 +510,7 @@ impl Road {
         }
         if *by == self.g.player.peek().a || Tame::own(by) { self.anger(m); }
         let mut up: i32 = 0;
-        for o in w.band.get().iter() {
+        for o in w.band.peek().look() {
             if !o.dead() { up += 1; }
         }
         if up == 1 && m.hp() > 0. && m.hp() < m.max() * 0.3 {
@@ -525,10 +525,9 @@ impl Road {
         }
     }
     pub fn let_go(&self, m: &Ref<Mob>) {
-        for s in m.road.peek().loot.iter() {
-            if s.id.get() == Items::PESO { self.g.pay(s.n.get(), m.m.x(), m.m.y() + 1., m.m.z()); } else {
-                self.g.drop_(&s, m.m.x(), m.m.y() + 1.1, m.m.z(), m.rnd.next_gaussian(), 3., m.rnd.next_gaussian());
-            }
+        for s in m.road.peek().loot.look() {
+            if s.id.get() == Items::PESO { self.g.pay(s.n.get(), m.m.x(), m.m.y() + 1., m.m.z()); } else { self.g.drop_(s, m.m.x(), m.m.y() + 1.1, m.m.z(),
+                m.rnd.next_gaussian(), 3., m.rnd.next_gaussian()); }
         }
         if !m.road.peek().loot.is_empty() { self.g.toast(&s!("Your things are on the ground")); }
         m.road.peek().loot.clear();
@@ -538,10 +537,10 @@ impl Road {
         if w.part.get().crook() {
             self.let_go(m);
             let mut all: bool = true;
-            for o in w.band.get().iter() { all &= o.dead(); }
+            for o in w.band.peek().look() { all &= o.dead(); }
             if !all { return; }
             if *by == self.g.player.peek().a { self.g.goal(&s!("road")); }
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if !o.road.peek().is_null() && o.road.peek().danger.get() && !o.dead() && o.dist(m.up_to::<Actor>()) < 60. {
                     o.road.peek().danger.set(false);
                     o.road.peek().saved.set(true);
@@ -592,7 +591,7 @@ impl Road {
                 let m = m.clone();
                 fun!(move || { m.act(Gesture::BOW); })
             }));
-            self.g.menu.choice.ask(m, &m.name.get(), &s!("Oh! You turned around. I mean: hello. Lovely weather. Lovely bag, too. Is that a good lock?"), &l);
+            self.g.menu.choice.ask(m, m.name.peek(), &s!("Oh! You turned around. I mean: hello. Lovely weather. Lovely bag, too. Is that a good lock?"), &l);
             return true;
         }
         if w.saved.get() && !w.thanked.get() {
@@ -613,7 +612,7 @@ impl Road {
                 })
             }));
             m.act(Gesture::BOW);
-            self.g.menu.choice.ask(m, &m.name.get(), &cat!("You came. I shouted, and somebody actually came. Do you know how rarely that happens, ", you,
+            self.g.menu.choice.ask(m, m.name.peek(), &cat!("You came. I shouted, and somebody actually came. Do you know how rarely that happens, ", you,
                 "?\nPlease take this. I was going to sell it, but now it has a better story."), &l);
             return true;
         }
@@ -646,12 +645,12 @@ impl Road {
                 let this = me(self);
                 fun!(move || {
                     m.act(Gesture::POINT);
-                    this.g.menu.read(&m.name.get(), &cat!("To ", w.to_name.get(), ", ", Watch::of((w.to.peek()[1] - m.m.z()).atan2(w.to.peek()[0] - m.m.x())),
+                    this.g.menu.read(m.name.peek(), &cat!("To ", w.to_name.get(), ", ", Watch::of((w.to.peek()[1] - m.m.z()).atan2(w.to.peek()[0] - m.m.x())),
                         " of here. ", w.why.get(), ". You may walk with me for a while, if you like. Two are better than one, these days."));
                 })
             }));
         }
-        self.g.menu.choice.ask(m, &m.name.get(), &cat!(if self.g.time.get() > 0.77
+        self.g.menu.choice.ask(m, m.name.peek(), &cat!(if self.g.time.get() > 0.77
             || self.g.time.get() < 0.24 { s!("You gave me a fright! Nobody good is out this late. Except us, of course. ") } else { cat!("Well met, ", you,
             ". ") }, "I am on my way to ", way, "."), &l);
         true
@@ -671,9 +670,9 @@ impl Road {
                 let mut bd: f64 = 1e18;
                 let all: List<Ref<Place>> = List::copy_all(&q.places_near(x, z, 1100.));
                 all.add_all(&q.wells_near(x, z, 1100.));
-                for p in all.iter() {
+                for p in all.look() {
                     let d: f64 = hypot(p.site.x.get() as f64 - x, p.site.z.get() as f64 - z);
-                    if d < bd && d > 80. && !this.g.places.knows(&p) {
+                    if d < bd && d > 80. && !this.g.places.knows(p) {
                         bd = d;
                         b = p.clone();
                     }
@@ -688,7 +687,7 @@ impl Road {
                     fun!(move || {
                         if this.g.world.get() != here || this.g.menu.is_open() { return; }
                         if f.is_null() {
-                            this.g.menu.read(&m.name.get(), &cat!("We are in ", Gen::st().BIOMES[here.biome(x, z)].clone(), ". ",
+                            this.g.menu.read(m.name.peek(), &cat!("We are in ", Gen::st().BIOMES[here.biome(x, z)].clone(), ". ",
                                 if m.road.peek().to_name.peek().is_null() { s!("I have no news from further afield.") } else {
                                 cat!("I am bound for ", m.road.peek().to_name.get(), ", about ", round(hypot(m.road.peek().to.peek()[0] - x,
                                     m.road.peek().to.peek()[1] - z)), " steps ", Watch::of((m.road.peek().to.peek()[1] - z).atan2(m.road.peek().to.peek()[0] - x)), ".")
@@ -697,7 +696,7 @@ impl Road {
                         }
                         this.g.places.learn(&f);
                         if f.site.type_.get() == place::Type::DEEPWELL {
-                            this.g.menu.read(&m.name.get(), &cat!(if m.lizard() >= 0 { s!("My people live ") } else { s!("There are lizard folk living ") },
+                            this.g.menu.read(m.name.peek(), &cat!(if m.lizard() >= 0 { s!("My people live ") } else { s!("There are lizard folk living ") },
                                 Watch::of((f.gate.peek()[2] as f64 - z).atan2(f.gate.peek()[0] as f64 - x)), " of here, about ",
                                 round(hypot(f.gate.peek()[0] as f64 - x, f.gate.peek()[2] as f64 - z) / 50.) * 50,
                                 " steps, and then a good many more straight down. ", f.site.name.get(), ", ",
@@ -705,7 +704,7 @@ impl Road {
                                 if m.lizard() >= 0 { s!("You will be welcome, as long as your hands stay where they are.") } else { s!("Do not be afraid of the teeth. They will ask whether you have eaten.") }, "\n\n(It is on your map now.)"));
                             return;
                         }
-                        this.g.menu.read(&m.name.get(), &cat!("There is a ", f.site.type_.get().label.to_lower_case(), " ",
+                        this.g.menu.read(m.name.peek(), &cat!("There is a ", f.site.type_.get().label.to_lower_case(), " ",
                             Watch::of((f.site.z.get() as f64 - z).atan2(f.site.x.get() as f64 - x)), " of here, about ", round(fd / 50.) * 50, " steps. ",
                             f.site.name.get(), ", they call it. ", if f.foes.is_empty() { s!("Good people. Tell them I said hello.") } else { s!("I would not go there alone. Something is still living in it, if living is the word.") }, "\n\n(It is on your map now.)"));
                     })

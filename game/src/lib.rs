@@ -15,4 +15,8 @@ pub mod launcher;
 pub mod native;
 pub mod pic;
 pub mod prelude;
+pub mod prof;
+/// The checks of the game, played with the real thing: only with --features tests.
+#[cfg(feature = "tests")]
+pub mod test;
 pub mod vorbis;

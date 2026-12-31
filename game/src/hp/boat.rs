@@ -112,8 +112,8 @@ impl Boat {
     pub fn water(g: &Ref<Game>, x: f64, z: f64) -> f64 {
         let X: i32 = x.floor() as i32;
         let Z: i32 = z.floor() as i32;
-        let l: f64 = g.world.get().level(X, Z) as f64;
-        if l > 0. && g.world.get().id(X, (l - 0.3).floor() as i32, Z) == Blocks::WATER { l } else { 0. }
+        let l: f64 = g.world.peek().level(X, Z) as f64;
+        if l > 0. && g.world.peek().id(X, (l - 0.3).floor() as i32, Z) == Blocks::WATER { l } else { 0. }
     }
     pub fn update(&self, g: &Ref<Game>, dt: f64, turn: f64, thrust: f64, full: bool, manned: bool) {
         let mut lv: f64 = Boat::water(g, self.x.get(), self.z.get());
@@ -121,7 +121,7 @@ impl Boat {
         let fz: f64 = self.yaw.get().cos();
         if lv <= 0. {
             self.speed.mul((-dt * 6.).exp());
-            lv = g.world.get().floor(self.x.get(), self.y.get() + 1.2, self.z.get()) + 0.30;
+            lv = g.world.peek().floor(self.x.get(), self.y.get() + 1.2, self.z.get()) + 0.30;
         }
         self.sail.add(((if manned && full && thrust > 0. { 1 } else { 0 }) as f64 - self.sail.get()) * min(1., dt * 1.6));
         let want: f64 = if thrust > 0. {
@@ -134,7 +134,7 @@ impl Boat {
         let nz: f64 = self.z.get() + fz * self.speed.get() * dt;
         let dir: f64 = (if self.speed.get() < 0. { -1 } else { 1 }) as f64;
         let ahead: f64 = Boat::water(g, nx + fx * 1.7 * dir, nz + fz * 1.7 * dir);
-        let hit: bool = ahead <= 0. || (ahead - lv).abs() > 0.7 || g.world.get().solid_at(nx + fx * 1.8 * dir, lv + 0.35, nz + fz * 1.8 * dir);
+        let hit: bool = ahead <= 0. || (ahead - lv).abs() > 0.7 || g.world.peek().solid_at(nx + fx * 1.8 * dir, lv + 0.35, nz + fz * 1.8 * dir);
         if hit {
             if self.speed.get().abs() > 5. { g.sound.at(&s!("break"), self.x.get(), self.y.get(), self.z.get(), 0.6, 0.6); }
             self.speed.set(-self.speed.get() * 0.12);

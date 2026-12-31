@@ -198,3 +198,37 @@ pub fn dens(p: &Fun<dyn Fn(i32, i32, i32, i32)>, x: i32, y: i32, z: i32, v: i32,
         p(x, y, z, v)
     }
 }
+
+static BEGAN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+/// The program has begun.
+pub fn began() {
+    BEGAN.get_or_init(std::time::Instant::now);
+}
+/// Milliseconds since then.
+pub fn age() -> i64 {
+    BEGAN.get_or_init(std::time::Instant::now).elapsed().as_millis() as i64
+}
+/// How much memory the program has asked for, in bytes: what Java's own heap was in the original.
+pub fn memory() -> i64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct Counters {
+        size: u32,
+        faults: u32,
+        sizes: [usize; 9],
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn K32GetProcessMemoryInfo(p: isize, c: *mut Counters, n: u32) -> i32;
+    }
+    let mut c = Counters { size: size_of::<Counters>() as u32, ..Default::default() };
+    unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, size_of::<Counters>() as u32) };
+    c.sizes[8] as i64 // PrivateUsage
+}
+/// A new folder of its own below this one.
+pub fn own_folder(p: &Path, name: &Str) -> Path {
+    let q = p.resolve(&cat!(name, nano_time()));
+    Files::create_directories(&q);
+    q
+}

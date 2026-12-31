@@ -44,7 +44,7 @@ impl MeshData {
     }
     pub fn construct(&self) {}
     pub fn size(&self, k: i32) -> i32 {
-        if !self.raw.peek().is_null() { self.raw.peek()[k].clone().capacity() } else {
+        if !self.raw.peek().is_null() { self.raw.peek()[k].capacity() } else {
             (if k == 0 { self.v.get() } else if k == 1 { self.i.get() } else if k == 2 { self.g.get() } else { self.l.get() }).len()
         }
     }

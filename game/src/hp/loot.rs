@@ -47,12 +47,12 @@ impl Loot {
         if s == wear::Slot::SHIELD {
             {
                 let mut t: i32 = 0;
-                while t < 9 && Materials::st().GUARDS[made].clone().mat == Sculpt::CLOTH {
+                while t < 9 && Materials::st().GUARDS[made].mat == Sculpt::CLOTH {
                     made = h[r.next_int_below(h.len())];
                     t += 1;
                 }
             }
-            if Materials::st().GUARDS[made].clone().mat == Sculpt::CLOTH { made = Tree::G_WOOD; }
+            if Materials::st().GUARDS[made].mat == Sculpt::CLOTH { made = Tree::G_WOOD; }
         }
         if level >= 4. && q.ordinal() >= 3 && r.next_int_below(8) == 0 { made = Tree::G_SHADE + r.next_int_below(3); }
         let w: Ref<Wear> = Wear::make(s, made, q, r);
@@ -114,15 +114,15 @@ impl Loot {
             let mut i: i32 = 0;
             while i < l.size() {
                 for k in (i + 1..=l.size() - 1).rev() {
-                    if l.get(i).same(&l.get(k)) && l.get(i).max() > 1 {
-                        l.get(i).n.set(min(l.get(i).max(), l.get(i).n.get() + l.get(k).n.get()));
+                    if l.at(i).same(l.at(k)) && l.at(i).max() > 1 {
+                        l.at(i).n.set(min(l.at(i).max(), l.at(i).n.get() + l.at(k).n.get()));
                         l.remove_at(k);
                     }
                 }
                 i += 1;
             }
         }
-        for s in l.iter() {
+        for s in l.look() {
             for t in 0..40 {
                 let i: i32 = r.next_int_below(b.s.len());
                 if b.s[i].is_null() {

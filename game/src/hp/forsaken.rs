@@ -36,7 +36,7 @@ impl Forsaken {
                 let y: Ref<Yard> = Yard::new(x + q.x0.get(), z + q.z0.get(), x + q.x1.get(), z + q.z1.get());
                 if max(max(-y.x0, y.x1), max(-y.z0, y.z1)) > reach || y.x0 < 6 && y.x1 > -6 && y.z0 < 6 && y.z1 > -6 { continue; }
                 let mut hit: bool = false;
-                for o in yards.iter() { hit |= y.x0 < o.x1 + 3 && y.x1 > o.x0 - 3 && y.z0 < o.z1 + 3 && y.z1 > o.z0 - 3; }
+                for o in yards.look() { hit |= y.x0 < o.x1 + 3 && y.x1 > o.x0 - 3 && y.z0 < o.z1 + 3 && y.z1 > o.z0 - 3; }
                 if hit { continue; }
                 let mut lo: f64 = 1e9;
                 let mut hi: f64 = -1e9;
@@ -57,8 +57,8 @@ impl Forsaken {
                 let mut level: i32 = max(1, min(5, years + r.set_next(3) - 1));
                 let best: bool = n == hoard;
                 if best { level = min(level, 2); }
-                let chest: Arr<i32> = Forsaken::age(p, &plan.b.get(), level, s.seed.get() + n * 977, best);
-                let b: Ref<Blueprint> = plan.b.get().rotated(t);
+                let chest: Arr<i32> = Forsaken::age(p, plan.b.peek(), level, s.seed.get() + n * 977, best);
+                let b: Ref<Blueprint> = plan.b.peek().rotated(t);
                 g.stamp(f, &b, s.x.get() + x, Y, s.z.get() + z, 0);
                 if !chest.is_null() {
                     let mut X: i32 = chest[0];
@@ -109,7 +109,7 @@ impl Forsaken {
                         let Z: i32 = (z as f64 * (1. - t / d)).floor() as i32 + dz;
                         if g.N.n2((s.x.get() + X) as f64 * 0.19, (s.z.get() + Z) as f64 * 0.19) > 0.22 { continue; }
                         let mut in_: bool = false;
-                        for y in yards.iter() { in_ |= X > y.x0 && X < y.x1 && Z > y.z0 && Z < y.z1; }
+                        for y in yards.look() { in_ |= X > y.x0 && X < y.x1 && Z > y.z0 && Z < y.z1; }
                         if !in_ {
                             f.paint(s.x.get() + X, g.ground_y((s.x.get() + X) as f64 + 0.5, (s.z.get() + Z) as f64 + 0.5) + 1, s.z.get() + Z, Blocks::PATH, 0,
                                 0);
@@ -125,14 +125,14 @@ impl Forsaken {
     pub fn age(p: &Ref<Place>, b: &Ref<Blueprint>, level: i32, seed: i32, hoard: bool) -> Arr<i32> {
         let N: Ref<Noise> = p.g.N.clone();
         let mut top: i32 = 0;
-        for c in b.cells.iter() {
+        for c in b.cells.look() {
             if c[3] != Blocks::AIR { top = max(top, c[1]); }
         }
         let keep: f64 = (match level { 1 => { 1.02 } 2 => { 0.82 } 3 => { 0.58 } 4 => { 0.36 } _ => { 0.20 } }) * top as f64;
         let ox: f64 = (seed % 997) as f64;
         let oz: f64 = (seed % 881) as f64;
         let mut chest: Arr<i32> = Arr::NULL;
-        for c in b.cells.iter() {
+        for c in b.cells.look() {
             let x: i32 = c[0];
             let y: i32 = c[1];
             let z: i32 = c[2];

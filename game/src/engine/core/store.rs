@@ -159,14 +159,14 @@ impl Store {
         out.write_long(code);
         out.write_int(r.len());
         let c: Crc = Crc::new();
-        for b in r.iter() {
+        for b in r.slice() {
             if b.is_null() {
                 out.write_int(-1);
                 continue;
             }
             out.write_int(b.len());
-            out.write(&b);
-            c.update(&b);
+            out.write(b);
+            c.update(b);
         }
         out.write_long(c.get_value());
     }

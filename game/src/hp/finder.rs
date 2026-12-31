@@ -39,14 +39,14 @@ impl Finder {
     pub fn keys(&self) {
         if self.g.win.pressed(keyc::GLFW_KEY_F6) {
             self.kind.set((self.kind.get() + 1) % Finder::st().KINDS.len());
-            self.g.toast(&cat!("Finder: ", Finder::st().KINDS[self.kind.get()].clone().replace_char('_' as u16, ' ' as u16)));
+            self.g.toast(&cat!("Finder: ", Finder::st().KINDS[self.kind.get()].replace_char('_' as u16, ' ' as u16)));
         }
         let go: bool = self.g.win.pressed(keyc::GLFW_KEY_F8);
         if !go && !self.g.win.pressed(keyc::GLFW_KEY_F7) { return; }
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        let s: Ref<Site> = Finder::nearest(&self.g.world.get().gen_(), &Finder::st().KINDS[self.kind.get()].clone(), a.m.x(), a.m.z());
+        let s: Ref<Site> = Finder::nearest(&self.g.world.peek().gen_(), &Finder::st().KINDS[self.kind.get()].clone(), a.m.x(), a.m.z());
         if s.is_null() {
-            self.g.toast(&cat!("No ", Finder::st().KINDS[self.kind.get()].clone().replace_char('_' as u16, ' ' as u16), " within 6000 blocks"));
+            self.g.toast(&cat!("No ", Finder::st().KINDS[self.kind.get()].replace_char('_' as u16, ' ' as u16), " within 6000 blocks"));
             return;
         }
         let at: Str = cat!(round(s.x), " ", round(s.y), " ", round(s.z));
@@ -67,7 +67,7 @@ impl Finder {
     pub fn step(&self) {
         if self.landing.get() <= 0 { return; }
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        if !self.g.world.get().ready(self.to.peek().x, self.to.peek().z) {
+        if !self.g.world.peek().ready(self.to.peek().x, self.to.peek().z) {
             a.m.set_x(self.to.peek().x);
             a.m.set_y(self.to.peek().y + 0.1);
             a.m.set_z(self.to.peek().z);
@@ -75,7 +75,7 @@ impl Finder {
             a.m.set_fell(0.);
             return;
         }
-        let y: f64 = self.g.world.get().floor(self.to.peek().x, self.to.peek().y + 3., self.to.peek().z);
+        let y: f64 = self.g.world.peek().floor(self.to.peek().x, self.to.peek().y + 3., self.to.peek().z);
         if self.landing.get() == 90 && y > 0. { a.m.set_y(y + 0.05); }
         a.m.set_fell(0.);
         self.landing.sub(1);
@@ -103,7 +103,7 @@ impl Finder {
                                             let t: Ref<Town> = q.town_at(s.x.get() as f64, s.z.get() as f64, 5.);
                                             let p: Arr<f64> = if t.is_null() || t.spots.is_empty() { arr![s.x.get() as f64 + 0.5, s.y.get() as f64,
                                                 s.z.get() as f64 + 0.5] } else { t.spots.get(0) };
-                                            best = Site::new(&cat!("settlement:", i, ":", j), &s.name.get(), &s.about(), p[0], p[1], p[2], d);
+                                            best = Site::new(&cat!("settlement:", i, ":", j), s.name.peek(), &s.about(), p[0], p[1], p[2], d);
                                         }
                                     }
                                     j += 1;
@@ -116,8 +116,8 @@ impl Finder {
                     for u in q.ruins_near(x, z, r).iter() {
                         let d: f64 = hypot(u.x.get() as f64 - x, u.z.get() as f64 - z);
                         if d < r && (best.is_null() || d < best.far) {
-                            best = Site::new(&cat!("ruin:", u.x.get(), ":", u.z.get()), &u.name, &Ruin::st().EVENTS[u.event.get()].clone(), u.start[0] as f64
-                                + 0.5, u.start[1] as f64 + 0.2, u.start[2] as f64 + 0.5, d);
+                            best = Site::new(&cat!("ruin:", u.x.get(), ":", u.z.get()), &u.name, &Ruin::st().EVENTS[u.event.get()], u.start[0] as f64 + 0.5,
+                                u.start[1] as f64 + 0.2, u.start[2] as f64 + 0.5, d);
                         }
                     }
                 } else {
@@ -128,7 +128,7 @@ impl Finder {
                         if d >= r || !best.is_null() && d >= best.far { continue; }
                         let u: Ref<Dungeon> = q.dungeon(&s);
                         if !u.is_null() {
-                            best = Site::new(&cat!("deep:", s.type_.get().name().to_lower_case(), ":", s.x.get(), ":", s.z.get()), &s.name.get(), &s.about(),
+                            best = Site::new(&cat!("deep:", s.type_.get().name().to_lower_case(), ":", s.x.get(), ":", s.z.get()), s.name.peek(), &s.about(),
                                 u.door.peek()[0] as f64 + 0.5, u.door.peek()[1] as f64 + 0.2, u.door.peek()[2] as f64 + 0.5, d);
                         }
                     }

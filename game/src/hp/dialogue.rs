@@ -82,11 +82,11 @@ impl Dialogue {
         if m.lizard() >= 0 {
             return Dialogue::pick(&(if m.trust() < 0. { Dialogue::st().LIZARD_NO.clone() } else { Dialogue::st().LIZARD.clone() }), i);
         }
-        if m.trust() < 0. { return Dialogue::pick(&Dialogue::st().REFUSALS[mood].clone(), i); }
+        if m.trust() < 0. { return Dialogue::pick(&Dialogue::st().REFUSALS[mood], i); }
         if hurt && turn % 3 == 0 { return Dialogue::st().HURT[mood].clone(); }
-        if m.trust() >= 2. && turn % 3 == 0 { return Dialogue::pick(&Dialogue::st().FRIEND[mood].clone(), s + turn / 3); }
+        if m.trust() >= 2. && turn % 3 == 0 { return Dialogue::pick(&Dialogue::st().FRIEND[mood], s + turn / 3); }
         if time >= 0 && turn % 4 == 0 { return Dialogue::st().TIME[mood][time].clone(); }
-        Dialogue::pick(&Dialogue::st().GREET[mood].clone(), i)
+        Dialogue::pick(&Dialogue::st().GREET[mood], i)
     }
     pub fn fallback(kind: &Str, i: i32) -> Str {
         match kind.as_str() {

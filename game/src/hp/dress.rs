@@ -99,7 +99,7 @@ impl Dress {
     }
     pub fn cover(&self, gap: f64) { self.cover_2(gap, 0.035); }
     pub fn cover_2(&self, gap: f64, reach: f64) {
-        if !self.hull.peek().is_null() { self.s.cover(&self.hull.get(), gap, reach); }
+        if !self.hull.peek().is_null() { self.s.cover(self.hull.peek(), gap, reach); }
     }
     pub fn done(&self, h: f64) -> Ref<cast::Model> {
         let m: Ref<cast::Model> = cast::Model::new();
@@ -278,7 +278,7 @@ impl Dress {
     }
     pub fn sewn(&self, k: wear::Slot) -> Ref<cast::Model> {
         if !self.hull.peek().is_null() && k != wear::Slot::HEAD {
-            self.s.lift(&self.hull.get(), match k {
+            self.s.lift(self.hull.peek(), match k {
                 wear::Slot::CHEST => { 0.0165 }
                 wear::Slot::CLOAK => { 0.008 }
                 wear::Slot::FEET => { 0.010 }
@@ -458,7 +458,7 @@ impl Dress {
     }
     pub fn torso(&self, gap: f64, k: f64, mat: i32, hem: f64, flare: f64, sleeves: bool) {
         self.s.group_2(if !self.hull.peek().is_null() { 0.0074 } else { 0.0088 }, mat);
-        if !self.hull.peek().is_null() { self.s.cover(&self.hull.get(), 0.012, 0.052).like(&Bare::skin(&self.f, self.man.get())); }
+        if !self.hull.peek().is_null() { self.s.cover(self.hull.peek(), 0.012, 0.052).like(&Bare::skin(&self.f, self.man.get())); }
         self.s.blend(0.04).ball(&s!("chest"), 0., self.f.cy, 0.004, self.f.cx + gap, self.f.ch + 0.006, self.f.cz + gap * 0.75, Dress::W,
             k).tint(1).cone(&s!("chest"), 0.06, self.sh.get() - 0.035, 0., self.S.get() - 0.015, self.sh.get() - 0.020, 0., 0.058 + gap * 0.2, 0.054
             + gap * 0.2, Dress::W, k).tint(1).mirror().ball(&s!("spine"), 0., self.f.wy, 0.004, self.f.wx + gap * 0.85, self.f.wh + 0.005, self.f.wz
@@ -1165,7 +1165,7 @@ impl Dress {
             arr![0.125, 0.19, -0.055, 0.135, 0.30, -0.010, 0.010, 0.002], arr![0.045, 0.10, -0.045, 0.040, 0.19, 0.010, 0.010, 0.002], arr![0.125, 0.19,
             -0.055, 0.195, 0.245, -0.090, 0.008, 0.002], arr![0.090, 0.150, -0.050, 0.150, 0.160, 0.000, 0.008, 0.002]];
         self.s.group_2(0.0058, Sculpt::BONE);
-        for a in p.iter() {
+        for a in p.slice() {
             self.s.cone(&s!("head"), X + a[0] * m, y + a[1] * m, z + a[2] * m, X + a[3] * m, y + a[4] * m, z + a[5] * m, a[6], a[7], c, 0.006).mirror();
         }
     }

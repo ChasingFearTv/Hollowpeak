@@ -209,8 +209,8 @@ impl Solver {
     pub fn table(r: &Ref<Rig>) -> Arr<f64> {
         let t: Arr<f64> = Arr::<f64>::new(r.size() * Solver::WIDE);
         let mut o: i32 = 0;
-        for b in r.bones.iter() {
-            let n: Arr<f64> = Pose::lean_2(r, &b);
+        for b in r.bones.look() {
+            let n: Arr<f64> = Pose::lean_2(r, b);
             let kind: i32 = if b.name.starts_with(&s!("arm")) { 1 } else if b.name.starts_with(&s!("leg")) { 2 } else if b.name.starts_with(&s!("hind")) { 3 } else { 0 };
             for v in arr![b.x.get(), b.y.get(), b.z.get(), b.tx.get(), b.ty.get(), b.tz.get(), b.parent.get() as f64, b.mid.get() as f64, b.twist.get(),
                 b.digit.get() as f64, ((if b.soft.get() || b.hang.get() > 0. || b.digit.get() > 0 || b.rides() { 1 } else { 0 })
@@ -240,7 +240,7 @@ impl Solver {
             }
         }
         let ids: Arr<i32> = Arr::<i32>::new(n.len());
-        for i in 0..n.len() { ids.set(i, r.find(&n[i].clone())); }
+        for i in 0..n.len() { ids.set(i, r.find(&n[i])); }
         ids
     }
     pub fn four(a: &Arr<f64>, o: i32) -> Arr<f64> { arr![a[o], a[o + 1], a[o + 2], a[o + 3]] }

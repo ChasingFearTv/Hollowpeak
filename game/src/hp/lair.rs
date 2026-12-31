@@ -576,7 +576,7 @@ impl Lair {
         let w: i32 = R * 4 + 1;
         let o: i32 = w / 2;
         let wall: Arr<Arr<bool>> = grid![bool; w, w];
-        for q in wall.iter() { q.fill(true); }
+        for q in wall.slice() { q.fill(true); }
         let way: Deque<Arr<i32>> = Deque::new();
         let seen: Arr<Arr<bool>> = grid![bool; R, R];
         way.add_first(arr![R / 2, R - 1]);
@@ -1180,7 +1180,7 @@ impl Lair {
         self.strew(18, 2., 12., &arr![Props::BONEPILE, Props::BONEPILE, Blocks::DEADBUSH, Props::SACKS]);
         let seg: Arr<Arr<i32>> = arr![arr![Blocks::SLATE], arr![c]];
         let tail: Arr<Arr<f64>> = arr![arr![0., 8., -11.], arr![0., 17., -13.], arr![0., 24., -9.], arr![0., 26., -2.], arr![0., 22., 4.]];
-        self.curve(2., 1.1, &seg[0].clone(), &tail);
+        self.curve(2., 1.1, &seg[0], &tail);
         for i in 0..9 {
             let mut t: f64 = i as f64 / 8. * 4.;
             let k: i32 = min(3, t as i32);
@@ -1706,7 +1706,7 @@ impl Lair {
         self.p.prop_6(0, 0, -3, Props::RUG, 3, 1);
         self.strew(16, 7.5, 12., &arr![Props::CANDLES, Blocks::TALLGRASS, Blocks::FL_WHITE, Blocks::FERN]);
         let wax: Arr<Arr<f64>> = arr![arr![-10., -8., 15.], arr![10., -9., 19.], arr![0., -14.5, 24.], arr![-9.5, -2., 9.], arr![9.5, 0., 7.]];
-        for q in wax.iter() {
+        for q in wax.slice() {
             let w: f64 = if q[2] > 12. { 2.3 } else { 1.6 };
             self.curve(w, w * 0.92, &arr![Blocks::COMB, Blocks::PLASTER, Blocks::COMB], &arr![Lair::at(&arr![q[0], -1., q[1]]), Lair::at(&arr![q[0],
                 q[2] * 0.5, q[1]]), Lair::at(&arr![q[0], q[2], q[1]])]);

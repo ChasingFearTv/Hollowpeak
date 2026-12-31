@@ -142,7 +142,7 @@ impl Places {
                 self.ruin.set(u.clone());
                 if self.g.done.add(u.tag(&s!("fallen"))) {
                     self.g.done.add(cat!(u.tag(&s!("ruin")), ":", u.event.get(), ":", u.name));
-                    self.g.hud.banner(&u.name, &Ruin::st().ABOUT[u.event.get()].clone());
+                    self.g.hud.banner(&u.name, &Ruin::st().ABOUT[u.event.get()]);
                     self.g.sound.ui(&s!("goal"), 0.35, 0.7);
                     self.g.player.peek().growth.find(Growth::PLACE);
                 }
@@ -160,7 +160,7 @@ impl Places {
                     if !self.is(&p, &s!("met")) {
                         self.mark(&p, &s!("met"));
                         self.learn(&p);
-                        self.g.hud.banner(&p.site.name.get(), &s!("Village of the lizard folk. Black stone, blue light and running water"));
+                        self.g.hud.banner(p.site.name.peek(), &s!("Village of the lizard folk. Black stone, blue light and running water"));
                         self.g.sound.ui(&s!("goal"), 0.35, 0.8);
                         self.g.player.peek().growth.find(Growth::PLACE);
                     }
@@ -173,12 +173,12 @@ impl Places {
             if d < (r + 10) as f64 && a.m.y() > (p.top.get() - 6) as f64 && !self.is(&p, &s!("met")) {
                 self.mark(&p, &s!("met"));
                 self.learn(&p);
-                self.g.hud.banner(&p.site.name.get(), &self.about(&p));
+                self.g.hud.banner(p.site.name.peek(), &self.about(&p));
                 self.g.sound.ui(&s!("goal"), 0.35, 0.8);
                 self.g.player.peek().growth.find(Growth::PLACE);
                 if p.site.type_.get().castle() { self.g.goal(&s!("castle")); }
             }
-            if d < (r + 52) as f64 && self.held(&p) && self.g.world.get().ready(p.site.x.get() as f64, p.site.z.get() as f64) { self.garrison(&p); }
+            if d < (r + 52) as f64 && self.held(&p) && self.g.world.peek().ready(p.site.x.get() as f64, p.site.z.get() as f64) { self.garrison(&p); }
         }
     }
     pub fn about(&self, p: &Ref<Place>) -> Str {
@@ -201,7 +201,7 @@ impl Places {
         if t.is_none() { return false; }
         if self.g.clock.get() < t.unwrap_or_else(|| rt::shared::null()) { return true; }
         self.anger.remove(&p.site.key.get());
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.life.peek().is_null() && m.life.peek().place == *p { m.set_trust(max(0., m.trust())); }
         }
         false
@@ -217,8 +217,8 @@ impl Places {
             }
             self.anger.put_quiet(p.site.key.get(), self.g.clock.get() + 100.);
         }
-        for o in self.g.mobs.iter() {
-            if !o.life.peek().is_null() && o.life.peek().place == p && !o.dead() && o.dist(m.up_to::<Actor>()) < 34. && (o == *m || o.target().is_null()
+        for o in self.g.mobs.look() {
+            if !o.life.peek().is_null() && o.life.peek().place == p && !o.dead() && o.dist(m.up_to::<Actor>()) < 34. && (*o == *m || o.target().is_null()
                 || *by == self.g.player.peek().a) { o.rise_actor(by); }
         }
         m.cry(&s!("shout"), 1.);
@@ -238,11 +238,11 @@ impl Places {
     pub fn garrison(&self, p: &Ref<Place>) {
         if self.g.peaceful.get() { return; }
         let present: Arr<bool> = Arr::<bool>::new(p.foes.size());
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.place.peek().is_null() && m.place.peek().site.key.get() == p.site.key.get() && !m.dead() && m.post.get() >= 0
                 && m.post.get() < present.len() {
                 present.set(m.post.get(), true);
-                if m.lord() { Places::recall(&m); }
+                if m.lord() { Places::recall(m); }
             }
         }
         let gone: Arr<i32> = self.lost.compute_if_absent(p.site.key.get(), |&k: &i64| {
@@ -261,10 +261,10 @@ impl Places {
                 'c1: {
                     if gone[i] != 0 || present[i] { break 'c1; }
                     let q: Arr<f64> = p.foes.get(i);
-                    if !self.g.world.get().ready(q[0], q[2]) { break 'c1; }
+                    if !self.g.world.peek().ready(q[0], q[2]) { break 'c1; }
                     let chief: bool = i == p.foes.size() - 1;
                     let type_: place::Type = p.site.type_.get();
-                    let mut y: f64 = self.g.world.get().floor(q[0], q[1] + 1.4, q[2]);
+                    let mut y: f64 = self.g.world.peek().floor(q[0], q[1] + 1.4, q[2]);
                     if y < 0. { y = q[1]; }
                     let mut m: Ref<Mob> = Default::default();
                     if !type_.lord.get().is_null() {
@@ -300,7 +300,7 @@ impl Places {
                             if !m.f.peek().is_null() { m.f.peek().weapon.peek().damage.mul(1.2); }
                             m.name.set(type_.lords[floor_mod(p.site.seed.get(), type_.lords.len())].clone());
                             if type_ == place::Type::MOUND {
-                                if p.site.name.get().starts_with(&s!("Barrow of ")) { m.name.set(p.site.name.get().substring(10)); } else if p.site.name.get().ends_with(&s!("'s Barrow")) { m.name.set(cat!("King ", p.site.name.get().substring_to(0, p.site.name.get().len() - 9))); }
+                                if p.site.name.peek().starts_with(&s!("Barrow of ")) { m.name.set(p.site.name.peek().substring(10)); } else if p.site.name.peek().ends_with(&s!("'s Barrow")) { m.name.set(cat!("King ", p.site.name.peek().substring_to(0, p.site.name.peek().len() - 9))); }
                                 m.set_max(m.set_hp(155.));
                                 m.hold(&Loot::weapon_4(&Random::new(p.site.seed.get() as i64), items::Type::GREATSWORD, Rarity::RARE, 3.));
                                 m.f.peek().weapon.peek().damage.set(7.5);
@@ -411,7 +411,7 @@ impl Places {
                 self.g.player.peek().spawn_y.set(p.seat.peek()[1] + 0.1);
                 self.g.player.peek().spawn_z.set(p.seat.peek()[2]);
                 self.g.goal(&s!("ruler"));
-                self.g.delve.note(&p.site.name.get(), &s!("The castellan has been relieved. The castle belongs to nobody now, so it belongs to whoever sweeps the hall. If I fall, I will wake up here."));
+                self.g.delve.note(p.site.name.peek(), &s!("The castellan has been relieved. The castle belongs to nobody now, so it belongs to whoever sweeps the hall. If I fall, I will wake up here."));
                 for i in 0..60 {
                     self.g.fx.add(Fx::STAR, self.g.player.peek().a.m.x() + self.g.rnd.next_gaussian() * 3., self.g.player.peek().a.m.y()
                         + self.g.rnd.next_double() * 4., self.g.player.peek().a.m.z() + self.g.rnd.next_gaussian() * 3., 0., 0.8, 0., 0.14, 2.5,
@@ -419,7 +419,7 @@ impl Places {
                 }
             }
             place::Type::HEARTH | place::Type::STONE | place::Type::MAZE | place::Type::STRONG | place::Type::HOLLOW | place::Type::MIRE | place::Type::MOUND | place::Type::GROVE | place::Type::TOLL | place::Type::TOMB | place::Type::CLOISTER | place::Type::CRAG | place::Type::BELFRY | place::Type::BRIAR | place::Type::WRECK | place::Type::RIME | place::Type::MOONRING | place::Type::ACRE | place::Type::RAGS | place::Type::CHAPEL => {
-                self.g.hud.banner(&cat!(p.site.name.get(), " has no master"), &cat!(if self.master.get().is_empty() { s!("Its keeper") } else { self.master.get() }, " is gone. What was gathered here is yours"));
+                self.g.hud.banner(&cat!(p.site.name.get(), " has no master"), &cat!(if self.master.peek().is_empty() { s!("Its keeper") } else { self.master.get() }, " is gone. What was gathered here is yours"));
                 self.g.player.peek().growth.gain(80.);
                 self.g.goal(&s!("lair"));
             }
@@ -463,7 +463,7 @@ impl Places {
         let u: Ref<Ruin> = self.ruin.get();
         if !u.is_null() && Places::same(&u.book, x, y, z) { return s!("read"); }
         let p: Ref<Place> = self.here.get();
-        if p.is_null() { Str::NULL } else if Places::same(&p.scope.get(), x, y, z) { s!("look through the telescope") } else if Places::same(&p.book.get(), x,
+        if p.is_null() { Str::NULL } else if Places::same(p.scope.peek(), x, y, z) { s!("look through the telescope") } else if Places::same(p.book.peek(), x,
             y, z) { s!("read") } else { Str::NULL }
     }
     pub fn used(&self, x: i32, y: i32, z: i32) -> bool {
@@ -484,13 +484,13 @@ impl Places {
             return true;
         }
         let p: Ref<Place> = self.here.get();
-        if Places::same(&p.book.get(), x, y, z) {
+        if Places::same(p.book.peek(), x, y, z) {
             if !self.is(&p, &s!("read")) {
                 self.mark(&p, &s!("read"));
                 self.g.player.peek().growth.find(Growth::PAGES);
-                self.g.delve.note(&p.site.name.get(), &p.page.get());
+                self.g.delve.note(p.site.name.peek(), p.page.peek());
             }
-            self.g.menu.read(&p.site.name.get(), &p.page.get());
+            self.g.menu.read(p.site.name.peek(), p.page.peek());
             return true;
         }
         if self.is(&p, &s!("seen")) {
@@ -540,7 +540,7 @@ impl Places {
             }));
             m.act(Gesture::BOW);
             m.say(1.6);
-            self.g.menu.choice.ask(m, &m.name.get(), &cat!("You have walked far, ", you,
+            self.g.menu.choice.ask(m, m.name.peek(), &cat!("You have walked far, ", you,
                 ", one can hear it in the steps. Sit down. The water has just stopped singing, and that is the right moment."), &l);
             return true;
         }
@@ -577,7 +577,7 @@ impl Places {
         let first: bool = !self.is(&p, &s!("asked"));
         self.mark(&p, &s!("asked"));
         if first {
-            self.g.delve.note(&p.site.name.get(), &cat!(Places::title(m, &p), " asked for ", n, " ", name, ". ", w[2].clone(), "."));
+            self.g.delve.note(p.site.name.peek(), &cat!(Places::title(m, &p), " asked for ", n, " ", name, ". ", w[2].clone(), "."));
         }
         if have >= n {
             l.add(choice::Answer::new(&cat!("Here they are: ", n, " ", name), &s!("Hand them over"), &items::Stack::new_2(id, n), Hud::TEAL, &{

@@ -184,8 +184,8 @@ impl Key {
             let q: Arr<Str> = p.split(&s!(":"));
             if q.len() == 2 {
                 {
-                    let c: i32 = parse_int(&q[1].clone().trim());
-                    if c >= 0 && c < Window::CODES { Key::value_of(&q[0].clone().trim()).now.set(c); }
+                    let c: i32 = parse_int(&q[1].trim());
+                    if c >= 0 && c < Window::CODES { Key::value_of(&q[0].trim()).now.set(c); }
                 }
             }
         }

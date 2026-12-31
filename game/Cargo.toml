@@ -13,6 +13,10 @@ path = "src/lib.rs"
 name = "hollowpeak"
 path = "src/main.rs"
 
+[features]
+# The checks in src/test: hollowpeak --play <scenes>, --run <check> ...
+tests = []
+
 [dependencies]
 rt = { path = "rt" }
 hollowpeak-core = { path = "../core" }

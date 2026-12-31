@@ -166,8 +166,8 @@ impl Qoa {
                         let mut bs: i32 = 0;
                         for t in 0..16 {
                             let sf: i32 = (t + last[c]) % 16;
-                            let hh: Arr<i32> = h[c].clone().copy();
-                            let ww: Arr<i32> = w[c].clone().copy();
+                            let hh: Arr<i32> = h[c].copy();
+                            let ww: Arr<i32> = w[c].copy();
                             let dq: Arr<i32> = Qoa::st().DQ[sf].clone();
                             let mut err: i64 = 0;
                             let mut v: i64 = sf as i64;

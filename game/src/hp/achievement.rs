@@ -55,14 +55,14 @@ impl Achievement {
         Ref::new(Achievement { key: key.clone(), title: title.clone(), task: task.clone(), xp, icon })
     }
     pub fn for_key(key: &Str) -> Ref<Achievement> {
-        for a in Achievement::st().ALL.iter() {
-            if a.key.equals(key) { return a; }
+        for a in Achievement::st().ALL.slice() {
+            if a.key.equals(key) { return a.clone(); }
         }
         Ref::NULL
     }
     pub fn earned(g: &Ref<Game>) -> i32 {
         let mut n: i32 = 0;
-        for a in Achievement::st().ALL.iter() {
+        for a in Achievement::st().ALL.slice() {
             if g.done.contains(&a.key) { n += 1; }
         }
         n

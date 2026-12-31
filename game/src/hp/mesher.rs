@@ -247,7 +247,7 @@ impl Mesher {
                 }
             }
         }
-        self.spread(&self.sky.get(), qt);
+        self.spread(self.sky.peek(), qt);
         qt = 0;
         for k in 0..en {
             let e: i32 = Blocks::st().EMW[Blocks::what(self.R.peek()[em[k]] as i32)] as i32;
@@ -257,7 +257,7 @@ impl Mesher {
                 self.Q.get().set(rt::num::inc(&mut qt), em[k]);
             }
         }
-        if qt > 0 { self.spread(&self.warm.get(), qt); }
+        if qt > 0 { self.spread(self.warm.peek(), qt); }
         qt = 0;
         for k in 0..en {
             let e: i32 = Blocks::st().EMC[Blocks::what(self.R.peek()[em[k]] as i32)] as i32;
@@ -267,7 +267,7 @@ impl Mesher {
                 self.Q.get().set(rt::num::inc(&mut qt), em[k]);
             }
         }
-        if qt > 0 { self.spread(&self.cool.get(), qt); }
+        if qt > 0 { self.spread(self.cool.peek(), qt); }
     }
     /// Averages light of the open voxels around a point (chunk-local block coordinates).
     pub fn light_at_own(&self, x: f64, y: f64, z: f64) {
@@ -341,7 +341,7 @@ impl Mesher {
     pub fn mesh_2(&self, ck: &Arr<Ref<Chunk>>, deep: bool) -> Ref<MeshData> {
         if Core::st().on.get() {
             if self.rust.peek().is_null() { self.rust.set(core::Builder::new()); }
-            let m: Ref<MeshData> = self.rust.get().mesh(ck, &self.N, deep);
+            let m: Ref<MeshData> = self.rust.peek().mesh(ck, &self.N, deep);
             if !m.is_null() { return m; }
             Log::info(&cat!("chunk ", ck[4].cx.get(), " ", ck[4].cz.get(), " is built with Java"));
         }
@@ -366,7 +366,7 @@ impl Mesher {
                 for x in 0..xn {
                     let q: i32 = x0 + x + Blocks::CS * (z0 + z);
                     let d: i32 = dx + x + Mesher::RS * (dz + z);
-                    let lv: f32 = self.LV.put(d, ck[k].clone().surface(q));
+                    let lv: f32 = self.LV.put(d, ck[k].surface(q));
                     let f: bool = lv > 0. && ck[k].level[q] as i32 > 0;
                     self.FX.set(d, if f { ck[k].flow_x[q] as f32 / 32. } else { 0. });
                     self.FZ.set(d, if f { ck[k].flow_z[q] as f32 / 32. } else { 0. });
@@ -376,8 +376,8 @@ impl Mesher {
             for z in 0..zn {
                 let s: i32 = Blocks::H * (x0 + Blocks::CS * (z0 + z));
                 let d: i32 = Blocks::H * (dx + Mesher::RS * (dz + z));
-                ck[k].clone().t().copy_to(s, &self.R.get(), d, Blocks::H * xn);
-                ck[k].clone().d().copy_to(s, &self.RD.get(), d, Blocks::H * xn);
+                ck[k].t().copy_to(s, &self.R.get(), d, Blocks::H * xn);
+                ck[k].d().copy_to(s, &self.RD.get(), d, Blocks::H * xn);
             }
         }
         self.light();
@@ -416,7 +416,7 @@ impl Mesher {
         {
             let mut i: i32 = 0;
             while i < me.falls.peek().len() {
-                self.fall(&me.falls.get(), i, X0, Z0);
+                self.fall(me.falls.peek(), i, X0, Z0);
                 i += Chunk::FALL;
             }
         }
@@ -817,9 +817,8 @@ impl Mesher {
                             if !Blocks::st().CRYSTAL[id].is_null() { self.crystals(x, y, z, i, id, wx, wz); }
                         }
                         3 /* K_TRUNK */ => {
-                            if Blocks::st().CUBIC.get() {
-                                self.full_cube(x, y, z, i, id, &Blocks::st().FACE[id].clone(), Mesher::WHITE, 0., Mesher::seed(wx, y, wz));
-                            } else { self.trunk(x, y, z, i, rb, id); }
+                            if Blocks::st().CUBIC.get() { self.full_cube(x, y, z, i, id, &Blocks::st().FACE[id], Mesher::WHITE, 0., Mesher::seed(wx, y,
+                                wz)); } else { self.trunk(x, y, z, i, rb, id); }
                         }
                         4 /* K_LEAF */ => {
                             if Blocks::st().CUBIC.get() { self.foliage(x, y, z, i, id, wx, wz); } else { self.leaves(x, y, z, i, id, wx, wz); }
@@ -1432,9 +1431,9 @@ impl Mesher {
         if o.is_null() { return; }
         let side: i32 = Props::side(vx);
         let q: Arr<f64> = Arr::<f64>::new(6);
-        for a in o.parts.iter() {
+        for a in o.parts.look() {
             let p: Arr<f64> = a.p.clone();
-            let c: i32 = Props::color(&a, vx);
+            let c: i32 = Props::color(a, vx);
             let col: i32 = MeshWriter::rgb((c >> 16 & 255) as f64, (c >> 8 & 255) as f64, (c & 255) as f64);
             p.copy_to(0, &q, 0, 3);
             Props::turn(side, &q, 0);
@@ -1621,7 +1620,7 @@ impl Mesher {
         let o: Ref<mesh_writer::Buf> = self.cur.get();
         self.cur.set(self.wi.clone());
         let own: i32 = Blocks::what(vx);
-        for b in Blocks::st().SHAPES[s].clone().iter() {
+        for b in Blocks::st().SHAPES[s].slice() {
             for f in 0..6 {
                 let rim: bool = if f == 0 { b[3] == 1. } else if f == 1 { b[0] == 0. } else if f == 2 { b[4] == 1. } else if f == 3 { b[1] == 0. } else if f == 4 { b[5] == 1. } else { b[2] == 0. };
                 let n: i32 = self.R.peek()[i + Mesher::st().N6[f]] as i32 & 0xffff;
@@ -1650,7 +1649,7 @@ impl Mesher {
         self.cur.set(o.clone());
     }
     pub fn parts(&self, x: i32, y: i32, z: i32, s: i32, F: &Arr<i32>, col: i32, fl: i32, em: f64, skip: i32) {
-        for b in Blocks::st().SHAPES[if s < Blocks::S_COUNT { s } else { 0 }].clone().iter() {
+        for b in Blocks::st().SHAPES[if s < Blocks::S_COUNT { s } else { 0 }].slice() {
             let mut sk: i32 = 0;
             for f in 0..6 {
                 if skip >> f & 1 != 0 && (if f == 0 { b[3] == 1. } else if f == 1 { b[0] == 0. } else if f == 2 { b[4] == 1. } else if f == 3 { b[1] == 0. } else if f == 4 { b[5] == 1. } else { b[2] == 0. }) { sk |= 1_i32 << f; }
@@ -1660,7 +1659,7 @@ impl Mesher {
     }
     /// Anything from Shapes: its faces one after another, without those that lie against a whole block.
     pub fn shaped(&self, x: i32, y: i32, z: i32, s: i32, F: &Arr<i32>, col: i32, fl: i32, em: f64, skip: i32) {
-        for a in Shapes::st().FACES[s].clone().iter() {
+        for a in Shapes::st().FACES[s].slice() {
             if a.side >= 0 && skip >> a.side & 1 != 0 { continue; }
             let p: Arr<Arr<f64>> = a.p.clone();
             let n: Arr<Arr<f64>> = a.n.clone();
@@ -2011,7 +2010,7 @@ impl Mesher {
     pub fn lod(&self, x0: i32, z0: i32, step: i32, n: i32, trees: bool) -> Ref<MeshData> {
         if Core::st().on.get() {
             if self.rust.peek().is_null() { self.rust.set(core::Builder::new()); }
-            let m: Ref<MeshData> = self.rust.get().far(&self.gen_, x0, z0, step, n, trees);
+            let m: Ref<MeshData> = self.rust.peek().far(&self.gen_, x0, z0, step, n, trees);
             if !m.is_null() { return m; }
         }
         let S: i32 = n + 3;
@@ -2032,7 +2031,7 @@ impl Mesher {
                 at.set((i + j * S) * 2 + 1, (z0 + (j - 1) * step) as f64);
             }
         }
-        self.gen_.columns(S * S, &self.lod_c.get(), step <= 16);
+        self.gen_.columns(S * S, self.lod_c.peek(), step <= 16);
         for j in 0..S {
             for i in 0..S {
                 let o: Ref<gen_::Col> = self.lod_c.peek()[i + j * S].clone();
@@ -2185,9 +2184,9 @@ impl Mesher {
                 for t in self.gen_.trees_for(cx0 + q % c, cz0 + q / c).iter() {
                     let s: Arr<f64> = Mesher::st().LT.get(&t.t.get());
                     if s.is_null() { continue; }
-                    let pine: bool = t.t.get().equals(&s!("pine"));
+                    let pine: bool = t.t.peek().equals(&s!("pine"));
                     let m: i32 = if pine { 5 } else { 6 };
-                    let la: i32 = if pine { Blocks::X_NEEDLE } else if t.t.get().equals(&s!("cherry")) { Blocks::X_BLOSSOM } else { Blocks::X_LEAF };
+                    let la: i32 = if pine { Blocks::X_NEEDLE } else if t.t.peek().equals(&s!("cherry")) { Blocks::X_BLOSSOM } else { Blocks::X_LEAF };
                     for k in 0..m {
                         let a: f64 = k as f64 * 2.4 + t.seed.get() as f64;
                         let f: f64 = k as f64 / m as f64;

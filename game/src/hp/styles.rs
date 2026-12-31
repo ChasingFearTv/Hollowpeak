@@ -222,7 +222,7 @@ impl Styles {
     pub fn flip(a: &Arr<Arr<f64>>) -> Arr<Arr<f64>> {
         let o: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(a.len());
         for i in 0..a.len() {
-            o.set(i, a[i].clone().copy());
+            o.set(i, a[i].copy());
             o[i].set(0, -o[i][0]);
         }
         o

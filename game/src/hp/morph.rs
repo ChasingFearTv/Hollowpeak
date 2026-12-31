@@ -69,9 +69,9 @@ impl Morph {
             f.asleep.set(false);
             f.stone.set(false);
         }
-        self.body.get().set_scale(self.body.get().scale() * fit);
-        self.body.get().set_size(self.body.get().size() * fit);
-        self.body.get().set_lord(true);
+        self.body.peek().set_scale(self.body.peek().scale() * fit);
+        self.body.peek().set_size(self.body.peek().size() * fit);
+        self.body.peek().set_lord(true);
         self.body.peek().m.set_h(self.body.peek().m.h() * fit);
         self.body.peek().m.set_w(self.body.peek().m.w() * fit);
         self.p.first.set(false);
@@ -87,7 +87,7 @@ impl Morph {
     }
     pub fn sync(&self, dt: f64) {
         let a: Ref<Actor> = self.p.a.clone();
-        self.body.get().set_yaw(PI - self.p.yaw.get());
+        self.body.peek().set_yaw(PI - self.p.yaw.get());
         self.body.peek().m.set_x(a.m.x());
         self.body.peek().m.set_y(a.m.y());
         self.body.peek().m.set_z(a.m.z());
@@ -176,7 +176,7 @@ impl Morph {
     }
     pub fn control(&self) {
         let g: Ref<Game> = self.p.g.clone();
-        self.p.prompt.set(cat!(Epitaph::called(self.body.get().up_to::<Actor>()), "  ", self.time.get().ceil() as i32, "s   Scroll to change   Attack   Use ",
+        self.p.prompt.set(cat!(Epitaph::called(self.body.peek().up_to::<Actor>()), "  ", self.time.get().ceil() as i32, "s   Scroll to change   Attack   Use ",
             self.power_name(), if self.cool.get() > 0. { cat!(" ", self.cool.get().ceil() as i32, "s") } else { s!("") }));
         if Key::USE.hit(&g.win) { self.attack(true, false); } else if Key::HEAVY.hit(&g.win) { self.attack(false,
             true); } else if Key::ATTACK.held(&g.win) { self.attack(false, false); }
@@ -203,8 +203,8 @@ impl Morph {
             self.body.peek().c.peek().attack.set(0.);
         }
         if !self.body.peek().f.peek().is_null() {
-            if clip.equals(&s!("weapon")) { self.body.peek().f.get().press(if heavy { 2 } else { 1 }); } else {
-                self.body.peek().f.get().play(&s!("morph"), &(if clip.equals(&s!("cast")) { Style::st().CASTUP.clone() } else { Wild::way(clip) }),
+            if clip.equals(&s!("weapon")) { self.body.peek().f.peek().press(if heavy { 2 } else { 1 }); } else {
+                self.body.peek().f.peek().play(&s!("morph"), &(if clip.equals(&s!("cast")) { Style::st().CASTUP.clone() } else { Wild::way(clip) }),
                     &Motion::st().ALL, 1.15);
             }
         }
@@ -219,7 +219,7 @@ impl Morph {
         let y: f64 = b[1] - a[1];
         let z: f64 = b[2] - a[2];
         let d: f64 = (x * x + y * y + z * z).sqrt();
-        d < 0.01 || self.p.g.space.get().ray(a[0], a[1], a[2], x / d, y / d, z / d, d, false).is_null()
+        d < 0.01 || self.p.g.space.peek().ray(a[0], a[1], a[2], x / d, y / d, z / d, d, false).is_null()
     }
     pub fn targets(&self, reach: f64, cosine: f64, ranged: bool) -> List<Ref<Mob>> {
         let hit: List<Ref<Mob>> = List::new();
@@ -279,7 +279,7 @@ impl Morph {
         }
         let kind: i32 = if self.body.peek().q.peek().is_null() { 0 } else if heavy && (self.body.peek().kind.get() == actor::Kind::DRAGON
             || self.body.peek().kind.get() == actor::Kind::HYDRA || self.body.peek().kind.get() == actor::Kind::MANTICORE
-            || self.body.peek().kind.get() == actor::Kind::BASILISK) { Wild::TAIL } else { Wild::blow(&self.body.get(), 1.) };
+            || self.body.peek().kind.get() == actor::Kind::BASILISK) { Wild::TAIL } else { Wild::blow(self.body.peek(), 1.) };
         self.pose(&(if self.body.peek().kind.get() == actor::Kind::TROLL || self.body.peek().kind.get() == actor::Kind::HAG { s!("rake") } else { s!("weapon") }), kind, heavy);
         self.after(if self.body.peek().q.peek().is_null() { if heavy { 0.39 } else { 0.23 } } else { Wild::lands(kind) }, &{
             let this = me(self);
@@ -529,7 +529,7 @@ impl Morph {
             let angle: f64 = self.p.yaw.get() + PI * 2. * i as f64 / number as f64;
             let mut x: f64 = a.m.x() + angle.sin() * 1.3;
             let mut z: f64 = a.m.z() - angle.cos() * 1.3;
-            if self.p.g.world.get().solid_at(x, a.m.y() + 0.6, z) {
+            if self.p.g.world.peek().solid_at(x, a.m.y() + 0.6, z) {
                 x = a.m.x();
                 z = a.m.z();
             }
@@ -559,12 +559,12 @@ impl Morph {
                 s.set_yaw(x.atan2(z));
                 if d > 1.1 {
                     let step: f64 = min(dt * 7., d - 1.);
-                    if self.p.g.space.get().ray(s.m.x(), s.m.y() + 0.6, s.m.z(), x / d, 0., z / d, step + 0.1, false).is_null() {
+                    if self.p.g.space.peek().ray(s.m.x(), s.m.y() + 0.6, s.m.z(), x / d, 0., z / d, step + 0.1, false).is_null() {
                         s.m.set_x(s.m.x() + step * x / d);
                         s.m.set_z(s.m.z() + step * z / d);
                     }
                 } else if s.cool() <= 0. && self.valid(&o) && o.reachable_from(s.up_to::<Actor>()) {
-                    if !s.f.peek().is_null() { s.f.get().press(1); }
+                    if !s.f.peek().is_null() { s.f.peek().press(1); }
                     if !s.c.peek().is_null() { s.c.peek().attack.set(0.); }
                     self.strike(&o, 6., 1., true);
                     s.set_cool(0.8);

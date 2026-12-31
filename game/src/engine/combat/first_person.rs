@@ -251,7 +251,7 @@ impl FirstPerson {
             self.c.add(Motion::BY, q * (if k.two.get() { 0.07 } else { 0.20 }) * (1. - self.aim.get() * 0.5));
             self.c.add(Motion::RY, q * 0.012);
             if !k.two.get() && self.aim.get() > 0.3 { self.c.sub(Motion::LZ, q * 0.07); }
-            self.reload(&f.weapon.peek().gun.get(), k);
+            self.reload(f.weapon.peek().gun.peek(), k);
         }
         // attacks and work
         if !f.attack.peek().is_null() {
@@ -292,7 +292,7 @@ impl FirstPerson {
                 Motion::mix(&self.c, &self.over, w, &(if act == Style::st().CAST { FirstPerson::st().LEFT.clone() } else { Arr::NULL }));
                 if act == Style::st().CAST { self.c.mul(Motion::LON, 1. - w); }
                 if act == Style::st().CASTUP { self.c.mul(Motion::LON, 1. - w); }
-            } else if !f.action.get().equals(&s!("hurt")) {
+            } else if !f.action.peek().equals(&s!("hurt")) {
                 act.at(min(s, act.length.get()), &self.over);
                 Motion::mix(&self.c, &FirstPerson::seen(&self.over), min(1., s * 10.) * min(1., (act.length.get() - s) * 6.), &Arr::NULL);
             }
@@ -436,11 +436,11 @@ impl FirstPerson {
             lean = 0.06 * q;
         }
         self.head_y.add(dip * min(1., dt * 25.));
-        let swing: f64 = if !f.attack.peek().is_null() && f.attack.get().live(f.time.get()) { max(-0.022, min(0.022, -d[0] * 0.0035)) } else { 0. };
+        let swing: f64 = if !f.attack.peek().is_null() && f.attack.peek().live(f.time.get()) { max(-0.022, min(0.022, -d[0] * 0.0035)) } else { 0. };
         self.head_roll.set(FirstPerson::ease(self.head_roll.get(), swing + lean + ph.sin() * B * 0.12 - max(-1., min(1.,
             m.left.get() / 5.)) * 0.010 * self.on.get(), 14., dt));
-        self.head_pitch.set(FirstPerson::ease(self.head_pitch.get(), (if !f.attack.peek().is_null() && f.attack.get().live(f.time.get()) { max(-0.02, min(0.02,
-            d[1] * 0.003)) } else { 0. }) - self.impact.get() * 0.006, 16., dt));
+        self.head_pitch.set(FirstPerson::ease(self.head_pitch.get(), (if !f.attack.peek().is_null() && f.attack.peek().live(f.time.get()) { max(-0.02,
+            min(0.02, d[1] * 0.003)) } else { 0. }) - self.impact.get() * 0.006, 16., dt));
         o
     }
     /// The gun tips over, the free hand takes out what is empty, brings what is full and works the action.

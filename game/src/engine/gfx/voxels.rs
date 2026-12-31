@@ -82,9 +82,9 @@ impl Voxels {
         Gl::gl_texture_sub_image3_d_11(self.vox.get(), 0, 0, x, z, Voxels::H, Voxels::CS, Voxels::CS, glc::GL_RED_INTEGER, glc::GL_UNSIGNED_SHORT, T);
         if !D.is_null() {
             if self.db.peek().is_null() { self.db.set(Buf::new_big(D.len())); }
-            self.db.get().clear();
-            self.db.get().put_bytes(D).flip();
-            Gl::gl_texture_sub_image3_d(self.den.get(), 0, 0, x, z, Voxels::H, Voxels::CS, Voxels::CS, glc::GL_RED, glc::GL_BYTE, &self.db.get());
+            self.db.peek().clear();
+            self.db.peek().put_bytes(D).flip();
+            Gl::gl_texture_sub_image3_d(self.den.get(), 0, 0, x, z, Voxels::H, Voxels::CS, Voxels::CS, glc::GL_RED, glc::GL_BYTE, self.db.peek());
             self.bare.set(false);
         } else if !self.bare.get() {
             self.bare.set(true);

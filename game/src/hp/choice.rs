@@ -51,7 +51,7 @@ impl Choice {
         let y: f32 = H / 2. - h / 2.;
         self.m.frame(x, y, w, h, &self.title.get());
         let mut q: f32 = y + 104.;
-        for p in self.text.get().split(&s!("\n")).iter() { q = u.wrap(&p, x + 44., q, w - 88., 19., Hud::CREAM, 0) + 4.; }
+        for p in self.text.peek().split(&s!("\n")).iter() { q = u.wrap(&p, x + 44., q, w - 88., 19., Hud::CREAM, 0) + 4.; }
         q = y + 104. + text;
         {
             let mut i: i32 = 0;
@@ -79,7 +79,7 @@ impl Choice {
     }
     pub fn lines(&self, u: &Ref<Ui>, w: f32) -> i32 {
         let mut n: i32 = 0;
-        for p in self.text.get().split(&s!("\n")).iter() { n += ((u.width(&p, 19., 0) / (w - 30.)) as f64).ceil() as i32; }
+        for p in self.text.peek().split(&s!("\n")).iter() { n += ((u.width(&p, 19., 0) / (w - 30.)) as f64).ceil() as i32; }
         max(1, n)
     }
 }

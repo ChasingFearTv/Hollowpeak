@@ -467,7 +467,7 @@ impl Summit {
         for x in -2..=2 { self.set(x, self.top.get() + 3, bz + 2, Blocks::LOG_CHERRY); }
         let b: Ref<Blueprint> = Blueprint::new(&s!("roof"));
         Blueprint::hip(&b, -4, 4, -3, 3, 0, Blocks::ROOF_TEAL, true);
-        for q in b.cells.iter() { self.set(q[0], self.top.get() + 4 + q[1], bz + q[2], q[3]); }
+        for q in b.cells.look() { self.set(q[0], self.top.get() + 4 + q[1], bz + q[2], q[3]); }
         self.set(0, self.top.get() + 1, bz - 1, Props::at_3(Props::RUG, 3, 6));
         self.set(-2, self.top.get() + 1, bz, Props::at(Props::TABLE, 1));
         self.set(-2, self.top.get() + 1, bz - 1, Blocks::SHELF);

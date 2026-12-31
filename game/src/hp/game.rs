@@ -297,7 +297,7 @@ impl Game {
         Fin::init(&self.cam, self.R.cam.clone());
         Fin::init(&self.sky, self.R.sky.clone());
         self.opt.load(&home.resolve(&s!("options.txt")));
-        Key::read(&self.opt.keys.get());
+        Key::read(self.opt.keys.peek());
         self.R.ui.words.set(fun!(move |a0: &Str| Key::words(a0)));
         (progress)(Some(32), &s!("Starting sound"));
         Fin::init(&self.sound, Audio::new(audio));
@@ -327,7 +327,7 @@ impl Game {
         self.sky.sea_level.set(Blocks::SEA as f32 - 0.12);
         self.fx.solid.set({
             let this = me(self);
-            fun!(move |x: f64, y: f64, z: f64| !this.world.peek().is_null() && this.world.get().solid_at(x, y, z))
+            fun!(move |x: f64, y: f64, z: f64| !this.world.peek().is_null() && this.world.peek().solid_at(x, y, z))
         });
     }
     /// The place behind such a key.
@@ -433,7 +433,7 @@ impl Game {
         self.mark.set(Arr::NULL);
         self.here.set(Ref::NULL);
         self.region.set(s!(""));
-        self.space.set(Space::new(&self.world.get()));
+        self.space.set(Space::new(self.world.peek()));
         self.time.set(0.33);
         self.day.set(1);
         let sp: Arr<f64> = self.world.peek().main.find_spawn();
@@ -489,10 +489,10 @@ impl Game {
         self.gossip.clear();
         self.later.clear();
         if !self.world.peek().is_null() {
-            let were: List<Ref<Chunk>> = List::copy_all(&self.world.get().all());
+            let were: List<Ref<Chunk>> = List::copy_all(&self.world.peek().all());
             self.world.get().close();
             self.R.new_scene();
-            for c in were.iter() {
+            for c in were.look() {
                 self.R.vox.forget(c.cx.get(), c.cz.get());
                 self.R.vox.drop_lights(c.cx.get(), c.cz.get());
             }
@@ -552,7 +552,7 @@ impl Game {
                 Files::create_directories(&f);
                 if self.world.peek().shared.generation.get() == gen_::Generation::FRONTIER { Files::write_string(&f.resolve(&s!("frontier.v1")), &s!("1")); }
                 Bag::st().library.set(false);
-                self.world.get().save(&f.resolve(&s!("world.dat")));
+                self.world.peek().save(&f.resolve(&s!("world.dat")));
                 self.decor.save(&f);
                 self.rooms.save(&f);
                 self.pets.save(&f);
@@ -571,8 +571,8 @@ impl Game {
                     match end { Ok(Flow::On) => {} #[allow(unreachable_patterns)] Ok(_) => unreachable!(), Err(e) => e.throw(), }
                 }
                 Files::replace(&t, &f.resolve(&s!("player.dat")));
-                for s in Game::st().BEFORE.iter() {
-                    if !Files::exists(&f.resolve(&s)) { Files::write_lines(&f.resolve(&s), &List::new()); }
+                for s in Game::st().BEFORE.slice() {
+                    if !Files::exists(&f.resolve(s)) { Files::write_lines(&f.resolve(s), &List::new()); }
                 }
                 Files::write_lines(&f.resolve(&s!("about.txt")), &List::of([cat!("day=", self.day.get()), cat!("mode=",
                     if self.creative.get() { s!("Creative") } else { s!("Survival") }), cat!("minutes=", (self.play_time.get() / 60.) as i32), cat!("seed=",
@@ -594,10 +594,10 @@ impl Game {
     pub fn before(&self, f: &Path) {
         {
             let end = attempt(|| -> Flow<()> {
-                if Files::exists(&f.resolve(&s!("world.dat"))) { self.world.get().load(&f.resolve(&s!("world.dat"))); }
+                if Files::exists(&f.resolve(&s!("world.dat"))) { self.world.peek().load(&f.resolve(&s!("world.dat"))); }
                 let past: List<Set<i64>> = List::new();
                 for i in 0..Game::st().BEFORE.len() { past.add(self.built(&f.resolve(&Game::st().BEFORE[i].clone()))); }
-                self.world.peek().shared.past(&past.get(0), &past.get(1));
+                self.world.peek().shared.past(past.at(0), past.at(1));
                 #[allow(unreachable_code)] Flow::On
             });
             match end {
@@ -616,7 +616,7 @@ impl Game {
             }
             return l;
         }
-        l.add_all(&self.world.get().edited().to_list());
+        l.add_all(&self.world.peek().edited().to_list());
         let t: List<Str> = List::new();
         for k in l.iter() { t.add(cat!(k)); }
         Files::write_lines(q, &t);
@@ -675,12 +675,12 @@ impl Game {
         o.write_int(self.kills.len());
         for k in self.kills.iter() { o.write_int(k); }
         o.write_int(self.harvest.saplings.size());
-        for s in self.harvest.saplings.iter() {
+        for s in self.harvest.saplings.look() {
             for v in s.iter() { o.write_double(v); }
         }
         o.write_int(self.player.peek().a.f.peek().weapon.peek().style.get());
         o.write_int(self.boats.size());
-        for b in self.boats.iter() {
+        for b in self.boats.look() {
             o.write_double(b.x.get());
             o.write_double(b.y.get());
             o.write_double(b.z.get());
@@ -709,7 +709,7 @@ impl Game {
         self.caverns.write(o);
         self.quests.write(o);
         self.leaves.write(o);
-        self.player.get().write(o);
+        self.player.peek().write(o);
         o.write_double(self.player.peek().growth.ep.get());
         self.player.peek().trinkets.write(o);
     }
@@ -796,7 +796,7 @@ impl Game {
                     self.caverns.read(i);
                     self.quests.read(i);
                     self.leaves.read(i);
-                    self.player.get().read_2(i, self.worn_places.get());
+                    self.player.peek().read_2(i, self.worn_places.get());
                     {
                         let end = attempt(|| -> Flow<()> {
                             self.player.peek().growth.ep.set(i.read_double());
@@ -851,8 +851,8 @@ impl Game {
             let z: f64 = self.player.peek().a.m.z();
             self.cam.x.set(x + a.sin() * r);
             self.cam.z.set(z - a.cos() * r);
-            let y: f64 = if self.world.get().ready(self.cam.x.get(), self.cam.z.get()) {
-                max((Blocks::SEA + 1) as f64, self.world.get().floor(self.cam.x.get(), (Blocks::H - 6) as f64, self.cam.z.get())) + 17.
+            let y: f64 = if self.world.peek().ready(self.cam.x.get(), self.cam.z.get()) {
+                max((Blocks::SEA + 1) as f64, self.world.peek().floor(self.cam.x.get(), (Blocks::H - 6) as f64, self.cam.z.get())) + 17.
             } else { self.player.peek().a.m.y() + 19. };
             self.cam.y.add((y - self.cam.y.get()) * min(1., dt * 0.8));
             self.cam.yaw.set(a + PI + 0.55);
@@ -867,7 +867,7 @@ impl Game {
             self.fade_t.add(real);
             self.fade.set((if self.fade_t.get() < 0.7 { self.fade_t.get() / 0.7 } else { max(0., 1. - (self.fade_t.get() - 1.) / 0.8) }) as f32);
             if self.fade_t.get() > 0.8 && !self.at_fade.peek().is_null() {
-                (self.at_fade.get())();
+                (self.at_fade.peek())();
                 self.at_fade.set(Default::default());
             }
             if self.fade_t.get() > 1.8 {
@@ -903,7 +903,7 @@ impl Game {
             for x in -r..=r {
                 if x * x + z * z <= r * r + 1 {
                     n += 1;
-                    let c: Ref<Chunk> = self.world.get().chunk(cx + x, cz + z);
+                    let c: Ref<Chunk> = self.world.peek().chunk(cx + x, cz + z);
                     if !c.is_null() && c.obj.get() >= 0 { ok += 1; }
                 }
             }
@@ -913,7 +913,7 @@ impl Game {
         self.cam.z.set(self.player.peek().a.m.z());
         if ok < n { return; }
         if self.player.peek().spawn_y.get() < 0. {
-            let y: f64 = self.world.get().floor(self.player.peek().a.m.x(), (Blocks::H - 6) as f64, self.player.peek().a.m.z());
+            let y: f64 = self.world.peek().floor(self.player.peek().a.m.x(), (Blocks::H - 6) as f64, self.player.peek().a.m.z());
             self.player.peek().a.m.set_y(max(y, Blocks::SEA as f64 + 0.8) + 0.05);
             self.player.peek().spawn_x.set(self.player.peek().a.m.x());
             self.player.peek().spawn_y.set(self.player.peek().a.m.y());
@@ -953,8 +953,8 @@ impl Game {
         }
         if active { self.keys(); }
         self.player.get().update(dt, active);
-        for b in self.boats.iter() {
-            if b != self.player.peek().boat.get() && (b.x.get() - self.player.peek().a.m.x()).abs()
+        for b in self.boats.look() {
+            if *b != self.player.peek().boat.get() && (b.x.get() - self.player.peek().a.m.x()).abs()
                 + (b.z.get() - self.player.peek().a.m.z()).abs() < 160. { b.update(&me(self), dt, 0., 0., false, false); }
         }
         if self.player.peek().a.dead() && self.player.peek().a.die_age() > 2.2 && self.fade_t.get() < 0. && !self.menu.is_open() { self.menu.open(Menu::DEAD,
@@ -974,7 +974,7 @@ impl Game {
         let theirs: f64 = if self.magic.still.get() > 0. { dt * 0.06 } else { dt };
         let targets: List<Ref<Actor>> = List::new();
         targets.add(self.player.peek().a.clone());
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if m.civil() || Tame::own(m.up_to::<Actor>()) { targets.add(m.up_to::<Actor>().clone()); }
         }
         let mut foes: i32 = 0;
@@ -985,7 +985,7 @@ impl Game {
                 self.mobs.remove_at(i);
                 continue;
             }
-            if !self.world.get().ready(m.m.x(), m.m.z()) { continue; }
+            if !self.world.peek().ready(m.m.x(), m.m.z()) { continue; }
             let own: f64 = if Tame::own(m.up_to::<Actor>()) { dt } else { theirs };
             if m.emerging() > 0. {
                 m.set_emerging(max(0., m.emerging() - own * 0.75));
@@ -1030,7 +1030,7 @@ impl Game {
         self.search();
         self.items(dt);
         self.fly(dt, theirs);
-        if self.creative.get() { self.player.get().replenish(); }
+        if self.creative.get() { self.player.peek().replenish(); }
         for f in self.furnaces.values().iter() { self.smelt(&f, dt); }
         self.spawn_t.sub(dt);
         if self.spawn_t.get() < 0. {
@@ -1049,7 +1049,7 @@ impl Game {
         self.R.hurt.set(max(self.player.peek().a.hurt() * 0.8, if self.player.peek().a.dead() { 0.7 } else if self.player.peek().a.hp() < 5. { 0.22
             + 0.08 * (self.clock.get() * 5.).sin() } else { 0. }) as f32);
         self.R.grey.set(self.R.grey.get() + ((if self.player.peek().a.dead() { 0.8 } else if self.slow_t.get() > 0. { 0.35 } else { 0. }) - self.R.grey.get()) * min(1., dt * 6.) as f32);
-        if !self.talking.peek().is_null() && (self.talking.get().dead() || self.talking.get().dist(&self.player.peek().a) > 6.) {
+        if !self.talking.peek().is_null() && (self.talking.peek().dead() || self.talking.peek().dist(&self.player.peek().a) > 6.) {
             self.talking.set(Ref::NULL);
             if self.menu.screen.get() == Menu::TRADE { self.menu.close(); }
         }
@@ -1071,7 +1071,7 @@ impl Game {
     /// Somebody is after the hero.
     pub fn fighting(&self) -> bool { self.battle.get() > 0. }
     /// How lucky the player is in finding good things.
-    pub fn luck(&self) -> f64 { self.player.get().luck() }
+    pub fn luck(&self) -> f64 { self.player.peek().luck() }
     pub fn keys(&self) {
         if !self.finder.is_null() {
             self.finder.keys();
@@ -1102,7 +1102,7 @@ impl Game {
     }
     pub fn air(&self, dt: f64) {
         self.sky.set(self.time.get());
-        let l: Arr<f64> = if self.state.get() == Game::PLAY || self.state.get() == Game::TITLE { self.world.get().light(self.cam.x.get(), self.cam.y.get(),
+        let l: Arr<f64> = if self.state.get() == Game::PLAY || self.state.get() == Game::TITLE { self.world.peek().light(self.cam.x.get(), self.cam.y.get(),
             self.cam.z.get()) } else { arr![1., 0., 0.] };
         let cave: f64 = if self.state.get() == Game::TITLE { 0. } else { 1. - min(1., l[0] * 1.5) };
         self.cave_now.add((cave - self.cave_now.get()) * min(1., dt * 2.2));
@@ -1110,12 +1110,12 @@ impl Game {
         self.echo.set(self.cave_now.get() * 0.8);
         if self.weather_of.get() != self.world.get() {
             self.weather_of.set(self.world.get());
-            self.weather.set(Weather::new(&self.world.get(), &self.R));
+            self.weather.set(Weather::new(self.world.peek(), &self.R));
         }
-        self.weather.get().update(self.day.get() as f64 + self.time.get(), dt);
-        let under: bool = self.state.get() != Game::LOADING && self.space.get().medium(self.cam.x.get(), self.cam.y.get(), self.cam.z.get()) == 1;
+        self.weather.peek().update(self.day.get() as f64 + self.time.get(), dt);
+        let under: bool = self.state.get() != Game::LOADING && self.space.peek().medium(self.cam.x.get(), self.cam.y.get(), self.cam.z.get()) == 1;
         self.sky.underwater.set(under);
-        let lake: f32 = self.world.get().level(self.cam.x.get().floor() as i32, self.cam.z.get().floor() as i32);
+        let lake: f32 = self.world.peek().level(self.cam.x.get().floor() as i32, self.cam.z.get().floor() as i32);
         self.sky.sea_level.set(if under && lake > 0. { lake } else { Blocks::SEA as f32 - 0.12 });
         self.sky.wind.set((1. + 0.35 * (self.clock.get() * 0.07).sin()) as f32);
         if dt > 0. { self.R.sky.clock.add(0.); }
@@ -1125,7 +1125,7 @@ impl Game {
         self.R.player.set(2, (a.m.z() - self.cam.z.get()) as f32);
         let h: Arr<f32> = self.R.held.clone();
         h.set(3, 0.);
-        let s: Ref<items::Stack> = self.player.get().held();
+        let s: Ref<items::Stack> = self.player.peek().held();
         self.flash.sub(dt);
         if self.state.get() == Game::PLAY && self.flash.get() > 0. {
             h.set(0, 3.4);
@@ -1159,13 +1159,13 @@ impl Game {
         self.tunes.update(dt, self.cave_now.get(), under, self.weather.peek().murmur.get(), self.weather.peek().roar.get());
     }
     pub fn show_select(&self) -> bool {
-        let s: Ref<items::Stack> = self.player.get().held();
+        let s: Ref<items::Stack> = self.player.peek().held();
         s.is_null() || s.tool.peek().is_null() || s.tool.peek().type_.get().digs()
     }
     // ------------------------------------------------------------ drawing
     pub fn scene(&self, dt: f64) {
         self.world.peek().main.isles.streaks(&me(self));
-        if !self.player.get().hidden() { self.player.get().draw(); }
+        if !self.player.peek().hidden() { self.player.get().draw(); }
         for m in self.mobs.iter() { m.draw(false); }
         self.treads();
         self.marks.draw();
@@ -1191,7 +1191,7 @@ impl Game {
             let q: Arr<f64> = Q::euler(if !d.s.peek().tool.peek().is_null() { -0.5 } else { 0. }, self.clock.get() * 0.75 + d.spin(), 0.);
             self.gear.draw_9(&l, x, y + 0.16 + bob, z, &q, sz, 0., -1., shine);
             if d.s.peek().n.get() > 1 { self.gear.draw_9(&l, x + 0.09, y + 0.24 + bob, z + 0.06, &q, sz * 0.92, 0., -1., shine); }
-            let rq: i32 = Rarity::of_stack(&d.s.get()).ordinal();
+            let rq: i32 = Rarity::of_stack(d.s.peek()).ordinal();
             if rq == 0 {
                 self.fx.flash(d.x(), d.y() + 0.18 + bob, d.z(), (if Blocks::block(d.s.peek().id.get()) { 0.60 } else { 0.40 }) + 0.04 * (self.clock.get() * 2.6
                     + d.spin()).sin(), 0x26fff0cc, 1.1);
@@ -1247,12 +1247,12 @@ impl Game {
                     if s.gem.get() == 2 { 0xd0ff8a40_u32 as i32 } else if s.gem.get() == 3 { 0xd080c8ff_u32 as i32 } else { 0xd0ffe6a0_u32 as i32 }, 5.);
             }
         }
-        if !self.player.peek().morph.active() && !self.player.get().held().is_null() && self.player.get().held().tool.peek().is_null() && !self.build.on.get()
-            && !self.player.peek().a.dead() && !self.player.get().hidden() && !self.player.get().inside() && !self.player.peek().climbing.get()
-            && !self.player.peek().gliding.get() {
-            let h: Ref<items::Stack> = self.player.get().held();
+        if !self.player.peek().morph.active() && !self.player.peek().held().is_null() && self.player.peek().held().tool.peek().is_null()
+            && !self.build.on.get() && !self.player.peek().a.dead() && !self.player.peek().hidden() && !self.player.peek().inside()
+            && !self.player.peek().climbing.get() && !self.player.peek().gliding.get() {
+            let h: Ref<items::Stack> = self.player.peek().held();
             let p: Arr<f64> = self.player.peek().a.hand(0, 1.);
-            let q: Arr<f64> = self.player.peek().a.pose.get().held(0);
+            let q: Arr<f64> = self.player.peek().a.pose.peek().held(0);
             let o: Arr<f64> = Q::rot(&q, 0., 0.02, 0.13);
             if h.id.get() == Items::BOW {
                 Bow::held(&me(self), &self.player.get(), p[0] - self.cam.x.get(), p[1] - self.cam.y.get(), p[2] - self.cam.z.get(), &Q::mul(&Q::axis(0., 1.,
@@ -1266,14 +1266,14 @@ impl Game {
             let o: Ref<Actor> = self.player.peek().lock.get();
             let r: f64 = o.m.w() + 0.25;
             self.fx.add(Fx::RING, o.m.x(), o.m.y() + 0.08, o.m.z(), 0., 0., 0., r * 0.8, 0.09,
-                0x90000000_u32 as i32 | self.player.get().lock_tint() & 0xffffff, 2., 0., 0.);
+                0x90000000_u32 as i32 | self.player.peek().lock_tint() & 0xffffff, 2., 0., 0.);
         }
         self.build.draw();
-        if !self.menu.is_open() { self.player.get().ghost(); }
+        if !self.menu.is_open() { self.player.peek().ghost(); }
         self.decor.draw(self.clock.get());
         Furniture::draw(&me(self));
         self.magic.draw(dt);
-        self.player.get().sparkle(dt);
+        self.player.peek().sparkle(dt);
         self.player.peek().perks.draw();
     }
     pub fn glider(&self) {
@@ -1304,7 +1304,7 @@ impl Game {
             &arr![x1 - sx, y1 - sy, z1 - sz], col, Fx::GHOST, glow);
     }
     pub fn pets(&self, a: &Ref<Actor>) {
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if Tame::own(m.up_to::<Actor>()) && (m.tame.peek().is_null() || !m.tame.peek().stay.get()) {
                 m.m.set_x(a.m.x() + 1.2);
                 m.m.set_y(a.m.y());
@@ -1315,7 +1315,7 @@ impl Game {
     }
     /// Lets a thing hover here for this moment, only to be looked at.
     pub fn show(&self, s: &Ref<items::Stack>, x: f64, y: f64, z: f64) {
-        for d in self.drops.iter() {
+        for d in self.drops.look() {
             if d.show() && d.s.get() == *s {
                 d.set_age(0.);
                 d.set_y(y);
@@ -1348,9 +1348,9 @@ impl Game {
     /// The hero takes what fits. True when some of it is left.
     pub fn got(&self, d: &Ref<Drop>) -> bool {
         let was: i32 = d.s.peek().n.get();
-        let left: i32 = self.player.peek().bag.add(&d.s.get());
+        let left: i32 = self.player.peek().bag.add(d.s.peek());
         if left < was {
-            let g: Ref<items::Stack> = d.s.get().copy(was - left);
+            let g: Ref<items::Stack> = d.s.peek().copy(was - left);
             g.tool.set(d.s.peek().tool.get());
             self.hud.got(&g);
             self.found(Rarity::of_stack(&g));
@@ -1365,7 +1365,7 @@ impl Game {
         self.fx.burst(Fx::SPARK, 8, d.x(), d.y(), d.z(), 0.1, 2., 0.1, 0.5, 0xffff9040_u32 as i32, 3., 3.);
     }
     pub fn items(&self, dt: f64) {
-        let reach: f64 = 3.6 + self.player.peek().perks.of(perk::Bonus::REACH) + Charm::MAGNET.step.get() * self.player.get().charm(Charm::MAGNET) as f64;
+        let reach: f64 = 3.6 + self.player.peek().perks.of(perk::Bonus::REACH) + Charm::MAGNET.step.get() * self.player.peek().charm(Charm::MAGNET) as f64;
         if self.minds.items(dt, reach) { return; }
         // items.rs does the same: change both
         let a: Ref<Actor> = self.player.peek().a.clone();
@@ -1380,12 +1380,12 @@ impl Game {
                 self.drops.remove_at(i);
                 continue;
             }
-            if !self.world.get().ready(d.x(), d.z()) { continue; }
+            if !self.world.peek().ready(d.x(), d.z()) { continue; }
             let dx: f64 = a.m.x() - d.x();
             let dy: f64 = a.m.y() + 0.8 - d.y();
             let dz: f64 = a.m.z() - d.z();
             let r: f64 = (dx * dx + dy * dy + dz * dz).sqrt();
-            let pull: bool = !a.dead() && d.age() > 0.45 && r < reach && self.player.peek().bag.room(&d.s.get());
+            let pull: bool = !a.dead() && d.age() > 0.45 && r < reach && self.player.peek().bag.room(d.s.peek());
             if pull {
                 let k: f64 = 11. / max(r, 0.3);
                 d.set_vx(d.vx() + (dx * k - d.vx()) * min(1., dt * 12.));
@@ -1398,7 +1398,7 @@ impl Game {
                 }
             } else {
                 d.set_vy(d.vy() - 18. * dt);
-                let m: i32 = self.space.get().medium(d.x(), d.y() + 0.1, d.z());
+                let m: i32 = self.space.peek().medium(d.x(), d.y() + 0.1, d.z());
                 if m == 1 {
                     d.set_vy(d.vy() + 26. * dt);
                     d.set_vy(d.vy() * 0.92);
@@ -1414,16 +1414,16 @@ impl Game {
             let mut ny: f64 = d.y() + d.vy() * dt;
             let mut nz: f64 = d.z() + d.vz() * dt;
             if !pull {
-                if self.world.get().solid_at(nx, d.y() + 0.12, d.z()) {
+                if self.world.peek().solid_at(nx, d.y() + 0.12, d.z()) {
                     d.set_vx(d.vx() * -0.3);
                     nx = d.x();
                 }
-                if self.world.get().solid_at(d.x(), d.y() + 0.12, nz) {
+                if self.world.peek().solid_at(d.x(), d.y() + 0.12, nz) {
                     d.set_vz(d.vz() * -0.3);
                     nz = d.z();
                 }
-                if self.world.get().solid_at(nx, ny, nz) {
-                    if self.world.get().solid_at(nx, d.y() + 0.02, nz) { ny = d.y() + dt * 2.; } else { ny = d.y(); }
+                if self.world.peek().solid_at(nx, ny, nz) {
+                    if self.world.peek().solid_at(nx, d.y() + 0.02, nz) { ny = d.y() + dt * 2.; } else { ny = d.y(); }
                     d.set_vy(if d.vy() < -3. { -d.vy() * 0.3 } else { 0. });
                     let f: f64 = hpcore::exact::exp(-dt * 9.);
                     d.set_vx(d.vx() * f);
@@ -1445,7 +1445,7 @@ impl Game {
                     if d.show() || !d.rest() || !d.s.peek().tool.peek().is_null() || d.s.peek().id.get() == Items::PESO { break 'c1; }
                     for j in (i + 1..=self.drops.size() - 1).rev() {
                         let e: Ref<Drop> = self.drops.get(j);
-                        if e.rest() && e.s.get().same(&d.s.get()) && d.s.peek().n.get() + e.s.peek().n.get() <= d.s.get().max() && (d.x() - e.x()).abs()
+                        if e.rest() && e.s.peek().same(d.s.peek()) && d.s.peek().n.get() + e.s.peek().n.get() <= d.s.peek().max() && (d.x() - e.x()).abs()
                             + (d.y() - e.y()).abs() + (d.z() - e.z()).abs() < 1.2 {
                             d.s.peek().n.add(e.s.peek().n.get());
                             d.set_age(min(d.age(), e.age()));
@@ -1476,7 +1476,7 @@ impl Game {
         self.chests.compute_if_absent(Game::key(x, y, z), |&k: &i64| {
             let k = Some(k);
             let b: Ref<Bag> = Bag::new(27);
-            let v: i32 = self.world.get().get(x, y, z);
+            let v: i32 = self.world.peek().get(x, y, z);
             if v & Blocks::PLACED == 0 {
                 if v & 255 == Blocks::CHEST { Loot::chest(&me(self), &b, x, y, z); } else if Openings::storage(v) {
                     let r: Random = Random::new(self.seed.get() as i64 * 31 + k.unwrap_or_else(|| rt::shared::null()));
@@ -1502,9 +1502,9 @@ impl Game {
         let b: Ref<Bag> = self.chest(x, y, z);
         self.chests.remove(&Game::key(x, y, z));
         if !b.is_null() {
-            for s in b.s.iter() {
+            for s in b.s.slice() {
                 if !s.is_null() {
-                    self.drop_(&s, x as f64 + 0.5, y as f64 + 0.5, z as f64 + 0.5, self.rnd.next_gaussian(), 3., self.rnd.next_gaussian());
+                    self.drop_(s, x as f64 + 0.5, y as f64 + 0.5, z as f64 + 0.5, self.rnd.next_gaussian(), 3., self.rnd.next_gaussian());
                 }
             }
         }
@@ -1512,9 +1512,9 @@ impl Game {
     pub fn spill_furnace(&self, x: i32, y: i32, z: i32) {
         let f: Ref<Furnace> = self.furnaces.remove(&Game::key(x, y, z));
         if !f.is_null() {
-            for s in f.slots.s.iter() {
+            for s in f.slots.s.slice() {
                 if !s.is_null() {
-                    self.drop_(&s, x as f64 + 0.5, y as f64 + 0.5, z as f64 + 0.5, self.rnd.next_gaussian(), 3., self.rnd.next_gaussian());
+                    self.drop_(s, x as f64 + 0.5, y as f64 + 0.5, z as f64 + 0.5, self.rnd.next_gaussian(), 3., self.rnd.next_gaussian());
                 }
             }
         }
@@ -1549,7 +1549,7 @@ impl Game {
         let mut ox: f64 = m[0];
         let mut oy: f64 = m[1];
         let mut oz: f64 = m[2];
-        if self.world.get().solid_at(ox, oy, oz) {
+        if self.world.peek().solid_at(ox, oy, oz) {
             ox = by.m.x();
             oy = by.m.y() + 1.4;
             oz = by.m.z();
@@ -1606,7 +1606,7 @@ impl Game {
         self.flash_at.set(1, oy);
         self.flash_at.set(2, oz);
         self.sound.at(&(if t.type_.get() == items::Type::PISTOL { s!("shot_pistol") } else if t.type_.get() == items::Type::SCATTER { s!("shot_scatter") } else { s!("shot_rifle") }), ox, oy, oz, 1., 0.96 + self.rnd.next_double() * 0.08);
-        for o in self.mobs.iter() {
+        for o in self.mobs.look() {
             if !o.dead() && o.dist(by) < 30. && (o.kind.get() == actor::Kind::DEER || o.kind.get() == actor::Kind::SHEEP
                 || o.kind.get() == actor::Kind::HEN) { o.provoked(by); }
         }
@@ -1654,7 +1654,7 @@ impl Game {
     pub fn fly(&self, mine: f64, theirs: f64) {
         for i in (0..=self.shots.size() - 1).rev() {
             let s: Ref<Shot> = self.shots.get(i);
-            if s.by.peek().is_a::<Mob>() && !s.by.get().can_attack_hero() {
+            if s.by.peek().is_a::<Mob>() && !s.by.peek().can_attack_hero() {
                 self.shots.remove_at(i);
                 continue;
             }
@@ -1676,7 +1676,7 @@ impl Game {
             if !s.rock.get() && self.fx.has(&s!("Arrow Trail")) {
                 self.fx.streak(&s!("Arrow Trail"), s.x.get(), s.y.get(), s.z.get(), ux, uy, uz, 1.1, 0.07, 0.10, 0x90f0f4ff_u32 as i32, 0.8);
             }
-            let r: Ref<space::Ray> = self.space.get().ray(p[0], p[1], p[2], ux, uy, uz, len, false);
+            let r: Ref<space::Ray> = self.space.peek().ray(p[0], p[1], p[2], ux, uy, uz, len, false);
             let mut best: f64 = if r.is_null() { 1. } else { r.t.get() / len };
             let mut who: Ref<Actor> = Ref::NULL;
             let mut hit: Ref<hits::Hit> = Ref::NULL;
@@ -1685,7 +1685,7 @@ impl Game {
                 while k < self.mobs.size() {
                     'c2: {
                         let o: Ref<Actor> = if k < 0 { self.player.peek().a.clone() } else { self.mobs.get(k).up_to::<Actor>().clone() };
-                        if o == s.by.get() || o.dead() || !self.hostile(&s.by.get(), &o) { break 'c2; }
+                        if o == s.by.get() || o.dead() || !self.hostile(s.by.peek(), &o) { break 'c2; }
                         let cx: f64 = o.m.x() - p[0];
                         let cy: f64 = o.m.y() + o.m.h() / 2. - p[1];
                         let cz: f64 = o.m.z() - p[2];
@@ -1695,7 +1695,7 @@ impl Game {
                         let ez: f64 = cz - uz * along;
                         let rr: f64 = o.m.h() + 1.;
                         if ex * ex + ey * ey + ez * ez > rr * rr { break 'c2; }
-                        let h: Ref<hits::Hit> = Hits::test(&o.pose.get(), o.model.peek().scale.get() * o.scale(), o.mask(), &p, &q,
+                        let h: Ref<hits::Hit> = Hits::test(o.pose.peek(), o.model.peek().scale.get() * o.scale(), o.mask(), &p, &q,
                             if s.rock.get() { 0.14 } else { 0.035 });
                         if !h.is_null() && h.t.get() < best {
                             best = h.t.get();
@@ -1707,7 +1707,7 @@ impl Game {
                 }
             }
             if !who.is_null() {
-                if !who.f.peek().is_null() && who.f.peek().safe.get() > 0. { self.dodged(&who, &s.by.get()); } else {
+                if !who.f.peek().is_null() && who.f.peek().safe.get() > 0. { self.dodged(&who, s.by.peek()); } else {
                     let b: Ref<actor::Blow> = actor::Blow::new();
                     b.by.set(s.by.get());
                     b.at.set(hit.clone());
@@ -1726,7 +1726,7 @@ impl Game {
                     if s.tip.get() == Items::FIRE_ARROW { who.set_burning(max(who.burning(), 3.)); }
                     if s.tip.get() == Items::ICE_ARROW { who.set_frozen(max(who.frozen(), 2.)); }
                     if s.tip.get() == Items::VENOM_ARROW && who.kind.get() != actor::Kind::GOLEM
-                        && who.kind.get() != actor::Kind::BONELING { who.venom(&s.by.get(), 5.); }
+                        && who.kind.get() != actor::Kind::BONELING { who.venom(s.by.peek(), 5.); }
                     if s.web.get() {
                         if s.barbed.get() { who.set_bleeding(4.); }
                         who.set_webbed(4.);
@@ -1757,7 +1757,7 @@ impl Game {
                 self.shots.remove_at(i);
                 continue;
             }
-            if self.space.get().medium(q[0], q[1], q[2]) == 1 {
+            if self.space.peek().medium(q[0], q[1], q[2]) == 1 {
                 self.fx.burst(Fx::SPARK, 8, q[0], q[1] + 0.3, q[2], 0.05, 2.5, 0.08, 0.4, 0xffcfeef8_u32 as i32, 0.7, 9.);
                 self.shots.remove_at(i);
                 continue;
@@ -1793,7 +1793,7 @@ impl Game {
     }
     pub fn foe_damage(&self) -> f64 { arr![0., 0.52, 0.94, 1.35][self.opt.difficulty.get()] }
     pub fn dist(&self, o: &Ref<Actor>) -> f64 { o.dist(&self.player.peek().a) }
-    pub fn shake(&self, v: f64) { self.player.get().shake(v); }
+    pub fn shake(&self, v: f64) { self.player.peek().shake(v); }
     pub fn slow(&self, f: f64, t: f64) {
         self.slow_f.set(f);
         self.slow_t.set(t);
@@ -1813,28 +1813,28 @@ impl Game {
     }
     /// Night, or deep enough that no daylight comes in.
     pub fn dark_at(&self, a: &Ref<Actor>) -> bool {
-        (self.sky.day.get() as f64) < 0.3 || self.world.get().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.25
+        (self.sky.day.get() as f64) < 0.3 || self.world.peek().light(a.m.x(), a.m.y() + 1., a.m.z())[0] < 0.25
     }
     /// Everybody's feet and every body on the ground press the grass aside.
     pub fn treads(&self) {
         self.R.untread();
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if !m.dead() {
                 if m.m.ground() {
                     self.R.tread(m.m.x() - self.cam.x.get(), m.m.y() - self.cam.y.get(), m.m.z() - self.cam.z.get(), 0.35 + m.m.w() * 1.3, false);
                 }
             } else {
-                for l in m.limps.iter() {
-                    let c: Arr<f64> = l.r.get().centre();
+                for l in m.limps.look() {
+                    let c: Arr<f64> = l.r.peek().centre();
                     let r: f64 = 0.30 + m.m.w() * 0.75;
-                    if l != m.limps.get(0) {
+                    if *l != m.limps.get(0) {
                         self.R.tread(c[0] - self.cam.x.get(), c[1] - self.cam.y.get() - 0.1, c[2] - self.cam.z.get(), 0.34, true);
                         continue;
                     }
                     self.R.tread(c[0] - self.cam.x.get(), c[1] - self.cam.y.get() - 0.1, c[2] - self.cam.z.get(), r, true);
-                    let n: i32 = m.model.peek().rig.get().size();
-                    let h: i32 = m.model.peek().rig.get().find(&s!("head"));
-                    let f: i32 = m.model.peek().rig.get().find(&s!("footL"));
+                    let n: i32 = m.model.peek().rig.peek().size();
+                    let h: i32 = m.model.peek().rig.peek().find(&s!("head"));
+                    let f: i32 = m.model.peek().rig.peek().find(&s!("footL"));
                     if h >= 0 {
                         let p: Arr<f64> = l.p.peek().wp[h].clone();
                         self.R.tread(p[0] - self.cam.x.get(), p[1] - self.cam.y.get() - 0.1, p[2] - self.cam.z.get(), r * 0.9, true);
@@ -1852,7 +1852,7 @@ impl Game {
         self.numbers.add(arr![x + self.rnd.next_gaussian() * 0.15, y, z + self.rnd.next_gaussian() * 0.15, v, 0., kind as f64]);
     }
     pub fn struck(&self, o: &Ref<Actor>, b: &Ref<actor::Blow>) {
-        if b.heavy.get() && !b.bullet.get() && !b.tool.peek().is_null() && b.tool.get().has(Power::WIND) && self.clock.get() - self.wind_at.get() > 0.4 {
+        if b.heavy.get() && !b.bullet.get() && !b.tool.peek().is_null() && b.tool.peek().has(Power::WIND) && self.clock.get() - self.wind_at.get() > 0.4 {
             self.wind_at.set(self.clock.get());
             self.magic.wind(&self.player.peek().a, b.damage.get() * 0.7);
         }
@@ -1862,7 +1862,7 @@ impl Game {
         if b.heavy.get() { self.shake(0.22); } else { self.shake(0.08); }
         let t: Ref<items::Tool> = b.tool.get();
         if !t.is_null() && !b.bullet.get() {
-            self.player.get().wear(&t, Materials::wear(&t, Materials::body(o.kind.get()), false, b.heavy.get(), self.player.peek().a.m.wet() > 0.3));
+            self.player.peek().wear(&t, Materials::wear(&t, Materials::body(o.kind.get()), false, b.heavy.get(), self.player.peek().a.m.wet() > 0.3));
         }
     }
     pub fn dodged(&self, o: &Ref<Actor>, by: &Ref<Actor>) {
@@ -1945,16 +1945,16 @@ impl Game {
     /// Turns the land into blocks or into smooth ground, as chosen in the options.
     pub fn look(&self) {
         if !self.world.peek().is_null() {
-            self.world.get().look(self.opt.blocks.get());
+            self.world.peek().look(self.opt.blocks.get());
             self.R.new_scene();
-            self.world.get().remesh_all();
+            self.world.peek().remesh_all();
             self.lifted(&self.player.peek().a.m);
-            for m in self.mobs.iter() { self.lifted(&m.m); }
+            for m in self.mobs.look() { self.lifted(&m.m); }
         } else { Blocks::look(self.opt.blocks.get()); }
     }
     /// Blocks may reach a little higher than the smooth ground did.
     pub fn lifted(&self, m: &Ref<Mover>) {
-        let f: f64 = self.world.get().floor(m.x(), m.y() + 1.2, m.z());
+        let f: f64 = self.world.peek().floor(m.x(), m.y() + 1.2, m.z());
         // On a slope the new block beside the player can intersect one foot.
         // Make room on the original tile before the movement solver lifts the player.
         if Blocks::st().CUBIC.get() && m.ground() && m.w() < 0.49 && (f - m.y()).abs() < 1.05 && !m.free_3(m.x(), f + 0.005, m.z()) {
@@ -1982,7 +1982,7 @@ impl Game {
             self.toast(&s!("You will wake up here. Sleep when it is dark, and you wake up well rested"));
             return;
         }
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if !m.dead() && m.foe() && m.dist(&self.player.peek().a) < 12. {
                 self.toast(&s!("Not while enemies are near"));
                 return;
@@ -2019,7 +2019,7 @@ impl Game {
                 this.quiet_spawn.set(35.);
                 this.mobs.remove_if(|m: &Ref<Mob>| m.foe() && !m.kind.get().large() && m.road.peek().is_null() && hypot(m.m.x() - a.m.x(),
                     m.m.z() - a.m.z()) < 30.);
-                for m in this.mobs.iter() { m.set_target(&Ref::NULL); }
+                for m in this.mobs.look() { m.set_target(&Ref::NULL); }
                 this.cam.x.set(a.m.x());
                 this.cam.z.set(a.m.z());
                 this.pets(&a);
@@ -2037,16 +2037,16 @@ impl Game {
             self.hud.earned(&a, pays);
             return;
         }
-        for goal in Game::st().GOALS.iter() {
-            if goal[0].clone().equals(id) {
+        for goal in Game::st().GOALS.slice() {
+            if goal[0].equals(id) {
                 self.player.peek().growth.gain(Growth::GOAL);
-                self.hud.goal(&goal[1].clone());
+                self.hud.goal(&goal[1]);
                 self.sound.ui(&s!("goal"), 0.4, 1.);
             }
         }
     }
     pub fn next_goal(&self) -> Str {
-        for g in Game::st().GOALS.iter() {
+        for g in Game::st().GOALS.slice() {
             if !self.done.contains(&g[0].clone()) { return g[1].clone(); }
         }
         Str::NULL
@@ -2073,23 +2073,23 @@ impl Game {
         } else { self.state_t.add(0.4); }
         if !s.is_null() && s != self.here.get() && self.state_t.get() > 1.1 && self.edge[0] > 6. {
             self.here.set(s.clone());
-            self.hud.banner(&s.full(), &self.region.get());
+            self.hud.banner(&s.full(), self.region.peek());
         } else if s.is_null() && self.state_t.get() > 6. && !self.here.peek().is_null() {
             self.here.set(Ref::NULL);
-            self.hud.banner(&self.region.get(), &s!("Open sea"));
+            self.hud.banner(self.region.peek(), &s!("Open sea"));
         }
     }
     pub fn discover(&self) {
         self.where_am_i();
-        let mut b: i32 = self.world.get().biome(self.player.peek().a.m.x(), self.player.peek().a.m.z());
-        let l: Arr<f64> = self.world.get().light(self.player.peek().a.m.x(), self.player.peek().a.m.y() + 1., self.player.peek().a.m.z());
+        let mut b: i32 = self.world.peek().biome(self.player.peek().a.m.x(), self.player.peek().a.m.z());
+        let l: Arr<f64> = self.world.peek().light(self.player.peek().a.m.x(), self.player.peek().a.m.y() + 1., self.player.peek().a.m.z());
         if l[0] < 0.15 && self.player.peek().a.m.y() < 55. { b = 11; }
         if b == self.last_biome.get() { self.biome_t.add(0.4); } else {
             self.last_biome.set(b);
             self.biome_t.set(0.);
         }
         if b >= 0 && self.biome_t.get() > 1.6 && self.visited.add(b) {
-            self.hud.banner(&Gen::st().BIOMES[b].clone(), &s!("Discovered"));
+            self.hud.banner(&Gen::st().BIOMES[b], &s!("Discovered"));
             self.player.peek().growth.find(Growth::LAND);
             self.sound.ui(&s!("goal"), 0.3, 0.8);
         }
@@ -2125,7 +2125,7 @@ impl Game {
         let qc: i32 = self.player.peek().a.m.z().floor() as i32 >> 5;
         for dz in -4..=4 {
             for dx in -4..=4 {
-                let c: Ref<Chunk> = self.world.get().chunk(pc + dx, qc + dz);
+                let c: Ref<Chunk> = self.world.peek().chunk(pc + dx, qc + dz);
                 if c.is_null() || c.state.get() != Chunk::READY || c.npcs.peek().len() == 0 { continue; }
                 let mut t: Ref<Town> = Ref::NULL;
                 {
@@ -2138,17 +2138,17 @@ impl Game {
                                 if self.day.get() <= lost.unwrap_or_else(|| rt::shared::null()) { break 'c3; }
                                 self.lost_folk.remove(&k);
                             }
-                            for m in self.mobs.iter() {
+                            for m in self.mobs.look() {
                                 if m.npc_key() == k { break 'c3; }
                             }
                             let x: f64 = c.npcs.peek()[i] as f64 + 0.5;
                             let z: f64 = c.npcs.peek()[i + 2] as f64 + 0.5;
-                            if !self.world.get().ready(x, z) { break 'c3; }
-                            if t.is_null() { t = self.world.get().gen_().town_at(x, z, 40.); }
-                            let deep: Ref<Place> = if t.is_null() { self.world.get().gen_().well_at(x, c.npcs.peek()[i + 1] as f64, z) } else { Ref::NULL };
+                            if !self.world.peek().ready(x, z) { break 'c3; }
+                            if t.is_null() { t = self.world.peek().gen_().town_at(x, z, 40.); }
+                            let deep: Ref<Place> = if t.is_null() { self.world.peek().gen_().well_at(x, c.npcs.peek()[i + 1] as f64, z) } else { Ref::NULL };
                             // nobody lives their day down there while no one is near
                             if !deep.is_null() && hypot(self.player.peek().a.m.x() - x, self.player.peek().a.m.z() - z) > 78. { break 'c3; }
-                            let m: Ref<Mob> = Folk::appear(&me(self), &c.npcs.get(), i, &t, &deep, k);
+                            let m: Ref<Mob> = Folk::appear(&me(self), c.npcs.peek(), i, &t, &deep, k);
                             if !m.is_null() { self.mobs.add(m.clone()); }
                         }
                         i += Chunk::FOLK;
@@ -2156,13 +2156,13 @@ impl Game {
                 }
             }
         }
-        let t: Ref<Town> = self.world.get().gen_().town_at(self.player.peek().a.m.x(), self.player.peek().a.m.z(), 0.);
+        let t: Ref<Town> = self.world.peek().gen_().town_at(self.player.peek().a.m.x(), self.player.peek().a.m.z(), 0.);
         if t != self.town.get() {
             self.town.set(t.clone());
             if !t.is_null() {
                 if self.done.add(cat!("town ", Settle::key(t.site.x.get(), t.site.z.get()))) { self.player.peek().growth.find(Growth::TOWN); }
                 self.goal(&s!("village"));
-                self.hud.banner(&t.site.name.get(), &(if self.renown(&t.site) <= Game::OUTLAW { s!("You are not welcome here") } else { t.site.about() }));
+                self.hud.banner(t.site.name.peek(), &(if self.renown(&t.site) <= Game::OUTLAW { s!("You are not welcome here") } else { t.site.about() }));
             }
         }
     }
@@ -2173,7 +2173,7 @@ impl Game {
     pub fn spawn(&self) {
         let mut herd: i32 = 0;
         let mut foes: i32 = 0;
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if !m.dead() && !Tame::own(m.up_to::<Actor>()) {
                 if m.foe() { foes += 1; } else if m.kind.get() != actor::Kind::FOLK { herd += 1; }
             }
@@ -2182,11 +2182,11 @@ impl Game {
         let mut r: f64 = 26. + self.rnd.next_double() * 44.;
         let mut x: f64 = self.player.peek().a.m.x() + a.sin() * r;
         let mut z: f64 = self.player.peek().a.m.z() + a.cos() * r;
-        if !self.world.get().ready(x, z) || !self.world.get().ready(x + 4., z + 4.) || !self.world.get().ready(x - 4., z - 4.) { return; }
-        let mut top: f64 = self.world.get().floor(x, (Blocks::H - 6) as f64, z);
+        if !self.world.peek().ready(x, z) || !self.world.peek().ready(x + 4., z + 4.) || !self.world.peek().ready(x - 4., z - 4.) { return; }
+        let mut top: f64 = self.world.peek().floor(x, (Blocks::H - 6) as f64, z);
         let night: bool = (self.sky.day.get() as f64) < 0.3 && self.state.get() == Game::PLAY;
-        let bio: i32 = self.world.get().biome(x, z);
-        let soil: bool = top > Blocks::SEA as f64 + 0.5 && self.world.get().id(x.floor() as i32, (top - 0.3).floor() as i32,
+        let bio: i32 = self.world.peek().biome(x, z);
+        let soil: bool = top > Blocks::SEA as f64 + 0.5 && self.world.peek().id(x.floor() as i32, (top - 0.3).floor() as i32,
             z.floor() as i32) <= Blocks::REDROCK;
         let farm: bool = !self.world.peek().main.town_at(x, z, 34.).is_null();
         if herd < 14 && !night && self.rnd.next_int_below(3) > 0 {
@@ -2215,8 +2215,8 @@ impl Game {
                     r = 40. + self.rnd.next_double() * 32.;
                     x = self.player.peek().a.m.x() + a.sin() * r;
                     z = self.player.peek().a.m.z() + a.cos() * r;
-                    top = if self.world.get().ready(x, z) { self.world.get().floor(x, (Blocks::H - 6) as f64, z) } else { 0. };
-                    if !Wilds::swamp(self.world.get().biome(x, z)) || top < Blocks::SEA as f64 { top = 0.; }
+                    top = if self.world.peek().ready(x, z) { self.world.peek().floor(x, (Blocks::H - 6) as f64, z) } else { 0. };
+                    if !Wilds::swamp(self.world.peek().biome(x, z)) || top < Blocks::SEA as f64 { top = 0.; }
                     i += 1;
                 }
             }
@@ -2227,11 +2227,11 @@ impl Game {
         }
         if self.peaceful.get() || foes >= 6 + self.opt.difficulty.get() * 3 { return; }
         let y: f64 = self.player.peek().a.m.y() - 14. + self.rnd.next_double() * 26.;
-        let f: f64 = self.world.get().floor(x, min(y, top - 6.), z);
+        let f: f64 = self.world.peek().floor(x, min(y, top - 6.), z);
         if f > 3. && f < top - 6. && !self.delve.holds(x, f + 0.5, z) {
-            let l: Arr<f64> = self.world.get().light(x, f + 0.6, z);
-            if l[0] < 0.2 && l[1] < 0.3 && l[2] < 0.45 && self.player.peek().a.m.y() < top + 30. && !self.world.get().solid_at(x, f + 1.6, z)
-                && self.space.get().medium(x, f + 0.3, z) == 0 {
+            let l: Arr<f64> = self.world.peek().light(x, f + 0.6, z);
+            if l[0] < 0.2 && l[1] < 0.3 && l[2] < 0.45 && self.player.peek().a.m.y() < top + 30. && !self.world.peek().solid_at(x, f + 1.6, z)
+                && self.space.peek().medium(x, f + 0.3, z) == 0 {
                 let q: i32 = self.rnd.next_int_below(100);
                 if self.few(false) < 6 && self.rnd.next_int_below(4) == 0 && !self.family(Wilds::small_below(&self.rnd), &Ref::NULL, 1
                     + self.rnd.next_int_below(3), x, f, z).is_null() { return; }
@@ -2239,8 +2239,8 @@ impl Game {
                 let k: actor::Kind = if !big.is_null() { big } else if f < 34. && q < 8 { actor::Kind::GOLEM } else if night
                     && q < 45 { actor::Kind::BONELING } else if q < 75 { actor::Kind::GLOB } else { actor::Kind::GRUK };
                 if k == actor::Kind::GOLEM || !big.is_null() {
-                    if self.world.get().solid_at(x, f + 2.8, z) { return; }
-                    for m in self.mobs.iter() {
+                    if self.world.peek().solid_at(x, f + 2.8, z) { return; }
+                    for m in self.mobs.look() {
                         if m.kind.get() == k { return; }
                     }
                 }
@@ -2248,11 +2248,11 @@ impl Game {
                 return;
             }
         }
-        if top <= Blocks::SEA as f64 + 0.3 || self.safe(x, z) || self.world.get().light(x, top + 0.6, z)[1] > 0.3 { return; }
+        if top <= Blocks::SEA as f64 + 0.3 || self.safe(x, z) || self.world.peek().light(x, top + 0.6, z)[1] > 0.3 { return; }
         if self.seasoned(x, z) && r > 38. && self.rnd.next_int_below(if night { 7 } else { 34 }) == 0 {
             let k: actor::Kind = Wilds::fiend(bio, night, &self.rnd);
             if !k.is_null() {
-                for m in self.mobs.iter() {
+                for m in self.mobs.look() {
                     if m.kind.get() == k && !m.dead() { return; }
                 }
                 if !self.group(k, Wilds::pack(k, &self.rnd), x, top, z).is_null() && self.few(false) < 6 { self.family(k, &Ref::NULL, 1
@@ -2271,7 +2271,7 @@ impl Game {
     }
     /// Villages keep their lamps lit, so monsters stay out.
     pub fn safe(&self, x: f64, z: f64) -> bool {
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if m.kind.get() == actor::Kind::FOLK && hypot(m.m.x() - x, m.m.z() - z) < 34. { return true; }
         }
         hypot(self.player.peek().spawn_x.get() - x, self.player.peek().spawn_z.get() - z) < 16. || !self.world.peek().main.town_at(x, z, 16.).is_null()
@@ -2287,7 +2287,7 @@ impl Game {
     /// Predators around the hero.
     pub fn prowling(&self) -> i32 {
         let mut n: i32 = 0;
-        for m in self.mobs.iter() {
+        for m in self.mobs.look() {
             if !m.dead() && m.kind.get().hunter() && !Tame::own(m.up_to::<Actor>()) && m.den.peek().is_null() { n += 1; }
         }
         n
@@ -2298,7 +2298,7 @@ impl Game {
             let a: f64 = i as f64 * 0.3927;
             let r: f64 = (if i % 2 == 0 { 3 } else { 7 }) as f64;
             for k in -3..=0 {
-                if self.world.get().id((x + a.sin() * r).floor() as i32, y.floor() as i32 + k, (z
+                if self.world.peek().id((x + a.sin() * r).floor() as i32, y.floor() as i32 + k, (z
                     + a.cos() * r).floor() as i32) == Blocks::WATER { return true; }
             }
         }
@@ -2307,8 +2307,8 @@ impl Game {
     /// Smaller relatives of the great monsters, or wild companions, around the hero.
     pub fn few(&self, pals: bool) -> i32 {
         let mut n: i32 = 0;
-        for m in self.mobs.iter() {
-            if !m.kin.peek().is_null() && !m.dead() && m.tame.peek().is_null() && m.den.peek().is_null() && m.kin.get().pal() == pals { n += 1; }
+        for m in self.mobs.look() {
+            if !m.kin.peek().is_null() && !m.dead() && m.tame.peek().is_null() && m.den.peek().is_null() && m.kin.peek().pal() == pals { n += 1; }
         }
         n
     }
@@ -2321,8 +2321,8 @@ impl Game {
             let a: f64 = i as f64 * 2.4 + self.rnd.next_double();
             let px: f64 = x + a.sin() * i as f64 * 1.2;
             let pz: f64 = z + a.cos() * i as f64 * 1.2;
-            if !self.world.get().ready(px, pz) { continue; }
-            let f: f64 = self.world.get().floor(px, y + 3., pz);
+            if !self.world.peek().ready(px, pz) { continue; }
+            let f: f64 = self.world.peek().floor(px, y + 3., pz);
             if f < 0. || (f - y).abs() > 4. { continue; }
             let m: Ref<Mob> = Mob::of(&me(self), k, px, f + 0.05, pz).kin(&q);
             if !m.m.free_3(px, f + 0.3, pz) { continue; }
@@ -2337,8 +2337,8 @@ impl Game {
         for i in 0_i32..n {
             let px: f64 = x + self.rnd.next_gaussian() * i as f64;
             let pz: f64 = z + self.rnd.next_gaussian() * i as f64;
-            if !self.world.get().ready(px, pz) { continue; }
-            let f: f64 = self.world.get().floor(px, y + 3., pz);
+            if !self.world.peek().ready(px, pz) { continue; }
+            let f: f64 = self.world.peek().floor(px, y + 3., pz);
             if f < 0. || (f - y).abs() > 4. { continue; }
             m = Mob::of(&me(self), k, px, f + 0.05, pz);
             if !m.m.free_3(px, f + 0.3, pz) { continue; }

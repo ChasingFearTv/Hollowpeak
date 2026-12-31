@@ -111,7 +111,7 @@ impl Pose {
             y = v[1];
             z = v[2];
         }
-        let r: Arr<f64> = Q::rot(&self.wq[b.parent.get()].clone(), x * s, y * s, z * s);
+        let r: Arr<f64> = Q::rot(&self.wq[b.parent.get()], x * s, y * s, z * s);
         let w: Arr<f64> = self.wp[b.parent.get()].clone();
         o.set(0, w[0] + r[0]);
         o.set(1, w[1] + r[1]);
@@ -129,18 +129,18 @@ impl Pose {
     /// Turns a bone further, on top of what is already there.
     pub fn add(&self, b: &Str, x: f64, y: f64, z: f64) -> Ref<Pose> {
         let i: i32 = self.rig.find(b);
-        if i >= 0 { self.q.set(i, Q::mul(&self.q[i].clone(), &Q::euler(x, y, z))); }
+        if i >= 0 { self.q.set(i, Q::mul(&self.q[i], &Q::euler(x, y, z))); }
         me(self)
     }
     pub fn copy(&self, o: &Ref<Pose>) {
-        for i in 0..self.q.len() { self.q.set(i, o.q[i].clone().copy()); }
+        for i in 0..self.q.len() { self.q.set(i, o.q[i].copy()); }
         o.root.copy_to(0, &self.root, 0, 3);
     }
     /// Moves this pose towards another by t (0 to 1). mask may be null, or hold a weight per bone.
     pub fn blend(&self, o: &Ref<Pose>, t: f64, mask: &Arr<f64>) {
         for i in 0..self.q.len() {
             let w: f64 = if mask.is_null() { t } else { t * mask[i] };
-            if w > 0. { self.q.set(i, Q::lerp(&self.q[i].clone(), &o.q[i].clone(), w)); }
+            if w > 0. { self.q.set(i, Q::lerp(&self.q[i], &o.q[i], w)); }
         }
         let w: f64 = if mask.is_null() { t } else { t * mask[0] };
         for i in 0..3 { self.root.add(i, (o.root[i] - self.root[i]) * w); }
@@ -151,7 +151,7 @@ impl Pose {
         for i in 0..self.q.len() {
             let b: Ref<rig::Bone> = self.rig.get(i);
             if b.parent.get() < 0 {
-                self.wq.set(i, Q::mul(face, &self.q[i].clone()));
+                self.wq.set(i, Q::mul(face, &self.q[i]));
                 let o: Arr<f64> = Q::rot(face, (b.x.get() + self.root[0]) * s, (b.y.get() + self.root[1]) * s, (b.z.get() + self.root[2]) * s);
                 self.wp[i].set(0, x + o[0]);
                 self.wp[i].set(1, y + o[1]);
@@ -169,15 +169,15 @@ impl Pose {
                     continue;
                 }
                 let g: Arr<f64> = if b.digit.get() == 0 { Arr::NULL } else if self.stretch.peek().is_null() { if self.girth.peek().is_null() { Arr::NULL } else { self.girth.peek()[b.parent.get()].clone() } } else { self.stretch.peek()[b.parent.get()].clone() };
-                let o: Arr<f64> = Q::rot(&self.wq[b.parent.get()].clone(), (b.x.get() - p.x.get() + j[0]) * s * (if g.is_null() { 1. } else { g[0] }),
+                let o: Arr<f64> = Q::rot(&self.wq[b.parent.get()], (b.x.get() - p.x.get() + j[0]) * s * (if g.is_null() { 1. } else { g[0] }),
                     (b.y.get() - p.y.get() + j[1]) * s * (if g.is_null() { 1. } else { g[1] }), (b.z.get() - p.z.get()
                     + j[2]) * s * (if g.is_null() { 1. } else { g[2] }));
                 for k in 0..3 { self.wp[i].set(k, self.wp[b.parent.get()][k] + o[k]); }
-                self.wq.set(i, Q::mul(&self.wq[b.parent.get()].clone(), &self.q[i].clone()));
+                self.wq.set(i, Q::mul(&self.wq[b.parent.get()], &self.q[i]));
             }
         }
     }
-    pub fn turns(&self) -> Arr<f64> { self.fq.put(Solver::flat(&self.q, 4, &self.fq.get(), &Arr::<f64>::new(0))) }
+    pub fn turns(&self) -> Arr<f64> { self.fq.put(Solver::flat(&self.q, 4, self.fq.peek(), &Arr::<f64>::new(0))) }
     pub fn placed(&self, x: f64, y: f64, z: f64, face: &Arr<f64>, s: f64) -> bool {
         let o: Ref<Solver> = Solver::st().core.get();
         let r: Any = if o.is_null() { Any::NULL } else { o.of_1(&self.rig) };
@@ -194,13 +194,13 @@ impl Pose {
         self.fat.peek().set(7, s);
         self.fat.peek().set(8, self.quick.get());
         let g: Arr<Arr<f64>> = if self.stretch.peek().is_null() { self.girth.get() } else { self.stretch.get() };
-        let j: Arr<f64> = if self.joint.peek().is_null() { Arr::NULL } else { self.fjoint.put(Solver::flat(&self.joint.get(), 3, &self.fjoint.get(),
+        let j: Arr<f64> = if self.joint.peek().is_null() { Arr::NULL } else { self.fjoint.put(Solver::flat(self.joint.peek(), 3, self.fjoint.peek(),
             &Pose::st().NONE)) };
-        let k: Arr<f64> = if g.is_null() || !self.rig.digits.get() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, &self.fsize.get(),
+        let k: Arr<f64> = if g.is_null() || !self.rig.digits.get() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, self.fsize.peek(),
             &Arr::<f64>::new(0))) };
-        if !o.place(&r, &self.turns(), &self.root, &self.fat.get(), &j, &k, &self.had, &self.fwq.get(), &self.fwp.get()) { return false; }
+        if !o.place(&r, &self.turns(), &self.root, self.fat.peek(), &j, &k, &self.had, self.fwq.peek(), self.fwp.peek()) { return false; }
         for i in 0..self.q.len() {
-            self.wq.set(i, Solver::four(&self.fwq.get(), i * 4));
+            self.wq.set(i, Solver::four(self.fwq.peek(), i * 4));
             self.fwp.get().copy_to(i * 3, &self.wp[i].clone(), 0, 3);
         }
         true
@@ -209,36 +209,36 @@ impl Pose {
         let o: Ref<Solver> = Solver::st().core.get();
         let r: Any = if o.is_null() { Any::NULL } else { o.of_1(&self.rig) };
         if r.is_null() { return false; }
-        self.fkept.set(Solver::flat(&self.kept.get(), 4, &self.fkept.get(), &Arr::<f64>::new(0)));
-        if !o.ease(&r, &self.turns(), &self.fkept.get(), most) { return false; }
+        self.fkept.set(Solver::flat(self.kept.peek(), 4, self.fkept.peek(), &Arr::<f64>::new(0)));
+        if !o.ease(&r, &self.turns(), self.fkept.peek(), most) { return false; }
         for i in 0..self.q.len() {
             let a: Arr<f64> = self.q[i].clone();
             let k: i32 = i * 4;
             if a[0] != self.fq.peek()[k] || a[1] != self.fq.peek()[k + 1] || a[2] != self.fq.peek()[k + 2] || a[3] != self.fq.peek()[k + 3] { self.q.set(i,
-                Solver::four(&self.fq.get(), k)); }
+                Solver::four(self.fq.peek(), k)); }
             self.fkept.get().copy_to(k, &self.kept.peek()[i].clone(), 0, 4);
         }
         true
     }
     pub fn moved(&self, m: &Fun<dyn Fn(&Arr<f64>, &Arr<f64>, &Arr<f64>, &Arr<f64>, f64) -> bool>, only: &Arr<i32>) -> bool {
-        self.fwq.set(Solver::flat(&self.wq, 4, &self.fwq.get(), &Arr::<f64>::new(0)));
-        self.fwp.set(Solver::flat(&self.wp, 3, &self.fwp.get(), &Arr::<f64>::new(0)));
+        self.fwq.set(Solver::flat(&self.wq, 4, self.fwq.peek(), &Arr::<f64>::new(0)));
+        self.fwp.set(Solver::flat(&self.wp, 3, self.fwp.peek(), &Arr::<f64>::new(0)));
         if !(m)(&self.turns(), &self.fwq.get(), &self.fwp.get(), &self.had, self.quick.get()) { return false; }
         for i in only.iter() {
-            self.wq.set(i, Solver::four(&self.fwq.get(), i * 4));
+            self.wq.set(i, Solver::four(self.fwq.peek(), i * 4));
             self.fwp.get().copy_to(i * 3, &self.wp[i].clone(), 0, 3);
         }
         true
     }
-    pub fn world_turns(&self) -> Arr<f64> { self.fwq.put(Solver::flat(&self.wq, 4, &self.fwq.get(), &Arr::<f64>::new(0))) }
-    pub fn world_places(&self) -> Arr<f64> { self.fwp.put(Solver::flat(&self.wp, 3, &self.fwp.get(), &Arr::<f64>::new(0))) }
+    pub fn world_turns(&self) -> Arr<f64> { self.fwq.put(Solver::flat(&self.wq, 4, self.fwq.peek(), &Arr::<f64>::new(0))) }
+    pub fn world_places(&self) -> Arr<f64> { self.fwp.put(Solver::flat(&self.wp, 3, self.fwp.peek(), &Arr::<f64>::new(0))) }
     pub fn widths(&self) -> Arr<f64> {
         let g: Arr<Arr<f64>> = if self.stretch.peek().is_null() { self.girth.get() } else { self.stretch.get() };
-        if g.is_null() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, &self.fsize.get(), &Arr::<f64>::new(0))) }
+        if g.is_null() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, self.fsize.peek(), &Arr::<f64>::new(0))) }
     }
     pub fn shapes(&self) -> Arr<f64> {
         if self.shape.peek().is_null() { Arr::NULL } else {
-            self.fshape.put(Solver::flat(&self.shape.get(), 6, &self.fshape.get(), &arr![1., 1., 1., 0., 0., 0.]))
+            self.fshape.put(Solver::flat(self.shape.peek(), 6, self.fshape.peek(), &arr![1., 1., 1., 0., 0., 0.]))
         }
     }
     /// Which part of the body a line touches, see core/src/anim/hits.rs: 1, 0, or -1 when it has to be found another way.
@@ -261,10 +261,10 @@ impl Pose {
                 self.fsway.peek().set(i * 4 + 3, if self.swell.peek().is_null() { 1. } else { self.swell.peek()[i] });
             }
         }
-        o.skin(&r, &self.fwq.put(Solver::flat(&self.wq, 4, &self.fwq.get(), &Arr::<f64>::new(0))), &self.fwp.put(Solver::flat(&self.wp, 3, &self.fwp.get(),
-            &Arr::<f64>::new(0))), &arr![cx, cy, cz, s], &(if g.is_null() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, &self.fsize.get(),
+        o.skin(&r, &self.fwq.put(Solver::flat(&self.wq, 4, self.fwq.peek(), &Arr::<f64>::new(0))), &self.fwp.put(Solver::flat(&self.wp, 3, self.fwp.peek(),
+            &Arr::<f64>::new(0))), &arr![cx, cy, cz, s], &(if g.is_null() { Arr::NULL } else { self.fsize.put(Solver::flat(&g, 3, self.fsize.peek(),
             &Arr::<f64>::new(0))) }), &(if self.shape.peek().is_null() { Arr::NULL } else {
-            self.fshape.put(Solver::flat(&self.shape.get(), 6, &self.fshape.get(), &arr![1., 1., 1., 0., 0., 0.]))
+            self.fshape.put(Solver::flat(self.shape.peek(), 6, self.fshape.peek(), &arr![1., 1., 1., 0., 0., 0.]))
         }), &(if self.sway.peek().is_null() && self.swell.peek().is_null() { Arr::NULL } else { self.fsway.get() }), &self.mat)
     }
     /// Call once a frame before solve: whatever a movement asks for, every joint gets there in a turn that can be seen, and none of them jumps.
@@ -272,7 +272,7 @@ impl Pose {
         self.quick.set(Pose::QUICK * dt);
         if self.kept.peek().is_null() {
             self.kept.set(Arr::<Arr<f64>>::new(self.q.len()));
-            for i in 0..self.q.len() { self.kept.get().set(i, self.q[i].clone().copy()); }
+            for i in 0..self.q.len() { self.kept.get().set(i, self.q[i].copy()); }
             self.quick.set(0.);
             return me(self);
         }
@@ -280,7 +280,7 @@ impl Pose {
         for i in 0..self.q.len() {
             let b: Ref<rig::Bone> = self.rig.get(i);
             if b.parent.get() < 0 || b.soft.get() || b.hang.get() > 0. || b.digit.get() > 0 || b.rides() { continue; }
-            self.q.set(i, Pose::near(&self.kept.peek()[i].clone(), &self.q[i].clone(), self.quick.get()));
+            self.q.set(i, Pose::near(&self.kept.peek()[i], &self.q[i], self.quick.get()));
             self.q[i].clone().copy_to(0, &self.kept.peek()[i].clone(), 0, 4);
         }
         me(self)
@@ -345,7 +345,7 @@ impl Pose {
         let b: Ref<rig::Bone> = self.rig.get(i);
         let f: i32 = b.parent.get();
         let h: i32 = f + 1;
-        let r: Arr<f64> = Q::mul(&Q::inv(&self.wq[f].clone()), &self.wq[h].clone());
+        let r: Arr<f64> = Q::mul(&Q::inv(&self.wq[f]), &self.wq[h]);
         let x: f64 = b.tx.get() - b.x.get();
         let y: f64 = b.ty.get() - b.y.get();
         let z: f64 = b.tz.get() - b.z.get();
@@ -360,7 +360,7 @@ impl Pose {
         }
         if self.quick.get() > 0. { a = self.had[i * 4] + max(-self.quick.get(), min(self.quick.get(), a - self.had[i * 4])); }
         self.had.set(i * 4, a);
-        self.wq.set(i, Q::mul(&self.wq[f].clone(), &Q::axis(x, y, z, a * b.twist.get())));
+        self.wq.set(i, Q::mul(&self.wq[f], &Q::axis(x, y, z, a * b.twist.get())));
         self.wp[f].clone().copy_to(0, &self.wp[i].clone(), 0, 3);
     }
     /// Lets fingers and forearms follow bones that were moved by something other than solve(), such as a falling body.
@@ -370,10 +370,10 @@ impl Pose {
             if b.mid.get() > 0 { self.half(i); } else if b.twist.get() > 0. { self.twist(i); } else if b.digit.get() > 0 {
                 let p: Ref<rig::Bone> = self.rig.get(b.parent.get());
                 let g: Arr<f64> = if self.girth.peek().is_null() { Arr::NULL } else { self.girth.peek()[b.parent.get()].clone() };
-                let o: Arr<f64> = Q::rot(&self.wq[b.parent.get()].clone(), (b.x.get() - p.x.get()) * s * (if g.is_null() { 1. } else { g[0] }),
+                let o: Arr<f64> = Q::rot(&self.wq[b.parent.get()], (b.x.get() - p.x.get()) * s * (if g.is_null() { 1. } else { g[0] }),
                     (b.y.get() - p.y.get()) * s * (if g.is_null() { 1. } else { g[1] }), (b.z.get() - p.z.get()) * s * (if g.is_null() { 1. } else { g[2] }));
                 for k in 0..3 { self.wp[i].set(k, self.wp[b.parent.get()][k] + o[k]); }
-                self.wq.set(i, Q::mul(&self.wq[b.parent.get()].clone(), &self.q[i].clone()));
+                self.wq.set(i, Q::mul(&self.wq[b.parent.get()], &self.q[i]));
             }
         }
     }
@@ -384,22 +384,22 @@ impl Pose {
     pub fn grip(&self, side: i32, s: f64) -> Arr<f64> {
         let h: i32 = self.rig.id(&(if side == 0 { s!("handR") } else { s!("handL") }));
         let g: Arr<f64> = if self.girth.peek().is_null() { Arr::NULL } else { self.girth.peek()[h].clone() };
-        let o: Arr<f64> = Q::rot(&self.wq[h].clone(), (if side == 0 { -1 } else { 1 }) as f64 * Pose::gx(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[0] }), Pose::gy(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[1] }), 0.);
+        let o: Arr<f64> = Q::rot(&self.wq[h], (if side == 0 { -1 } else { 1 }) as f64 * Pose::gx(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[0] }), Pose::gy(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[1] }), 0.);
         arr![self.wp[h][0] + o[0], self.wp[h][1] + o[1], self.wp[h][2] + o[2]]
     }
     /// The turn of what a hand holds.
     pub fn held(&self, side: i32) -> Arr<f64> {
-        Q::mul(&self.wq[self.rig.id(&(if side == 0 { s!("handR") } else { s!("handL") }))].clone(), &self.slant[side].clone())
+        Q::mul(&self.wq[self.rig.id(&(if side == 0 { s!("handR") } else { s!("handL") }))].clone(), &self.slant[side])
     }
     pub fn tip(&self, i: i32, s: f64) -> Arr<f64> {
         let b: Ref<rig::Bone> = self.rig.get(i);
-        let o: Arr<f64> = Q::rot(&self.wq[i].clone(), (b.tx.get() - b.x.get()) * s, (b.ty.get() - b.y.get()) * s, (b.tz.get() - b.z.get()) * s);
+        let o: Arr<f64> = Q::rot(&self.wq[i], (b.tx.get() - b.x.get()) * s, (b.ty.get() - b.y.get()) * s, (b.tz.get() - b.z.get()) * s);
         arr![self.wp[i][0] + o[0], self.wp[i][1] + o[1], self.wp[i][2] + o[2]]
     }
     /// A point fixed to a bone, given in rest-pose coordinates.
     pub fn point(&self, i: i32, x: f64, y: f64, z: f64, s: f64) -> Arr<f64> {
         let b: Ref<rig::Bone> = self.rig.get(i);
-        let o: Arr<f64> = Q::rot(&self.wq[i].clone(), (x - b.x.get()) * s, (y - b.y.get()) * s, (z - b.z.get()) * s);
+        let o: Arr<f64> = Q::rot(&self.wq[i], (x - b.x.get()) * s, (y - b.y.get()) * s, (z - b.z.get()) * s);
         arr![self.wp[i][0] + o[0], self.wp[i][1] + o[1], self.wp[i][2] + o[2]]
     }
     // Skinning matrices relative to the camera.
@@ -439,7 +439,7 @@ impl Pose {
         let c: Arr<Arr<f64>> = arr![arr![1., 0., 0.], arr![0., 1., 0.], arr![0., 0., 1.]];
         let t: Arr<f64> = arr![px, py, pz];
         for k in 0..3 {
-            Pose::widen(n, &c[k].clone(), sx, sy, sz);
+            Pose::widen(n, &c[k], sx, sy, sz);
             c.set(k, Q::rot(q, c[k][0], c[k][1], c[k][2]));
         }
         for i in 0..3 {

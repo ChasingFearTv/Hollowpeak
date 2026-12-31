@@ -55,7 +55,7 @@ impl Hits {
         if found >= 0 { return if found == 0 { Ref::NULL } else { Hits::hit(b, &f) }; }
         let mut h: Ref<Hit> = Ref::NULL;
         let o: Arr<f64> = Arr::<f64>::new(2);
-        for k in b.rig.bones.iter() {
+        for k in b.rig.bones.look() {
             if k.soft.get() || k.rides() || mask >> k.part.get() & 1 == 0 { continue; }
             let a: Arr<f64> = b.wp[k.id.get()].clone();
             let e: Arr<f64> = b.tip(k.id.get(), s);

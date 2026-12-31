@@ -77,13 +77,13 @@ impl Blueprint {
     pub fn key(x: i32, y: i32, z: i32) -> i32 { x + 128 | y + 128 << 8 | z + 128 << 16 }
     pub fn set(&self, x: i32, y: i32, z: i32, v: i32) -> Ref<Blueprint> {
         let i: i32 = self.find(Blueprint::key(x, y, z));
-        if i >= 0 { self.cells.get(i).set(3, v); } else { self.cells.add(arr![x, y, z, v]); }
+        if i >= 0 { self.cells.at(i).set(3, v); } else { self.cells.add(arr![x, y, z, v]); }
         me(self)
     }
     pub fn has(&self, x: i32, y: i32, z: i32) -> bool { self.find(Blueprint::key(x, y, z)) >= 0 }
     pub fn get(&self, x: i32, y: i32, z: i32) -> i32 {
         let i: i32 = self.find(Blueprint::key(x, y, z));
-        if i < 0 { 0 } else { self.cells.get(i)[3] }
+        if i < 0 { 0 } else { self.cells.at(i)[3] }
     }
     pub fn fill(&self, x0: i32, y0: i32, z0: i32, x1: i32, y1: i32, z1: i32, v: i32) -> Ref<Blueprint> {
         for y in y0..=y1 {

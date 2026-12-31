@@ -41,7 +41,7 @@ impl Moods {
         let mut best: f64 = 16.;
         if foe.is_null() || foe.dead() {
             foe = Ref::NULL;
-            for m in g.mobs.iter() {
+            for m in g.mobs.look() {
                 if !m.dead() && m.foe() && m.target() == *a && m.dist(a) < best {
                     best = m.dist(a);
                     foe = m.up_to::<Actor>().clone();
@@ -51,15 +51,15 @@ impl Moods {
         let e: Arr<f64> = a.eye();
         let v: f64 = hypot(a.m.vx(), a.m.vz());
         let fight: bool = !foe.is_null() || p.combat.get() > 2.;
-        let under: bool = g.space.get().medium(e[0], e[1], e[2]) == 1;
+        let under: bool = g.space.peek().medium(e[0], e[1], e[2]) == 1;
         Moods::st().chill_at.sub(dt);
         if Moods::st().chill_at.get() < 0. {
             Moods::st().chill_at.set(2.);
             let mut n: i32 = 0;
-            for w in a.worn.iter() {
+            for w in a.worn.slice() {
                 if !w.is_null() { n += 1; }
             }
-            Moods::st().chill.set((if g.warmth(a.m.x(), a.m.z()) < -0.55 && g.space.get().medium(a.m.x(), a.m.y(), a.m.z()) != 2 { 3 - n } else { 0 }) as f64);
+            Moods::st().chill.set((if g.warmth(a.m.x(), a.m.z()) < -0.55 && g.space.peek().medium(a.m.x(), a.m.y(), a.m.z()) != 2 { 3 - n } else { 0 }) as f64);
         }
         f.set_mood(if a.hp() < a.max() * 0.28 { face::Feel::PAIN } else if under { face::Feel::HOLD } else if a.burning() > 0. { face::Feel::FEAR } else if a.f.peek().tired.get() > 0. || a.f.peek().stamina.get() < a.f.peek().max_stamina.get() * 0.16 { face::Feel::TIRED } else if a.frozen() > 0. || Moods::st().chill.get() > 0. && !fight { face::Feel::COLD } else if fight { face::Feel::FIERCE } else if a.bleeding() > 0. { face::Feel::PAIN } else { face::Feel::CALM });
         if !a.f.peek().attack.peek().is_null() && a.swing_seen.get() != a.f.peek().swing.get() {
@@ -77,23 +77,23 @@ impl Moods {
         let front: f64 = a.yaw().sin() * cx + a.yaw().cos() * cz;
         let mut gem: Ref<game::Drop> = Ref::NULL;
         if foe.is_null() && g.talking.peek().is_null() {
-            for d in g.drops.iter() {
-                if Rarity::of_stack(&d.s.get()).ordinal() >= 2 && (d.x() - a.m.x()).abs() + (d.z() - a.m.z()).abs() < 5. { gem = d.clone(); }
+            for d in g.drops.look() {
+                if Rarity::of_stack(d.s.peek()).ordinal() >= 2 && (d.x() - a.m.x()).abs() + (d.z() - a.m.z()).abs() < 5. { gem = d.clone(); }
             }
         }
         let seen: bool = front < -0.35 && !p.first.get() && v < 0.5;
-        if !g.talking.peek().is_null() { a.watch(g.talking.get().up_to::<Actor>()); } else if !foe.is_null() { a.watch(&foe); } else if !gem.is_null()
+        if !g.talking.peek().is_null() { a.watch(g.talking.peek().up_to::<Actor>()); } else if !foe.is_null() { a.watch(&foe); } else if !gem.is_null()
             && front > -0.3 {
             a.watch_3(gem.x(), gem.y() + 0.2, gem.z());
-            if Rarity::of_stack(&gem.s.get()).ordinal() >= 3 { f.feel(face::Feel::AWE, 0.4); }
+            if Rarity::of_stack(gem.s.peek()).ordinal() >= 3 { f.feel(face::Feel::AWE, 0.4); }
         } else if seen { a.watch_3(g.cam.x.get(), g.cam.y.get(), g.cam.z.get()); } else if front > 0.1 { a.watch_3(e[0] + cx * 20., e[1] + cy * 14., e[2]
             + cz * 20.); } else { a.watch(&Ref::NULL); }
         // Let quiet breathing carry the idle. Keep the facial reaction and cold-weather exception.
-        let still: bool = v < 0.2 && a.m.ground() && !fight && !a.f.get().busy() && !a.f.peek().guard.get() && !a.f.peek().aiming.get() && !g.build.on.get()
+        let still: bool = v < 0.2 && a.m.ground() && !fight && !a.f.peek().busy() && !a.f.peek().guard.get() && !a.f.peek().aiming.get() && !g.build.on.get()
             && g.talking.peek().is_null() && !under && p.boat.peek().is_null() && !a.sitting();
-        if !still && a.f.get().playing(&Gesture::WARM.name()) { a.f.get().stop_play(); }
+        if !still && a.f.peek().playing(&Gesture::WARM.name()) { a.f.peek().stop_play(); }
         a.idle.set(if still { a.idle.get() + dt } else { 0. });
-        if a.idle.get() > a.idle_at.get() && a.f.get().act().is_null() {
+        if a.idle.get() > a.idle_at.get() && a.f.peek().act().is_null() {
             a.idle.set(0.);
             a.idle_at.set(22. + a.rnd.next_double() * 16.);
             if Moods::st().chill.get() > 0. { a.act(Gesture::WARM); } else if seen { f.feel(if a.rnd.next_boolean() { face::Feel::GLAD } else { face::Feel::CURIOUS }, 1.6); }
@@ -107,7 +107,7 @@ impl Moods {
         f.set_mood(if m.flee() > 0. { face::Feel::FEAR } else if m.hp() < m.max() * 0.35 { face::Feel::PAIN } else if m.trust() < 0. { face::Feel::ANGRY } else if night { face::Feel::SLEEPY } else { m.nature.get() });
         let mut foe: Ref<Actor> = Ref::NULL;
         if m.flee() > 0. {
-            for o in g.mobs.iter() {
+            for o in g.mobs.look() {
                 if o.foe() && !o.dead() && o.dist(m.up_to::<Actor>()) < 13. {
                     foe = o.up_to::<Actor>().clone();
                     break;
@@ -123,9 +123,9 @@ impl Moods {
         m.idle.sub(dt);
         if m.idle.get() > 0. || d > 14. { return; }
         m.idle.set(0.5);
-        if m.flee() > 0. || !m.f.get().act().is_null() || p.dead() { return; }
-        for o in g.mobs.iter() {
-            if o.dead() && o.die_age() < 8. && o.dist(m.up_to::<Actor>()) < 8. && !m.mourned.get().same_as(&o) {
+        if m.flee() > 0. || !m.f.peek().act().is_null() || p.dead() { return; }
+        for o in g.mobs.look() {
+            if o.dead() && o.die_age() < 8. && o.dist(m.up_to::<Actor>()) < 8. && !m.mourned.get().same_as(o) {
                 m.mourned.set(o.up_to::<Actor>().clone());
                 if o.kind.get() == actor::Kind::FOLK {
                     m.cry(&s!("sob"), 1.);
@@ -138,8 +138,8 @@ impl Moods {
             }
         }
         if d < 6. && g.talking.get() != *m && m.trust() >= 0. {
-            let mut best: i32 = if g.player.get().tool().is_null() { 0 } else { g.player.get().tool().rarity.get().ordinal() };
-            for w in p.worn.iter() {
+            let mut best: i32 = if g.player.peek().tool().is_null() { 0 } else { g.player.peek().tool().rarity.get().ordinal() };
+            for w in p.worn.slice() {
                 if !w.is_null() { best = max(best, w.rarity.get().ordinal()); }
             }
             if best >= 3 && g.clock.get() > m.amazed.get() {
@@ -162,14 +162,14 @@ impl Moods {
         let k: Gesture = if end { t[2][if speaks { 0 } else { 1 }] } else { t[if speaks { 0 } else { 1 }].clone()[m.rnd.next_int_below(3)] };
         m.act(k);
         if Moods::g(m).voices.turn(m, topic, end) {
-            m.face.get().feel(Moods::st().TONES[topic][if speaks { 0 } else { 1 }], k.seconds.get() * 0.8);
+            m.face.peek().feel(Moods::st().TONES[topic][if speaks { 0 } else { 1 }], k.seconds.get() * 0.8);
             return true;
         }
         if speaks && !end {
             m.say(k.seconds.get() * 0.9);
-            m.face.get().feel(Moods::st().TONES[topic][0], k.seconds.get());
+            m.face.peek().feel(Moods::st().TONES[topic][0], k.seconds.get());
             m.cry(&s!("folk"), 0.5);
-        } else if !end { m.face.get().feel(Moods::st().TONES[topic][1], k.seconds.get() * 0.8); }
+        } else if !end { m.face.peek().feel(Moods::st().TONES[topic][1], k.seconds.get() * 0.8); }
         if k == Gesture::LAUGH || k == Gesture::GIGGLE { m.cry(&s!("laugh"), if k == Gesture::LAUGH { 0.7 } else { 0.35 }); }
         if k == Gesture::CRY { m.cry(&s!("sob"), 0.6); }
         if k == Gesture::GASP { m.cry(&s!("gasp"), 0.5); }

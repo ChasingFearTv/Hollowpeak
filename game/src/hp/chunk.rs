@@ -115,10 +115,10 @@ impl Chunk {
     /// One voxel, its density and its light; light is -1 as long as there is none. Main thread only.
     pub fn cell(&self, i: i32) -> i32 {
         if self.home.peek().is_null() { self.t()[i] as i32 & 0xffff } else if self.t_at.get() != 0
-            || self.home.get().cells(&me(self)) { Core::word(self.t_at.get() + 2 * i as i64) } else { Blocks::BEDROCK | Blocks::PLACED }
+            || self.home.peek().cells(&me(self)) { Core::word(self.t_at.get() + 2 * i as i64) } else { Blocks::BEDROCK | Blocks::PLACED }
     }
     pub fn dens(&self, i: i32) -> i32 {
-        if self.home.peek().is_null() { self.d()[i] as i32 } else if self.d_at.get() != 0 || self.home.get().cells(&me(self)) { Core::octet(self.d_at.get()
+        if self.home.peek().is_null() { self.d()[i] as i32 } else if self.d_at.get() != 0 || self.home.peek().cells(&me(self)) { Core::octet(self.d_at.get()
             + i as i64) } else { 0 }
     }
     pub fn lit(&self, i: i32) -> i32 {
@@ -126,11 +126,12 @@ impl Chunk {
             let l: Arr<i16> = self.light();
             return if l.is_null() { -1 } else { l[i] as i32 & 0xffff };
         }
-        if (self.t_at.get() != 0 || self.home.get().cells(&me(self))) && self.light_at.get() != 0 { Core::word(self.light_at.get() + 2 * i as i64) } else { -1 }
+        if (self.t_at.get() != 0 || self.home.peek().cells(&me(self))) && self.light_at.get() != 0 { Core::word(self.light_at.get()
+            + 2 * i as i64) } else { -1 }
     }
     /// Is its light known?
     pub fn bright(&self) -> bool {
-        if self.home.peek().is_null() { !self.light().is_null() } else { (self.t_at.get() != 0 || self.home.get().cells(&me(self)))
+        if self.home.peek().is_null() { !self.light().is_null() } else { (self.t_at.get() != 0 || self.home.peek().cells(&me(self)))
             && self.light_at.get() != 0 }
     }
     pub fn t(&self) -> Arr<i16> {

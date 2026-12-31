@@ -95,7 +95,7 @@ impl Weather {
                                 g.column(X + (i as f64 + 0.5) * Weather::STEP, Z + (j as f64 + 0.5) * Weather::STEP, &o);
                                 let k: i32 = i + j * n;
                                 h.set(k, max(o.h.get(), Blocks::SEA as f64) as f32);
-                                let mut q: f64 = if !o.habitat.peek().is_null() { o.habitat.get().mist } else {
+                                let mut q: f64 = if !o.habitat.peek().is_null() { o.habitat.peek().mist } else {
                                     match o.bio.get() {
                                         Gen::MARSH => { 1.6 }
                                         Gen::ELDER | 6 => { 0.9 }
@@ -204,8 +204,8 @@ impl Weather {
             self.falls.sort(rt::list::by_double(|f: &Arr<f32>| Weather::worth(f, c)));
             self.roar.set(0.);
             self.nearest.set(Arr::NULL);
-            for f in self.falls.iter() {
-                let d: f64 = Weather::dist(&f, c);
+            for f in self.falls.look() {
+                let d: f64 = Weather::dist(f, c);
                 let size: f64 = (((f[5] - f[6]) * f[4]) as f64).sqrt();
                 let v: f64 = min(1., size * 0.16) * (-d / (9. + size * 7.)).exp();
                 if v > self.roar.get() {

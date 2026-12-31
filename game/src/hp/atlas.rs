@@ -277,7 +277,7 @@ impl Atlas {
             l.x.set(m[0] / m[2]);
             l.z.set(m[1] / m[2]);
             l.weight.set(m[2] / (n * n) as f64);
-            q.labels.get().add(l.clone());
+            q.labels.peek().add(l.clone());
         }
         if last && half > 6000. {
             for e in reg.entries().iter() {
@@ -289,10 +289,10 @@ impl Atlas {
                 l.x.set(m[0] / m[2]);
                 l.z.set(m[1] / m[2]);
                 l.weight.set(m[2] / 900.);
-                q.labels.get().add(l.clone());
+                q.labels.peek().add(l.clone());
             }
         }
-        q.labels.get().sort(|a: &Ref<Label>, b: &Ref<Label>| if a.region.get() != b.region.get() { if a.region.get() { 1 } else { -1 } } else { compare(b.weight.get(), a.weight.get()) });
+        q.labels.peek().sort(|a: &Ref<Label>, b: &Ref<Label>| if a.region.get() != b.region.get() { if a.region.get() { 1 } else { -1 } } else { compare(b.weight.get(), a.weight.get()) });
         if last && half < 4600. {
             let g: Ref<Gen> = w.gen_();
             let C: i32 = g.spacing();
@@ -322,7 +322,7 @@ impl Atlas {
                                 }
                                 let v: Ref<town::Site> = g.site(i, j);
                                 if !v.is_null() && (known.is_null() || known.contains(&Atlas::cell(v.x.get() as f64,
-                                    v.z.get() as f64))) { q.towns.get().add(v.clone()); }
+                                    v.z.get() as f64))) { q.towns.peek().add(v.clone()); }
                             }
                             j += 1;
                         }

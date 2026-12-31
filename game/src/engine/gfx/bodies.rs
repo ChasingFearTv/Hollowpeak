@@ -97,8 +97,8 @@ impl Bodies {
         m.base.set(self.nv.get());
         m.first.set(self.ni.get());
         m.count.set(m.i.peek().len());
-        Gpu::put(self.verts.get(), self.nv.get() as i64 * 36, &m.v.get());
-        Gpu::put(self.index.get(), self.ni.get() as i64 * 4, &m.i.get());
+        Gpu::put(self.verts.get(), self.nv.get() as i64 * 36, m.v.peek());
+        Gpu::put(self.index.get(), self.ni.get() as i64 * 4, m.i.peek());
         self.nv.add(m.v.peek().len() / Bodies::VERT);
         self.ni.add(m.i.peek().len());
         m.v.set(m.i.put(Arr::NULL));
@@ -120,20 +120,20 @@ impl Bodies {
         {
             let mut i: i32 = 0;
             while i < m.bones.get() * 12 {
-                self.bb.get().put_float(bones[i]);
+                self.bb.peek().put_float(bones[i]);
                 i += 1;
             }
         }
         for k in 0..3 { self.at.set(self.n.get() * 4 + k, bones[k * 4 + 1] * Bodies::HEART + bones[k * 4 + 3]); }
         self.at.set(self.n.get() * 4 + 3, ((bones[0] * bones[0] + bones[4] * bones[4] + bones[8] * bones[8]) as f64).sqrt() as f32 * m.reach.get() * 1.5
             + 0.25);
-        self.ib.get().put_int(self.nb.get()).put_int(mask).put_int(cuts).put_int(if look.is_null() { 0 } else { face });
+        self.ib.peek().put_int(self.nb.get()).put_int(mask).put_int(cuts).put_int(if look.is_null() { 0 } else { face });
         self.tint(tint_a);
         self.tint(tint_b);
-        self.ib.get().put_float(hurt).put_float(dissolve).put_float(glow).put_float(light);
-        self.ib.get().put_int(m.base.get()).put_int(marks).put_int(tint_c).put_int(hide | self.pass.get() | self.head_set.get() << 18);
-        for i in 0..8 { self.ib.get().put_int(if look.is_null() { 0 } else { look[i] }); }
-        for i in 0..12 { self.ib.get().put_int(if self.head_set.get() == 0 { 0 } else { self.head[i] }); }
+        self.ib.peek().put_float(hurt).put_float(dissolve).put_float(glow).put_float(light);
+        self.ib.peek().put_int(m.base.get()).put_int(marks).put_int(tint_c).put_int(hide | self.pass.get() | self.head_set.get() << 18);
+        for i in 0..8 { self.ib.peek().put_int(if look.is_null() { 0 } else { look[i] }); }
+        for i in 0..12 { self.ib.peek().put_int(if self.head_set.get() == 0 { 0 } else { self.head[i] }); }
         self.order.add(m.clone());
         self.nb.add(m.bones.get());
         self.n.add(1);
@@ -144,7 +144,7 @@ impl Bodies {
         if strength <= 0 { 0 } else { min(4, strength) << 8 | (rgb >> 17 & 127) << 25 | (rgb >> 9 & 127) << 18 | (rgb >> 1 & 127) << 11 }
     }
     pub fn tint(&self, c: i32) {
-        self.ib.get().put_float((c >> 16 & 255) as f32 / 255.).put_float((c >> 8 & 255) as f32 / 255.).put_float((c & 255) as f32 / 255.).put_float((if (c as u32 >> 24) as i32 == 0xfe { 2 } else { 1 }) as f32);
+        self.ib.peek().put_float((c >> 16 & 255) as f32 / 255.).put_float((c >> 8 & 255) as f32 / 255.).put_float((c & 255) as f32 / 255.).put_float((if (c as u32 >> 24) as i32 == 0xfe { 2 } else { 1 }) as f32);
         // 2: a painted thing only leans towards this colour
     }
     pub fn prepare(&self) { self.prepare_2(&Arr::NULL, &Arr::NULL); }
@@ -175,7 +175,7 @@ impl Bodies {
                             let u: f32 = s[0] * x + s[4] * y + s[8] * z + s[12];
                             let v: f32 = s[1] * x + s[5] * y + s[9] * z + s[13];
                             if u < -e || u > 1. + e || v < -e || v > 1. + e || p > 1 && e < 0.0016 { break 'c1; }
-                            if !m.lite.peek().is_null() && (p > 1 || x * x + y * y + z * z > 49.) && self.upload(&m.lite.get()) { m = m.lite.get(); }
+                            if !m.lite.peek().is_null() && (p > 1 || x * x + y * y + z * z > 49.) && self.upload(m.lite.peek()) { m = m.lite.get(); }
                         }
                         c.put_int(m.count.get()).put_int(1).put_int(m.first.get()).put_int(m.base.get()).put_int(i);
                         total += 1;

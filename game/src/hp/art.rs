@@ -168,7 +168,7 @@ impl Art {
                 let q: Path = if !p[0].is_null() { p[0].clone() } else { p[3].clone() };
                 if !q.is_null() { todo.add(Task::new(-1, g, &q, 0)); }
                 if !p[1].is_null() {
-                    Log::info(&cat!("picture not needed, the game lets the top hang over the side: ", p[1].clone().get_file_name()));
+                    Log::info(&cat!("picture not needed, the game lets the top hang over the side: ", p[1].get_file_name()));
                 }
                 continue;
             }
@@ -194,7 +194,7 @@ impl Art {
             if F[0] != was[0] && F[1] != was[1] || Art::st().from[was[1]] == was[1] && F[1] == was[1] && was[1] != 0 { F.set(3, if was[3] == 0xffffff
                 || F[1] != was[1] { 0xffffff } else { was[3] }); }
         }
-        for c in Art::st().CUT.iter() {
+        for c in Art::st().CUT.slice() {
             for i in 2..c.len() {
                 let q: Str = Pictures::key(&c[i].clone().take::<Str>());
                 if all.contains_key(&q) {
@@ -217,7 +217,7 @@ impl Art {
             if a.is_null() { return; }
             if t.ground >= 0 { Art::ground(t.ground, &a); } else {
                 Art::st().px.set(t.layer, if t.how == 0 {
-                    Art::whole(&Pictures::square(&a), &means[Art::st().from[t.layer]].clone(), !Art::st().FACES.contains(&Art::st().from[t.layer]))
+                    Art::whole(&Pictures::square(&a), &means[Art::st().from[t.layer]], !Art::st().FACES.contains(&Art::st().from[t.layer]))
                 } else if t.how > 3 { Art::half(&a, t.how == 5) } else {
                     Art::cut(&a, t.how - 1, &(if Art::st().GREY.contains(&t.layer) { means[t.layer].clone() } else { Arr::NULL }))
                 });
@@ -317,7 +317,7 @@ impl Art {
             let at: Arr<Arr<f64>> = if how == 1 { arr![arr![0.5, 0.98]] } else {
                 arr![arr![0.30, 0.50], arr![0.70, 0.46], arr![0.48, 0.58], arr![0.20, 0.36], arr![0.80, 0.34], arr![0.52, 0.40]]
             };
-            for q in at.iter() {
+            for q in at.slice() {
                 let s: f64 = min(Art::N as f64 * q[1] / a.h.get() as f64, Art::N as f64 * (if how == 1 { 0.98 } else { 0.36 }) / a.w.get() as f64);
                 let b: Ref<pictures::Img> = Pictures::scale(&a, max(1, (a.w.get() as f64 * s) as i32), max(1, (a.h.get() as f64 * s) as i32));
                 Pictures::put(&o, &b, (Art::N as f64 * q[0]) as i32 - b.w.get() / 2, Art::N - b.h.get());
@@ -358,16 +358,16 @@ impl Art {
     }
     /// The painted picture of an item, or null if there is none: its full name, then what it is made of and its kind.
     pub fn item(s: &Ref<items::Stack>) -> rt::names::Task<Arr<i8>> {
-        if Art::st().items.get().is_empty() { return rt::names::Task::NULL; }
+        if Art::st().items.peek().is_empty() { return rt::names::Task::NULL; }
         let n: Arr<Str> = if !s.tool.peek().is_null() {
             arr![s.tool.peek().name.get(), cat!(Items::st().HEADS[s.tool.peek().head.get()].clone().name, s.tool.peek().type_.get().label)]
         } else if !s.wear.peek().is_null() {
             arr![s.wear.peek().name.get(), Wear::new(s.wear.peek().slot.get(), s.wear.peek().made.get(), Rarity::COMMON, wear::Boon::NONE).name.get()]
         } else if s.id.get() < 256 && Art::st().ALSO.contains_key(&s.id.get()) { arr![s.name(),
             Art::st().ALSO.get(&s.id.get())[0].clone()] } else { arr![s.name()] };
-        for q in n.iter() {
-            let key: Str = Pictures::key(&q);
-            let p: Path = Art::st().items.get().get(&key);
+        for q in n.slice() {
+            let key: Str = Pictures::key(q);
+            let p: Path = Art::st().items.peek().get(&key);
             if !p.is_null() {
                 return Art::st().open.compute_if_absent(key.clone(), |z: &Str| rt::names::Task::start("pictures", {
                     let p = p.clone();
@@ -380,7 +380,7 @@ impl Art {
     /// The picture of an enchantment, or null while there is none.
     pub fn charm(c: Charm) -> rt::names::Task<Arr<i8>> {
         let key: Str = Pictures::key(&c.title);
-        let p: Path = Art::st().charms.get().get(&key);
+        let p: Path = Art::st().charms.peek().get(&key);
         if p.is_null() { rt::names::Task::NULL } else {
             Art::st().open.compute_if_absent(cat!("charm ", key), |z: &Str| rt::names::Task::start("pictures", {
                 let p = p.clone();
@@ -435,12 +435,12 @@ impl Art {
         let n: List<Str> = List::new();
         let f: List<Path> = List::new();
         let left: Set<Str> = Set::copy(&m.keys());
-        for g in Art::st().GUI.iter() {
-            for a in g.iter() {
-                if m.contains_key(&Pictures::key(&a)) {
-                    left.remove(&Pictures::key(&a));
+        for g in Art::st().GUI.slice() {
+            for a in g.slice() {
+                if m.contains_key(&Pictures::key(a)) {
+                    left.remove(&Pictures::key(a));
                     n.add(g[0].clone());
-                    f.add(m.get(&Pictures::key(&a)));
+                    f.add(m.get(&Pictures::key(a)));
                     break;
                 }
             }

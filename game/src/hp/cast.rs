@@ -197,8 +197,8 @@ impl Cast {
                 Any::of::<Fun<dyn Fn() -> Ref<Model>>>(fun!(move || Beasts::beast(&s!("mire toad"), 1.1)))], arr![Any::of(s!("moon eater")),
                 Any::of::<Fun<dyn Fn() -> Ref<Model>>>(fun!(move || Beasts::moth(&s!("moon eater"), 1.5)))], arr![Any::of(s!("glass basilisk")),
                 Any::of::<Fun<dyn Fn() -> Ref<Model>>>(fun!(move || Beasts::beast(&s!("glass basilisk"),
-                1.4)))]].iter() { t.add(T::new(&b[0].clone().take::<Str>(), &Cast::cast(&b[1].clone()))); }
-        for o in Kin::st().ALL.iter() {
+                1.4)))]].iter() { t.add(T::new(&b[0].clone().take::<Str>(), &Cast::cast(&b[1]))); }
+        for o in Kin::st().ALL.look() {
             if o.here() {
                 t.add(T::new(&o.key(), &{
                     let o = o.clone();
@@ -292,7 +292,7 @@ impl Cast {
         self.soon(&cat!("w", fit, if man && fit == 0 { s!("m") } else { s!("") }, "/", w.slot.get().ordinal(), "/", w.line().ordinal(), "/",
             w.rarity.get().ordinal(), if plate {
             cat!("/", Arms::st().SETS[kind].clone(), if own { s!("") } else { s!("t") }, if Arms::proud(w) { s!("p") } else { s!("") })
-        } else { s!("") }, if Models::has(&w.common()) { cat!("/", w.common()) } else if Models::has(&w.name.get()) { cat!("/",
+        } else { s!("") }, if Models::has(&w.common()) { cat!("/", w.common()) } else if Models::has(w.name.peek()) { cat!("/",
             w.name.get()) } else { s!("") }), &{
             let w = w.clone();
             fun!(move || {
@@ -354,13 +354,13 @@ impl Cast {
     pub fn bare(&self, fit: i32, p: &Ref<Person>) -> Ref<Model> {
         self.soon(&cat!("bare", fit, p.female.get()), &{
             let p = p.clone();
-            fun!(move || Bare::body(&Dress::st().FITS[fit].clone(), p.female.get(), 0, false))
+            fun!(move || Bare::body(&Dress::st().FITS[fit], p.female.get(), 0, false))
         })
     }
     pub fn under(&self, fit: i32, p: &Ref<Person>) -> Ref<Model> {
         self.soon(&cat!("under", fit, "/", p.under.get(), p.female.get()), &{
             let p = p.clone();
-            fun!(move || Bare::underwear(&Dress::st().FITS[fit].clone(), p.female.get(), p.under.get()))
+            fun!(move || Bare::underwear(&Dress::st().FITS[fit], p.female.get(), p.under.get()))
         })
     }
     pub fn pierce(&self, n: i32, ears: i32, man: bool) -> Ref<Model> { self.soon(&cat!("pierce", n, "/", ears, man), &fun!(move || Dress::pierce(n, ears,
@@ -967,7 +967,7 @@ impl Model {
     pub fn finish(&self, name: &Str) {
         for m in arr![name.clone(), Cast::st().ALSO.get_or_default(name, name.clone()),
             if name.starts_with(&s!("lizard")) { Lizard::st().NAMES[name.char_at(6) as i32 - '0' as u16 as i32].clone() } else { name.clone() }].iter() {
-            let o: Ref<models::Made> = Models::bound(&m, &self.rig.get());
+            let o: Ref<models::Made> = Models::bound(&m, self.rig.peek());
             if !o.is_null() {
                 self.near.set(o.near.clone());
                 self.far.set(o.far.clone());
@@ -985,7 +985,7 @@ impl Model {
         self.far.set(q[1].clone());
         self.s.set(Ref::NULL);
         for m in (if !self.called.peek().is_null() { self.called.get() } else if name.matches(&s!("hero.*|under.*|hair.*|beard.*|folk.*|w[0-9]/.*")) { Arr::<Str>::new(0) } else { arr![name.clone(), Cast::st().ALSO.get_or_default(name, name.clone())] }).iter() {
-            let o: Ref<models::Made> = Models::fit(&m, &self.near.get(), models::How::WORN);
+            let o: Ref<models::Made> = Models::fit(&m, self.near.peek(), models::How::WORN);
             if !o.is_null() {
                 self.near.set(o.near.clone());
                 self.far.set(o.far.clone());

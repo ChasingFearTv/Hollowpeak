@@ -69,9 +69,9 @@ impl Models {
                     let sk: Path = p.resolve_sibling(&cat!(n.substring_to(0, n.last_index_of('.' as u16 as i32)), ".skin"));
                     if Files::exists(&sk) {
                         Models::skin(&r, &sk);
-                        for q in r.skin.get().iter() { q.whole.set(true); }
+                        for q in r.skin.peek().slice() { q.whole.set(true); }
                     }
-                    if r.bone.peek().is_null() && Models::st().FLOOR.contains(&r.name.get()) { Models::level(&r.v.get()); }
+                    if r.bone.peek().is_null() && Models::st().FLOOR.contains(&r.name.get()) { Models::level(r.v.peek()); }
                     if r.tri.peek().len() < 3 { Ex::text(ExKind::Io, &s!("it has no triangles")).throw(); }
                     return Flow::Return(Models::thin(&r, 90000));
                     #[allow(unreachable_code)] Flow::On
@@ -91,11 +91,11 @@ impl Models {
         let t1: i64 = nano_time();
         let l: List<Ref<Surface>> = List::new();
         let mut props: i32 = 0;
-        for r in got.iter() {
+        for r in got.look() {
             if !Models::st().ALL.put_if_absent(r.name.get(), r.clone()).is_null() { continue; }
-            let family: PropMaterial = if r.bone.peek().is_null() { PropMaterial::of(&r.name.get()) } else { PropMaterial::NULL };
+            let family: PropMaterial = if r.bone.peek().is_null() { PropMaterial::of(r.name.peek()) } else { PropMaterial::NULL };
             if !family.is_null() { props += 1; }
-            let limit: i32 = if family.is_null() { 1024 } else { family.limit(&r.name.get()) };
+            let limit: i32 = if family.is_null() { 1024 } else { family.limit(r.name.peek()) };
             {
                 let mut i: i32 = 0;
                 while i < r.skin.peek().len() {
@@ -107,7 +107,7 @@ impl Models {
                     }
                     q.size.set(min(limit, highest_one_bit(m * 2 - 1)));
                     if !family.is_null() {
-                        q.material.set(family.packed(&r.name.get(), q.size.get(), !q.rough.peek().is_null() && q.metal.get() > 0.));
+                        q.material.set(family.packed(r.name.peek(), q.size.get(), !q.rough.peek().is_null() && q.metal.get() > 0.));
                     }
                     l.add(q.clone());
                     i += 1;
@@ -118,7 +118,7 @@ impl Models {
         l.sort(|a: &Ref<Surface>, b: &Ref<Surface>| b.size.get() - a.size.get());
         // large ones first, each at a multiple of its own size: that fills the sheets without gaps
         let mut at: i64 = 0;
-        for q in l.iter() {
+        for q in l.look() {
             let mut c: i64 = at;
             at += q.size.get() as i64 * q.size.get() as i64;
             q.sheet.set((c / (Models::S as i64 * Models::S as i64)) as i32);
@@ -295,7 +295,7 @@ impl Models {
         let r: Ref<Raw> = Models::st().ALL.get(&Pictures::key(name));
         let o: Map<Str, Arr<f64>> = Map::new();
         if !r.is_null() && !r.joints.peek().is_null() {
-            for e in r.joints.get().entries().iter() { o.put_quiet(e.get_key(), Json::list(&e.get_value()).map(|x: &Any| Json::num(x, 0.)).to_arr()); }
+            for e in r.joints.peek().entries().iter() { o.put_quiet(e.get_key(), Json::list(&e.get_value()).map(|x: &Any| Json::num(x, 0.)).to_arr()); }
         }
         o
     }
@@ -322,7 +322,7 @@ impl Models {
         let r: Ref<Raw> = Models::st().ALL.get(&key);
         if r.is_null() || r.names.peek().is_null() { return Ref::NULL; }
         Models::st().asked.add(key.clone());
-        for o in Json::list(&r.add.get()).iter() {
+        for o in Json::list(r.add.peek()).iter() {
             let q: List<Any> = Json::list(&o);
             let n: Str = q.get(0).take::<Str>();
             let a: Arr<f64> = Models::joints(name).get(&n);
@@ -333,11 +333,11 @@ impl Models {
         }
         let to: Arr<i32> = Arr::<i32>::new(r.names.peek().len());
         for i in 0..to.len() {
-            if r.names.peek()[i].clone().equals(&s!("jaw")) && rig.find(&s!("jaw")) < 0 {
+            if r.names.peek()[i].equals(&s!("jaw")) && rig.find(&s!("jaw")) < 0 {
                 let a: Arr<f64> = Models::joints(name).get(&s!("jaw"));
                 if !a.is_null() { rig.bone(&s!("jaw"), &s!("head"), &arr![a[0], a[1], a[2], a[3], a[4], a[5], 0.02]); }
             }
-            to.set(i, rig.find(&r.names.peek()[i].clone()));
+            to.set(i, rig.find(&r.names.peek()[i]));
             if to[i] < 0 {
                 Log::error(&cat!("model ", name, ": no bone ", r.names.peek()[i].clone()), &Ex::NULL);
                 return Ref::NULL;
@@ -427,10 +427,10 @@ impl Models {
         for y in 0..h { m.put_bytes_at((X / 2 + (Y / 2 + y) * (Models::S / 2)) * 4, &z[1].clone(), y * h * 4, h * 4); }
     }
     pub fn paint(q: &Ref<Surface>, c: &Buf, m: &Buf) {
-        let base: Ref<pictures::Img> = if q.base.peek().is_null() { Ref::NULL } else { q.base.get().open() };
-        let light: Ref<pictures::Img> = if q.light.peek().is_null() { Ref::NULL } else { q.light.get().open() };
-        let normal: Ref<pictures::Img> = if q.normal.peek().is_null() { Ref::NULL } else { q.normal.get().open() };
-        let rougher: Ref<pictures::Img> = if q.rough.peek().is_null() { Ref::NULL } else { q.rough.get().open() };
+        let base: Ref<pictures::Img> = if q.base.peek().is_null() { Ref::NULL } else { q.base.peek().open() };
+        let light: Ref<pictures::Img> = if q.light.peek().is_null() { Ref::NULL } else { q.light.peek().open() };
+        let normal: Ref<pictures::Img> = if q.normal.peek().is_null() { Ref::NULL } else { q.normal.peek().open() };
+        let rougher: Ref<pictures::Img> = if q.rough.peek().is_null() { Ref::NULL } else { q.rough.peek().open() };
         let Z: i32 = q.size.get();
         let g: i32 = q.gutter();
         let in_: i32 = Z - 2 * g;
@@ -924,12 +924,10 @@ impl Models {
             let q: Arr<Str> = l.trim().split(&s!("\\s+"));
             match q[0].clone().as_str() {
                 "v" => {
-                    P.add(arr![Models::d(&q[1].clone()), Models::d(&q[2].clone()), Models::d(&q[3].clone())]);
-                    C.add(if q.len() >= 7 { arr![Models::d(&q[4].clone()), Models::d(&q[5].clone()), Models::d(&q[6].clone())] } else { Arr::NULL });
+                    P.add(arr![Models::d(&q[1]), Models::d(&q[2]), Models::d(&q[3])]);
+                    C.add(if q.len() >= 7 { arr![Models::d(&q[4]), Models::d(&q[5]), Models::d(&q[6])] } else { Arr::NULL });
                 }
-                "vt" => {
-                    T.add(arr![Models::d(&q[1].clone()), 1. - (if q.len() > 2 { Models::d(&q[2].clone()) } else { 0. })]);
-                }
+                "vt" => { T.add(arr![Models::d(&q[1]), 1. - (if q.len() > 2 { Models::d(&q[2]) } else { 0. })]); }
                 "usemtl" => { cur = named.get_or_default(&l.trim().substring(6).trim(), 0); }
                 "mtllib" => {
                     let m: Path = f.resolve_sibling(&l.trim().substring(6).trim()).normalize();
@@ -937,7 +935,7 @@ impl Models {
                         let mut s: Ref<Surface> = Ref::NULL;
                         for e in Files::read_all_lines(&m).iter() {
                             let w: Arr<Str> = e.trim().split(&s!("\\s+"));
-                            match w[0].clone().to_lower_case().as_str() {
+                            match w[0].to_lower_case().as_str() {
                                 "newmtl" => {
                                     s = Surface::new();
                                     named.put_quiet(e.trim().substring(6).trim(), skin.size());
@@ -945,13 +943,13 @@ impl Models {
                                     tone.add(0xffffff);
                                 }
                                 "kd" => {
-                                    tone.set(skin.size() - 1, ((Models::d(&w[1].clone()) * 255.) as i32) << 16 | ((Models::d(&w[2].clone()) * 255.) as i32) << 8 | (Models::d(&w[3].clone()) * 255.) as i32);
+                                    tone.set(skin.size() - 1, ((Models::d(&w[1]) * 255.) as i32) << 16 | ((Models::d(&w[2]) * 255.) as i32) << 8 | (Models::d(&w[3]) * 255.) as i32);
                                 }
                                 "ke" => {
-                                    if !s.is_null() { s.shines.set(arr![Models::d(&w[1].clone()), Models::d(&w[2].clone()), Models::d(&w[3].clone())]); }
+                                    if !s.is_null() { s.shines.set(arr![Models::d(&w[1]), Models::d(&w[2]), Models::d(&w[3])]); }
                                 }
                                 "ns" => {
-                                    if !s.is_null() { s.roughness.set((2. / (Models::d(&w[1].clone()) + 2.)).sqrt()); }
+                                    if !s.is_null() { s.roughness.set((2. / (Models::d(&w[1]) + 2.)).sqrt()); }
                                 }
                                 "map_kd" => {
                                     let p: Path = f.resolve_sibling_path(&Path::of(&w[w.len() - 1].clone()).get_file_name());
@@ -969,9 +967,9 @@ impl Models {
                     let n: i32 = q.len() - 1;
                     let c: Arr<Arr<i32>> = Arr::<Arr<i32>>::new(n);
                     for i in 0..n {
-                        let w: Arr<Str> = q[i + 1].clone().split(&s!("/"));
+                        let w: Arr<Str> = q[i + 1].split(&s!("/"));
                         let p: i32 = parse_int(&w[0].clone());
-                        let t: i32 = if w.len() > 1 && !w[1].clone().is_empty() { parse_int(&w[1].clone()) } else { 0 };
+                        let t: i32 = if w.len() > 1 && !w[1].is_empty() { parse_int(&w[1].clone()) } else { 0 };
                         c.set(i, arr![if p < 0 { P.size() + p } else { p - 1 }, if t < 0 { T.size() + t } else { t - 1 }]);
                     }
                     {
@@ -999,17 +997,17 @@ impl Models {
             let V: Arr<f64> = Arr::<f64>::new(n * 3);
             for i in 0..n {
                 t.set(i, i);
-                P.get(l.get(i)[0]).copy_to(0, &V, i * 3, 3);
+                P.get(l.at(i)[0]).copy_to(0, &V, i * 3, 3);
             }
             Models::edges(&t, &V, &{
                 let l = l.clone();
                 let T = T.clone();
-                fun!(move |i: i32| if l.get(i)[1] < 0 { arr![0.5, 0.5] } else { T.get(l.get(i)[1]) })
+                fun!(move |i: i32| if l.at(i)[1] < 0 { arr![0.5, 0.5] } else { T.get(l.at(i)[1]) })
             }, &{
                 let C = C.clone();
                 let l = l.clone();
                 fun!(move |i: i32| {
-                    let c: Arr<f64> = C.get(l.get(i)[0]);
+                    let c: Arr<f64> = C.get(l.at(i)[0]);
                     return if c.is_null() { t0 } else { ((c[0] * 255.) as i32) << 16 | ((c[1] * 255.) as i32) << 8 | (c[2] * 255.) as i32 };
                 })
             }, e.get_key(), &o);
@@ -1021,7 +1019,7 @@ impl Models {
     /// The same shape with at most so many triangles: corners that lie close together, face the same way and belong to the same spot of the picture become one.
     pub fn thin(r: &Ref<Raw>, most: i32) -> Ref<Raw> {
         if r.tri.peek().len() / 3 <= most { return r.clone(); }
-        let b: Arr<f32> = Models::box__2(&r.v.get(), 8);
+        let b: Arr<f32> = Models::box__2(r.v.peek(), 8);
         let big: f64 = max(b[3] - b[0], max(b[4] - b[1], b[5] - b[2])) as f64;
         let mut lo: f64 = big / 4000.;
         let mut hi: f64 = big / 24.;
@@ -1066,7 +1064,7 @@ impl Models {
             cnt.add(j.unwrap_or_else(|| rt::shared::null()), 1);
             for c in 0..8 { v.add(j.unwrap_or_else(|| rt::shared::null()) * 8 + c, r.v.peek()[o + c]); }
         }
-        let floor: f32 = if r.bone.peek().is_null() { Models::box__2(&r.v.get(), 8)[1] } else { f32::NEG_INFINITY };
+        let floor: f32 = if r.bone.peek().is_null() { Models::box__2(r.v.peek(), 8)[1] } else { f32::NEG_INFINITY };
         if floor.is_finite() {
             for i in 0..n {
                 if r.v.peek()[i * 8 + 1] == floor { v.set(to[i] * 8 + 1, floor * cnt[to[i]] as f32); }
@@ -1141,13 +1139,13 @@ impl Models {
         for i in 0..n {
             for k in 0..3 { ref_.set(i * 3 + k, f32::from_bits(like.v.peek()[i * 9 + k] as u32)); }
         }
-        let A: Arr<Arr<f64>> = Models::spots(&ref_, 3, &like.i.get(), 520);
-        let B0: Arr<Arr<f64>> = Models::spots(&r.v.get(), 8, &r.tri.get(), 520);
+        let A: Arr<Arr<f64>> = Models::spots(&ref_, 3, like.i.peek(), 520);
+        let B0: Arr<Arr<f64>> = Models::spots(r.v.peek(), 8, r.tri.peek(), 520);
         let rb: Arr<f64> = Models::ends(&A);
         let mut best: Arr<f64> = Arr::NULL;
         let mut least: f64 = 9e9;
         let axes: Arr<Arr<i32>> = arr![arr![0, 1, 2], arr![0, 2, 1], arr![1, 0, 2], arr![1, 2, 0], arr![2, 0, 1], arr![2, 1, 0]];
-        for ax in axes.iter() {
+        for ax in axes.slice() {
             for sg in 0..8 {
                 let m: Arr<f64> = Arr::<f64>::new(12);
                 for k in 0..3 { m.set(k * 4 + ax[k], (if sg >> k & 1 == 0 { 1 } else { -1 }) as f64); }
@@ -1186,7 +1184,7 @@ impl Models {
         }
         let m: Arr<f64> = best.clone();
         // Surface samples miss the ends of thin legs. Use exact extents for standing models.
-        if how == How::UPRIGHT { m.set(7, Models::box__2(&ref_, 3)[1] as f64 - Models::box__2(&r.v.get(), 8)[1] as f64 * m[5]); }
+        if how == How::UPRIGHT { m.set(7, Models::box__2(&ref_, 3)[1] as f64 - Models::box__2(r.v.peek(), 8)[1] as f64 * m[5]); }
         if how == How::HELD {
             // the grip runs through the hand: what lies at the origin along the thing is centred on what the game has there
             let B: Arr<Arr<f64>> = Models::place(&B0, &m);
@@ -1217,7 +1215,7 @@ impl Models {
         let mut lo: f64 = 9e9;
         let mut hi: f64 = -9e9;
         let mut n: i32 = 0;
-        for q in p.iter() {
+        for q in p.slice() {
             if q[2].abs() < 0.05 {
                 lo = min(lo, q[k]);
                 hi = max(hi, q[k]);
@@ -1280,7 +1278,7 @@ impl Models {
     }
     pub fn ends(p: &Arr<Arr<f64>>) -> Arr<f64> {
         let b: Arr<f64> = arr![9e9, 9e9, 9e9, -9e9, -9e9, -9e9];
-        for q in p.iter() {
+        for q in p.slice() {
             for k in 0..3 {
                 b.set(k, min(b[k], q[k]));
                 b.set(k + 3, max(b[k + 3], q[k]));
@@ -1348,7 +1346,7 @@ impl Models {
             v.set(o + 8, round_f((z.u.get() + Models::in_(r.v.peek()[f + 6] as f64) * z.w.get()) as f32 * 16384.) & 0xffff | (round_f((z.v.get()
                 + Models::in_(r.v.peek()[f + 7] as f64) * z.w.get()) as f32 * 16384.) & 0xffff) << 16);
         });
-        bodies::Mesh::new(&v, &r.tri.get().copy(), like.bones.get())
+        bodies::Mesh::new(&v, &r.tri.peek().copy(), like.bones.get())
     }
     /// Places outside the picture come from pictures that repeat.
     pub fn in_(u: f64) -> f64 { if u >= 0. && u <= 1. { u } else { u - u.floor() } }

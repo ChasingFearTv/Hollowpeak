@@ -112,7 +112,7 @@ impl Place {
                 // such things only ever take the place of air
                 f.add(s.x.get() + c[0], self.top.get() + c[1], s.z.get() + c[2], c[3], 0);
             }
-            g.stamp(f, &self.arch.get(), s.x.get(), self.top.get() + self.arch_y.get(), s.z.get(), s.turns.get());
+            g.stamp(f, self.arch.peek(), s.x.get(), self.top.get() + self.arch_y.get(), s.z.get(), s.turns.get());
             self.finish();
             f.x.set(self.gate.peek()[0]);
             f.z.set(self.gate.peek()[2]);
@@ -279,7 +279,7 @@ impl Place {
     }
     /// The name of a building from the numbers that were drawn for it.
     pub fn title(t: Type, w: &Arr<i32>) -> Str {
-        if t.names.len() > 1 { return t.names[w[0]].clone().replace(&s!("%"), &Town::st().FIRST[w[1]].clone()); }
+        if t.names.len() > 1 { return t.names[w[0]].replace(&s!("%"), &Town::st().FIRST[w[1]].clone()); }
         let n: Str = Town::st().FIRST[w[0]].clone();
         let who: Str = Mob::st().NAMES[w[1]].clone();
         match t {
@@ -375,7 +375,7 @@ impl Place {
     pub fn clearing(&self) {
         let low: Map<i64, i32> = Map::new();
         let t: Ref<Blueprint> = self.b.rotated(self.site.turns.get());
-        for c in t.cells.iter() {
+        for c in t.cells.look() {
             if c[3] & 255 != Blocks::AIR && !Props::hangs(c[3] & 255) { low.merge(Settle::key(c[0], c[2]), c[1], |&a0: &i32, &a1: &i32| min(a0, a1)); }
         }
         let c: Ref<gen_::Col> = gen_::Col::new();
@@ -387,7 +387,7 @@ impl Place {
                 {
                     let mut y: i32 = self.top.get();
                     while (y as f64) < h {
-                        self.f.get().add(self.site.x.get() + x, y, self.site.z.get() + z, Blocks::AIR, 0);
+                        self.f.peek().add(self.site.x.get() + x, y, self.site.z.get() + z, Blocks::AIR, 0);
                         y += 1;
                     }
                 }
@@ -441,9 +441,9 @@ impl Place {
             self.scope.set(self.spin_4(self.scope0.peek()[0], self.scope0.peek()[1], self.scope0.peek()[2], 0));
         }
         if !self.gate0.peek().is_null() { self.gate.set(self.spin_4(self.gate0.peek()[0], self.gate0.peek()[1], self.gate0.peek()[2], 0)); }
-        self.fall.set(self.spin(&self.fall0.get()));
+        self.fall.set(self.spin(self.fall0.peek()));
         for q in self.spots0.iter() { self.spots.add(self.spin(&q)); }
-        self.seat.set(self.spin(&self.seat0.get()));
+        self.seat.set(self.spin(self.seat0.peek()));
         for q in self.foes0.iter() { self.foes.add(self.spin(&q)); }
     }
     /// Is this point inside the cavern of the lizard folk?
@@ -471,7 +471,7 @@ impl Place {
     pub fn house(&self, job: Job, x: i32, z: i32, turns: i32) -> Ref<houses::Plan> {
         let p: Ref<houses::Plan> = Houses::new(&Houses::style(self.site.bio.get(), false), &self.rnd, self.site.state.peek().a.get(),
             self.site.state.peek().b.get()).build(job).turned(turns);
-        self.put(&p.b.get(), x, 0, z, 0);
+        self.put(p.b.peek(), x, 0, z, 0);
         {
             let mut i: i32 = 0;
             while i < p.beds.size() {
@@ -770,7 +770,7 @@ impl Place {
                 let wide: f64 = 2.9 - 1.3 * k;
                 let edge: f64 = wide - (x as f64 - mid).abs();
                 if edge > 0.8 || edge > 0. && self.g.N.hash(x + self.site.x.get(), z + self.site.z.get(), 773) < 0.75 - 0.35 * k {
-                    self.f.get().paint(self.spin_4(x, 0, z, 0)[0], self.floor(x, z), self.spin_4(x, 0, z, 0)[2], Blocks::PATH, 0, 0);
+                    self.f.peek().paint(self.spin_4(x, 0, z, 0)[0], self.floor(x, z), self.spin_4(x, 0, z, 0)[2], Blocks::PATH, 0, 0);
                 }
             }
         }
@@ -937,7 +937,7 @@ impl Place {
         let N: Ref<Noise> = self.g.N.clone();
         let cut: Map<i64, i32> = Map::new();
         let late: List<Arr<i32>> = List::new();
-        for c in self.b.cells.iter() {
+        for c in self.b.cells.look() {
             let x: i32 = c[0];
             let y: i32 = c[1];
             let z: i32 = c[2];
@@ -1162,11 +1162,11 @@ impl Place {
                 let q: Arr<i32> = self.spin_4(x, 0, z, 0);
                 let y: i32 = self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5);
                 if e {
-                    if !(z == z1 && x == (x0 + x1) / 2) { self.f.get().paint(q[0], y, q[2], 0, Blueprint::sh(self.beam.get(), Blocks::S_FENCE), 0); }
+                    if !(z == z1 && x == (x0 + x1) / 2) { self.f.peek().paint(q[0], y, q[2], 0, Blueprint::sh(self.beam.get(), Blocks::S_FENCE), 0); }
                     continue;
                 }
                 let furrow: bool = (z - z0) % 3 == 0;
-                self.f.get().paint(q[0], y, q[2], Blocks::TILTH, if furrow { 0 } else if x == (x0 + x1) / 2 && z == (z0 + z1) / 2 + ((z0
+                self.f.peek().paint(q[0], y, q[2], Blocks::TILTH, if furrow { 0 } else if x == (x0 + x1) / 2 && z == (z0 + z1) / 2 + ((z0
                     + z1) / 2 - z0) % 3 % 2 { Props::at_3(Props::SCARECROW, 3, self.dye_a.get()) } else { crop }, 0);
             }
         }
@@ -1180,7 +1180,7 @@ impl Place {
                     let z: i32 = z0 + (z1 - z0) * i / max(1, n) + dz;
                     if self.g.N.hash(self.site.x.get() + x, self.site.z.get() + z, 779) < 0.8 {
                         let q: Arr<i32> = self.spin_4(x, 0, z, 0);
-                        self.f.get().paint(q[0], self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5), q[2], Blocks::PATH, 0, 0);
+                        self.f.peek().paint(q[0], self.g.ground_y(q[0] as f64 + 0.5, q[2] as f64 + 0.5), q[2], Blocks::PATH, 0, 0);
                     }
                 }
             }
@@ -1251,7 +1251,7 @@ impl Place {
                     let id: i32 = if stem > cap { Blocks::STEMFLESH } else if self.g.N.n2(a * 2.2 + 9., y as f64 * 0.45) > 0.28
                         && y as f64 > cy { Blocks::STEMFLESH } else { Blocks::CAPFLESH };
                     let p: Arr<i32> = self.spin_4(x, y, z, 0);
-                    self.f.get().add(p[0], p[1], p[2], id, round(clamp(v, -0.99, 1.) * 127.) as i32 | 1);
+                    self.f.peek().add(p[0], p[1], p[2], id, round(clamp(v, -0.99, 1.) * 127.) as i32 | 1);
                 }
             }
         }
@@ -1292,7 +1292,7 @@ impl Place {
             let z: i32 = round(hpcore::exact::sin(a) * d) as i32;
             if x.abs() < 2 && z > 0 { continue; }
             let p: Arr<i32> = self.spin_4(x, 0, z, 0);
-            self.f.get().paint(p[0], self.g.ground_y(p[0] as f64 + 0.5, p[2] as f64 + 0.5), p[2], 0,
+            self.f.peek().paint(p[0], self.g.ground_y(p[0] as f64 + 0.5, p[2] as f64 + 0.5), p[2], 0,
                 if self.r.next() < 0.3 { Blocks::GLOWCAP } else if self.r.next() < 0.5 { Blocks::MUSHROOM } else { Blocks::FERN }, 0);
         }
     }

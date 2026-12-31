@@ -37,7 +37,7 @@ impl Court {
                 let m = m.clone();
                 fun!(move || { m.act(Gesture::NOD); })
             }));
-            g.menu.choice.ask(m, &m.name.get(), &cat!("I know who you are, ", you, ". My people showed me their bruises.\nWhat was broken costs ", cost,
+            g.menu.choice.ask(m, m.name.peek(), &cat!("I know who you are, ", you, ". My people showed me their bruises.\nWhat was broken costs ", cost,
                 " pesoGems. Pay it, and we start again."), &l);
             return true;
         }
@@ -88,18 +88,18 @@ impl Court {
             })
         }));
         m.act(if gift { Gesture::BOW } else { Gesture::NOD });
-        g.menu.choice.ask(m, &m.name.get(), &(if gift {
+        g.menu.choice.ask(m, m.name.peek(), &(if gift {
             cat!("Stand up, ", you, ". Nobody who has done so much for ", t.site.name.get(),
                 " kneels in this house.\nI have had something put aside for the day you would come.")
         } else {
             cat!(if g.done.contains(&key) { s!("My friend. Sit, the chair is yours. ") } else { cat!("Welcome to my house, ", you, ". ") },
-                m.job().line((m.npc_key() % 7) as i32 + g.day.get(), false, &t.site.name.get()))
+                m.job().line((m.npc_key() % 7) as i32 + g.day.get(), false, t.site.name.peek()))
         }), &l);
         true
     }
     pub fn pardon(g: &Ref<Game>, t: &Ref<Town>) {
         g.renown_2(&t.site, -g.renown(&t.site));
-        for o in g.mobs.iter() {
+        for o in g.mobs.look() {
             if o.town() == *t {
                 o.set_trust(max(0., o.trust()));
                 if o.target() == g.player.peek().a { o.set_target(&Ref::NULL); }
@@ -134,7 +134,7 @@ impl Court {
             {
                 let mut i: i32 = 0;
                 while i < min(3, hurt.size()) {
-                    s.append(&(if i == 0 { s!("") } else { s!(", ") })).append(&t.name_2(&hurt.get(i), 0));
+                    s.append(&(if i == 0 { s!("") } else { s!(", ") })).append(&t.name_2(hurt.at(i), 0));
                     i += 1;
                 }
             }

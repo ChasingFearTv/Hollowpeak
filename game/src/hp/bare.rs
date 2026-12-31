@@ -81,16 +81,16 @@ impl Bare {
     /// Where a point of the hero lies on this body, and how much wider, higher and deeper things are there.
     pub fn map(&self, x: f64, y: f64, z: f64, limb: bool) -> Arr<f64> {
         if self.ys.peek().is_null() { self.measure(); }
-        let w: f64 = Bare::at(&self.ws.get(), y);
-        let d: f64 = Bare::at(&self.ds.get(), y);
+        let w: f64 = Bare::at(self.ws.peek(), y);
+        let d: f64 = Bare::at(self.ds.peek(), y);
         let mut X: f64 = Default::default();
         if limb {
             let c: f64 = 0.085 + 0.010 * max(0., min(1., (0.90 - y) / 0.42));
             let m: f64 = self.b.hip_w.get() + (c - 0.085);
             X = m + (x.abs() - c) * w;
         } else { X = x.abs() * w; }
-        let u: f64 = (Bare::at(&self.ys.get(), y + 0.02) - Bare::at(&self.ys.get(), y - 0.02)) / 0.04;
-        arr![X * signum(x), Bare::at(&self.ys.get(), y), z * d, w, u, d]
+        let u: f64 = (Bare::at(self.ys.peek(), y + 0.02) - Bare::at(self.ys.peek(), y - 0.02)) / 0.04;
+        arr![X * signum(x), Bare::at(self.ys.peek(), y), z * d, w, u, d]
     }
     pub fn limb(n: &Str) -> bool { n.starts_with(&s!("leg")) || n.starts_with(&s!("shin")) || n.starts_with(&s!("foot")) }
     pub fn ball(&self, n: &Str, x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64, k: f64) -> Ref<Bare> {
@@ -386,7 +386,7 @@ impl Bare {
         self.cut(low, false);
         self.above.set(self.s.current());
     }
-    pub fn face(&self, y: f64, x: f64) -> f64 { Sculpt::probe(&self.above.get(), x, y, 0., 0., 0., 1., 0.4) }
+    pub fn face(&self, y: f64, x: f64) -> f64 { Sculpt::probe(self.above.peek(), x, y, 0., 0., 0., 1., 0.4) }
     /// A shirt without sleeves; deep is how low its neck reaches.
     pub fn vest(&self, g: f64, low: f64, deep: f64, mat: i32, cell: f64) {
         self.s.group_2(cell, mat).blend(0.033).sides();

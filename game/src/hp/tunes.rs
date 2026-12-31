@@ -45,7 +45,7 @@ impl Tunes {
     pub fn mood(&self, night: bool, cave: bool) -> Str {
         if self.g.state.get() == Game::TITLE { return s!("tune_title"); }
         if self.g.battle.get() > 0. {
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 if !m.dead() && m.foe() && m.dist(&self.g.player.peek().a) < 45. && (m.role() == Dungeon::BOSS || m.kind.get() == actor::Kind::DRAGON
                     || m.kind.get() == actor::Kind::QUEEN) { return s!("tune_boss"); }
             }
@@ -63,15 +63,15 @@ impl Tunes {
         if self.g.state.get() != Game::PLAY { return m.clone(); }
         if !self.g.places.here.peek().is_null() && self.g.places.here.peek().site.type_.get() == place::Type::DEEPWELL && !Tunes::fight(m)
             && self.g.sound.knows(&s!("tune_deepwell")) { return s!("tune_deepwell"); }
-        let b: i32 = self.g.world.get().biome(self.g.cam.x.get(), self.g.cam.z.get());
+        let b: i32 = self.g.world.peek().biome(self.g.cam.x.get(), self.g.cam.z.get());
         let open: bool = m.equals(&s!("tune_day")) || m.equals(&s!("tune_night"));
         if open && b >= 0 && b < Gen::st().BIOMES.len() {
-            let s: Str = cat!("tune_", Music::key(&Gen::st().BIOMES[b].clone()));
+            let s: Str = cat!("tune_", Music::key(&Gen::st().BIOMES[b]));
             if m.equals(&s!("tune_night")) && Music::has(&cat!(s, "night")) { return cat!(s, "night"); }
             if Music::has(&s) { return s; }
         }
         if m.equals(&s!("tune_boss")) {
-            for q in self.g.mobs.iter() {
+            for q in self.g.mobs.look() {
                 if !q.dead() && q.foe() && q.dist(&self.g.player.peek().a) < 45. && Music::has(&cat!("tune_",
                     Music::key(&q.kind.get().model))) { return cat!("tune_", Music::key(&q.kind.get().model)); }
             }
@@ -99,7 +99,7 @@ impl Tunes {
         let high: f64 = min(1., max(0., (self.g.cam.y.get() - Blocks::SEA as f64 - 30.) / 150.));
         let night: bool = (self.g.sky.day.get() as f64) < 0.3;
         let morning: bool = self.g.time.get() > 0.19 && self.g.time.get() < 0.30;
-        let b: i32 = max(0, self.g.world.get().biome(self.g.cam.x.get(), self.g.cam.z.get()));
+        let b: i32 = max(0, self.g.world.peek().biome(self.g.cam.x.get(), self.g.cam.z.get()));
         self.drift.add(0.5);
         let near: f64 = 0.85 + 0.30 * self.still.get();
         let gust: f64 = 0.82 + 0.18 * (self.drift.get() * 0.061).sin() + 0.12 * (self.drift.get() * 0.147 + 2.).sin();
@@ -120,7 +120,7 @@ impl Tunes {
         }
         self.mood_t.add(0.5);
         // a step across a border is not a change of scene, a fight is
-        if !self.next.get().equals(&self.mood.get()) && (self.mood_t.get() > 4. || self.g.battle.get() > 0.
+        if !self.next.peek().equals(&self.mood.get()) && (self.mood_t.get() > 4. || self.g.battle.get() > 0.
             || self.g.state.get() == Game::TITLE) { self.mood.set(self.next.get()); }
         self.music(&a, 0.5);
         self.call_t.sub(0.5);
@@ -145,7 +145,7 @@ impl Tunes {
     pub fn music(&self, a: &Ref<Audio>, dt: f64) {
         let left: f64 = a.left(&s!("music"));
         let on: bool = left > 0.;
-        let fight: bool = Tunes::fight(&self.mood.get());
+        let fight: bool = Tunes::fight(self.mood.peek());
         if self.g.state.get() == Game::PLAY && !fight && self.g.choir.near(&self.g.player.peek().a, 55.) {
             // the village makes its own music
             if on {
@@ -158,26 +158,26 @@ impl Tunes {
         self.still.add(((if on { 0 } else { 1 }) as f64 - self.still.get()) * 0.06);
         if on {
             self.enough.sub(dt);
-            if self.playing.get().equals(&self.mood.get()) || Tunes::fight(&self.playing.get()) && fight || self.playing.get().equals(&s!("tune_day"))
-                && self.mood.get().equals(&s!("tune_night")) || self.playing.get().equals(&s!("tune_night")) && self.mood.get().equals(&s!("tune_day")) {
+            if self.playing.peek().equals(&self.mood.get()) || Tunes::fight(self.playing.peek()) && fight || self.playing.peek().equals(&s!("tune_day"))
+                && self.mood.peek().equals(&s!("tune_night")) || self.playing.peek().equals(&s!("tune_night")) && self.mood.peek().equals(&s!("tune_day")) {
                 if left < 9. || self.enough.get() < 0. {
-                    self.end(a, (if fight { 3 } else { 9 }) as f64, if fight { self.some(1., 3.) } else { self.pause(&self.mood.get()) });
+                    self.end(a, (if fight { 3 } else { 9 }) as f64, if fight { self.some(1., 3.) } else { self.pause(self.mood.peek()) });
                 }
             } else {
                 self.end(a, if fight { 1.2 } else {
-                    (if self.g.state.get() == Game::TITLE || self.playing.get().equals(&s!("tune_title")) { 3 } else { 7 }) as f64
-                }, if fight { 0. } else if Tunes::fight(&self.playing.get()) { self.some(45., 110.) } else { self.some(20., 60.) });
+                    (if self.g.state.get() == Game::TITLE || self.playing.peek().equals(&s!("tune_title")) { 3 } else { 7 }) as f64
+                }, if fight { 0. } else if Tunes::fight(self.playing.peek()) { self.some(45., 110.) } else { self.some(20., 60.) });
             }
             return;
         }
-        if !self.playing.peek().is_null() && !Tunes::fight(&self.playing.get()) && !self.mood.get().equals(&self.playing.get()) && !fight
-            && self.since.get() > 45. && self.quiet.get() > 25. && !self.mood.get().equals(&s!("tune_day")) && !self.mood.get().equals(&s!("tune_night")) {
+        if !self.playing.peek().is_null() && !Tunes::fight(self.playing.peek()) && !self.mood.peek().equals(&self.playing.get()) && !fight
+            && self.since.get() > 45. && self.quiet.get() > 25. && !self.mood.peek().equals(&s!("tune_day")) && !self.mood.peek().equals(&s!("tune_night")) {
             self.quiet.set(self.some(5., 20.));
             self.playing.set(Str::NULL);
         }
         // a town, a cave or a dungeon greets whoever comes in
         if self.quiet.get() > 0. && !fight { return; }
-        if a.track(&s!("music"), &self.land(&self.mood.get()), if fight { 0.85 } else { 0.7 },
+        if a.track(&s!("music"), &self.land(self.mood.peek()), if fight { 0.85 } else { 0.7 },
             if fight { 1.2 } else if self.g.state.get() == Game::TITLE { 2.5 } else { 8. }) {
             self.playing.set(self.mood.get());
             self.enough.set(if fight { 999. } else { self.some(120., 210.) });
@@ -187,7 +187,7 @@ impl Tunes {
     /// Pieces that belong to a land, played in turn with the ones for everywhere.
     pub fn land(&self, m: &Str) -> Str {
         if !m.equals(&s!("tune_day")) && !m.equals(&s!("tune_night")) || self.g.state.get() != Game::PLAY { return m.clone(); }
-        let b: i32 = self.g.world.get().biome(self.g.cam.x.get(), self.g.cam.z.get());
+        let b: i32 = self.g.world.peek().biome(self.g.cam.x.get(), self.g.cam.z.get());
         let s: Str = match b {
             7 | 9 => { s!("tune_snow") }
             4 | 17 => { s!("tune_desert") }
@@ -198,7 +198,7 @@ impl Tunes {
     }
     pub fn end(&self, a: &Ref<Audio>, seconds: f64, then: f64) {
         if self.fading.get() {
-            if Tunes::fight(&self.mood.get()) && !Tunes::fight(&self.playing.get()) { a.fade(&s!("music"), 1.); }
+            if Tunes::fight(self.mood.peek()) && !Tunes::fight(self.playing.peek()) { a.fade(&s!("music"), 1.); }
             return;
         }
         self.fading.set(true);
@@ -207,7 +207,7 @@ impl Tunes {
     }
     /// An animal calls from far away: one that really is there if there is one, else one that lives in this land.
     pub fn call(&self, b: i32, night: bool, morning: bool) {
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() && m.dist(&self.g.player.peek().a) > 18. {
                 if night && m.kind.get() == actor::Kind::WOLF {
                     self.far(&s!("howl"), m.m.x(), m.m.y() + 1., m.m.z());

@@ -224,9 +224,9 @@ impl Menu {
     }
     pub fn empty(&self) {
         if !self.hand.peek().is_null() {
-            self.hand.peek().n.set(self.g.player.peek().bag.add(&self.hand.get()));
+            self.hand.peek().n.set(self.g.player.peek().bag.add(self.hand.peek()));
             if self.hand.peek().n.get() > 0 {
-                self.g.drop_(&self.hand.get(), self.g.player.peek().a.m.x(), self.g.player.peek().a.m.y() + 1., self.g.player.peek().a.m.z(), 0., 2., 0.);
+                self.g.drop_(self.hand.peek(), self.g.player.peek().a.m.x(), self.g.player.peek().a.m.y() + 1., self.g.player.peek().a.m.z(), 0., 2., 0.);
             }
             self.hand.set(Ref::NULL);
         }
@@ -283,7 +283,7 @@ impl Menu {
         self.journal.back();
         self.maker.keep(false);
         if !self.g.talking.peek().is_null() {
-            if self.g.talking.get().trust() >= 0. && !self.g.talking.get().dead() { self.g.talking.get().cry(&(if self.bought.get() { s!("thanks") } else { s!("bye") }), 0.7); }
+            if self.g.talking.peek().trust() >= 0. && !self.g.talking.peek().dead() { self.g.talking.peek().cry(&(if self.bought.get() { s!("thanks") } else { s!("bye") }), 0.7); }
             self.bought.set(false);
             self.g.talking.set(Ref::NULL);
         }
@@ -299,7 +299,7 @@ impl Menu {
             game::Furnace::new()
         }));
         self.other.set(self.furnace.peek().slots.clone());
-        self.at.set(self.g.world.get().get(x, y, z) & 255);
+        self.at.set(self.g.world.peek().get(x, y, z) & 255);
         self.open(Menu::FURNACE, false);
     }
     pub fn named(&self, n: &Str) -> Str {
@@ -308,7 +308,7 @@ impl Menu {
     pub fn chest(&self, x: i32, y: i32, z: i32) {
         self.g.openings.container(&self.g, x, y, z);
         self.other.set(self.g.chest(x, y, z));
-        self.at.set(self.g.world.get().get(x, y, z) & 255);
+        self.at.set(self.g.world.peek().get(x, y, z) & 255);
         self.g.sound.at(&s!("chest"), x as f64, y as f64, z as f64, 0.7, 1.);
         self.open(Menu::CHEST, false);
     }
@@ -342,7 +342,7 @@ impl Menu {
                     return;
                 }
                 self.open(Menu::PAUSE, false);
-            } else if Key::GUIDE.hit(&w) { self.guide(&self.g.player.get().seen()); } else if Key::BAG.hit(&w) { self.open(Menu::CRAFT,
+            } else if Key::GUIDE.hit(&w) { self.guide(&self.g.player.peek().seen()); } else if Key::BAG.hit(&w) { self.open(Menu::CRAFT,
                 false); } else if Key::LAST.hit(&w) { self.open(self.journal.last.get(), false); } else if Key::JOURNAL.hit(&w) { self.open(Menu::JOURNAL,
                 false); } else if Key::MAP.hit(&w) { self.open(Menu::MAP, false); } else if Key::MARK.hit(&w) { self.g.marks.here(); } else if Key::LEVEL.hit(&w) && (self.g.creative.get() || self.g.player.peek().growth.open.get() > 0) { self.open(Menu::LEVEL, false); }
             return;
@@ -482,7 +482,7 @@ impl Menu {
     }
     /// The open list lies over the page: it takes the click before the page can, and is drawn after it.
     pub fn lists(&self, before: bool) {
-        if self.unrolled.get().is_empty() || self.rolled.peek().is_null() { return; }
+        if self.unrolled.peek().is_empty() || self.rolled.peek().is_null() { return; }
         let row: f32 = 30.;
         if before {
             if !self.click.get() { return; }
@@ -544,7 +544,7 @@ impl Menu {
         let bw: f32 = w * 0.50;
         if self.click.get() && self.over(bx - 8., y, bw + 16., 34.) { self.dragging.set(label.clone()); }
         if !self.g.win.mouse(0) { self.dragging.set(s!("")); }
-        if self.dragging.get().equals(label) { v = lo + rt::names::max(0., min(1., (self.mx.get() - bx) / bw)) * (hi - lo); }
+        if self.dragging.peek().equals(label) { v = lo + rt::names::max(0., min(1., (self.mx.get() - bx) / bw)) * (hi - lo); }
         let k: f32 = (v - lo) / (hi - lo);
         self.u.rect(bx, y + 15., bw, 5., 2., 0xff374851_u32 as i32);
         self.u.rect(bx, y + 15., bw * k, 5., 2., Hud::TEAL);
@@ -809,7 +809,7 @@ impl Menu {
         }
     }
     pub fn main(&self, W: f32, H: f32) {
-        if !self.load_error.get().is_empty() { self.u.label(&self.load_error.get(), W / 2., H - 36., 21., Hud::RED, 0.5, 0); }
+        if !self.load_error.peek().is_empty() { self.u.label(&self.load_error.get(), W / 2., H - 36., 21., Hud::RED, 0.5, 0); }
         let any: bool = !self.worlds.is_empty();
         let cx: f32 = rt::names::max(355., min(W * 0.245, 560.));
         let w: f32 = 436.;
@@ -821,8 +821,8 @@ impl Menu {
         lw = min(lw, lh * self.u.shape(&s!("logo")));
         if !self.u.image(&s!("logo"), cx - lw / 2., y - 68. - lh, lw, lh, 1., -1) { self.u.label(&s!("Hollowpeak"), cx, y - 120., 99., Hud::CREAM, 0.5, 1); }
         if any {
-            if self.action(&cat!("Continue: ", Menu::cut(&self.worlds.get(0)[0].clone(), 20)), x, y, w, h, true) {
-                self.load_world(&self.worlds.get(0)[0].clone());
+            if self.action(&cat!("Continue: ", Menu::cut(&self.worlds.at(0)[0], 20)), x, y, w, h, true) {
+                self.load_world(&self.worlds.at(0)[0].clone());
                 return;
             }
             y += 79.;
@@ -876,7 +876,7 @@ impl Menu {
         for o in List::copy_all(&self.worlds).iter() {
             if q > y + 20. && q < y + 590. {
                 self.u.panel(x + 30., q, w - 60., 68., 12., 0xc01a252c_u32 as i32, 0x50d9b468, 1.2);
-                self.u.text(&Menu::cut(&o[0].clone(), 32), x + 52., q + 31., 23., Hud::CREAM, 0., 0);
+                self.u.text(&Menu::cut(&o[0], 32), x + 52., q + 31., 23., Hud::CREAM, 0., 0);
                 self.u.text(&o[1].clone(), x + 52., q + 55., 16., Hud::DIM, 0., 0);
                 let in_: bool = self.my.get() > y + 84. && self.my.get() < y + 584.;
                 if !in_ { self.click.set(false); }
@@ -885,9 +885,9 @@ impl Menu {
                     self.u.no_clip();
                     return;
                 }
-                if self.button(&(if self.armed.get().equals(&o[0].clone()) { s!("Really?") } else { s!("Delete") }), x + w - 185., q + 12., 135., 44., true) {
-                    if self.armed.get().equals(&o[0].clone()) {
-                        self.delete(&o[0].clone());
+                if self.button(&(if self.armed.peek().equals(&o[0].clone()) { s!("Really?") } else { s!("Delete") }), x + w - 185., q + 12., 135., 44., true) {
+                    if self.armed.peek().equals(&o[0].clone()) {
+                        self.delete(&o[0]);
                         self.armed.set(s!(""));
                     } else { self.armed.set(o[0].clone()); }
                 }
@@ -971,7 +971,7 @@ impl Menu {
         self.settings.look(&self.g, x + 610., y + 560., 520.);
         self.u.text(&(if self.creative_new.get() { s!("Every block for free, flying, no enemies.") } else { s!("Gather, craft, fight. Falling asleep moves your home.") }), x + 50., y + 624., 18., Hud::DIM, 0., 0);
         self.u.text(&s!("The planet never ends. The same seed and kind always give the same world."), x + 50., y + 650., 18., Hud::DIM, 0., 0);
-        let n: Str = self.field.get().trim();
+        let n: Str = self.field.peek().trim();
         let ok: bool = !n.is_empty() && !Files::exists(&self.g.saves().resolve(&n));
         if !ok && !n.is_empty() {
             self.u.text(&s!("There is already a world with this name."), x + 50., y + 680., 18., Hud::RED, 0., 0);
@@ -986,8 +986,8 @@ impl Menu {
     }
     /// Opens the world that was described on the last page.
     pub fn create(&self) {
-        let seed: i32 = if self.seed_field.get().is_blank() { Random::fresh().next_int() } else { Menu::parse(&self.seed_field.get().trim()) };
-        self.g.open_5(&self.field.get().trim(), seed, Lands::values()[self.lands_new.get()], self.creative_new.get(), false);
+        let seed: i32 = if self.seed_field.peek().is_blank() { Random::fresh().next_int() } else { Menu::parse(&self.seed_field.peek().trim()) };
+        self.g.open_5(&self.field.peek().trim(), seed, Lands::values()[self.lands_new.get()], self.creative_new.get(), false);
     }
     /// A little painted view for each kind of world.
     pub fn scenery(&self, l: Lands, x: f32, y: f32, w: f32, h: f32) {
@@ -1124,7 +1124,7 @@ impl Menu {
         self.u.text(&self.page_title.get(), W / 2., y + 74., 38., 0xff4a3418_u32 as i32, 0.5, 1);
         self.u.rect(W / 2. - 90., y + 92., 180., 2., 1., 0x808a6a3a_u32 as i32);
         let mut ty: f32 = y + 142.;
-        for s in self.page_text.get().split(&s!("\n")).iter() { ty = self.u.wrap(&s, x + 62., ty, w - 124., 23., 0xff4a3a24_u32 as i32, 0) + 20.; }
+        for s in self.page_text.peek().split(&s!("\n")).iter() { ty = self.u.wrap(&s, x + 62., ty, w - 124., 23., 0xff4a3a24_u32 as i32, 0) + 20.; }
         self.page_tall.set(ty - y + 74.);
         if self.button(&s!("Close"), W / 2. - 100., y + h - 72., 200., 46., true) { self.close(); }
     }
@@ -1234,7 +1234,7 @@ impl Menu {
             self.g.sound.ui(&s!("click"), 0.3, 1.1);
             if self.shift.get() && !q.is_null() {
                 let to: Ref<Bag> = if self.other.peek().is_null() { Ref::NULL } else if *b == self.other.get() { self.g.player.peek().bag.clone() } else { self.other.get() };
-                if to.is_null() && !q.wear.peek().is_null() && self.screen.get() == Menu::CRAFT { self.g.player.get().put_on(i); } else if to.is_null()
+                if to.is_null() && !q.wear.peek().is_null() && self.screen.get() == Menu::CRAFT { self.g.player.peek().put_on(i); } else if to.is_null()
                     && !Trinket::of(q.id.get()).is_null() && self.screen.get() == Menu::CRAFT { self.g.player.peek().trinkets.wear(b,
                     i); } else if to.is_null() {
                     b.s.set(i, Ref::NULL);
@@ -1252,13 +1252,13 @@ impl Menu {
                     if !q.is_null() { b.s.set(i, q.clone()); }
                 } else if !self.furnace.peek().is_null() && *b != self.other.get() {
                     let k: i32 = if Items::fuel(q.id.get()) > 0 && Items::smelt(q.id.get()) == 0 || !self.other.peek().s[0].is_null()
-                        && !self.other.peek().s[0].clone().same(&q) && Items::fuel(q.id.get()) > 0 { 1 } else if Items::smelt(q.id.get()) != 0
+                        && !self.other.peek().s[0].same(&q) && Items::fuel(q.id.get()) > 0 { 1 } else if Items::smelt(q.id.get()) != 0
                         && q.tool.peek().is_null() && q.wear.peek().is_null() { 0 } else { -1 };
                     if k >= 0 {
                         if self.other.peek().s[k].is_null() {
                             self.other.peek().s.set(k, q.clone());
                             b.s.set(i, Ref::NULL);
-                        } else if self.other.peek().s[k].clone().same(&q) {
+                        } else if self.other.peek().s[k].same(&q) {
                             let n: i32 = min(q.n.get(), q.max() - self.other.peek().s[k].n.get());
                             self.other.peek().s[k].n.add(n);
                             q.n.sub(n);
@@ -1272,13 +1272,13 @@ impl Menu {
                 return;
             }
             if out && !self.hand.peek().is_null() {
-                if !q.is_null() && self.hand.get().same(&q) && self.hand.peek().n.get() + q.n.get() <= q.max() {
+                if !q.is_null() && self.hand.peek().same(&q) && self.hand.peek().n.get() + q.n.get() <= q.max() {
                     self.hand.peek().n.add(q.n.get());
                     b.s.set(i, Ref::NULL);
                 }
                 return;
             }
-            if !self.hand.peek().is_null() && !q.is_null() && self.hand.get().same(&q) {
+            if !self.hand.peek().is_null() && !q.is_null() && self.hand.peek().same(&q) {
                 let n: i32 = min(self.hand.peek().n.get(), q.max() - q.n.get());
                 q.n.add(n);
                 self.hand.peek().n.sub(n);
@@ -1302,19 +1302,19 @@ impl Menu {
                     if q.n.get() == 0 { b.s.set(i, Ref::NULL); }
                 }
             } else if !self.hand.peek().is_null() && !out && self.hand.peek().tool.peek().is_null() && self.hand.peek().wear.peek().is_null() && (q.is_null()
-                || q.same(&self.hand.get()) && q.n.get() < q.max()) {
-                if q.is_null() { b.s.set(i, self.hand.get().copy(1)); } else { q.n.add(1); }
+                || q.same(self.hand.peek()) && q.n.get() < q.max()) {
+                if q.is_null() { b.s.set(i, self.hand.peek().copy(1)); } else { q.n.add(1); }
                 if self.hand.peek().n.dec() - 1 == 0 { self.hand.set(Ref::NULL); }
             }
         }
     }
     /// Is the info box showing this item? For the tests.
-    pub fn tip_for(&self, q: &Ref<items::Stack>) -> bool { !self.tip.peek().is_null() && self.tip.get().equals(&q.name()) }
+    pub fn tip_for(&self, q: &Ref<items::Stack>) -> bool { !self.tip.peek().is_null() && self.tip.peek().equals(&q.name()) }
     /// What the info box says about an item.
     pub fn about(q: &Ref<items::Stack>) -> Str {
         let mut on: Str = Charm::list(&Charm::of(q));
         if !on.is_empty() { on = cat!("Enchanted: ", on, ". "); }
-        if !q.wear.peek().is_null() { return cat!(on, Menu::about_1(&q.wear.get())); }
+        if !q.wear.peek().is_null() { return cat!(on, Menu::about_1(q.wear.peek())); }
         if q.tool.peek().is_null() {
             let s: Str = Items::st().DEF[q.id.get()].clone().about.clone();
             return if s.is_empty() { Str::NULL } else { s.clone() };
@@ -1393,7 +1393,7 @@ impl Menu {
         self.worn(bx + 252., top, S, (tall - 6. * S) / 5.);
         self.trinkets(bx + 6., top + 40., 54., 8.);
         self.u.panel(px, top, pw, tall, 14., 0xa0101619_u32 as i32, 0x40d9b468, 1.2);
-        let held: Ref<items::Stack> = self.g.player.get().held();
+        let held: Ref<items::Stack> = self.g.player.peek().held();
         if !held.is_null() && !held.tool.peek().is_null() {
             let t: Ref<items::Tool> = held.tool.get();
             self.g.hud.item(&held, px + pw / 2. - 52., top + 8., 104., 0xffffffff_u32 as i32);
@@ -1402,7 +1402,7 @@ impl Menu {
             yy = self.u.wrap(&Menu::about_tool(&t), px + 16., yy + 6., pw - 32., 15., Hud::DIM, 0) + 4.;
             let n: i32 = t.weapon.kind.get().styles.len();
             for i in 0..n {
-                let s: Ref<Style> = Style::get(&t.weapon.kind.get().styles[i].clone());
+                let s: Ref<Style> = Style::get(&t.weapon.kind.get().styles[i]);
                 let on: bool = i == t.weapon.style.get();
                 if self.button2(&s.name, px + 14. + i as f32 * (pw - 28.) / n as f32, top + tall - 88., (pw - 28.) / n as f32 - 6., 32., on) {
                     t.weapon.style.set(i);
@@ -1446,7 +1446,7 @@ impl Menu {
     }
     /// Better materials and a lucky smith make better pieces.
     pub fn forge_luck(&self, item: i32) -> f64 {
-        self.g.player.get().luck() + self.g.player.peek().perks.of(perk::Bonus::FORGE) + Rarity::of_1(item).ordinal() as f64 * 0.3
+        self.g.player.peek().luck() + self.g.player.peek().perks.of(perk::Bonus::FORGE) + Rarity::of_1(item).ordinal() as f64 * 0.3
     }
     pub fn forged(&self, k: &Ref<items::Stack>) {
         let q: Rarity = Rarity::of_stack(k);
@@ -1514,7 +1514,7 @@ impl Menu {
             let py: f32 = y + i as f32 * (S + gap);
             let o: bool = self.over(x, py, S, S);
             let fits: bool = !self.hand.peek().is_null() && !self.hand.peek().wear.peek().is_null() && self.hand.peek().wear.peek().slot.get() == k;
-            let q: Ref<items::Stack> = if a.worn[i].is_null() { Ref::NULL } else { items::Stack::new_1(&a.worn[i].clone()) };
+            let q: Ref<items::Stack> = if a.worn[i].is_null() { Ref::NULL } else { items::Stack::new_1(&a.worn[i]) };
             self.g.hud.slot(x, py, S, &q, o || fits);
             if q.is_null() { self.u.text(&k.label, x + S / 2., py + S / 2. + 5., 14., Hud::DIM, 0.5, 0); }
             if !o { continue; }
@@ -1532,15 +1532,15 @@ impl Menu {
                     let put: Ref<items::Stack> = self.hand.get();
                     self.hand.set(q.clone());
                     a.worn.set(i, put.wear.get());
-                    self.g.player.get().dressed();
+                    self.g.player.peek().dressed();
                 } else if self.hand.peek().is_null() && !q.is_null() {
                     if !self.shift.get() {
                         self.hand.set(q.clone());
                         a.worn.set(i, Ref::NULL);
-                        self.g.player.get().dressed();
+                        self.g.player.peek().dressed();
                     } else if self.g.player.peek().bag.add(&q) == 0 {
                         a.worn.set(i, Ref::NULL);
-                        self.g.player.get().dressed();
+                        self.g.player.peek().dressed();
                     }
                 } else if !self.hand.peek().is_null() { self.g.sound.ui(&s!("nope"), 0.5, 1.); }
             }
@@ -1587,7 +1587,7 @@ impl Menu {
     /// The hero as they look now; drag to turn them, scroll to come closer. They look at the pointer.
     pub fn doll(&self, x: f32, y: f32, w: f32, h: f32) {
         self.figure(x, y, w, h);
-        self.u.text(&say!(&s!("Armor %.0f%%"), self.g.player.get().armor() * 100.), x + 14., y + 24., 16., Hud::CREAM, 0., 0);
+        self.u.text(&say!(&s!("Armor %.0f%%"), self.g.player.peek().armor() * 100.), x + 14., y + 24., 16., Hud::CREAM, 0., 0);
     }
     /// Steps closer to the face, or back.
     pub fn near(&self, v: bool) {
@@ -1664,15 +1664,15 @@ impl Menu {
     pub fn recipes(&self, x: f32, mut y: f32, w: f32, mut h: f32) {
         let b: Ref<Bag> = self.g.player.peek().bag.clone();
         self.find.set(self.edit(&s!(""), &self.find.get(), 43, x, y, 300., 24));
-        if self.find.get().is_empty() && self.focus.get() != 43 { self.u.text(&s!("Search"), x + 16., y + 31., 18., Hud::DIM, 0., 0); }
+        if self.find.peek().is_empty() && self.focus.get() != 43 { self.u.text(&s!("Search"), x + 16., y + 31., 18., Hud::DIM, 0., 0); }
         if self.button2(&s!("Can make now"), x + 314., y + 3., 160., 42., self.ready.get()) { self.ready.set(!self.ready.get()); }
-        if !b.near.get().is_empty() {
-            self.u.text(&cat!("With ", b.near.get().size(), if b.near.get().size() == 1 { s!(" chest") } else { s!(" chests") }, " nearby"), x + 492., y + 31.,
-                17., Hud::GOLD, 0., 0);
+        if !b.near.peek().is_empty() {
+            self.u.text(&cat!("With ", b.near.peek().size(), if b.near.peek().size() == 1 { s!(" chest") } else { s!(" chests") }, " nearby"), x + 492., y
+                + 31., 17., Hud::GOLD, 0., 0);
         }
         y += 60.;
         h -= 60.;
-        let like: Str = self.find.get().trim().to_lower_case();
+        let like: Str = self.find.peek().trim().to_lower_case();
         let l: List<Ref<items::Recipe>> = List::new();
         let no: List<Ref<items::Recipe>> = List::new();
         for r in Items::st().RECIPES.iter() {
@@ -1744,7 +1744,7 @@ impl Menu {
         let b: Ref<Bag> = self.g.player.peek().bag.clone();
         while n < times && (self.g.creative.get() && n < 1 || b.has(&r.in_, 1)) && b.room(&items::Stack::new_2(r.out, 1)) {
             if !self.g.creative.get() {
-                for q in r.in_.iter() { b.take(q[0], q[1]); }
+                for q in r.in_.slice() { b.take(q[0], q[1]); }
             }
             let s: Ref<items::Stack> = items::Stack::new_2(r.out, r.n);
             s.n.set(b.add(&s));
@@ -1788,9 +1788,7 @@ impl Menu {
                         self.tip.set(s.name());
                         if self.click.get() {
                             self.click.set(false);
-                            if !self.hand.peek().is_null() { self.hand.set(Ref::NULL); } else if self.shift.get() {
-                                self.g.player.peek().bag.add(&items::Stack::new_2(s.id.get(), Items::st().DEF[s.id.get()].clone().max));
-                            } else { self.hand.set(items::Stack::new_2(s.id.get(), Items::st().DEF[s.id.get()].clone().max)); }
+                            if !self.hand.peek().is_null() { self.hand.set(Ref::NULL); } else if self.shift.get() { self.g.player.peek().bag.add(&items::Stack::new_2(s.id.get(), Items::st().DEF[s.id.get()].max)); } else { self.hand.set(items::Stack::new_2(s.id.get(), Items::st().DEF[s.id.get()].max)); }
                         }
                     }
                 }
@@ -1813,8 +1811,7 @@ impl Menu {
             l.add(arr![Menu::want(hn.item), nh]);
         }
         if self.f_gem.get() > 0 {
-            if Items::st().GEMS[self.f_gem.get()].clone().item == hd.item { l.get(0).add(1,
-                1); } else { l.add(arr![Items::st().GEMS[self.f_gem.get()].clone().item, 1]); }
+            if Items::st().GEMS[self.f_gem.get()].item == hd.item { l.at(0).add(1, 1); } else { l.add(arr![Items::st().GEMS[self.f_gem.get()].item, 1]); }
         }
         if t.gun() {
             if hd.item != Items::IRON_BAR && hn.item != Items::IRON_BAR { l.add(arr![Items::IRON_BAR, 1]); }
@@ -1867,8 +1864,8 @@ impl Menu {
         let xg: f32 = x + (Items::st().HANDLES.len() as f32 + 0.5) * d;
         self.u.text(&s!("Gem"), xg, y3 - 10., 18., Hud::GOLD, 0., 0);
         for i in 0..Items::st().GEMS.len() {
-            self.f_gem.set(self.part(Items::st().GEMS[i].clone().item, &Items::st().GEMS[i].clone().name, &Items::st().GEMS[i].clone().about, i,
-                self.f_gem.get(), xg + i as f32 * d, y3, S));
+            self.f_gem.set(self.part(Items::st().GEMS[i].item, &Items::st().GEMS[i].clone().name, &Items::st().GEMS[i].clone().about, i, self.f_gem.get(), xg
+                + i as f32 * d, y3, S));
         }
         let t: Ref<items::Tool> = items::Tool::new(T[self.f_type.get()], self.f_head.get(), self.f_handle.get(), self.f_gem.get());
         let py: f32 = y3 + S + 20.;
@@ -1880,7 +1877,7 @@ impl Menu {
         self.u.panel(x, py, w, ph, 16., 0xa0101619_u32 as i32, 0x50d9b468, 1.3);
         self.u.icon(self.g.gear.icon(&items::Stack::new(&t)), x + 12., py + 16., ic, 0xffffffff_u32 as i32);
         self.u.text(&t.name.get(), tx, py + 40., 27., Hud::CREAM, 0., 1);
-        self.odds(x + 12., py + ic + 26., ic, self.forge_luck(Items::st().HEADS[self.f_head.get()].clone().item), &Ref::NULL);
+        self.odds(x + 12., py + ic + 26., ic, self.forge_luck(Items::st().HEADS[self.f_head.get()].item), &Ref::NULL);
         let mut yy: f32 = py + 74.;
         yy = self.bar(&s!("Damage"), t.weapon.damage.get() / 26., &say!(&s!("%.1f"), t.weapon.damage.get()), tx, yy, half);
         yy = self.bar(&s!("Speed"), (t.weapon.speed.get() - 0.6) / 0.9, &(if t.weapon.speed.get() > 1.25 { s!("very quick") } else if t.weapon.speed.get() > 1.05 { s!("quick") } else if t.weapon.speed.get() > 0.93 { s!("steady") } else { s!("slow") }), tx, yy, half);
@@ -1930,10 +1927,10 @@ impl Menu {
         let ok: bool = self.g.creative.get() || b.has(&c, 1);
         if self.button(&s!("Forge"), x + w - 160., y + h - 68., 144., 52., ok) {
             if !self.g.creative.get() {
-                for q in c.iter() { b.take(q[0], q[1]); }
+                for q in c.slice() { b.take(q[0], q[1]); }
             }
             let k: Ref<items::Stack> = items::Stack::new(&items::Tool::make(T[self.f_type.get()], self.f_head.get(), self.f_handle.get(), self.f_gem.get(),
-                Rarity::roll(&self.g.rnd, self.forge_luck(Items::st().HEADS[self.f_head.get()].clone().item)), &self.g.rnd));
+                Rarity::roll(&self.g.rnd, self.forge_luck(Items::st().HEADS[self.f_head.get()].item)), &self.g.rnd));
             if b.add(&k) > 0 {
                 self.g.drop_(&k, self.g.player.peek().a.m.x(), self.g.player.peek().a.m.y() + 1., self.g.player.peek().a.m.z(), 0., 2., 0.);
             }
@@ -1982,7 +1979,7 @@ impl Menu {
             return;
         }
         if !l.contains(&self.better.get()) {
-            self.better.set(if !self.g.player.get().tool().is_null() { Any::of(self.g.player.get().tool()) } else { l.get(0) });
+            self.better.set(if !self.g.player.peek().tool().is_null() { Any::of(self.g.player.peek().tool()) } else { l.get(0) });
             self.into.set(-1);
         }
         let S: f32 = 50.;
@@ -2072,9 +2069,9 @@ impl Menu {
                 let ov: bool = self.over(px, py, N, N);
                 let here: bool = i == now;
                 let on: bool = i == self.into.get();
-                let q: Ref<items::Stack> = Menu::as_(&self.better.get(), i);
+                let q: Ref<items::Stack> = Menu::as_(self.better.peek(), i);
                 if if arms { Tree::last(i) } else { Tree::last_guard(i) } {
-                    self.u.glow(px - 14., py - 14., N + 28., if arms { Items::st().HEADS[i].clone().color } else { Materials::st().GUARDS[i].clone().color },
+                    self.u.glow(px - 14., py - 14., N + 28., if arms { Items::st().HEADS[i].color } else { Materials::st().GUARDS[i].color },
                         if ahead.contains(&i) || here { 0.7 } else { 0.25 }, self.g.clock.get());
                 }
                 self.u.panel(px, py, N, N, 11., if here { 0xf0305058_u32 as i32 } else if on { 0xf04a4028_u32 as i32 } else if ov { 0xf02c3a42_u32 as i32 } else { 0xf0182026_u32 as i32 }, if here { Hud::TEAL } else if on { Hud::GOLD } else if may { 0xc0d9b468_u32 as i32 } else { 0x40d9b468 }, if here || on { 2.6 } else { 1.3 });
@@ -2084,9 +2081,7 @@ impl Menu {
                     self.tip.set(if here { cat!(q.name(), ", as it is") } else { q.name() });
                     self.tip2.set(cat!(if arms { cat!("Good: ", Items::st().HEADS[i].clone().good, ". Bad: ", Items::st().HEADS[i].clone().bad) } else {
                         cat!("Good: ", Materials::st().GUARDS[i].clone().good, ". Bad: ", Materials::st().GUARDS[i].clone().bad)
-                    }, ". ", if here { s!("") } else if may {
-                        Menu::found(if arms { Items::st().HEADS[i].clone().item } else { Materials::st().GUARDS[i].clone().item })
-                    } else if ahead.contains(&i) { s!("Further along this branch.") } else { s!("Not on the way of this piece.") }));
+                    }, ". ", if here { s!("") } else if may { Menu::found(if arms { Items::st().HEADS[i].item } else { Materials::st().GUARDS[i].item }) } else if ahead.contains(&i) { s!("Further along this branch.") } else { s!("Not on the way of this piece.") }));
                     if self.click.get() && may {
                         self.click.set(false);
                         self.into.set(i);
@@ -2102,7 +2097,7 @@ impl Menu {
         let py: f32 = top + H * 6. + 16.;
         let ph: f32 = y + h - py;
         self.u.panel(x, py, w, ph, 16., 0xa0101619_u32 as i32, 0x50d9b468, 1.3);
-        let was: Ref<items::Stack> = Menu::as_(&self.better.get(), now);
+        let was: Ref<items::Stack> = Menu::as_(self.better.peek(), now);
         if self.into.get() < 0 {
             self.g.hud.item(&was, x + 20., py + 20., 120., 0xffffffff_u32 as i32);
             self.u.text(&was.name(), x + 160., py + 50., 26., if Rarity::of_stack(&was) == Rarity::COMMON { Hud::CREAM } else { Rarity::of_stack(&was).argb() }, 0., 1);
@@ -2163,7 +2158,7 @@ impl Menu {
         }
         if self.button(&s!("Upgrade"), x + w - 172., y + h - 64., 156., 50., self.g.creative.get() || b.has(&c, 1)) {
             if !self.g.creative.get() {
-                for q in c.iter() { b.take(q[0], q[1]); }
+                for q in c.slice() { b.take(q[0], q[1]); }
             }
             {
                 let mut i: i32 = 0;
@@ -2181,13 +2176,13 @@ impl Menu {
                 while i < a.worn.len() {
                     if Any::of(a.worn[i].clone()) == self.better.get() {
                         a.worn.set(i, made.take::<Ref<Wear>>());
-                        self.g.player.get().dressed();
+                        self.g.player.peek().dressed();
                     }
                     i += 1;
                 }
             }
             let end: bool = if arms { Tree::last(self.into.get()) } else { Tree::last_guard(self.into.get()) };
-            let glow: i32 = if arms { Items::st().HEADS[self.into.get()].clone().color } else { Materials::st().GUARDS[self.into.get()].clone().color };
+            let glow: i32 = if arms { Items::st().HEADS[self.into.get()].color } else { Materials::st().GUARDS[self.into.get()].color };
             self.better.set(made.clone());
             self.into.set(-1);
             self.g.sound.ui(&s!("hammer"), 0.7, 1.);
@@ -2246,8 +2241,8 @@ impl Menu {
         self.u.text(&s!("Material"), x, y2 - 10., 18., Hud::GOLD, 0., 0);
         for i in 0..M.len() {
             if !Tree::last_guard(i) {
-                self.f_made.set(self.part(M[i].clone().item, &M[i].clone().name, &cat!("Good: ", M[i].clone().good, ". Bad: ", M[i].clone().bad, ". ",
-                    Menu::found(M[i].clone().item)), i, self.f_made.get(), x + i as f32 * d, y2, S));
+                self.f_made.set(self.part(M[i].item, &M[i].clone().name, &cat!("Good: ", M[i].clone().good, ". Bad: ", M[i].clone().bad, ". ",
+                    Menu::found(M[i].item)), i, self.f_made.get(), x + i as f32 * d, y2, S));
             }
         }
         self.u.text(&(if dyes { s!("Colour") } else { s!("Colour: plate keeps the colour of its metal") }), x, y3 - 10., 18., Hud::GOLD, 0., 0);
@@ -2322,7 +2317,7 @@ impl Menu {
         }
         if self.button(&s!("Make"), x + w - 160., y + h - 68., 144., 52., self.g.creative.get() || b.has(&c, 1)) {
             if !self.g.creative.get() {
-                for q in c.iter() { b.take(q[0], q[1]); }
+                for q in c.slice() { b.take(q[0], q[1]); }
             }
             let n: Ref<Wear> = Wear::make(T[self.f_slot.get()], self.f_made.get(), Rarity::roll(&self.g.rnd, luck), &self.g.rnd);
             n.dye.set(dye);
@@ -2393,13 +2388,13 @@ impl Menu {
             }
             let by: f32 = y + 316.;
             if self.button(&s!("Take all"), bx, by, 150., 38., true) {
-                Ease::all(&self.other.get(), &self.g.player.peek().bag);
+                Ease::all(self.other.peek(), &self.g.player.peek().bag);
                 self.g.sound.ui(&s!("cloth"), 0.5, 1.);
             }
             if self.button(&s!("Put the same in"), bx + 162., by, 190., 38., true) { self.stowed(Ease::stow(&self.g.player.peek().bag,
                 &List::of([self.other.get()]))); }
             if self.button(&s!("Sort chest"), bx + 364., by, 140., 38., true) {
-                self.other.get().sort(0);
+                self.other.peek().sort(0);
                 self.g.sound.ui(&s!("cloth"), 0.4, 1.2);
             }
             if self.button(&s!("Sort bag"), bx + 516., by, 116., 38., true) {
@@ -2442,7 +2437,7 @@ impl Menu {
         self.u.text(&cat!(job.title, ", ", m.years.get(), " years old"), ix + 18., iy + 6., 20., Hud::CREAM, 0., 0);
         if !town.is_null() {
             self.u.text(&cat!("lives in ", town.site.name.get()), ix + 18., iy + 36., 17., Hud::GOLD, 0., 0);
-            self.u.text(&town.site.state.get().full(), ix + 18., iy + 62., 16., Hud::DIM, 0., 0);
+            self.u.text(&town.site.state.peek().full(), ix + 18., iy + 62., 16., Hud::DIM, 0., 0);
         }
         if shop {
             self.u.text(&cat!("Carries ", Peso::say(m.purse())), ix + 18., iy + 88., 16., 0xffa8e8c0_u32 as i32, 0., 0);
@@ -2510,7 +2505,7 @@ impl Menu {
     }
     pub fn offer(&self, m: &Ref<Mob>, s: &Ref<Shop>, o: &Ref<shop::Offer>, x: f32, y: f32, w: f32, h: f32) {
         let b: Ref<Bag> = self.g.player.peek().bag.clone();
-        let cost: i32 = s.price(o, self.g.player.get().haggle(m));
+        let cost: i32 = s.price(o, self.g.player.peek().haggle(m));
         let have: i32 = b.count(Items::PESO);
         let can: bool = o.left.get() > 0 && (have >= cost || self.g.creative.get());
         let hv: bool = self.over(x, y, w, h);
@@ -2537,7 +2532,7 @@ impl Menu {
         let mut n0: i32 = 0;
         loop {
             if o.left.get() == 0 || !self.g.creative.get() && !b.take(Items::PESO, cost) { break; }
-            let k: Ref<items::Stack> = if o.s.tool.peek().is_null() && o.s.wear.peek().is_null() { o.s.copy(o.s.n.get()) } else if !o.s.tool.peek().is_null() { items::Stack::new(&o.s.tool.get()) } else { items::Stack::new_1(&o.s.wear.get()) };
+            let k: Ref<items::Stack> = if o.s.tool.peek().is_null() && o.s.wear.peek().is_null() { o.s.copy(o.s.n.get()) } else if !o.s.tool.peek().is_null() { items::Stack::new(o.s.tool.peek()) } else { items::Stack::new_1(o.s.wear.peek()) };
             k.n.set(b.add(&k));
             if k.n.get() > 0 {
                 self.g.drop_(&k, self.g.player.peek().a.m.x(), self.g.player.peek().a.m.y() + 1., self.g.player.peek().a.m.z(), 0., 2., 0.);
@@ -2552,7 +2547,7 @@ impl Menu {
     pub fn sell(&self, m: &Ref<Mob>, s: &Ref<Shop>, b: &Ref<Bag>, i: i32, x: f32, y: f32, S: f32) {
         self.spot(&cat!("Slot ", i), x + S / 2., y + S / 2.);
         let q: Ref<items::Stack> = b.s[i].clone();
-        let each: f64 = if q.is_null() { 0. } else { s.pays(&q, 1. / self.g.player.get().haggle(m).sqrt()) };
+        let each: f64 = if q.is_null() { 0. } else { s.pays(&q, 1. / self.g.player.peek().haggle(m).sqrt()) };
         let o: bool = self.over(x, y, S, S);
         let ok: bool = each > 0.;
         self.g.hud.slot(x, y, S, &q, o && ok);

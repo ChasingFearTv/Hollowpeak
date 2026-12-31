@@ -115,8 +115,8 @@ impl Tame {
     }
     pub fn love_1(m: &Ref<Mob>) -> Ref<Love> { Tame::love(m.kind.get()) }
     pub fn need(m: &Ref<Mob>) -> i32 {
-        if !m.kin.peek().is_null() && !m.kin.get().pal() { rt::names::max(1, min(Tame::love_1(m).times, 1
-            + m.kin.get().tier / 2)) } else { Tame::love_1(m).times }
+        if !m.kin.peek().is_null() && !m.kin.peek().pal() { rt::names::max(1, min(Tame::love_1(m).times, 1
+            + m.kin.peek().tier / 2)) } else { Tame::love_1(m).times }
     }
     /// How many loaves it takes: the greatest want more than one.
     pub fn doses(m: &Ref<Mob>) -> i32 { if !m.kin.peek().is_null() || m.max() < 90. { 1 } else if m.max() < 200. { 2 } else { 3 } }
@@ -170,7 +170,7 @@ impl Tame {
         if !Tame::can(m) || m.slumber() > 0. || m.g.drops.is_empty() { return false; }
         let mut best: Ref<game::Drop> = Ref::NULL;
         let mut b: f64 = (if !m.target().is_null() { 7 } else { 11 }) as f64;
-        for d in m.g.drops.iter() {
+        for d in m.g.drops.look() {
             if d.s.peek().id.get() == Items::DROWSE {
                 let q: f64 = hypot(d.x() - m.m.x(), d.z() - m.m.z()) + (d.y() - m.m.y()).abs() * 0.5;
                 if q < b {
@@ -255,7 +255,7 @@ impl Tame {
         }
     }
     pub fn fights(&self) -> bool {
-        self.m.kind.get().dmg.get() > 1. && (self.m.kin.peek().is_null() || !self.m.kin.get().pal())
+        self.m.kind.get().dmg.get() > 1. && (self.m.kin.peek().is_null() || !self.m.kin.peek().pal())
     }
     pub fn mind(&self) {
         let h: Ref<Actor> = self.m.g.player.peek().a.clone();
@@ -264,8 +264,8 @@ impl Tame {
             || self.m.dist(&h) > 30.) { self.m.set_target(&Ref::NULL); }
         if self.fights() && self.m.target().is_null() && !h.dead() && !self.stay.get() {
             let mut best: f64 = 17.;
-            for o in self.m.g.mobs.iter() {
-                if o != self.m && o.engaged() && o.dist(self.m.up_to::<Actor>()) < best && o.dist(&h) < 20. {
+            for o in self.m.g.mobs.look() {
+                if *o != self.m && o.engaged() && o.dist(self.m.up_to::<Actor>()) < best && o.dist(&h) < 20. {
                     best = o.dist(self.m.up_to::<Actor>());
                     self.m.set_target(o.up_to::<Actor>());
                 }
@@ -384,8 +384,8 @@ impl Tame {
             let r: f64 = 1.8 + self.m.m.w() + self.m.rnd.next_double() * 1.6 + i as f64 * 0.05;
             let x: f64 = h.m.x() + a.sin() * r;
             let z: f64 = h.m.z() + a.cos() * r;
-            let y: f64 = g.world.get().floor(x, h.m.y() + 1.9, z);
-            if (y - h.m.y()).abs() > 2.2 || !self.m.m.free_3(x, y + 0.06, z) || g.space.get().medium(x, y + 0.2, z) == 2 { continue; }
+            let y: f64 = g.world.peek().floor(x, h.m.y() + 1.9, z);
+            if (y - h.m.y()).abs() > 2.2 || !self.m.m.free_3(x, y + 0.06, z) || g.space.peek().medium(x, y + 0.2, z) == 2 { continue; }
             self.m.m.set_x(x);
             self.m.m.set_y(y + 0.06);
             self.m.m.set_z(z);
@@ -398,7 +398,7 @@ impl Tame {
     }
     /// What it finds on the way, for the one who feeds it.
     pub fn find(m: &Ref<Mob>) -> i32 {
-        if !m.kin.peek().is_null() && m.kin.get().pal() { m.kin.get().gift } else {
+        if !m.kin.peek().is_null() && m.kin.peek().pal() { m.kin.peek().gift } else {
             match m.kind.get() {
                 actor::Kind::SHEEP => { Blocks::WOOL }
                 actor::Kind::HEN => { Items::EGG }
@@ -428,7 +428,7 @@ impl Tame {
         if self.m.g.done.add(s!("gift")) { self.m.g.toast(&cat!(self.m.name.get(), " has found something for you")); }
     }
     pub fn kind(m: &Ref<Mob>) -> Str {
-        if !m.horse.peek().is_null() && m.horse.get().young() { return s!("Foal"); }
+        if !m.horse.peek().is_null() && m.horse.peek().young() { return s!("Foal"); }
         if m.kind.get() == actor::Kind::FOLK { m.job().title.clone() } else if !m.kin.peek().is_null() { m.kin.get().name.clone() } else { Facts::pretty(m.kind.get()) }
     }
 }
@@ -507,7 +507,7 @@ impl All {
         self.spare(m);
         Tame::hearts(m);
         self.g.sound.at(&m.voice(false), m.m.x(), m.m.y() + m.m.h(), m.m.z(), 0.8, 1.2);
-        self.g.hud.banner(&m.name.get(), &cat!("The ", Tame::kind(m).to_lower_case(), " is your friend now"));
+        self.g.hud.banner(m.name.peek(), &cat!("The ", Tame::kind(m).to_lower_case(), " is your friend now"));
         self.g.goal(&s!("tamed"));
         self.g.player.peek().growth.gain((20 + (m.max() * 0.4) as i32) as f64);
         self.g.player.peek().a.feel(face::Feel::JOY, 3.);
@@ -527,7 +527,7 @@ impl All {
         self.spare(m);
         Tame::hearts(m);
         m.act(Gesture::CHEER);
-        self.g.hud.banner(&m.name.get(), &cat!("The ", m.job().title.to_lower_case(), " comes along with you"));
+        self.g.hud.banner(m.name.peek(), &cat!("The ", m.job().title.to_lower_case(), " comes along with you"));
         self.g.goal(&s!("tamed"));
         self.g.player.peek().growth.gain(40.);
         self.g.choir.hurry();
@@ -543,12 +543,12 @@ impl All {
     /// Only so many can come along: the one who has walked longest waits.
     pub fn spare(&self, m: &Ref<Mob>) {
         let mut n: i32 = 0;
-        for o in self.list.iter() {
+        for o in self.list.look() {
             if !o.tame.peek().stay.get() { n += 1; }
         }
         if n > All::WITH {
-            for o in self.list.iter() {
-                if o != *m && !o.tame.peek().stay.get() {
+            for o in self.list.look() {
+                if *o != *m && !o.tame.peek().stay.get() {
                     o.tame.peek().stay.set(true);
                     o.set_hx(o.m.x());
                     o.set_hy(o.m.y());
@@ -560,8 +560,8 @@ impl All {
         }
     }
     pub fn update(&self, dt: f64) {
-        for m in self.list.iter() {
-            if !m.horse.peek().is_null() { m.horse.get().tick(&m, dt); }
+        for m in self.list.look() {
+            if !m.horse.peek().is_null() { m.horse.peek().tick(m, dt); }
         }
         for m in self.list.iter() {
             if m.dead() {
@@ -572,13 +572,13 @@ impl All {
             } else if !self.g.mobs.contains(&m) {
                 if !m.tame.peek().stay.get() || hypot(m.m.x() - self.g.player.peek().a.m.x(), m.m.z() - self.g.player.peek().a.m.z()) < 90. {
                     self.g.mobs.add(m.clone());
-                    if !m.tame.peek().stay.get() { m.tame.get().beside(); }
+                    if !m.tame.peek().stay.get() { m.tame.peek().beside(); }
                 }
             }
         }
         for e in self.away.entries().iter() { e.set_value(e.get_value() - dt); }
         for m in List::copy_all(&self.away.keys()).iter() {
-            if self.away.get(&m).unwrap_or_else(|| rt::shared::null()) < 0. && self.g.world.get().ready(self.g.player.peek().a.m.x(),
+            if self.away.get(&m).unwrap_or_else(|| rt::shared::null()) < 0. && self.g.world.peek().ready(self.g.player.peek().a.m.x(),
                 self.g.player.peek().a.m.z()) {
                 self.away.remove(&m);
                 self.g.mobs.remove(&m);
@@ -599,7 +599,7 @@ impl All {
                 if n.bind_to(&mut a) && m.bind_to(&mut b) { a.like(&b); }
                 self.list.add(n.clone());
                 self.g.mobs.add(n.clone());
-                if n.horse.peek().is_null() { n.tame.get().beside(); } else {
+                if n.horse.peek().is_null() { n.tame.peek().beside(); } else {
                     n.m.set_x(n.set_hx(m.hx()));
                     n.m.set_y(n.set_hy(m.hy()));
                     n.m.set_z(n.set_hz(m.hz()));
@@ -660,7 +660,7 @@ impl All {
                 let end = attempt(|| -> Flow<()> {
                     o.write_int(0x48505031);
                     o.write_int(self.list.size());
-                    for m in self.list.iter() {
+                    for m in self.list.look() {
                         o.write_int(m.kind.get().ordinal());
                         o.write_utf(&(if m.kind.get() == actor::Kind::FOLK { cat!(m.trade.get().name(), " ", m.seed.get(), " ",
                             m.npc_key()) } else if m.kin.peek().is_null() { s!("") } else { m.kin.get().name.clone() }));
@@ -714,8 +714,7 @@ impl All {
                         if k < 0 || k >= actor::Kind::values().len() { continue; }
                         let who: Arr<Str> = if k == actor::Kind::FOLK.ordinal() { kin.split(&s!(" ")) } else { Arr::NULL };
                         let m: Ref<Mob> = if !who.is_null() {
-                            self.person(Job::value_of(&who[0].clone()), parse_int(&who[1].clone()), parse_long(&who[2].clone()), &name, max, hp, stay, p[0],
-                                p[1], p[2])
+                            self.person(Job::value_of(&who[0]), parse_int(&who[1].clone()), parse_long(&who[2].clone()), &name, max, hp, stay, p[0], p[1], p[2])
                         } else {
                             self.make(actor::Kind::values()[k], &Kin::of(&kin), &name, scale, a, b, max, hp, stay, p[0], p[1], p[2])
                         };

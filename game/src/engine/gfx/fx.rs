@@ -97,7 +97,7 @@ impl Fx {
         if l.is_empty() { return; }
         self.tex.set(Gpu::tex3(glc::GL_TEXTURE_2D_ARRAY, glc::GL_RGBA8, S, S, l.size(), 7, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         self.sheets.set(l.size());
-        for i in 0..9 { self.instead.set(i, self.or(&base[i].clone(), i)); }
+        for i in 0..9 { self.instead.set(i, self.or(&base[i], i)); }
         {
             let mut i: i32 = 0;
             let mut k: i32 = 0;
@@ -289,17 +289,17 @@ impl Fx {
     pub fn shown(&self, name: &Str) -> i32 { self.shown_1(self.or(name, -1)) }
     pub fn shown_1(&self, k: i32) -> i32 {
         let mut n: i32 = 0;
-        for p in self.ps.iter() {
+        for p in self.ps.look() {
             if p.kind.get() == k { n += 1; }
         }
         n
     }
     pub fn vert(&self, x: f64, y: f64, z: f64, argb: i32, u: f64, v: f64, kind: i32, glow: f64) {
         if self.n.get() >= 24000 * 6 { return; }
-        self.b.get().put_float((x - self.cam.peek().x.get()) as f32).put_float((y - self.cam.peek().y.get()) as f32).put_float((z - self.cam.peek().z.get()) as f32);
-        self.b.get().put_int(argb >> 16 & 255 | argb & 0xff00 | (argb & 255) << 16 | argb & 0xff000000_u32 as i32);
-        self.b.get().put_int((u * 4096.) as i32 & 0xffff | ((v * 4096.) as i32 & 0xffff) << 16);
-        self.b.get().put_int(kind | min(255, (glow * 16.) as i32) << 8);
+        self.b.peek().put_float((x - self.cam.peek().x.get()) as f32).put_float((y - self.cam.peek().y.get()) as f32).put_float((z - self.cam.peek().z.get()) as f32);
+        self.b.peek().put_int(argb >> 16 & 255 | argb & 0xff00 | (argb & 255) << 16 | argb & 0xff000000_u32 as i32);
+        self.b.peek().put_int((u * 4096.) as i32 & 0xffff | ((v * 4096.) as i32 & 0xffff) << 16);
+        self.b.peek().put_int(kind | min(255, (glow * 16.) as i32) << 8);
         self.n.add(1);
     }
     pub fn quad(&self, a: &Arr<f64>, c: &Arr<f64>, d: &Arr<f64>, e: &Arr<f64>, argb: i32, kind: i32, glow: f64) {
@@ -317,9 +317,7 @@ impl Fx {
             c.set(i, arr![if i & 1 != 0 { x1 } else { x0 }, if i & 2 != 0 { y1 } else { y0 }, if i & 4 != 0 { z1 } else { z0 }]);
         }
         let f: Arr<Arr<i32>> = arr![arr![0, 1, 3, 2], arr![4, 5, 7, 6], arr![0, 4, 6, 2], arr![1, 5, 7, 3], arr![0, 1, 5, 4], arr![2, 3, 7, 6]];
-        for q in f.iter() {
-            self.quad(&c[q[0]].clone(), &c[q[1]].clone(), &c[q[2]].clone(), &c[q[3]].clone(), argb, Fx::GHOST, glow);
-        }
+        for q in f.slice() { self.quad(&c[q[0]], &c[q[1]], &c[q[2]], &c[q[3]], argb, Fx::GHOST, glow); }
     }
     // A strip between two edges with fading age (1 newest).
     /// The same, bent smoothly through its points, so that a fast swing draws an arc and not a slab.
@@ -427,7 +425,7 @@ impl Fx {
             p.rot.add(p.spin.get() * t);
             p.size.add(if p.plain.get() == Fx::PUFF { p.grow.get() * t } else { p.grow.get() * p.size.get() * t });
         }
-        for p in self.ps.iter() {
+        for p in self.ps.look() {
             let f: f32 = p.life.get() / p.max.get();
             let a: f32 = if p.plain.get() == Fx::SMOKE {
                 ((f as f64).powf(1.25) * min(1., (p.max.get() - p.life.get()) * 3.) as f64 * ((p.size0.get() / p.size.get()) as f64).powf(0.8)) as f32
@@ -451,9 +449,7 @@ impl Fx {
                         + self.up.peek()[2] * yy]
                 });
             }
-            if p.kind.get() < Fx::PAINTED {
-                self.quad(&q[0].clone(), &q[1].clone(), &q[2].clone(), &q[3].clone(), col, p.kind.get(), p.glow.get() as f64);
-            } else {
+            if p.kind.get() < Fx::PAINTED { self.quad(&q[0], &q[1], &q[2], &q[3], col, p.kind.get(), p.glow.get() as f64); } else {
                 let h: Ref<Sheet> = Fx::st().SHEETS[p.kind.get() - Fx::PAINTED].clone();
                 let all: i32 = h.cells * h.cells;
                 let ci: i32 = if p.beat.get() > 0. { ((p.max.get() - p.life.get()) * p.beat.get()) as i32 % all } else if h.frames { min(all - 1,
@@ -480,7 +476,7 @@ impl Fx {
             q.set(k, arr![x + self.rt.peek()[0] * a + self.up.peek()[0] * c, y + self.rt.peek()[1] * a + self.up.peek()[1] * c, z + self.rt.peek()[2] * a
                 + self.up.peek()[2] * c]);
         }
-        self.quad(&q[0].clone(), &q[1].clone(), &q[2].clone(), &q[3].clone(), argb, Fx::SPARK, glow);
+        self.quad(&q[0], &q[1], &q[2], &q[3], argb, Fx::SPARK, glow);
     }
     pub fn render(&self) {
         if self.n.get() > 0 {

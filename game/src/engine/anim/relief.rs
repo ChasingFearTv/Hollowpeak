@@ -73,7 +73,7 @@ impl Relief {
                     for s in Files::read_all_lines(&l).iter() {
                         let q: Arr<Str> = s.trim().split(&s!(" "));
                         if q.len() < 8 { continue; }
-                        let p: Ref<Panel> = Panel::new(&q[0].clone(), q[1].clone().char_at(0), parse_int(&q[2].clone()), parse_double(&q[3].clone()),
+                        let p: Ref<Panel> = Panel::new(&q[0], q[1].char_at(0), parse_int(&q[2].clone()), parse_double(&q[3].clone()),
                             parse_double(&q[4].clone()), parse_double(&q[5].clone()), parse_double(&q[6].clone()), parse_float(&q[7].clone()));
                         Relief::st().PANELS.put_quiet(q[0].clone(), p.clone());
                         Relief::st().sheets.set(rt::names::max(Relief::st().sheets.get(), p.sheet + 1));
@@ -89,7 +89,7 @@ impl Relief {
                             fun!(move || Gpu::picture(&q))
                         });
                         rt::threads::begin(&t);
-                        Relief::st().pictures.get().add(t.clone());
+                        Relief::st().pictures.peek().add(t.clone());
                         i += 1;
                     }
                 }
@@ -112,10 +112,10 @@ impl Relief {
         if Relief::st().pictures.peek().is_null() { return; }
         {
             let end = attempt(|| -> Flow<()> {
-                let more: List<Buf> = Models::load(&Pictures::st().dir.get().resolve(&s!("models")), Relief::st().sheets.get());
+                let more: List<Buf> = Models::load(&Pictures::st().dir.peek().resolve(&s!("models")), Relief::st().sheets.get());
                 let b: Arr<Buf> = Arr::<Buf>::new(Relief::st().sheets.get() * 2 + more.size());
                 for i in 0..b.len() {
-                    b.set(i, if i < Relief::st().sheets.get() * 2 { Relief::st().pictures.get().get(i).get() } else { more.get(i - Relief::st().sheets.get() * 2) });
+                    b.set(i, if i < Relief::st().sheets.get() * 2 { Relief::st().pictures.peek().at(i).get() } else { more.get(i - Relief::st().sheets.get() * 2) });
                 }
                 r.sheets(&b, b.len() / 2, Relief::st().sheets.get());
                 Relief::st().pictures.set(List::NULL);
@@ -156,7 +156,7 @@ impl Relief {
                 i += 1;
             }
         }
-        let m: Ref<bodies::Mesh> = bodies::Mesh::new(&a, &p.tri.get().copy(), 1);
+        let m: Ref<bodies::Mesh> = bodies::Mesh::new(&a, &p.tri.peek().copy(), 1);
         if s.is_null() { m.clone() } else { Relief::join(&m, &s.build()) }
     }
     /// Two one-bone meshes as one.

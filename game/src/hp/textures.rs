@@ -1101,7 +1101,7 @@ impl Textures {
             46], arr![Blocks::X_FURN_FRONT, 44], arr![Blocks::X_FURN_SIDE, 44], arr![Blocks::X_CHEST_SIDE, 70], arr![Blocks::X_CHEST_TOP, 74],
             arr![Blocks::X_BED_SIDE, 40], arr![Blocks::X_LAMP, 140], arr![Blocks::X_SHELF, 48], arr![Blocks::X_COBBLE, 40], arr![Blocks::X_CAP, 80],
             arr![Blocks::X_STEM, 30]];
-        for q in shine.iter() { k.set(q[0], q[1]); }
+        for q in shine.slice() { k.set(q[0], q[1]); }
         k.or(Blocks::X_FURN_FRONT, Renderer::GLOW_FIRE);
         for i in Blocks::X_P_OAK..=Blocks::X_P_CHERRY { k.set(i, Renderer::BOARDS | 60); }
         k.set(Blocks::X_TURF_SIDE, Renderer::EDGE_TINT);
@@ -1121,7 +1121,7 @@ impl Textures {
             0x8e6644, Grounds::TURF], arr![Blocks::X_SNOW_SIDE, Grounds::SOIL, 0x8e6644, Grounds::SNOW], arr![Blocks::X_MOSS_SIDE, Grounds::STONE, 0x9a968e,
             Grounds::MOSS]];
         // natural ground: which close-up texture it has (it runs on over the joints), its colour, and what hangs over its edge
-        for q in land.iter() {
+        for q in land.slice() {
             k.or(q[0], q[1] + 1 << 24 | (if q.len() > 3 { q[3] + 1 << 16 } else { 0 }));
             k.set(256 + q[0], q[2]);
         }
@@ -1147,9 +1147,9 @@ impl Textures {
             List::range(0, Blocks::LAYERS).parallel().for_each(|&l: &i32| {
                 t.one(l);
                 if !t.px[l].is_null() {
-                    Patina::apply(l, &t.px[l].clone(), Textures::N);
-                    Surfaces::face(l, &t.px[l].clone());
-                    Finish::block(l, &t.px[l].clone(), Textures::N);
+                    Patina::apply(l, &t.px[l], Textures::N);
+                    Surfaces::face(l, &t.px[l]);
+                    Finish::block(l, &t.px[l], Textures::N);
                 }
             });
             let o: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(Blocks::LAYERS * lv);
@@ -1166,7 +1166,7 @@ impl Textures {
         }
         // pictures from the folder art are twice as fine; then everything else is stretched to their size in the largest step and stays as it was in the others
         let mut fine: bool = false;
-        for q in Art::st().px.iter() { fine |= !q.is_null(); }
+        for q in Art::st().px.slice() { fine |= !q.is_null(); }
         let up: i32 = if fine { 1 } else { 0 };
         let L: i32 = Art::st().layers.get();
         let lm: i32 = lv + up;
@@ -1194,7 +1194,7 @@ impl Textures {
         for l in 0..L {
             for m in drop..lm {
                 b.clear();
-                b.put_bytes(&(if !own[l].is_null() { own[l][m].clone() } else if m < up { Textures::twice(&all[l * lv].clone()) } else { all[l * lv
+                b.put_bytes(&(if !own[l].is_null() { own[l][m].clone() } else if m < up { Textures::twice(&all[l * lv]) } else { all[l * lv
                     + m - up].clone() })).flip();
                 let s: i32 = max(1, Textures::N << up >> m);
                 Gl::gl_texture_sub_image3_d(id, m - drop, 0, 0, l, s, s, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &b);

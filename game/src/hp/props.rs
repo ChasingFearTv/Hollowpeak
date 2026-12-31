@@ -463,9 +463,9 @@ impl Props {
                     _ => { 0.40 }
                 };
                 for side in 0..2 {
-                    Props::st().EMBLEM[i].clone().with(&Props::st().ALL[show[i]].clone(), if side == 0 { 0.60 } else { 0.40 }, 0.34, 0.55, k);
+                    Props::st().EMBLEM[i].with(&Props::st().ALL[show[i]], if side == 0 { 0.60 } else { 0.40 }, 0.34, 0.55, k);
                 }
-                Props::st().EMBLEM[i].clone().solid(&Arr::<f64>::new(0));
+                Props::st().EMBLEM[i].solid(&Arr::<f64>::new(0));
             }
             Props::st().ALL.set(Props::SIGN, Props::st().EMBLEM[0].clone());
             Props::p(Props::BANNER).c(Props::GOLDEN).rod(6, 0.02, 1.94, 0.10, 0.98, 1.94, 0.10, 0.03, 0.03).ball(0.02, 1.92, 0.10, 0.045, 0.045).ball(0.98,
@@ -581,8 +581,8 @@ impl Props {
             for i in arr![Den::PLAIN, Den::BRIGHT, Den::CLOTH, Den::MORE].iter() { Props::p(i).c(0x4a4a54).box_(&arr![0.2, 0., 0.2, 0.8, 0.6, 0.8]); }
         }
         {
-            for h in Home::st().ALL.iter() {
-                Props::p(h.id).t(Blocks::X_P_OAK, if h.vale { 0xe8d0b0 } else { 0x8a7a88 }).box_(&Home::box_(&h)).solid(&Home::solid(&h));
+            for h in Home::st().ALL.look() {
+                Props::p(h.id).t(Blocks::X_P_OAK, if h.vale { 0xe8d0b0 } else { 0x8a7a88 }).box_(&Home::box_(h)).solid(&Home::solid(h));
             }
         }
         Fin::init(&st.TURNS, arr![1, 3, 2, 0]);

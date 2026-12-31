@@ -44,12 +44,12 @@ impl Grove {
             _ => { 7 }
         };
         if normal == 0 {
-            t.reach.set(if t.t.get().equals(&s!("cactus")) { 1 } else { 11 });
+            t.reach.set(if t.t.peek().equals(&s!("cactus")) { 1 } else { 11 });
             t.crown.set((if t.reach.get() == 1 { 0 } else { 6 }) as f64);
             return;
         }
         t.height.set(max(4, round(normal as f64 * age) as i32));
-        t.lean.set(if biome == 21 || biome == 27 || t.t.get().equals(&s!("palm")) { 2 } else if n.hash(t.x.get(), t.z.get(), 6772) < 0.37 { 1 } else { 0 });
+        t.lean.set(if biome == 21 || biome == 27 || t.t.peek().equals(&s!("palm")) { 2 } else if n.hash(t.x.get(), t.z.get(), 6772) < 0.37 { 1 } else { 0 });
         t.crown.set((match t.t.get().as_str() {
             "giant" => { 8. }
             "jungle" => { 6. }
@@ -105,7 +105,7 @@ impl Grove {
             "palm" => { Blocks::T_PALM }
             _ => { Blocks::T_OAK }
         };
-        let leaf: i32 = Ecology::leaf(&t.t.get());
+        let leaf: i32 = Ecology::leaf(t.t.peek());
         let x: i32 = t.x.get();
         let y: i32 = t.y.get() + 1;
         let z: i32 = t.z.get();
@@ -116,7 +116,7 @@ impl Grove {
         let fork: i32 = h / 2;
         for i in -1..=fork { (p)(x, y + i, z, wood); }
         Grove::limb(p, x, y + fork, z, x + dx, y + h, z + dz, wood);
-        let elder: bool = t.t.get().equals(&s!("giant"));
+        let elder: bool = t.t.peek().equals(&s!("giant"));
         if elder || h >= 7 && wood != Blocks::T_BIRCH && wood != Blocks::T_PALM {
             let offset: i32 = r.set_next(4);
             {
@@ -163,8 +163,8 @@ impl Grove {
             (p)(x + dx, y + h + 1, z + dz, leaf);
             return;
         }
-        let flat: bool = t.t.get().equals(&s!("acacia"));
-        let hanging: bool = t.t.get().equals(&s!("willow"));
+        let flat: bool = t.t.peek().equals(&s!("acacia"));
+        let hanging: bool = t.t.peek().equals(&s!("willow"));
         let slim: bool = wood == Blocks::T_BIRCH;
         let width: f64 = t.crown.get() * (if flat { 0.72 } else { 0.61 });
         Gen::blob(p, &r, (x + dx) as f64, (y + h + 1) as f64, (z + dz) as f64, width, if slim { 2.6 } else if flat { 1.12 } else { width * 0.56 + 0.66 }, leaf);

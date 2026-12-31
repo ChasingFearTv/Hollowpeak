@@ -239,7 +239,7 @@ impl Hair {
                         let q: Ref<Root> = self.root(9.);
                         if q.is_null() { return me(self); }
                         let mut m: f64 = 9.;
-                        for g in gr.iter() {
+                        for g in gr.look() {
                             m = min(m, Hair::sq(g.x.get() - q.x.get()) + Hair::sq(g.y.get() - q.y.get()) + Hair::sq(g.z.get() - q.z.get()));
                         }
                         if m > far {
@@ -393,8 +393,8 @@ impl Hair {
                     for k in 0..2 {
                         let A: Arr<f64> = Hair::spline(c, (i as f64 + k as f64 * 0.5) / (c.len() - 1) as f64);
                         let B: Arr<f64> = Hair::spline(c, (i as f64 + k as f64 * 0.5 + 0.5) / (c.len() - 1) as f64);
-                        self.s.cone(&self.bones[b].clone(), A[0], A[1], A[2], B[0], B[1], B[2], max(0.001, A[3] * 0.80 - 0.001), max(0.001,
-                            B[3] * 0.80 - 0.001), 0x949494, 0.006).tint(1).zone(zone);
+                        self.s.cone(&self.bones[b], A[0], A[1], A[2], B[0], B[1], B[2], max(0.001, A[3] * 0.80 - 0.001), max(0.001, B[3] * 0.80 - 0.001),
+                            0x949494, 0.006).tint(1).zone(zone);
                     }
                     i += 1;
                 }
@@ -487,7 +487,7 @@ impl Hair {
     pub fn fit(&self, p: &Arr<f64>) {
         if self.made.peek().is_null() { return; }
         for i in 0..3 {
-            let a: f64 = Sculpt::field(&self.made.get(), p[0], p[1], p[2]);
+            let a: f64 = Sculpt::field(self.made.peek(), p[0], p[1], p[2]);
             let e: f64 = (min(a, 0.02) - Sculpt::field(&self.head, p[0], p[1], p[2])) * max(0., min(1., (0.09 - a) / 0.05));
             if e < 2e-4 { return; }
             let n: Arr<f64> = Sculpt::grad(&self.head, p[0], p[1], p[2], 0.004);
@@ -498,7 +498,7 @@ impl Hair {
         let mut b: Buf = Default::default();
         {
             let end = attempt(|| -> Flow<()> {
-                let a: Arr<i8> = Files::read_all_bytes(&Gpu::st().res.get().resolve(&s!("hair")).resolve(&cat!(name, ".bin")));
+                let a: Arr<i8> = Files::read_all_bytes(&Gpu::st().res.peek().resolve(&s!("hair")).resolve(&cat!(name, ".bin")));
                 b = Buf::of(&Arr::<i8>::new(Buf::of(&a).get_int()));
                 let i: Inflater = Inflater::new();
                 i.set_input(&a, 4, a.len() - 4);
@@ -528,9 +528,9 @@ impl Hair {
                 let p: Arr<Arr<f64>> = grid![f64; b.get_int(), 6];
                 let wide: f64 = b.get_float() as f64;
                 let shade: f64 = b.get_float() as f64;
-                for q in p.iter() {
+                for q in p.slice() {
                     for k in 0..6 { q.set(k, b.get_float() as f64); }
-                    self.fit(&q);
+                    self.fit(q);
                 }
                 self.emit(&p, wide, (self.r.next_double() - 0.5) * 0.4, shade * (0.93 + 0.07 * self.r.next_double()), self.zone_at(&p[0].clone()), 1., false);
                 i += 1;
@@ -543,7 +543,7 @@ impl Hair {
             let z: Arr<i32> = Arr::<i32>::new(p.len());
             for i in 0..p.len() {
                 for k in 0..6 { p[i].clone().set(k, b.get_float() as f64); }
-                self.fit(&p[i].clone());
+                self.fit(&p[i]);
                 (self.weigh)(p[i][0], p[i][1], p[i][2], &w[i].clone());
                 z.set(i, self.zone_at(&p[i].clone()));
             }

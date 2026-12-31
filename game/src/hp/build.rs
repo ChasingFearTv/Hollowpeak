@@ -125,7 +125,7 @@ impl Build {
                 if Build::building(i) { l.add(i); }
             }
         } else {
-            for s in self.g.player.peek().bag.s.iter() {
+            for s in self.g.player.peek().bag.s.slice() {
                 if !s.is_null() && s.tool.peek().is_null() && Build::building(s.id.get()) && !l.contains(&s.id.get()) { l.add(s.id.get()); }
             }
         }
@@ -135,7 +135,7 @@ impl Build {
         self.on.set(!self.on.get());
         self.start.set(Arr::NULL);
         if self.on.get() {
-            let h: Ref<items::Stack> = self.g.player.get().held();
+            let h: Ref<items::Stack> = self.g.player.peek().held();
             if !h.is_null() && Build::building(h.id.get()) { self.mat.set(h.id.get()); } else {
                 let l: List<i32> = self.materials();
                 if !l.is_empty() && !l.contains(&self.mat.get()) { self.mat.set(l.get(0)); }
@@ -202,7 +202,7 @@ impl Build {
         if Key::ATTACK.hit(&w) && !self.cursor.peek().is_null() {
             let two: bool = self.mode.get() != Build::BLOCK && self.mode.get() != Build::PLAN;
             if two && self.start.peek().is_null() {
-                self.start.set(self.cursor.get().copy());
+                self.start.set(self.cursor.peek().copy());
                 self.g.sound.ui(&s!("click"), 0.5, 0.9);
             } else { self.commit(); }
         } else if self.mode.get() == Build::BLOCK && Key::ATTACK.held(&w) && !self.cursor.peek().is_null() && self.hold.put(self.hold.get() + dt) > 0.16 {
@@ -220,7 +220,7 @@ impl Build {
         let s: f64 = (if self.g.player.peek().first.get() { 0 } else { 3 }) as f64;
         let yaw: f64 = self.g.player.peek().yaw.get();
         self.dir.set(if yaw.sin().abs() > yaw.cos().abs() { if yaw.sin() > 0. { 0 } else { 1 } } else if yaw.cos() > 0. { 3 } else { 2 });
-        self.hit.set(self.g.space.get().ray(c.x.get() + fx * s, c.y.get() + fy * s, c.z.get() + fz * s, fx, fy, fz, 60., true));
+        self.hit.set(self.g.space.peek().ray(c.x.get() + fx * s, c.y.get() + fy * s, c.z.get() + fz * s, fx, fy, fz, 60., true));
         self.cursor.set(Arr::NULL);
         if !self.start.peek().is_null() && self.mode.get() != Build::BLOCK && self.mode.get() != Build::PLAN {
             let py: f64 = self.start.peek()[1] as f64 + (if self.mode.get() == Build::REMOVE { 0.5 } else { 0.1 });
@@ -263,7 +263,7 @@ impl Build {
             let a: i32 = (self.hit.peek().px.get() + self.hit.peek().n.peek()[0] * 0.5).floor() as i32;
             let b: i32 = (self.hit.peek().py.get() + self.hit.peek().n.peek()[1] * 0.5).floor() as i32;
             let d: i32 = (self.hit.peek().pz.get() + self.hit.peek().n.peek()[2] * 0.5).floor() as i32;
-            if !Blocks::smooth(self.g.world.get().get(a, b, d)) {
+            if !Blocks::smooth(self.g.world.peek().get(a, b, d)) {
                 x = a;
                 y = b;
                 z = d;
@@ -284,7 +284,7 @@ impl Build {
                 || Blocks::st().KIND[self.hit.peek().v.get() & 255] as i32 == Blocks::K_PLANT as i32));
         }
         let one: i32 = if self.mode.get() == Build::BLOCK && !self.hit.peek().is_null() {
-            Build::clicked(self.mat.get(), self.shape.get(), self.g.player.peek().yaw.get(), &self.hit.get(), self.cursor.peek()[0], self.cursor.peek()[1],
+            Build::clicked(self.mat.get(), self.shape.get(), self.g.player.peek().yaw.get(), self.hit.peek(), self.cursor.peek()[0], self.cursor.peek()[1],
                 self.cursor.peek()[2])
         } else { 0 };
         let key: Str = cat!(one, "/", self.sunk.get(), "/", self.mode.get(), "/", self.shape.get(), "/", self.height.get(), "/", self.turn.get(), "/",
@@ -400,10 +400,10 @@ impl Build {
             Build::ROOF => { self.roof(&m, x0, x1, z0, z1, y); }
             Build::PLAN => {
                 let base: i32 = if self.dir.get() == 3 { 0 } else if self.dir.get() == 0 { 1 } else if self.dir.get() == 2 { 2 } else { 3 };
-                let bp: Ref<Blueprint> = Blueprint::st().ALL[self.plan.get()].clone().rotated(base + self.turn.get());
-                for c in bp.cells.iter() { self.put(&m, b[0] + c[0], b[1] + c[1], b[2] + c[2], c[3]); }
+                let bp: Ref<Blueprint> = Blueprint::st().ALL[self.plan.get()].rotated(base + self.turn.get());
+                for c in bp.cells.look() { self.put(&m, b[0] + c[0], b[1] + c[1], b[2] + c[2], c[3]); }
                 if !bp.name.equals(&s!("Bridge")) {
-                    for c in bp.cells.iter() {
+                    for c in bp.cells.look() {
                         if c[1] <= 0 && c[3] != Blocks::AIR { self.stand(b[0] + c[0], b[1], b[2] + c[2]); }
                     }
                     self.settle(&m, b[1], Blocks::COBBLE, settle::Reach::HOUSE);
@@ -434,7 +434,7 @@ impl Build {
     /// Adds a cell unless something already built is in the way.
     pub fn put(&self, m: &Map<i64, Arr<i32>>, x: i32, y: i32, z: i32, v: i32) {
         if y < 1 || y >= Blocks::H - 1 { return; }
-        let o: i32 = self.g.world.get().get(x, y, z);
+        let o: i32 = self.g.world.peek().get(x, y, z);
         let id: i32 = o & 255;
         if id == Blocks::BEDROCK || o == v { return; }
         if v == Blocks::AIR && id == Blocks::AIR { return; }
@@ -445,7 +445,7 @@ impl Build {
     }
     /// Notes that the building touches the ground in this column, unless it stands on something already built.
     pub fn stand(&self, x: i32, y: i32, z: i32) {
-        let k: i32 = Blocks::kind(self.g.world.get().get(x, y - 1, z));
+        let k: i32 = Blocks::kind(self.g.world.peek().get(x, y - 1, z));
         if self.mode.get() == Build::PLAN || k != Blocks::K_CUBE as i32 && k != Blocks::K_FIX as i32 { self.foot.add(Settle::key(x, z)); }
     }
     /// Makes the building meet the landscape: soil is shaped up to the base, foundations fill what is left.
@@ -477,7 +477,7 @@ impl Build {
         for e in around.entries().iter() {
             Settle::column(&Fun::of(std::sync::Arc::new(w.clone())), (e.get_key() >> 32) as i32, (e.get_key() as i32), y, e.get_value(), &soil);
         }
-        for c in soil.iter() { m.put_if_absent(Game::key(c[0], c[1], c[2]), c.clone()); }
+        for c in soil.look() { m.put_if_absent(Game::key(c[0], c[1], c[2]), c.clone()); }
     }
     pub fn roof(&self, m: &Map<i64, Arr<i32>>, x0: i32, x1: i32, z0: i32, z1: i32, y: i32) {
         let ax: bool = (x1 - x0 >= z1 - z0) != self.wide.get();
@@ -524,7 +524,7 @@ impl Build {
         let mut w: i32 = 0;
         let mut s: i32 = 0;
         let mut n: i32 = 0;
-        for c in self.cells.get().iter() {
+        for c in self.cells.peek().look() {
             let id: i32 = c[3] & 255;
             if id == Blocks::AIR || c.len() > 4 { continue; }
             if self.mode.get() == Build::PLAN {
@@ -537,7 +537,7 @@ impl Build {
     }
     pub fn stock(&self, kind: i32) -> i32 {
         let mut n: i32 = 0;
-        for q in self.g.player.peek().bag.s.iter() {
+        for q in self.g.player.peek().bag.s.slice() {
             if !q.is_null() && q.tool.peek().is_null() {
                 if kind == 1 {
                     n += if q.id.get() >= Blocks::P_OAK && q.id.get() <= Blocks::P_CHERRY { q.n.get() } else if q.id.get() >= Blocks::LOG_OAK
@@ -553,7 +553,7 @@ impl Build {
             cat!(dx, " x ", dz, if self.mode.get() == Build::WALL || self.mode.get() == Build::ROOM { cat!(" x ", self.height.get()) } else { s!("") }, "   ")
         } else { s!("") };
         if self.mode.get() == Build::REMOVE {
-            self.info.set(cat!(size, if self.start.peek().is_null() { s!("Click two corners") } else { cat!(self.cells.get().size(), " blocks") }));
+            self.info.set(cat!(size, if self.start.peek().is_null() { s!("Click two corners") } else { cat!(self.cells.peek().size(), " blocks") }));
             self.enough.set(true);
             return;
         }
@@ -568,8 +568,8 @@ impl Build {
         let have: i32 = self.g.player.peek().bag.count(self.mat.get());
         self.enough.set(self.g.creative.get() || have >= c[2]);
         self.info.set(cat!(size, Items::st().DEF[self.mat.get()].clone().name, if self.g.creative.get() { s!("") } else { cat!("   ", have, "/", c[2]) },
-            if self.cells.get().size() > 6000 { s!("   too big") } else { s!("") }));
-        if self.cells.get().size() > 6000 { self.enough.set(false); }
+            if self.cells.peek().size() > 6000 { s!("   too big") } else { s!("") }));
+        if self.cells.peek().size() > 6000 { self.enough.set(false); }
     }
     pub fn pay(&self, u: &Ref<Undo>) {
         if self.g.creative.get() { return; }
@@ -608,7 +608,7 @@ impl Build {
     }
     // ---- doing it
     pub fn commit(&self) {
-        if self.cells.get().is_empty() {
+        if self.cells.peek().is_empty() {
             self.start.set(Arr::NULL);
             return;
         }
@@ -626,15 +626,15 @@ impl Build {
         if !self.queue.is_empty() {
             while !self.queue.is_empty() { self.step(self.queue.size()); }
         }
-        for c in self.cells.get().iter() {
+        for c in self.cells.peek().look() {
             if c.len() < 5 && c[3] & 255 != Blocks::AIR && self.g.harvest.blocked(c[0], c[1], c[2], c[3]) && self.mode.get() == Build::BLOCK { return; }
         }
         self.current.set(Undo::new());
-        self.pay(&self.current.get());
-        self.cells.get().sort(|p: &Arr<i32>, q: &Arr<i32>| if p[1] != q[1] { p[1] - q[1] } else { 0 });
+        self.pay(self.current.peek());
+        self.cells.peek().sort(|p: &Arr<i32>, q: &Arr<i32>| if p[1] != q[1] { p[1] - q[1] } else { 0 });
         self.queue.add_all(&self.cells.get());
         self.total.add(1);
-        self.batch.set(max(1, self.cells.get().size() / 14));
+        self.batch.set(max(1, self.cells.peek().size() / 14));
         self.undo.add_first(self.current.get());
         if self.undo.size() > 40 { self.undo.remove_last(); }
         self.start.set(Arr::NULL);
@@ -755,7 +755,7 @@ impl Build {
             return;
         }
         if !self.g.creative.get() {
-            for p in u.paid.iter() {
+            for p in u.paid.look() {
                 if p[1] < 0 && self.g.player.peek().bag.count(p[0]) < 1 {
                     self.g.toast(&s!("Those blocks are gone"));
                     return;
@@ -770,7 +770,7 @@ impl Build {
         }
         w.end();
         if !self.g.creative.get() {
-            for p in u.paid.iter() {
+            for p in u.paid.look() {
                 if p[1] < 0 { self.g.player.peek().bag.take(p[0], -p[1]); } else {
                     let s: Ref<items::Stack> = items::Stack::new_2(p[0], p[1]);
                     s.n.set(self.g.player.peek().bag.add(&s));
@@ -788,10 +788,10 @@ impl Build {
     // ---- preview
     pub fn shell(&self, m: &Map<i64, Arr<i32>>) {
         self.faces.clear();
-        if self.cells.get().size() > 9000 { return; }
-        for c in self.cells.get().iter() {
+        if self.cells.peek().size() > 9000 { return; }
+        for c in self.cells.peek().look() {
             if c.len() > 4 || c[3] & 255 == Blocks::AIR && self.mode.get() != Build::REMOVE { continue; }
-            for b in (if self.cells.get().size() < 500 && c[3] & 255 != Blocks::AIR && !Blocks::smooth(c[3])
+            for b in (if self.cells.peek().size() < 500 && c[3] & 255 != Blocks::AIR && !Blocks::smooth(c[3])
                 && Blocks::boxes(c[3]).len() > 0 { Blocks::boxes(c[3]) } else { Build::st().CUBE.clone() }).iter() {
                 let full: bool = b[0] == 0. && b[1] == 0. && b[2] == 0. && b[3] == 1. && b[4] == 1. && b[5] == 1.;
                 for f in 0..6 {
@@ -829,7 +829,7 @@ impl Build {
         let c: i32 = if fits { 0x6060d8ff } else { 0x70ff6050 };
         let e: f64 = 0.004;
         if s >= Blocks::S_SLOPE_TOP && s < Blocks::S_END {
-            for f in Shapes::st().FACES[s].clone().iter() {
+            for f in Shapes::st().FACES[s].slice() {
                 let q: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(4);
                 for i in 0..4 {
                     let k: i32 = min(i, f.p.len() - 1);
@@ -837,7 +837,7 @@ impl Build {
                     let n: Arr<f64> = f.n[k].clone();
                     q.set(i, arr![x as f64 + p[0] + n[0] * e, y as f64 + p[1] + n[1] * e, z as f64 + p[2] + n[2] * e]);
                 }
-                self.g.fx.quad(&q[0].clone(), &q[1].clone(), &q[2].clone(), &q[3].clone(), c, Fx::GHOST, 1.1);
+                self.g.fx.quad(&q[0], &q[1], &q[2], &q[3], c, Fx::GHOST, 1.1);
             }
             return;
         }
@@ -852,7 +852,7 @@ impl Build {
     pub fn draw(&self) {
         if !self.on.get() { return; }
         let col: i32 = if self.mode.get() == Build::REMOVE { 0x70ff7050 } else if self.enough.get() { 0x6060d8ff } else { 0x70ff6050 };
-        for f in self.faces.iter() { self.g.fx.quad(&f[0].clone(), &f[1].clone(), &f[2].clone(), &f[3].clone(), col, Fx::GHOST, 1.1); }
+        for f in self.faces.look() { self.g.fx.quad(&f[0], &f[1], &f[2], &f[3], col, Fx::GHOST, 1.1); }
         if self.start.peek().is_null() && !self.cursor.peek().is_null() && self.mode.get() != Build::BLOCK && self.mode.get() != Build::PLAN {
             let c: Arr<f64> = arr![self.cursor.peek()[0] as f64, self.cursor.peek()[1] as f64, self.cursor.peek()[2] as f64];
             self.g.fx.box_(c[0] + 0.1, c[1] + 0.02, c[2] + 0.1, c[0] + 0.9, c[1] + 0.1, c[2] + 0.9, 0xb0ffffff_u32 as i32, 1.2);

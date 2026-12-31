@@ -45,7 +45,7 @@ impl Riding {
         if m.tame.peek().is_null() { return if Tame::can(m) { s!("[Use] Ride and balance through three bucks") } else { Str::NULL }; }
         if self.food(m, id) && m.hp() < m.max() { return cat!("[Use] Feed ", m.name.get()); }
         if self.p.crouch.get() { return cat!("[Use] Pat ", m.name.get()); }
-        if m.horse.get().young() { return cat!("[Use] Pat ", m.name.get(), "   (foal)"); }
+        if m.horse.peek().young() { return cat!("[Use] Pat ", m.name.get(), "   (foal)"); }
         if self.p.lock.get().same_as(m) {
             return cat!("[Use] Horse options", if self.mate(m).is_null() { s!("") } else { s!("   /   Breed") });
         }
@@ -58,18 +58,18 @@ impl Riding {
             self.ride(m);
             return;
         }
-        if self.p.crouch.get() || m.horse.get().young() || self.food(m, id) && m.hp() < m.max() {
+        if self.p.crouch.get() || m.horse.peek().young() || self.food(m, id) && m.hp() < m.max() {
             Tame::act(m, id);
             self.g.goal(&s!("pet"));
         } else if self.p.lock.get().same_as(m) { self.options(m); } else if self.food(m, id) { self.g.toast(&cat!(m.name.get(),
             " is already healthy")); } else { self.ride(m); }
     }
     pub fn mate(&self, m: &Ref<Mob>) -> Ref<Mob> {
-        if !self.left.peek().is_null() || !m.horse.get().ready(m) { return Ref::NULL; }
+        if !self.left.peek().is_null() || !m.horse.peek().ready(m) { return Ref::NULL; }
         let mut best: f64 = 4.5;
         let mut near: Ref<Mob> = Ref::NULL;
-        for n in self.g.mobs.iter() {
-            if n != *m && !n.horse.peek().is_null() && n.horse.get().ready(&n) && (m.y() - n.y()).abs() < 1. && m.dist(n.up_to::<Actor>()) < best {
+        for n in self.g.mobs.look() {
+            if *n != *m && !n.horse.peek().is_null() && n.horse.peek().ready(n) && (m.y() - n.y()).abs() < 1. && m.dist(n.up_to::<Actor>()) < best {
                 near = n.clone();
                 best = m.dist(n.up_to::<Actor>());
             }
@@ -100,7 +100,7 @@ impl Riding {
         let info: Str = if m.horse.peek().rest.get() > 0. { cat!("Resting after a foal. Ready again in ", m.horse.peek().rest.get().ceil() as i32,
             " seconds.") } else if n.is_null() { s!("Bring another rested, tame adult close on level ground to breed.") } else { cat!(n.name.get(),
             " is nearby. Both horses are ready to breed.") };
-        self.g.menu.choice.ask(m, &m.name.get(), &info, &answers);
+        self.g.menu.choice.ask(m, m.name.peek(), &info, &answers);
     }
     pub fn take_reins(&self, m: &Ref<Mob>) {
         m.horse.peek().busy.set(true);
@@ -120,11 +120,11 @@ impl Riding {
         }
     }
     pub fn seat(&self, m: &Ref<Mob>) -> f64 {
-        let pelvis: f64 = self.p.a.model.peek().rig.get().get(self.p.a.model.peek().rig.get().id(&s!("hips"))).y.get();
+        let pelvis: f64 = self.p.a.model.peek().rig.peek().get(self.p.a.model.peek().rig.peek().id(&s!("hips"))).y.get();
         1.32 * m.model.peek().scale.get() * m.scale() - (pelvis - 0.15) * self.p.a.model.peek().scale.get() * self.p.a.scale()
     }
     pub fn ride(&self, m: &Ref<Mob>) {
-        if !self.mount.peek().is_null() || m.dead() || !self.g.mobs.contains(m) || m.horse.peek().busy.get() || m.horse.get().young()
+        if !self.mount.peek().is_null() || m.dead() || !self.g.mobs.contains(m) || m.horse.peek().busy.get() || m.horse.peek().young()
             || m.dist(&self.p.a) > 4.2 || self.p.a.dead() || m.slumber() > 0. || m.tame.peek().is_null() && !Tame::can(m) { return; }
         if !self.left.peek().is_null() || !self.p.a.m.ground() && self.p.a.m.vy().abs() > 0.3 || m.stun() > 0. || !self.p.a.f.peek().attack.peek().is_null()
             || self.p.a.f.peek().dodge.get() >= 0. || !m.m.ground() || m.m.water() || m.m.lava() || self.g.fly.get() || self.p.climbing.get()
@@ -143,7 +143,7 @@ impl Riding {
         self.p.look.set(Ref::NULL);
         self.p.progress.set(0.);
         self.p.eating.set(-1.);
-        self.p.a.f.get().stop_play();
+        self.p.a.f.peek().stop_play();
         self.p.a.f.peek().guard.set(self.p.a.f.peek().aiming.put(self.p.a.f.peek().travel.swim.put(self.p.a.f.peek().travel.glide.put(self.p.a.f.peek().travel.climb.put(false)))));
         self.p.sprinting.set(self.p.crouch.put(false));
         self.p.yaw.set(Actor::wrap(PI - m.yaw()));
@@ -158,7 +158,7 @@ impl Riding {
         let h: Ref<Mover> = self.mount.peek().m.clone();
         let a: Ref<Mover> = self.p.a.m.clone();
         a.set_x(h.x());
-        a.set_y(h.y() + self.seat(&self.mount.get()));
+        a.set_y(h.y() + self.seat(self.mount.peek()));
         a.set_z(h.z());
         a.set_vx(h.vx());
         a.set_vy(h.vy());
@@ -167,7 +167,7 @@ impl Riding {
         a.set_fell(0.);
         a.set_water(a.set_wall(a.set_lava(a.set_ladder(false))));
         a.set_wet(0.);
-        self.p.a.set_yaw(self.mount.get().yaw());
+        self.p.a.set_yaw(self.mount.peek().yaw());
     }
     pub fn dismount(&self, beside: bool) {
         let h: Ref<Mob> = self.mount.get();
@@ -187,11 +187,11 @@ impl Riding {
             let angle: f64 = start + i as f64 * PI * 0.875;
             let x: f64 = h.x() + angle.sin() * radius;
             let z: f64 = h.z() + angle.cos() * radius;
-            let y: f64 = self.g.world.get().floor(x, h.y() + 1.1, z) + 0.04;
-            if (y - h.y()).abs() > 1.1 || !a.m.free_3(x, y, z) || self.g.space.get().medium(x, y + 0.12, z) != 0 { continue; }
+            let y: f64 = self.g.world.peek().floor(x, h.y() + 1.1, z) + 0.04;
+            if (y - h.y()).abs() > 1.1 || !a.m.free_3(x, y, z) || self.g.space.peek().medium(x, y + 0.12, z) != 0 { continue; }
             if *a != self.p.a && hypot(x - self.p.a.x(), z - self.p.a.z()) < a.m.w() + self.p.a.m.w() + 0.2 { continue; }
             let mut blocked: bool = false;
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if !o.dead() && hypot(x - o.x(), z - o.z()) < a.m.w() + o.m.w() + 0.2 {
                     blocked = true;
                     break;
@@ -212,7 +212,7 @@ impl Riding {
             if self.pause.put(self.pause.get() - dt) > 0. { return; }
             self.balance.set(if self.mount.peek().rnd.next_boolean() { Key::LEFT } else { Key::RIGHT });
             self.cue.set(1.8);
-            self.g.sound.at(&s!("horse"), self.mount.get().x(), self.mount.get().y() + 1., self.mount.get().z(), 0.45, 1.12);
+            self.g.sound.at(&s!("horse"), self.mount.peek().x(), self.mount.peek().y() + 1., self.mount.peek().z(), 0.45, 1.12);
         }
         self.cue.sub(dt);
         self.p.progress.set(clamp(self.cue.get() / 1.8, 0., 1.));
@@ -229,7 +229,7 @@ impl Riding {
             self.pause.set(0.45);
             self.p.progress.set(self.mount.peek().q.peek().lean.put(self.mount.peek().q.peek().buck.put(0.)));
             self.g.sound.ui(&s!("click"), 0.6, 1.1);
-            if self.wins.inc() + 1 == 3 { self.g.pets.win(&self.mount.get()); }
+            if self.wins.inc() + 1 == 3 { self.g.pets.win(self.mount.peek()); }
         }
     }
     pub fn update(&self, dt: f64, active: bool) {
@@ -289,15 +289,15 @@ impl Riding {
         let q: Ref<quad::State> = self.mount.peek().q.get();
         let stride: f64 = min(1., q.speed.get() / 9.);
         let sway: f64 = (q.phase.get() * PI * 2.).sin() * stride;
-        let back: Arr<f64> = Q::rot(&self.mount.peek().pose.peek().q[self.mount.peek().model.peek().rig.get().id(&s!("hips"))].clone(), 0., 0.24,
+        let back: Arr<f64> = Q::rot(&self.mount.peek().pose.peek().q[self.mount.peek().model.peek().rig.peek().id(&s!("hips"))].clone(), 0., 0.24,
             self.mount.peek().model.peek().quad.peek().len.get() * 0.5);
         let lift: f64 = self.mount.peek().pose.peek().root[1] + back[1] - 0.24;
-        c.set(Motion::HY, -0.04 + clamp(lift, -0.13, 0.25) * self.mount.get().scale());
+        c.set(Motion::HY, -0.04 + clamp(lift, -0.13, 0.25) * self.mount.peek().scale());
         c.set(Motion::HPIT, 0.06 + 0.10 * stride + 0.16 * q.buck.get());
         c.set(Motion::CPIT, 0.06 + 0.08 * q.bound.get());
         c.set(Motion::NPIT, -0.13 - 0.07 * stride);
         c.set(Motion::HROL, 0.025 * sway + 0.18 * q.lean.get());
-        let spread: f64 = clamp(0.36 * self.mount.get().scale() / (self.p.a.scale() * self.p.a.model.peek().scale.get()), 0.32, 0.48);
+        let spread: f64 = clamp(0.36 * self.mount.peek().scale() / (self.p.a.scale() * self.p.a.model.peek().scale.get()), 0.32, 0.48);
         c.set(Motion::FLX, spread);
         c.set(Motion::FRX, -spread);
         c.set(Motion::FLY, c.put(Motion::FRY, 0.24 + c[Motion::HY]));
@@ -343,35 +343,35 @@ impl Riding {
     pub fn companions(&self, dt: f64) {
         if self.p.a.dead() && self.mounted() { self.dismount(false); }
         if self.left.peek().is_null() { return; }
-        if self.p.a.dead() || self.interrupted(&self.left.get()) || self.interrupted(&self.right.get()) || self.pair_time.get() > 6. {
+        if self.p.a.dead() || self.interrupted(self.left.peek()) || self.interrupted(self.right.peek()) || self.pair_time.get() > 6. {
             self.end_pair();
             self.g.toast(&s!("The horses need a quiet, open spot"));
             return;
         }
         self.pair_time.add(dt);
-        let x: f64 = (self.left.get().x() + self.right.get().x()) * 0.5;
-        let z: f64 = (self.left.get().z() + self.right.get().z()) * 0.5;
+        let x: f64 = (self.left.peek().x() + self.right.peek().x()) * 0.5;
+        let z: f64 = (self.left.peek().z() + self.right.peek().z()) * 0.5;
         self.approach(&self.left.get(), x, z, 1., dt);
         self.approach(&self.right.get(), x, z, -1., dt);
         // Rendering subframes can leave the mover a fraction above its contact plane.
-        if self.left.get().dist(self.right.get().up_to::<Actor>()) > 1.04 || self.left.peek().m.vy().abs() > 0.1 || self.right.peek().m.vy().abs() > 0.1
-            || Actor::wrap(self.left.get().yaw() - self.heading.get()).abs() > 0.1 || Actor::wrap(self.right.get().yaw() - self.heading.get()).abs() > 0.1 {
+        if self.left.peek().dist(self.right.peek().up_to::<Actor>()) > 1.04 || self.left.peek().m.vy().abs() > 0.1 || self.right.peek().m.vy().abs() > 0.1
+            || Actor::wrap(self.left.peek().yaw() - self.heading.get()).abs() > 0.1 || Actor::wrap(self.right.peek().yaw() - self.heading.get()).abs() > 0.1 {
             self.together.set(0.);
             return;
         }
         if self.together.get() == 0. {
-            Tame::hearts(&self.left.get());
-            Tame::hearts(&self.right.get());
+            Tame::hearts(self.left.peek());
+            Tame::hearts(self.right.peek());
         }
         self.together.add(dt);
         if self.together.get() < 1.85 || !self.left.peek().m.ground() || !self.right.peek().m.ground() { return; }
-        let foal: Ref<Mob> = Horse::foal(&self.left.get(), &self.right.get());
-        if self.place(foal.up_to::<Actor>(), &self.left.get(), self.heading.get() + PI * 0.5, 1.12) {
+        let foal: Ref<Mob> = Horse::foal(self.left.peek(), self.right.peek());
+        if self.place(foal.up_to::<Actor>(), self.left.peek(), self.heading.get() + PI * 0.5, 1.12) {
             foal.set_hx(foal.x());
             foal.set_hy(foal.y());
             foal.set_hz(foal.z());
             foal.set_yaw(self.heading.get());
-            Horse::begin_rest(&self.left.get(), &self.right.get());
+            Horse::begin_rest(self.left.peek(), self.right.peek());
             self.g.mobs.add(foal.clone());
             self.g.pets.win(&foal);
             self.g.goal(&s!("foal"));
@@ -381,8 +381,8 @@ impl Riding {
         self.end_pair();
     }
     pub fn end_pair(&self) {
-        self.release(&self.left.get());
-        self.release(&self.right.get());
+        self.release(self.left.peek());
+        self.release(self.right.peek());
         self.left.set(self.right.put(Ref::NULL));
     }
 }

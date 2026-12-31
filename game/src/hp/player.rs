@@ -217,7 +217,7 @@ impl Player {
         if Key::ATTACK.held(&self.g.win) { self.draw_time.set(min(1., self.draw_time.get() + dt * 1.25)); } else if self.draw_time.get() > 0. {
             if self.g.creative.get() || self.bag.take(self.arrow.get(), 1) {
                 self.g.arrow(&self.a, &self.aim_point(90.), self.arrow.get(), self.draw_time.get());
-                self.a.f.get().play(&s!("loose"), &Style::st().CASTUP, &Motion::st().UPPER, 2.5);
+                self.a.f.peek().play(&s!("loose"), &Style::st().CASTUP, &Motion::st().UPPER, 2.5);
             } else { self.g.toast(&s!("Out of arrows")); }
             self.draw_time.set(0.);
         }
@@ -255,8 +255,8 @@ impl Player {
             self.clothes();
             for q in self.bag.s.iter() {
                 if !q.is_null() && !q.tool.peek().is_null() && q.tool.peek().used.get() > 0 {
-                    if Materials::mends(&q.tool.get()) { q.tool.peek().used.sub(1); }
-                    if self.a.burning() > 0. && q.tool.get() == self.tool() && Materials::burns(&q.tool.get()) { self.wear(&q.tool.get(), 8); }
+                    if Materials::mends(q.tool.peek()) { q.tool.peek().used.sub(1); }
+                    if self.a.burning() > 0. && q.tool.get() == self.tool() && Materials::burns(q.tool.peek()) { self.wear(q.tool.peek(), 8); }
                 }
             }
         }
@@ -318,9 +318,9 @@ impl Player {
                 self.g.style(&t.weapon.style());
             }
         } else if active && Key::STYLE.hit(&w) && gun.is_null() && !building {
-            f.weapon.get().next_style();
+            f.weapon.peek().next_style();
             f.flow.change();
-            self.g.style(&f.weapon.get().style());
+            self.g.style(&f.weapon.peek().style());
         }
         if active && Key::LOCK.hit(&w) && !building { self.lock_on(); }
         self.g.ease.update(dt, active);
@@ -439,7 +439,7 @@ impl Player {
     /// Foes gold, people green, companions pink, animals white.
     pub fn lock_tint(&self) -> i32 {
         let mut m: Ref<Mob> = Default::default();
-        if self.locked_foe() { 0xffffd860_u32 as i32 } else if Tame::own(&self.lock.get()) { 0xffff9ec4_u32 as i32 } else if self.lock.peek().bind_to(&mut m)
+        if self.locked_foe() { 0xffffd860_u32 as i32 } else if Tame::own(self.lock.peek()) { 0xffff9ec4_u32 as i32 } else if self.lock.peek().bind_to(&mut m)
             && m.civil() { 0xff8ff0b0_u32 as i32 } else { 0xfff4f0e0_u32 as i32 }
     }
     pub fn lock_on(&self) {
@@ -455,7 +455,7 @@ impl Player {
     pub fn choose(&self, side: i32) -> Ref<Mob> {
         let mut best: Ref<Mob> = Ref::NULL;
         let mut bq: f64 = 1e9;
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.dead() || m.same_as(&self.lock.get()) { continue; }
             let d: f64 = m.dist(&self.a);
             if d > 22. { continue; }
@@ -480,20 +480,20 @@ impl Player {
         let dz: f64 = m.m.z() - hz;
         let l: f64 = (dx * dx + dy * dy + dz * dz).sqrt();
         if l < 0.3 { return true; }
-        let r: Ref<space::Ray> = self.g.space.get().ray(hx, hy, hz, dx / l, dy / l, dz / l, l, false);
+        let r: Ref<space::Ray> = self.g.space.peek().ray(hx, hy, hz, dx / l, dy / l, dz / l, l, false);
         r.is_null() || r.t.get() > l - m.m.w() - 0.3
     }
     pub fn set_held(&self, dt: f64) {
         self.flick_rest.sub(dt);
         if self.lock.peek().is_null() { return; }
         let mut m: Ref<Mob> = Default::default();
-        if self.lock.get().dead() || self.lock.peek().bind_to(&mut m) && !self.g.mobs.contains(&m) || self.lock.get().dist(&self.a) > 26. {
-            let fight: bool = self.lock.get().dead() && self.a.hurt_by() < 8.;
+        if self.lock.peek().dead() || self.lock.peek().bind_to(&mut m) && !self.g.mobs.contains(&m) || self.lock.peek().dist(&self.a) > 26. {
+            let fight: bool = self.lock.peek().dead() && self.a.hurt_by() < 8.;
             self.lock.set(Ref::NULL);
             if fight {
-                for m in self.g.mobs.iter() {
+                for m in self.g.mobs.look() {
                     if !m.dead() && m.target() == self.a && m.fair() && m.dist(&self.a) < 12. && (self.lock.peek().is_null()
-                        || m.dist(&self.a) < self.lock.get().dist(&self.a)) { self.lock.set(m.up_to::<Actor>().clone()); }
+                        || m.dist(&self.a) < self.lock.peek().dist(&self.a)) { self.lock.set(m.up_to::<Actor>().clone()); }
                 }
             }
             return;
@@ -555,7 +555,7 @@ impl Player {
                     || self.a.hurt_by() < 0.2 { self.a.stand(); } else {
                     self.a.set_hp(min(self.a.max(), self.a.hp() + dt * 0.4));
                     let mut calm: bool = true;
-                    for o in self.g.mobs.iter() {
+                    for o in self.g.mobs.look() {
                         if !o.dead() && o.foe() && o.dist(&self.a) < 16. {
                             calm = false;
                             break;
@@ -575,7 +575,7 @@ impl Player {
             let up: bool = active && Key::FORWARD.held(&w);
             let down: bool = active && Key::BACK.held(&w);
             let turn: f64 = (if active { (if Key::LEFT.held(&w) { 1 } else { 0 }) - (if Key::RIGHT.held(&w) { 1 } else { 0 }) } else { 0 }) as f64;
-            self.boat.get().update(&self.g, dt, turn, (if up { 1 } else if down { -1 } else { 0 }) as f64, active && Key::SPRINT.held(&w), true);
+            self.boat.peek().update(&self.g, dt, turn, (if up { 1 } else if down { -1 } else { 0 }) as f64, active && Key::SPRINT.held(&w), true);
             let bs: f64 = self.boat.peek().yaw.get().sin();
             let bc: f64 = self.boat.peek().yaw.get().cos();
             m.set_x(self.boat.peek().x.get() - bs * 0.72);
@@ -609,7 +609,7 @@ impl Player {
             f.flow.change();
             self.climbing.set(self.gliding.put(false));
         }
-        let head_under: bool = self.g.space.get().medium(m.x(), m.y() + m.h() * 0.9, m.z()) == 1;
+        let head_under: bool = self.g.space.peek().medium(m.x(), m.y() + m.h() * 0.9, m.z()) == 1;
         self.breath.set(if head_under {
             rt::names::max(-1., self.breath.get() - dt / (1. + 2. * self.perks.of(perk::Bonus::SWIM) + Charm::GILLS.part(self.charm(Charm::GILLS))))
         } else { min(20., self.breath.get() + dt * 8.) });
@@ -658,18 +658,18 @@ impl Player {
         }
         // climbing cliffs and ladders
         let pushing: bool = in_.on.get() && m.wall() && in_.x.get() * m.wall_x() + in_.z.get() * m.wall_z() > 0.5;
-        let near: bool = !pushing && in_.on.get() && !self.climbing.get() && self.g.world.get().solid_at(m.x() + in_.x.get() * 0.55, m.y() + 0.9, m.z()
+        let near: bool = !pushing && in_.on.get() && !self.climbing.get() && self.g.world.peek().solid_at(m.x() + in_.x.get() * 0.55, m.y() + 0.9, m.z()
             + in_.z.get() * 0.55);
         if near {
-            let v: i32 = self.g.world.get().get((m.x() + in_.x.get() * 0.55).floor() as i32, (m.y() + 0.9).floor() as i32, (m.z()
+            let v: i32 = self.g.world.peek().get((m.x() + in_.x.get() * 0.55).floor() as i32, (m.y() + 0.9).floor() as i32, (m.z()
                 + in_.z.get() * 0.55).floor() as i32);
             self.wx.set(in_.x.get());
             self.wz.set(in_.z.get());
             if Blocks::st().CUBIC.get() {
-                if (in_.x.get().abs() > in_.z.get().abs()) == self.g.world.get().solid_at(m.x() + signum(in_.x.get()) * 0.5, m.y() + 0.9, m.z())
-                    || !self.g.world.get().solid_at(m.x(), m.y() + 0.9, m.z() + signum(in_.z.get()) * 0.5) { self.wz.set(0.); } else { self.wx.set(0.); }
+                if (in_.x.get().abs() > in_.z.get().abs()) == self.g.world.peek().solid_at(m.x() + signum(in_.x.get()) * 0.5, m.y() + 0.9, m.z())
+                    || !self.g.world.peek().solid_at(m.x(), m.y() + 0.9, m.z() + signum(in_.z.get()) * 0.5) { self.wz.set(0.); } else { self.wx.set(0.); }
             } else if Blocks::smooth(v) {
-                let n: Arr<f64> = self.g.space.get().normal(m.x() + in_.x.get() * 0.45, m.y() + 0.9, m.z() + in_.z.get() * 0.45);
+                let n: Arr<f64> = self.g.space.peek().normal(m.x() + in_.x.get() * 0.45, m.y() + 0.9, m.z() + in_.z.get() * 0.45);
                 if n[0] * in_.x.get() + n[2] * in_.z.get() < -0.1 {
                     self.wx.set(-n[0]);
                     self.wz.set(-n[2]);
@@ -805,7 +805,7 @@ impl Player {
         } else if !f.attack.peek().is_null() && m.ground() {
             let d: f64 = f.drive();
             if d > 0. {
-                let k: f64 = if !self.lock.peek().is_null() && self.lock.get().dist(&self.a) < 1.1 + self.lock.peek().m.w() { 0.15 } else { 1. };
+                let k: f64 = if !self.lock.peek().is_null() && self.lock.peek().dist(&self.a) < 1.1 + self.lock.peek().m.w() { 0.15 } else { 1. };
                 self.a.steer(fx * d * k, fz * d * k, 16., dt);
             } else {
                 self.a.steer(in_.x.get() * s * (if f.attack.peek().heavy.get() { 0.1 } else { 0.38 }),
@@ -854,7 +854,7 @@ impl Player {
                     let q: f64 = b.yaw.get() + i as f64 * 0.5236;
                     let x: f64 = b.x.get() + q.sin() * r;
                     let z: f64 = b.z.get() + q.cos() * r;
-                    let y: f64 = self.g.world.get().floor(x, b.y.get() + 2.4, z);
+                    let y: f64 = self.g.world.peek().floor(x, b.y.get() + 2.4, z);
                     if y > b.y.get() - 0.1 && y < b.y.get() + 2.2 && Boat::water(&self.g, x, z) <= y && m.free_3(x, y + 0.05, z) {
                         m.set_x(x);
                         m.set_y(y + 0.05);
@@ -876,11 +876,11 @@ impl Player {
     pub fn boat_near(&self) -> Ref<Boat> {
         let fx: f64 = self.yaw.get().sin();
         let fz: f64 = -self.yaw.get().cos();
-        for b in self.g.boats.iter() {
+        for b in self.g.boats.look() {
             let dx: f64 = b.x.get() - self.a.m.x();
             let dz: f64 = b.z.get() - self.a.m.z();
             let d: f64 = hypot(dx, dz);
-            if d < 5.2 && (b.y.get() - self.a.m.y()).abs() < 2.6 && (d < 1.6 || (dx * fx + dz * fz) / d > 0.3) { return b; }
+            if d < 5.2 && (b.y.get() - self.a.m.y()).abs() < 2.6 && (d < 1.6 || (dx * fx + dz * fz) / d > 0.3) { return b.clone(); }
         }
         Ref::NULL
     }
@@ -936,8 +936,8 @@ impl Player {
                 'c1: {
                     let x: f64 = m.x() + self.wx.get() * d;
                     let z: f64 = m.z() + self.wz.get() * d;
-                    if self.g.world.get().solid_at(x, m.y() + reach + 0.35, z) { break 'c1; }
-                    let y: f64 = self.g.world.get().floor(x, m.y() + reach + 0.3, z);
+                    if self.g.world.peek().solid_at(x, m.y() + reach + 0.35, z) { break 'c1; }
+                    let y: f64 = self.g.world.peek().floor(x, m.y() + reach + 0.3, z);
                     let h: f64 = y - m.y();
                     if h < 0.15 || h > reach || !m.free_3(x, y + 0.06, z) || !m.free_3(m.x(), y + 0.06, m.z()) { break 'c1; }
                     self.pull.set(arr![m.x(), m.y(), m.z(), x, y + 0.03, z]);
@@ -960,18 +960,18 @@ impl Player {
     /// Smooth ground ahead that can simply be walked up is not a cliff.
     pub fn walkable(&self) -> bool {
         if Blocks::st().CUBIC.get() { return !self.solid_w(0.6, 1.4); }
-        let v: i32 = self.g.world.get().get((self.a.m.x() + self.wx.get() * 0.6).floor() as i32, (self.a.m.y() + 0.9).floor() as i32, (self.a.m.z()
+        let v: i32 = self.g.world.peek().get((self.a.m.x() + self.wx.get() * 0.6).floor() as i32, (self.a.m.y() + 0.9).floor() as i32, (self.a.m.z()
             + self.wz.get() * 0.6).floor() as i32);
         if !Blocks::smooth(v) { return false; }
-        let n: Arr<f64> = self.g.space.get().normal(self.a.m.x() + self.wx.get() * 0.5, self.a.m.y() + 0.9, self.a.m.z() + self.wz.get() * 0.5);
+        let n: Arr<f64> = self.g.space.peek().normal(self.a.m.x() + self.wx.get() * 0.5, self.a.m.y() + 0.9, self.a.m.z() + self.wz.get() * 0.5);
         n[1] > 0.54
     }
     pub fn solid_w(&self, ahead: f64, up: f64) -> bool {
-        self.g.world.get().solid_at(self.a.m.x() + self.wx.get() * ahead, self.a.m.y() + up, self.a.m.z() + self.wz.get() * ahead)
+        self.g.world.peek().solid_at(self.a.m.x() + self.wx.get() * ahead, self.a.m.y() + up, self.a.m.z() + self.wz.get() * ahead)
     }
     /// Is the wall in front made of building blocks rather than rock?
     pub fn block_wall(&self) -> bool {
-        let v: i32 = self.g.world.get().get((self.a.m.x() + self.a.m.wall_x() * 0.5).floor() as i32, (self.a.m.y() + 0.7).floor() as i32, (self.a.m.z()
+        let v: i32 = self.g.world.peek().get((self.a.m.x() + self.a.m.wall_x() * 0.5).floor() as i32, (self.a.m.y() + 0.7).floor() as i32, (self.a.m.z()
             + self.a.m.wall_z() * 0.5).floor() as i32);
         v & 255 != 0 && !Blocks::smooth(v)
     }
@@ -1027,7 +1027,7 @@ impl Player {
         let oz: f64 = self.g.cam.z.get() + cz * s;
         let mut best: Ref<Mob> = Ref::NULL;
         let mut bq: f64 = 1e9;
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.dead() || m.civil() || Tame::own(m.up_to::<Actor>()) { continue; }
             if hypot(m.m.x() - self.a.m.x(), m.m.z() - self.a.m.z()) - m.m.w() > 2.6 || (m.m.y() - self.a.m.y()).abs() > 2.4 { continue; }
             let dx: f64 = m.m.x() - ox;
@@ -1047,7 +1047,7 @@ impl Player {
     pub fn near(&self, dir: f64, r: f64, cone: f64) -> Ref<Mob> {
         let mut best: Ref<Mob> = Ref::NULL;
         let mut bq: f64 = 1e9;
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.dead() || m.civil() || Tame::own(m.up_to::<Actor>()) { continue; }
             let d: f64 = m.dist(&self.a) - m.m.w();
             if d > r { continue; }
@@ -1076,7 +1076,7 @@ impl Player {
         let oy: f64 = self.g.cam.y.get() + cy * s;
         let oz: f64 = self.g.cam.z.get() + cz * s;
         let reach: f64 = if self.g.creative.get() { 8. } else { 5.2 };
-        self.look.set(self.g.space.get().ray(ox, oy, oz, cx, cy, cz, reach, true));
+        self.look.set(self.g.space.peek().ray(ox, oy, oz, cx, cy, cz, reach, true));
         if !self.look.peek().is_null() {
             let d: f64 = (Actor::sq(self.look.peek().px.get() - hx) + Actor::sq(self.look.peek().py.get() - hy)
                 + Actor::sq(self.look.peek().pz.get() - hz)).sqrt();
@@ -1094,9 +1094,9 @@ impl Player {
         self.remains.set(Ref::NULL);
         let mut best: f64 = if self.look.peek().is_null() { 6. } else { self.look.peek().t.get() - s + 0.3 };
         let mut near: f64 = if self.look.peek().is_null() { 6. } else { self.look.peek().t.get() - s + 0.55 };
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() && m.dist(&self.a) < 6. {
-                let h: Ref<hits::Hit> = Hits::test(&m.pose.get(), m.model.peek().scale.get() * m.scale(), m.mask(), &arr![ox, oy, oz], &arr![ox + cx * 6., oy
+                let h: Ref<hits::Hit> = Hits::test(m.pose.peek(), m.model.peek().scale.get() * m.scale(), m.mask(), &arr![ox, oy, oz], &arr![ox + cx * 6., oy
                     + cy * 6., oz + cz * 6.], 0.10);
                 if !h.is_null() && h.t.get() * 6. < best {
                     best = h.t.get() * 6.;
@@ -1106,8 +1106,8 @@ impl Player {
         }
         let mut q: Ref<Mob> = Default::default();
         if self.lock.peek().bind_to(&mut q) && !q.dead() && q.dist(&self.a) < 6. { self.facing.set(q.clone()); } else if !(!self.facing.peek().is_null()
-            && self.facing.get().slumber() > 0.) {
-            for m in self.g.mobs.iter() {
+            && self.facing.peek().slumber() > 0.) {
+            for m in self.g.mobs.look() {
                 if m.slumber() > 0. && !m.dead() && hypot(m.m.x() - self.a.m.x(), m.m.z() - self.a.m.z()) - m.m.w() < 3.6
                     && (m.m.y() - self.a.m.y()).abs() < 4. && Actor::wrap(self.a.yaw_to(m.m.x(),
                     m.m.z()) - self.yaw.get().sin().atan2(-self.yaw.get().cos())).abs() < 0.7 { self.facing.set(m.clone()); }
@@ -1115,13 +1115,13 @@ impl Player {
         }
         // a sleeper is hard to miss, whatever stands around it
         if !self.facing.peek().is_null() { return; }
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.dead() && m.rest() > 9. && m.die_age() > 0.7 && m.die_age() < m.rest() && !m.limps.is_empty() {
-                let c: Arr<f64> = m.limps.get(0).r.get().centre();
+                let c: Arr<f64> = m.limps.at(0).r.peek().centre();
                 let away: f64 = (Actor::sq(c[0] - self.a.m.x()) + Actor::sq(c[1] - self.a.m.y() - 0.4) + Actor::sq(c[2] - self.a.m.z())).sqrt();
                 if away > 3.6 + m.m.w() { continue; }
-                for l in m.limps.iter() {
-                    let h: Ref<hits::Hit> = Hits::test(&l.p.get(), m.model.peek().scale.get() * m.scale(), l.mask.get(), &arr![ox, oy, oz], &arr![ox + cx * 6.,
+                for l in m.limps.look() {
+                    let h: Ref<hits::Hit> = Hits::test(l.p.peek(), m.model.peek().scale.get() * m.scale(), l.mask.get(), &arr![ox, oy, oz], &arr![ox + cx * 6.,
                         oy + cy * 6., oz + cz * 6.], 0.22);
                     if !h.is_null() && h.t.get() * 6. < near && Fallen::best(m.up_to::<Actor>()) >= 0 {
                         near = h.t.get() * 6.;
@@ -1140,7 +1140,7 @@ impl Player {
     /// How much of the usual noise reaches foes: wraith cloth swallows steps.
     pub fn hush(&self) -> f64 {
         let mut k: f64 = 1.;
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() && (q.guard().item == Items::WRAITHCLOTH || q.made.get() == Tree::G_SHADE) { k -= 0.10; }
         }
         k
@@ -1166,7 +1166,7 @@ impl Player {
         }
         if id == Items::GRAVEBELL {
             let mut n: i32 = 0;
-            for m in self.g.mobs.iter() {
+            for m in self.g.mobs.look() {
                 let mut q: Ref<Pet> = Default::default();
                 if m.bind_to(&mut q) && !q.dead() {
                     q.beside();
@@ -1177,7 +1177,7 @@ impl Player {
                 if !m.dead() && m.horse.peek().is_null() {
                     m.tame.peek().stay.set(false);
                     if !self.g.mobs.contains(&m) { self.g.mobs.add(m.clone()); }
-                    m.tame.get().beside();
+                    m.tame.peek().beside();
                     n += 1;
                 }
             }
@@ -1189,7 +1189,7 @@ impl Player {
         }
         if id == Items::MENDING {
             let mut n: i32 = 0;
-            for w in self.a.worn.iter() {
+            for w in self.a.worn.slice() {
                 if !w.is_null() && w.used.get() > 0 {
                     w.used.set(rt::names::max(0, w.used.get() - rt::names::max(1, w.uses() / 3)));
                     n += 1;
@@ -1215,7 +1215,7 @@ impl Player {
         self.g.fx.add(Fx::RING, self.a.m.x(), self.a.m.y() + 0.3, self.a.m.z(), 0., 0., 0., 18., 0.9, 0xffffd890_u32 as i32, 3., 0., 0.);
         self.a.act(Gesture::CHEER);
         let mut n: i32 = 0;
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if !o.dead() && o.foe() && o.kind.get().hp.get() < 70. && o.role() != Dungeon::BOSS && o.dist(&self.a) < 26. {
                 o.set_scared(9.);
                 o.set_target(&Ref::NULL);
@@ -1233,7 +1233,7 @@ impl Player {
     /// Levels of an enchantment on everything that is worn, added up.
     pub fn charm(&self, c: Charm) -> i32 {
         let mut n: i32 = 0;
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() { n += q.charms[c.ordinal()] as i32; }
         }
         n
@@ -1244,7 +1244,7 @@ impl Player {
         n > 0 && self.g.rnd.next_double() < Charm::STURDY.part(n) * 0.8
     }
     pub fn wears(&self, b: wear::Boon) -> bool {
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() && q.boon.get() == b { return true; }
         }
         false
@@ -1252,7 +1252,7 @@ impl Player {
     /// Share of blows the whole outfit keeps out, before the kind of blow is looked at.
     pub fn armor(&self) -> f64 {
         let mut t: f64 = 0.;
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() { t += q.armor(); }
         }
         min(0.85, t)
@@ -1293,7 +1293,7 @@ impl Player {
                 i += 1;
             }
         }
-        if !b.by.peek().is_null() && b.by.get() != self.a && !b.by.get().dead() && !b.magic.get() && !b.bullet.get() && !b.at.peek().is_null() {
+        if !b.by.peek().is_null() && b.by.get() != self.a && !b.by.peek().dead() && !b.magic.get() && !b.bullet.get() && !b.at.peek().is_null() {
             let o: Ref<Actor> = b.by.get();
             let glow: f64 = self.share(9) + self.share(Tree::G_CINDER) * 1.6;
             let ice: f64 = self.share(Tree::G_WINTER) * 1.6;
@@ -1340,7 +1340,7 @@ impl Player {
     /// How much of the outfit is made of a material (index in Materials.GUARDS), 0 to 1.
     pub fn share(&self, made: i32) -> f64 {
         let mut t: f64 = 0.;
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() && q.made.get() == made { t += q.slot.get().share.get(); }
         }
         t
@@ -1387,7 +1387,7 @@ impl Player {
     /// After changing clothes: sounds, sparkles for precious pieces, new limits.
     pub fn dressed(&self) {
         let mut metal: bool = false;
-        for q in self.a.worn.iter() { metal |= !q.is_null() && q.line() != wear::Line::CLOTH; }
+        for q in self.a.worn.slice() { metal |= !q.is_null() && q.line() != wear::Line::CLOTH; }
         self.g.sound.ui(&(if metal { s!("buckle") } else { s!("cloth") }), 0.5, 1.);
         self.limits();
         self.g.goal(&s!("wear"));
@@ -1400,7 +1400,7 @@ impl Player {
         let mut w: f64 = 0.;
         self.a.set_max(m);
         self.a.set_hp(min(self.a.hp(), m));
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() { w += q.guard().weight * q.slot.get().share.get(); }
         }
         self.load.set(rt::names::max(0., w) * Skill::weight(&self.stats));
@@ -1425,7 +1425,7 @@ impl Player {
         let p: Arr<f64> = self.a.hand(0, 1.);
         self.g.fx.burst(self.g.fx.or(&s!("Magic Glow"), Fx::STAR), 40, p[0], p[1] + 0.3, p[2], 0.3, 2., 0.16, 1., c, 5., -1.);
         self.g.fx.floor(&s!("Magic Circle"), self.a.m.x(), self.a.m.y() + 0.06, self.a.m.z(), 1.5, self.a.yaw(), 1.4, c, 3.);
-        self.a.f.get().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
+        self.a.f.peek().play(&s!("cast"), &Style::st().CASTUP, &Motion::st().ALL, 1.);
         self.g.hud.banner(&(if self.knows[i] == 1 { s.title.clone() } else { cat!(s.title, " ", Player::st().ROMAN[self.knows[i]].clone()) }),
             &(if self.knows[i] == 1 { s!("New spell. [Cast]: cast   [Spell]: next spell") } else { s!("The spell grows stronger") }));
         self.g.goal(&s!("spell"));
@@ -1493,7 +1493,7 @@ impl Player {
             || self.spell.get() == Spell::MEND || self.spell.get() == Spell::STONESKIN || self.spell.get() == Spell::WISP;
         let at: Arr<f64> = self.aim_point(60.);
         self.a.set_yaw(self.yaw.get().sin().atan2(-self.yaw.get().cos()));
-        self.a.f.get().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.15);
+        self.a.f.peek().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.15);
         let s: Spell = self.spell.get();
         let brim: bool = self.perks.has(Perk::OVERFLOW) && self.mana.get() >= self.max_mana() - 0.5;
         let paid: f64 = if self.g.creative.get() { 0. } else { pays };
@@ -1556,13 +1556,13 @@ impl Player {
         self.growth.write(o);
         self.perks.write(o);
         self.lore.write(o);
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             let on: bool = !q.is_null() && !self.g.marks.laid();
             // already in the grave
             o.write_boolean(on);
-            if on { Bag::wear_2(o, &q); }
+            if on { Bag::wear_2(o, q); }
         }
-        self.a.person.get().write(o);
+        self.a.person.peek().write(o);
     }
     pub fn read_2(&self, i: &Input, places: i32) {
         self.mana.set(i.read_double());
@@ -1599,8 +1599,8 @@ impl Player {
                 return;
             }
         }
-        if !self.facing.peek().is_null() && !self.facing.peek().horse.peek().is_null() && self.facing.get().dist(&self.a) - self.facing.peek().m.w() < 3.6 {
-            let offer: Str = self.riding.offer(&self.facing.get(), id);
+        if !self.facing.peek().is_null() && !self.facing.peek().horse.peek().is_null() && self.facing.peek().dist(&self.a) - self.facing.peek().m.w() < 3.6 {
+            let offer: Str = self.riding.offer(self.facing.peek(), id);
             if !offer.is_null() {
                 self.prompt.set(offer.clone());
                 if cr {
@@ -1631,7 +1631,7 @@ impl Player {
             if (Key::RELOAD.hit(&w) || cl && gun.loaded.get() == 0) && gun.loaded.get() < gun.magazine.get() {
                 if gun.start_reload(spare) { self.g.sound.ui(&s!("reload"), 0.7, 1.); } else if gun.reloading.get() < 0. {
                     self.g.sound.ui(&s!("empty"), 0.7, 1.);
-                    if spare == 0 { self.g.toast(&cat!("Out of ", Items::st().DEF[ammo].clone().name.to_lower_case())); }
+                    if spare == 0 { self.g.toast(&cat!("Out of ", Items::st().DEF[ammo].name.to_lower_case())); }
                 }
             }
             if f.attack.peek().is_null() && f.dodge.get() < 0. && gun.fire(L, dt) > 0 {
@@ -1651,26 +1651,26 @@ impl Player {
         let mut q0: Ref<Mob> = Default::default();
         let foe: bool = self.lock.peek().bind_to(&mut q0) && !q0.civil() && !Tame::own(q0.up_to::<Actor>())
             || !self.near(self.yaw.get().sin().atan2(-self.yaw.get().cos()), 3.4, 0.9).is_null()
-            && (self.near(self.yaw.get().sin().atan2(-self.yaw.get().cos()), 3.4, 0.9).foe() || !self.facing.peek().is_null() && !self.facing.get().civil()
-                && !Tame::own(self.facing.get().up_to::<Actor>())) || !self.game().is_null();
+            && (self.near(self.yaw.get().sin().atan2(-self.yaw.get().cos()), 3.4, 0.9).foe() || !self.facing.peek().is_null() && !self.facing.peek().civil()
+                && !Tame::own(self.facing.peek().up_to::<Actor>())) || !self.game().is_null();
         let digs: bool = t.is_null() || t.type_.get().digs() && self.a.second.peek().is_null() && !Key::HEAVY.hit(&w);
         // right button: people, doors and stations first, then eating, placing or guarding
-        if cr && !self.facing.peek().is_null() && self.facing.get().civil() && self.facing.get().target() != self.a && self.facing.get().dist(&self.a) < 4. {
+        if cr && !self.facing.peek().is_null() && self.facing.peek().civil() && self.facing.peek().target() != self.a && self.facing.peek().dist(&self.a) < 4. {
             self.g.talk(&self.facing.get());
             return;
         }
-        if !self.facing.peek().is_null() && self.facing.get().civil() && self.facing.get().dist(&self.a) < 4.
-            && self.facing.get().target() != self.a { self.prompt.set(cat!("[Use]: talk to ", self.facing.peek().name.get())); }
+        if !self.facing.peek().is_null() && self.facing.peek().civil() && self.facing.peek().dist(&self.a) < 4.
+            && self.facing.peek().target() != self.a { self.prompt.set(cat!("[Use]: talk to ", self.facing.peek().name.get())); }
         let mut used: bool = false;
-        if !self.facing.peek().is_null() && self.facing.get().dist(&self.a) - self.facing.peek().m.w() < 3.6 && !(id == Items::DROWSE
-            && self.facing.get().slumber() <= 0.) {
-            let o: Str = Tame::offer(&self.facing.get(), id);
+        if !self.facing.peek().is_null() && self.facing.peek().dist(&self.a) - self.facing.peek().m.w() < 3.6 && !(id == Items::DROWSE
+            && self.facing.peek().slumber() <= 0.) {
+            let o: Str = Tame::offer(self.facing.peek(), id);
             if !o.is_null() {
                 self.prompt.set(cat!("[Use]: ", o, if !self.facing.peek().tame.peek().is_null() && !self.crouch.get() {
                     cat!("   sneak and [use]: ", if self.facing.peek().tame.peek().stay.get() { s!("come along") } else { s!("wait here") })
                 } else { s!("") }));
                 if cr {
-                    Tame::act(&self.facing.get(), id);
+                    Tame::act(self.facing.peek(), id);
                     self.g.goal(&(if !self.facing.peek().tame.peek().is_null() { s!("pet") } else { s!("drowse") }));
                     return;
                 }
@@ -1700,7 +1700,7 @@ impl Player {
             }
         }
         if !self.remains.peek().is_null() && self.facing.peek().is_null() && f.attack.peek().is_null() {
-            self.prompt.set(cat!("[Use]: search ", if self.remains.get().civil() { self.remains.peek().name.get() } else { cat!("the fallen ",
+            self.prompt.set(cat!("[Use]: search ", if self.remains.peek().civil() { self.remains.peek().name.get() } else { cat!("the fallen ",
                 Facts::pretty(self.remains.peek().kind.get()).to_lower_case()) }));
             if cr {
                 self.g.menu.fallen.open(&self.remains.get());
@@ -1725,7 +1725,7 @@ impl Player {
             }
         }
         if !self.g.decor.facing.peek().is_null() && self.facing.peek().is_null() && self.remains.peek().is_null() && f.attack.peek().is_null() {
-            self.prompt.set(cat!("[Use]: take ", self.g.decor.facing.peek().s.get().name()));
+            self.prompt.set(cat!("[Use]: take ", self.g.decor.facing.peek().s.peek().name()));
             if cr {
                 self.g.decor.take(&self.g.decor.facing.get());
                 self.place_t.set(0.3);
@@ -1800,14 +1800,14 @@ impl Player {
             || f.stamina.get() < f.max_stamina.get() - 5. || self.eating.get() >= 0.)) && !(cr && !self.look.peek().is_null() && Items::placeable(id)) {
             if self.eating.get() < 0. {
                 self.eating.set(0.);
-                if !self.a.face.peek().is_null() { self.a.face.get().chew(1.); }
+                if !self.a.face.peek().is_null() { self.a.face.peek().chew(1.); }
                 f.play(&s!("eat"), &Style::st().EAT, &Motion::st().ARMS, 1.);
             }
             self.eating.add(dt);
             if self.eating.get() > 0.35 && self.eating.get() - dt <= 0.35 || self.eating.get() > 0.7 && self.eating.get() - dt <= 0.7 {
                 self.g.sound.ui(&(if !brew.is_null() { s!("drink") } else { s!("eat") }), 0.6, 1.);
                 if brew.is_null() {
-                    let p: Arr<f64> = self.a.pose.get().tip(self.a.model.peek().rig.get().id(&s!("head")), 1.);
+                    let p: Arr<f64> = self.a.pose.peek().tip(self.a.model.peek().rig.peek().id(&s!("head")), 1.);
                     self.g.fx.burst(Fx::CHUNK, 4, self.a.m.x() + self.a.yaw().sin() * 0.2, self.a.m.y() + 1.45, self.a.m.z() + self.a.yaw().cos() * 0.2, 0.03,
                         1., 0.04, 0.4, 0xffc89058_u32 as i32, 0., 9.);
                 }
@@ -1838,7 +1838,8 @@ impl Player {
         if !used && block_item && !self.look.peek().is_null() {
             if self.prompt.peek().is_null() && self.g.hints.get() > 0 {
                 self.prompt.set(if Build::building(id) {
-                    cat!("[Use]: place   [Shape]: ", if self.shape.get() == 0 { s!("shape") } else { Shapes::st().NAMES[self.shape.get()].clone().to_lower_case() }, "   [Build]: build walls, floors, roofs")
+                    cat!("[Use]: place   [Shape]: ", if self.shape.get() == 0 { s!("shape") } else { Shapes::st().NAMES[self.shape.get()].to_lower_case() },
+                        "   [Build]: build walls, floors, roofs")
                 } else { s!("[Use]: place   [Build]: build walls, floors, roofs") });
             }
             if R && self.place_t.get() <= 0. {
@@ -1904,11 +1905,11 @@ impl Player {
     }
     pub fn pair(&self, t: &Ref<items::Tool>) {
         let next: Ref<items::Stack> = self.bag.s[(self.slot.get() + 1) % 9].clone();
-        let off: Ref<items::Tool> = if self.paired.get() && Player::light(t) && !next.is_null() && Player::light(&next.tool.get())
+        let off: Ref<items::Tool> = if self.paired.get() && Player::light(t) && !next.is_null() && Player::light(next.tool.peek())
             && self.a.worn[wear::Slot::SHIELD.ordinal()].clone().is_null() { next.tool.get() } else { Ref::NULL };
         if off != self.a.second.get() {
             self.a.second.set(off.clone());
-            self.a.f.get().hold(&self.a.f.peek().weapon.get(), &(if off.is_null() { Ref::NULL } else { off.weapon.clone() }));
+            self.a.f.peek().hold(&self.a.f.peek().weapon.get(), &(if off.is_null() { Ref::NULL } else { off.weapon.clone() }));
         }
     }
     pub fn wear(&self, t: &Ref<items::Tool>, mut n: i32) {
@@ -1927,8 +1928,7 @@ impl Player {
             self.g.toast(&cat!(t.name.get(), " broke"));
             self.g.sound.ui(&s!("break"), 0.8, 1.4);
             let p: Arr<f64> = self.a.hand(0, 1.);
-            self.g.fx.burst(Fx::CHUNK, 14, p[0], p[1], p[2], 0.1, 3., 0.06, 0.7, 0xff000000_u32 as i32 | Items::st().HEADS[t.head.get()].clone().color, 0.,
-                10.);
+            self.g.fx.burst(Fx::CHUNK, 14, p[0], p[1], p[2], 0.1, 3., 0.06, 0.7, 0xff000000_u32 as i32 | Items::st().HEADS[t.head.get()].color, 0., 10.);
             self.a.hold(&Ref::NULL);
         }
     }
@@ -1940,7 +1940,7 @@ impl Player {
             && (t.type_.get() == items::Type::AXE || t.type_.get() == items::Type::GREATAXE) || need == 3 && (t.type_.get() == items::Type::SHOVEL
             || t.type_.get() == items::Type::HAMMER));
         let mut s: f64 = if need == 0 { 1.6 } else if fits {
-            3. * t.dig_speed() / Items::st().HEADS[0].clone().speed * (if t.type_.get() == items::Type::HAMMER { 0.42 } else { 1. })
+            3. * t.dig_speed() / Items::st().HEADS[0].speed * (if t.type_.get() == items::Type::HAMMER { 0.42 } else { 1. })
         } else if !t.is_null() { 1.15 } else { 1. };
         if fits { s *= 1. + Charm::DIG.part(t.charm(Charm::DIG)); }
         let less: i32 = rt::names::max(0, Items::tier(id) - rt::names::max(1, if fits { t.tier() } else { 0 }));
@@ -2033,7 +2033,7 @@ impl Player {
                         let X: i32 = r.x.get() + (if r.nx.get() != 0 { 0 } else { p });
                         let Y: i32 = r.y.get() + (if r.ny.get() != 0 { 0 } else if r.nx.get() != 0 { p } else { q });
                         let Z: i32 = r.z.get() + (if r.nz.get() != 0 { 0 } else { q });
-                        let v: i32 = self.g.world.get().get(X, Y, Z);
+                        let v: i32 = self.g.world.peek().get(X, Y, Z);
                         let i: i32 = Blocks::what(v);
                         let k: i32 = Blocks::kind(v);
                         if (k == Blocks::K_SMOOTH as i32 || k == Blocks::K_CUBE as i32) && i != Blocks::BEDROCK && v & Blocks::PLACED == sm
@@ -2053,7 +2053,7 @@ impl Player {
         {
             let mut y: i32 = self.a.m.y().floor() as i32 + 1;
             while y as f64 >= self.a.m.y() - 2.4 {
-                let v: i32 = self.g.world.get().get(x, y, z);
+                let v: i32 = self.g.world.peek().get(x, y, z);
                 if v == Blocks::GRASS {
                     self.g.world.get().set(x, y, z, Blocks::MOWN, 0);
                     self.g.fx.burst(Fx::CHUNK, 8, x as f64 + 0.5, (y + 1) as f64, z as f64 + 0.5, 0.32, 1.4, 0.045, 0.45, 0xff82ad4e_u32 as i32, 0., 6.);
@@ -2065,15 +2065,15 @@ impl Player {
         }
     }
     pub fn reap(&self) {
-        if !self.a.f.get().live() || self.a.tool.peek().is_null() { return; }
+        if !self.a.f.peek().live() || self.a.tool.peek().is_null() { return; }
         let held: Ref<items::Tool> = if self.a.f.peek().attack.peek().limb.get() == attack::Limb::OFFHAND
             && !self.a.second.peek().is_null() { self.a.second.get() } else { self.a.tool.get() };
         let sharp: bool = match held.type_.get() {
             items::Type::SWORD | items::Type::RAPIER | items::Type::DAGGERS | items::Type::GREATSWORD | items::Type::AXE | items::Type::GREATAXE | items::Type::SCYTHE | items::Type::HALBERD | items::Type::SPEAR => { true }
             _ => { false }
         };
-        if self.effect_hit.get() != self.a.f.get().hit_id() {
-            self.effect_hit.set(self.a.f.get().hit_id());
+        if self.effect_hit.get() != self.a.f.peek().hit_id() {
+            self.effect_hit.set(self.a.f.peek().hit_id());
             let x: f64 = self.a.m.x() + self.a.yaw().sin() * 1.25;
             let z: f64 = self.a.m.z() + self.a.yaw().cos() * 1.25;
             let slam: bool = held.type_.get() == items::Type::HAMMER && self.a.f.peek().attack.peek().heavy.get();
@@ -2089,7 +2089,7 @@ impl Player {
                 self.g.later(0.15, &{
                     let this = me(self);
                     fun!(move || {
-                        let y: f64 = this.g.world.get().floor(x, this.a.m.y() + 1., z);
+                        let y: f64 = this.g.world.peek().floor(x, this.a.m.y() + 1., z);
                         if y < 0. || (y - this.a.m.y()).abs() > 1.5 { return; }
                         this.g.fx.burst(Fx::CHUNK, 24, x, y + 0.08, z, 0.42, 3., 0.085, 0.55, 0xffac896b_u32 as i32, 0., 10.);
                         this.g.sound.at(&s!("smash"), x, y, z, 0.85, 0.7);
@@ -2120,7 +2120,7 @@ impl Player {
             let z: i32 = (self.a.a1[2] + (self.a.b1[2] - self.a.a1[2]) * k).floor() as i32;
             self.trim_grass(x as f64, z as f64);
             for d in 0..2 {
-                let id: i32 = self.g.world.get().id(x, y - d, z);
+                let id: i32 = self.g.world.peek().id(x, y - d, z);
                 if id == Blocks::TALLGRASS || id == Blocks::FERN || id == Blocks::DEADBUSH || id == Blocks::REED || id == Blocks::BERRY || id >= Blocks::FL_RED
                     && id <= Blocks::MUSHROOM {
                     self.g.harvest.break_at(x, y - d, z, &Ref::NULL, true);
@@ -2263,13 +2263,13 @@ impl Player {
         true
     }
     pub fn solid_below(&self, x: i32, y: i32, z: i32) -> bool {
-        let b: i32 = self.g.world.get().get(x, y - 1, z);
+        let b: i32 = self.g.world.peek().get(x, y - 1, z);
         Blocks::smooth(b) || Blocks::full_opaque(b)
     }
     /// Where the crosshair points in the world, up to a distance.
     pub fn aim_point(&self, max: f64) -> Arr<f64> {
         let c: Ref<Camera> = self.g.cam.clone();
-        if !self.lock.peek().is_null() && self.lock.get().dist(&self.a) < max {
+        if !self.lock.peek().is_null() && self.lock.peek().dist(&self.a) < max {
             let hx: f64 = self.a.m.x();
             let hy: f64 = self.a.m.y() + 1.5;
             let hz: f64 = self.a.m.z();
@@ -2278,22 +2278,22 @@ impl Player {
             let dy: f64 = ty - hy;
             let dz: f64 = self.lock.peek().m.z() - hz;
             let l: f64 = (dx * dx + dy * dy + dz * dz).sqrt();
-            let r: Ref<space::Ray> = if l < 0.1 { Ref::NULL } else { self.g.space.get().ray(hx, hy, hz, dx / l, dy / l, dz / l, l, false) };
+            let r: Ref<space::Ray> = if l < 0.1 { Ref::NULL } else { self.g.space.peek().ray(hx, hy, hz, dx / l, dy / l, dz / l, l, false) };
             if r.is_null() || r.t.get() > l - self.lock.peek().m.w() - 0.3 { return arr![self.lock.peek().m.x(), ty, self.lock.peek().m.z()]; }
         }
         let fx: f64 = c.fx();
         let fy: f64 = c.fy();
         let fz: f64 = c.fz();
         let s: f64 = if self.first.get() { 0. } else { self.dist.get() * 0.9 };
-        let r: Ref<space::Ray> = self.g.space.get().ray(c.x.get() + fx * s, c.y.get() + fy * s, c.z.get() + fz * s, fx, fy, fz, max, false);
+        let r: Ref<space::Ray> = self.g.space.peek().ray(c.x.get() + fx * s, c.y.get() + fy * s, c.z.get() + fz * s, fx, fy, fz, max, false);
         let d: f64 = s + (if r.is_null() { max } else { r.t.get() });
         let o: Arr<f64> = arr![c.x.get() + fx * s, c.y.get() + fy * s, c.z.get() + fz * s];
         let mut e: Arr<f64> = arr![c.x.get() + fx * d, c.y.get() + fy * d, c.z.get() + fz * d];
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if !m.dead() {
                 let q: f64 = hypot(m.m.x() - c.x.get(), m.m.z() - c.z.get());
                 if q > d + 2. { continue; }
-                let h: Ref<hits::Hit> = Hits::test(&m.pose.get(), m.model.peek().scale.get() * m.scale(), m.mask(), &o, &e, 0.02);
+                let h: Ref<hits::Hit> = Hits::test(m.pose.peek(), m.model.peek().scale.get() * m.scale(), m.mask(), &o, &e, 0.02);
                 if !h.is_null() { e = arr![h.x.get(), h.y.get(), h.z.get()]; }
             }
         }
@@ -2328,7 +2328,7 @@ impl Player {
         let h: Ref<items::Stack> = self.held();
         let t: Ref<items::Tool> = if h.is_null() { Ref::NULL } else { h.tool.get() };
         if t == self.drawn.get() { return; }
-        let was: bool = Player::blade(&self.drawn.get());
+        let was: bool = Player::blade(self.drawn.peek());
         let is: bool = Player::blade(&t);
         self.drawn.set(t.clone());
         if is { self.g.sound.ui(&s!("draw"), 0.45, 0.96 + self.g.rnd.next_double() * 0.08); } else if was { self.g.sound.ui(&s!("sheathe"), 0.45, 1.); }
@@ -2354,7 +2354,7 @@ impl Player {
         self.g.sound.at(&s, self.a.m.x(), self.a.m.y(), self.a.m.z(), loud, 0.92 + self.g.rnd.next_double() * 0.16);
         let mut plate: i32 = 0;
         let mut hide: i32 = 0;
-        for q in self.a.worn.iter() {
+        for q in self.a.worn.slice() {
             if !q.is_null() {
                 if q.line() == wear::Line::PLATE { plate += 1; } else { hide += 1; }
             }
@@ -2507,7 +2507,7 @@ impl Player {
         // bowing down to somebody who has fallen, to see what is taken from them
         let low: Ref<Mob> = if self.g.menu.screen.get() == Menu::LOOT { self.g.menu.fallen.body.get() } else { Ref::NULL };
         self.bow.add(((if !low.is_null() { 1 } else { 0 }) as f64 - self.bow.get()) * (1. - (-dt * 6.).exp()));
-        if !low.is_null() && !low.limps.is_empty() { self.bow_to.set(low.limps.get(0).r.get().centre()); }
+        if !low.is_null() && !low.limps.is_empty() { self.bow_to.set(low.limps.at(0).r.peek().centre()); }
         if self.bow.get() < 0.004 { self.bow.set(if low.is_null() { 0. } else { self.bow.get() }); } else if !self.bow_to.peek().is_null() {
             let k: f64 = self.bow.get() * self.bow.get() * (3. - 2. * self.bow.get());
             let mut dx: f64 = m.x() - self.bow_to.peek()[0];

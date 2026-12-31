@@ -88,7 +88,7 @@ impl Shape {
         let o: Arr<i32> = Arr::<i32>::new(4);
         for i in 0..4 {
             let e: Arr<f64> = t[min(i, t.len() - 1)].clone();
-            o.set(i, self.p(&c[i].clone(), &n, e[0], e[1]));
+            o.set(i, self.p(&c[i], &n, e[0], e[1]));
         }
         self.q.add(o.clone());
         me(self)
@@ -247,7 +247,7 @@ impl Shape {
     }
     /// Stands everything built so far upright: +z becomes +y.
     pub fn z_up(&self) -> Ref<Shape> {
-        for p in self.v.iter() {
+        for p in self.v.look() {
             let mut y: f64 = p[1];
             let mut z: f64 = p[2];
             p.set(1, z);
@@ -268,7 +268,7 @@ impl Shape {
     /// Smallest and largest corner of everything so far.
     pub fn bounds(&self) -> Arr<f64> {
         let b: Arr<f64> = arr![9., 9., 9., -9., -9., -9.];
-        for p in self.v.iter() {
+        for p in self.v.look() {
             for i in 0..3 {
                 b.set(i, min(b[i], p[i]));
                 b.set(i + 3, max(b[i + 3], p[i]));

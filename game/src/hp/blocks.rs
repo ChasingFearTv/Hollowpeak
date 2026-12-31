@@ -404,7 +404,7 @@ impl Blocks {
                 Blocks::face(i, Blocks::X_P_OAK, if i == Props::IVY { 0x5a9c46 } else if i == Props::REEDWALL { 0xd8b45c } else { 0x7a5a40 });
             }
             Blocks::st().EMW.set(Props::WALL_LAMP, 14);
-            for h in Home::st().ALL.iter() {
+            for h in Home::st().ALL.look() {
                 Blocks::range(h.id, h.id, Blocks::K_FIX as i32, true, false);
                 Blocks::face(h.id, Blocks::X_P_OAK, if h.vale { 0xa87c4c } else { 0x5a4a4a });
                 Blocks::st().EMW.set(h.id, h.light as i8);

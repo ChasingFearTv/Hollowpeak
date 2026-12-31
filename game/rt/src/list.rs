@@ -154,6 +154,17 @@ impl<T: Clone + 'static> List<T> {
         let old: Vec<T> = self.with(|v| v.drain(from as usize..to as usize).collect());
         drop(old)
     }
+    /// All there is, to be looked at while nobody changes the list.
+    #[inline]
+    pub fn look(&self) -> &[T] {
+        unsafe { &*self.0.v.as_ptr() }
+    }
+    /// One of them, to be looked at while nobody changes the list.
+    #[inline]
+    pub fn at(&self, i: i32) -> &T {
+        let l = self.look();
+        l.get(i as u32 as usize).unwrap_or_else(|| crate::arr::outside(i, l.len() as i32))
+    }
     pub fn iter(&self) -> ListIter<T> {
         if self.is_null() {
             crate::shared::null()
@@ -695,5 +706,22 @@ impl<T> List<crate::Ref<T>> {
     /// As a list of a class they all extend.
     pub fn up_to<U>(&self) -> &List<crate::Ref<U>> {
         unsafe { &*(self as *const Self as *const List<crate::Ref<U>>) }
+    }
+}
+impl<T: Clone + 'static> List<T> {
+    pub fn find_first(&self) -> Option<T> {
+        self.look().first().cloned()
+    }
+    pub fn least_by(&self, f: impl Fn(&T, &T) -> i32) -> Option<T> {
+        self.to_vec().into_iter().reduce(|a, b| if f(&b, &a) < 0 { b } else { a })
+    }
+    pub fn most_by(&self, f: impl Fn(&T, &T) -> i32) -> Option<T> {
+        self.to_vec().into_iter().reduce(|a, b| if f(&b, &a) >= 0 { b } else { a })
+    }
+}
+/// Optional.ifPresent
+pub fn present<T>(v: Option<T>, f: impl Fn(&T)) {
+    if let Some(v) = v {
+        f(&v)
     }
 }

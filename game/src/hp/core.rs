@@ -95,8 +95,8 @@ impl Core {
     pub fn lattice(n: &Ref<Noise>, x0: i32, z0: i32, ny: i32, lat: &Arr<Arr<f64>>) {
         {
             unsafe {
-                crate::native::hp_lattice(n.core().ptr() as _, x0 as _, z0 as _, ny as _, Core::of(&lat[0].clone()).ptr() as _,
-                    Core::of(&lat[1].clone()).ptr() as _, Core::of(&lat[2].clone()).ptr() as _, Core::of(&lat[3].clone()).ptr() as _)
+                crate::native::hp_lattice(n.core().ptr() as _, x0 as _, z0 as _, ny as _, Core::of(&lat[0]).ptr() as _, Core::of(&lat[1]).ptr() as _,
+                    Core::of(&lat[2]).ptr() as _, Core::of(&lat[3]).ptr() as _)
             };
         }
     }
@@ -106,9 +106,9 @@ impl Core {
         raw: &Arr<f64>, open: &Arr<i8>) {
         {
             unsafe {
-                crate::native::hp_column(n.core().ptr() as _, Core::of(&lat[0].clone()).ptr() as _, Core::of(&lat[1].clone()).ptr() as _,
-                    Core::of(&lat[2].clone()).ptr() as _, Core::of(&lat[3].clone()).ptr() as _, Core::of(col).ptr() as _, Core::of(chasms).ptr() as _,
-                    count as _, x as _, z as _, ny as _, y_g as _, mode as _, hold as _, Core::of(raw).ptr() as _, Seg::of(open).ptr() as _)
+                crate::native::hp_column(n.core().ptr() as _, Core::of(&lat[0]).ptr() as _, Core::of(&lat[1]).ptr() as _, Core::of(&lat[2]).ptr() as _,
+                    Core::of(&lat[3]).ptr() as _, Core::of(col).ptr() as _, Core::of(chasms).ptr() as _, count as _, x as _, z as _, ny as _, y_g as _,
+                    mode as _, hold as _, Core::of(raw).ptr() as _, Seg::of(open).ptr() as _)
             };
         }
     }
@@ -533,13 +533,13 @@ impl Room {
     pub fn columns(&self, s: &Ref<gen_::Shared>, n: i32, water: bool) -> bool {
         let to: i64 = n as i64 * 16;
         let size: i64 = to + (n * Core::COLUMN) as i64 * 8;
-        if self.at.get().byte_size() < size { self.at.set(Seg::room(size + size / 4)); }
+        if self.at.peek().byte_size() < size { self.at.set(Seg::room(size + size / 4)); }
         if self.found.peek().len() < n * Core::COLUMN { self.found.set(Arr::<f64>::new(n * Core::COLUMN)); }
         Seg::copy_in(&self.places.get(), 0, &self.at.get(), rt::seg::DOUBLE, 0, n * 2);
         {
             if (unsafe {
                 crate::native::hp_columns(s.core().ptr() as _, self.at.get().ptr() as _, n as _, (if water { 1 } else { 0 }) as _,
-                    self.at.get().after(to).ptr() as _)
+                    self.at.peek().after(to).ptr() as _)
             }) as i32 != 1 {
                 Log::info(&cat!("land at ", self.places.peek()[0], " ", self.places.peek()[1], " is worked out with Java"));
                 return false;
@@ -554,7 +554,7 @@ impl Room {
             let mut most: i32 = 16;
             loop {
                 'c1: {
-                    if self.at.get().byte_size() < most as i64 * 32 { self.at.set(Seg::room(most as i64 * 32)); }
+                    if self.at.peek().byte_size() < most as i64 * 32 { self.at.set(Seg::room(most as i64 * 32)); }
                     let mut n: i32 = Default::default();
                     {
                         n = (unsafe { crate::native::hp_falls(s.core().ptr() as _, x0 as _, z0 as _, self.at.get().ptr() as _, most as _) }) as i32;
@@ -627,7 +627,7 @@ impl Builder {
             };
             let b: Arr<Arr<i16>> = Arr::<Arr<i16>>::new(9);
             for k in 0..9 {
-                b.set(k, ck[k].clone().t());
+                b.set(k, ck[k].t());
                 unsafe {
                     crate::native::hp_mesh_cover(self.at.ptr() as _, Seg::of(&b[k].clone()).ptr() as _, Seg::of(&ck[k].level).ptr() as _)
                 };
@@ -674,8 +674,8 @@ impl Builder {
         d.i.set(Arr::<i32>::new(s[3]));
         let glow: Seg = if light { Seg::of(&m.light.get()) } else { Seg::NULL };
         unsafe {
-            crate::native::hp_mesh_take(self.at.ptr() as _, Core::of_1(&m.v.get()).ptr() as _, Core::of_1(&m.i.get()).ptr() as _,
-                Core::of_1(&d.v.get()).ptr() as _, Core::of_1(&d.i.get()).ptr() as _, Core::of_1(&m.g.get()).ptr() as _, Core::of_1(&m.l.get()).ptr() as _,
+            crate::native::hp_mesh_take(self.at.ptr() as _, Core::of_1(m.v.peek()).ptr() as _, Core::of_1(m.i.peek()).ptr() as _,
+                Core::of_1(d.v.peek()).ptr() as _, Core::of_1(d.i.peek()).ptr() as _, Core::of_1(m.g.peek()).ptr() as _, Core::of_1(m.l.peek()).ptr() as _,
                 glow.ptr() as _)
         };
         let ys: f32 = MeshWriter::YS as f32;
@@ -864,7 +864,7 @@ impl Stream {
                 crate::native::hp_stream_give(self.at.ptr() as _, c.cx.get() as _, c.cz.get() as _, Seg::of(&c.T.get()).ptr() as _,
                     Core::of_bs(&c.D.get()).ptr() as _, Core::of_bs(&c.tint).ptr() as _, Core::of_bs(&c.map).ptr() as _, Core::of_bs(&c.bio).ptr() as _,
                     Seg::of(&c.level).ptr() as _, Core::of_bs(&c.flow_x).ptr() as _, Core::of_bs(&c.flow_z).ptr() as _, Core::of_bs(&c.foam).ptr() as _,
-                    Seg::of(&c.falls.get()).ptr() as _, (c.falls.peek().len() / Chunk::FALL) as _, Core::of_1(&c.npcs.get()).ptr() as _,
+                    Seg::of(&c.falls.get()).ptr() as _, (c.falls.peek().len() / Chunk::FALL) as _, Core::of_1(c.npcs.peek()).ptr() as _,
                     (c.npcs.peek().len() / Chunk::FOLK) as _)
             };
         }
@@ -929,9 +929,9 @@ impl Stream {
         let m: Ref<MeshData> = MeshData::new();
         m.raw.set(arr![Core::ints(o[v], o[v + 1]), Core::ints(o[v + 2], o[v + 3]), if g < 0 { Core::ints(0, 0) } else { Core::ints(o[g], o[g + 1]) },
             if l < 0 { Core::ints(0, 0) } else { Core::ints(o[l], o[l + 1]) }]);
-        m.nv.set(m.raw.peek()[0].clone().capacity() / 7);
-        m.ng.set(m.raw.peek()[2].clone().capacity() / 4);
-        m.nl.set(m.raw.peek()[3].clone().capacity() / 5);
+        m.nv.set(m.raw.peek()[0].capacity() / 7);
+        m.ng.set(m.raw.peek()[2].capacity() / 4);
+        m.nl.set(m.raw.peek()[3].capacity() / 5);
         m.y0.set(f32::from_bits(o[y] as i32 as u32));
         m.y1.set(f32::from_bits(o[y + 1] as i32 as u32));
         m

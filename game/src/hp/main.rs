@@ -12,13 +12,13 @@ impl Main {
         if !h.is_null() { Path::of(&h) } else { Path::of_parts([&rt::text::setting(&s!("user.home")), &s!("Saved Games"), &s!("Hollowpeak")]) }
     }
     pub fn main(args: &Arr<Str>) {
-        if args.len() == 3 && args[0].clone().equals(&s!("--finish-update")) {
+        if args.len() == 3 && args[0].equals(&s!("--finish-update")) {
             Installer::finish(args);
             return;
         }
         let args_list: List<Str> = List::of_arr(args);
-        let check: bool = args.len() > 1 && args[0].clone().equals(&s!("--check"));
-        let preview: bool = args.len() > 1 && args[0].clone().equals(&s!("--startup-check"));
+        let check: bool = args.len() > 1 && args[0].equals(&s!("--check"));
+        let preview: bool = args.len() > 1 && args[0].equals(&s!("--startup-check"));
         let hidden: bool = check || preview;
         let safe: bool = args_list.contains(&s!("--safe"));
         let home: Path = if hidden { Path::of(&args[1].clone()) } else { Main::home() };
@@ -36,7 +36,7 @@ impl Main {
                     let end = attempt(|| -> Flow<()> {
                         let boot: Ref<Startup> = Startup::new();
                         let end = attempt(|| -> Flow<()> {
-                            let icon: Path = Gpu::st().res.get().resolve(&s!("icon.png"));
+                            let icon: Path = Gpu::st().res.peek().resolve(&s!("icon.png"));
                             Startup::check_icon(&icon);
                             boot.begin(!hidden, &icon);
                             boot.step(5, &s!("Checking graphics hardware"));
@@ -168,8 +168,6 @@ impl Main {
             " errors"));
         if ok { 0 } else { 1 }
     }
-    pub fn age() -> i64 {
-        static T: std::sync::OnceLock<i64> = std::sync::OnceLock::new(); current_time_millis() - *T.get_or_init(current_time_millis)
-    }
+    pub fn age() -> i64 { crate::hand::age() }
 }
 

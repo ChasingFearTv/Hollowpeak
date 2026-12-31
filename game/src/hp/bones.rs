@@ -114,7 +114,7 @@ impl Bones {
     }
     pub fn list(a: &Arr<Any>) -> Seg {
         let l: Arr<i64> = Arr::<i64>::new(a.len());
-        for i in 0..l.len() { l.set(i, if a[i].is_null() { 0 } else { Bones::at(&a[i].clone()).address() }); }
+        for i in 0..l.len() { l.set(i, if a[i].is_null() { 0 } else { Bones::at(&a[i]).address() }); }
         Seg::of(&l)
     }
     pub fn set_gaits_own(&self, clips: &Arr<Any>) -> Any {

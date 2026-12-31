@@ -26,8 +26,8 @@ impl Dressing {
                 for s in e.get_value().split(&s!(" ")).iter() {
                     let q: i32 = s.index_of('=' as u16 as i32);
                     let p: Arr<Str> = s.substring(q + 1).split(&s!(":"));
-                    m.put_quiet(Library::number(&s.substring_to(0, q)), Swap::new(&Dressing::items(&p[0].clone()),
-                        &(if p.len() > 1 { Dressing::items(&p[1].clone()) } else { Arr::<i32>::new(0) })));
+                    m.put_quiet(Library::number(&s.substring_to(0, q)), Swap::new(&Dressing::items(&p[0]),
+                        &(if p.len() > 1 { Dressing::items(&p[1]) } else { Arr::<i32>::new(0) })));
                 }
                 Dressing::st().READ.put_quiet(e.get_key(), m.clone());
             }
@@ -71,14 +71,14 @@ impl Dressing {
         if rules.is_null() { return; }
         let all: Arr<i32> = Arr::<i32>::new(256);
         let odd: Arr<i32> = Arr::<i32>::new(256);
-        for c in b.cells.iter() {
+        for c in b.cells.look() {
             let id: i32 = c[3] & 255;
             all.add(id, 1);
             if !Dressing::fits(c[3]) { odd.add(id, 1); }
         }
         let to: Map<i32, i32> = Dressing::choose(&g.N, &rules, &all, &odd, x, z, f.x.get(), f.z.get());
         if to.is_empty() { return; }
-        for c in b.cells.iter() {
+        for c in b.cells.look() {
             let m: Option<i32> = to.get(&(c[3] & 255));
             if m.is_none() || !Dressing::fits(c[3]) { continue; }
             let here: Arr<i32> = rules.get(&(c[3] & 255)).here.clone();

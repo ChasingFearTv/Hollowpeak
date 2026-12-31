@@ -43,7 +43,7 @@ impl FluidEffects {
             {
                 let mut y: i32 = max(0, cy - 5);
                 while y <= min(Blocks::H - 2, cy + 4) {
-                    if g.world.get().id(x, y, z) == Blocks::LAVA && g.world.get().id(x, y + 1, z) == Blocks::AIR && self.rng.next_double() < 1. / (1.
+                    if g.world.peek().id(x, y, z) == Blocks::LAVA && g.world.peek().id(x, y + 1, z) == Blocks::AIR && self.rng.next_double() < 1. / (1.
                         + 0.08 * (dx * dx + dz * dz) as f64) {
                         self.bubble(&g.fx, x as f64 + 0.2 + self.rng.next_double() * 0.6, y as f64 + 0.83, z as f64 + 0.2 + self.rng.next_double() * 0.6);
                         break;
@@ -56,9 +56,9 @@ impl FluidEffects {
                 let mut y: i32 = max(1, cy + 1);
                 'l2: while y <= min(Blocks::H - 2, cy + 6) {
                     'c1: {
-                        if g.world.get().id(x, y, z) == Blocks::AIR { break 'c1; }
-                        let id: i32 = FluidEffects::seep(&g.world.get(), x, y, z);
-                        if id != Blocks::AIR && g.world.get().id(x, y - 1, z) == Blocks::AIR && (dx * dx + dz * dz <= 10 || self.rng.next_double() < 0.45) {
+                        if g.world.peek().id(x, y, z) == Blocks::AIR { break 'c1; }
+                        let id: i32 = FluidEffects::seep(g.world.peek(), x, y, z);
+                        if id != Blocks::AIR && g.world.peek().id(x, y - 1, z) == Blocks::AIR && (dx * dx + dz * dz <= 10 || self.rng.next_double() < 0.45) {
                             let hot: bool = id == Blocks::LAVA;
                             let px: f64 = x as f64 + 0.2 + self.rng.next_double() * 0.6;
                             let pz: f64 = z as f64 + 0.2 + self.rng.next_double() * 0.6;

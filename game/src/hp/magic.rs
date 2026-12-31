@@ -51,7 +51,7 @@ impl Magic {
         let mut ox: f64 = h[0];
         let mut oy: f64 = h[1] + 0.1;
         let mut oz: f64 = h[2];
-        if self.g.world.get().solid_at(ox, oy, oz) {
+        if self.g.world.peek().solid_at(ox, oy, oz) {
             ox = by.m.x();
             oy = by.m.y() + by.m.h() * 0.8;
             oz = by.m.z();
@@ -147,7 +147,7 @@ impl Magic {
                         let x: f64 = by.m.x() + dx * q;
                         let y: f64 = by.m.y() + dy * q;
                         let z: f64 = by.m.z() + dz * q;
-                        if y < 2. || !self.g.world.get().ready(x, z) { break; }
+                        if y < 2. || !self.g.world.peek().ready(x, z) { break; }
                         if by.m.free_3(x, y, z) { best = q; } else if by.m.free_3(x, y + 1.05, z) { best = q; } else if q > best + 1.5 { break; }
                         q += 0.5;
                     }
@@ -172,7 +172,7 @@ impl Magic {
                     let r: f64 = if i == 0 { 0. } else { 1.5 + self.g.rnd.next_double() * 5.5 };
                     q.x.set(t[0] + a.sin() * r);
                     q.z.set(t[2] + a.cos() * r);
-                    let f: f64 = self.g.world.get().floor(q.x.get(), t[1] + 6., q.z.get());
+                    let f: f64 = self.g.world.peek().floor(q.x.get(), t[1] + 6., q.z.get());
                     q.y.set(if f < 0. { t[1] } else { f });
                     q.wait.set(0.7 + i as f64 * 0.24);
                     q.power.set(power);
@@ -225,7 +225,7 @@ impl Magic {
         let x: f64 = ox + dx * l;
         let y: f64 = oy + dy * l;
         let z: f64 = oz + dz * l;
-        let f: f64 = self.g.world.get().floor(x, y + 0.5, z);
+        let f: f64 = self.g.world.peek().floor(x, y + 0.5, z);
         arr![x, if f < 0. { y } else { f }, z]
     }
     /// The enemy closest to a line of sight.
@@ -241,7 +241,7 @@ impl Magic {
             if d > far { continue; }
             let off: f64 = 1. - (ex * dx + ey * dy + ez * dz) / d;
             let s: f64 = off * (0.6 + d / far);
-            if s < b && self.g.space.get().ray(x, y, z, ex / d, ey / d, ez / d, d - o.m.w(), false).is_null() {
+            if s < b && self.g.space.peek().ray(x, y, z, ex / d, ey / d, ez / d, d - o.m.w(), false).is_null() {
                 b = s;
                 best = o.clone();
             }
@@ -376,7 +376,7 @@ impl Magic {
                 self.flying.remove_at(i);
                 continue;
             }
-            if !f.aim.peek().is_null() && !f.aim.get().dead() {
+            if !f.aim.peek().is_null() && !f.aim.peek().dead() {
                 let sp: f64 = (f.vx.get() * f.vx.get() + f.vy.get() * f.vy.get() + f.vz.get() * f.vz.get()).sqrt();
                 let ex: f64 = f.aim.peek().m.x() - f.x.get();
                 let ey: f64 = f.aim.peek().m.y() + f.aim.peek().m.h() * 0.55 - f.y.get();
@@ -421,16 +421,16 @@ impl Magic {
         let ny: f64 = f.y.get() + f.vy.get() * dt;
         let nz: f64 = f.z.get() + f.vz.get() * dt;
         let len: f64 = (f.vx.get() * f.vx.get() + f.vy.get() * f.vy.get() + f.vz.get() * f.vz.get()).sqrt() * dt;
-        let r: Ref<space::Ray> = self.g.space.get().ray(f.x.get(), f.y.get(), f.z.get(), f.vx.get() * dt / len, f.vy.get() * dt / len, f.vz.get() * dt / len,
+        let r: Ref<space::Ray> = self.g.space.peek().ray(f.x.get(), f.y.get(), f.z.get(), f.vx.get() * dt / len, f.vy.get() * dt / len, f.vz.get() * dt / len,
             len, false);
         let mut who: Ref<Actor> = Ref::NULL;
         for o in self.all().iter() {
-            if o == f.by.get() || o.dead() || f.cut.contains(&o) || !self.g.hostile(&f.by.get(), &o) { continue; }
+            if o == f.by.get() || o.dead() || f.cut.contains(&o) || !self.g.hostile(f.by.peek(), &o) { continue; }
             let ey: f64 = max(o.m.y(), min(o.m.y() + o.m.h(), ny));
             let d: f64 = (Actor::sq(o.m.x() - nx) + Actor::sq(ey - ny) + Actor::sq(o.m.z() - nz)).sqrt();
             if d < o.m.w() + f.size.get() + 0.12 {
                 if !o.f.peek().is_null() && o.f.peek().safe.get() > 0. {
-                    self.g.dodged(&o, &f.by.get());
+                    self.g.dodged(&o, f.by.peek());
                     continue;
                 }
                 who = o.clone();
@@ -514,7 +514,7 @@ impl Magic {
         self.g.fx.add(Fx::STAR, f.x.get(), f.y.get() + 0.2, f.z.get(), 0., 0., 0., 4.4, 0.16, 0xffffb060_u32 as i32, 8., 0., 0.);
         self.around(&f.by.get(), f.x.get(), f.y.get(), f.z.get(), 3.6, 13. * f.power.get(), 7., Spell::FIREBALL);
         self.sound(&s!("spell_boom"), f.x.get(), f.y.get(), f.z.get(), 0.8, 1.25);
-        self.g.shake(0.22 * max(0., 1. - f.by.get().dist(&self.g.player.peek().a) / 40.));
+        self.g.shake(0.22 * max(0., 1. - f.by.peek().dist(&self.g.player.peek().a) / 40.));
         self.flashes.add(arr![f.x.get(), f.y.get() + 0.3, f.z.get(), 0.25]);
     }
     pub fn snow(&self, x: f64, y: f64, z: f64, radius: f64, count: i32) {

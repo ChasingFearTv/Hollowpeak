@@ -163,8 +163,8 @@ impl Hud {
     }
     pub fn alert(&self, m: &Ref<Mob>) { self.alerts.add(arr![Any::of(m.clone()), Any::of(1.1)]); }
     pub fn got(&self, s: &Ref<items::Stack>) {
-        for q in self.got.iter() {
-            if s.tool.peek().is_null() && q.s.get().same(s) {
+        for q in self.got.look() {
+            if s.tool.peek().is_null() && q.s.peek().same(s) {
                 q.s.peek().n.add(s.n.get());
                 q.t.set(rt::names::max(q.t.get(), 2.4));
                 return;
@@ -302,12 +302,12 @@ impl Hud {
         self.item(q, x + p, y + p, s - p * 2., 0xffffffff_u32 as i32);
         if q.n.get() > 1 { self.u.label(&cat!(q.n.get()), x + s - 6., y + s - 7., s * 0.27, Hud::CREAM, 1., 0); }
         if !q.tool.peek().is_null() && q.tool.peek().used.get() > 0 {
-            let k: f32 = 1. - q.tool.peek().used.get() as f32 / q.tool.get().uses() as f32;
+            let k: f32 = 1. - q.tool.peek().used.get() as f32 / q.tool.peek().uses() as f32;
             self.u.rect(x + 8., y + s - 9., s - 16., 4., 2., 0xa0000000_u32 as i32);
             self.u.rect(x + 8., y + s - 9., (s - 16.) * k, 4., 2., if k > 0.5 { Hud::GREEN } else if k > 0.2 { Hud::GOLD } else { Hud::RED });
         }
         if !q.wear.peek().is_null() && q.wear.peek().used.get() > 0 {
-            let k: f32 = 1. - q.wear.peek().used.get() as f32 / q.wear.get().uses() as f32;
+            let k: f32 = 1. - q.wear.peek().used.get() as f32 / q.wear.peek().uses() as f32;
             self.u.rect(x + 8., y + s - 9., s - 16., 4., 2., 0xa0000000_u32 as i32);
             self.u.rect(x + 8., y + s - 9., (s - 16.) * k, 4., 2., if k > 0.5 { Hud::GREEN } else if k > 0.2 { Hud::GOLD } else { Hud::RED });
         }
@@ -336,9 +336,9 @@ impl Hud {
         if open || !self.g.opt.words.get() { return; }
         let full: List<Arr<f32>> = List::new();
         for s in self.g.voices.now.iter() {
-            if !s.shown.get() || s.who.get().dead() { continue; }
+            if !s.shown.get() || s.who.peek().dead() { continue; }
             let me: bool = s.who.get() == self.g.player.peek().a;
-            let d: f64 = if me { 0. } else { s.who.get().dist(&self.g.player.peek().a) };
+            let d: f64 = if me { 0. } else { s.who.peek().dist(&self.g.player.peek().a) };
             if d > 15. { continue; }
             let mut p: Arr<f32> = Default::default();
             if me && self.g.player.peek().first.get() { p = arr![self.u.w.get() / 2., self.u.h.get() - 190., 1.]; } else {
@@ -350,7 +350,7 @@ impl Hud {
             let mut wide: f32 = 0.;
             let l: List<Str> = List::new();
             let b: Text = Text::new();
-            for w in s.text.get().split(&s!(" ")).iter() {
+            for w in s.text.peek().split(&s!(" ")).iter() {
                 if b.len() > 0 && self.u.width(&cat!(b, " ", w), size, 0) > max {
                     l.add(b.to_str());
                     b.set_len(0);
@@ -448,7 +448,7 @@ impl Hud {
             if s[2] as f64 > 0.3 {
                 let half: f32 = rt::names::max(self.u.width(&m.name.get(), 21., 0), self.u.width(&m.job().title, 15., 0)) / 2. + 6.;
                 let mut hidden: bool = false;
-                for q in self.tags.iter() { hidden |= (q[0] - s[0]).abs() < q[2] + half && (q[1] - s[1]).abs() < 44.; }
+                for q in self.tags.look() { hidden |= (q[0] - s[0]).abs() < q[2] + half && (q[1] - s[1]).abs() < 44.; }
                 if hidden { continue; }
                 self.tags.add(arr![s[0], s[1], half]);
                 self.u.alpha.set(min(1., (9. - m.dist(&a)) / 2.) as f32);
@@ -583,14 +583,14 @@ impl Hud {
         // names of precious things on the ground
         if !open {
             for d in self.g.drops.iter() {
-                let q: i32 = Rarity::of_stack(&d.s.get()).ordinal();
+                let q: i32 = Rarity::of_stack(d.s.peek()).ordinal();
                 let dd: f64 = (d.x() - a.m.x()).abs() + (d.z() - a.m.z()).abs();
                 if dd > (if q > 2 { 26 } else if q > 0 { 12 } else { 5 }) as f64 || q == 0 && dd > 5. { continue; }
                 let s: Arr<f32> = self.project(d.x(), d.y() + 0.75, d.z());
                 if (s[2] as f64) < 0.4 { continue; }
                 self.u.alpha.set(min(1., ((if q > 2 { 26 } else if q > 0 { 12 } else { 5 }) as f64 - dd) / 2.) as f32);
-                self.u.label(&cat!(if d.s.peek().n.get() > 1 { cat!(d.s.peek().n.get(), " ") } else { s!("") }, d.s.get().name()), s[0], s[1],
-                    (if q > 0 { 18 } else { 15 }) as f32, Hud::name_color(&d.s.get()), 0.5, 0);
+                self.u.label(&cat!(if d.s.peek().n.get() > 1 { cat!(d.s.peek().n.get(), " ") } else { s!("") }, d.s.peek().name()), s[0], s[1],
+                    (if q > 0 { 18 } else { 15 }) as f32, Hud::name_color(d.s.peek()), 0.5, 0);
                 self.u.alpha.set(1.);
             }
         }
@@ -619,7 +619,7 @@ impl Hud {
             self.hit_t.sub(dt);
             let gun: bool = !tool.is_null() && !tool.weapon.gun.peek().is_null();
             let sp: f32 = if gun {
-                (tool.weapon.gun.get().cone(f.aiming.get(), hypot(a.m.vx(), a.m.vz()) / 5.) / (self.g.cam.fov.get() / 2.).tan() * h as f64 / 2.) as f32 + 7.
+                (tool.weapon.gun.peek().cone(f.aiming.get(), hypot(a.m.vx(), a.m.vz()) / 5.) / (self.g.cam.fov.get() / 2.).tan() * h as f64 / 2.) as f32 + 7.
             } else { 0. };
             if gun {
                 for i in 0..4 {
@@ -631,7 +631,7 @@ impl Hud {
                 }
             }
             self.u.rect(cx - 3.5, cy - 3.5, 7., 7., 3.5, 0x90000000_u32 as i32);
-            self.u.rect(cx - 2.2, cy - 2.2, 4.4, 4.4, 2.2, if !p.facing.peek().is_null() && p.facing.get().foe() { Hud::RED } else { Hud::CREAM });
+            self.u.rect(cx - 2.2, cy - 2.2, 4.4, 4.4, 2.2, if !p.facing.peek().is_null() && p.facing.peek().foe() { Hud::RED } else { Hud::CREAM });
             if self.hit_t.get() > 0. {
                 for i in 0..4 {
                     for k in 0..4 {
@@ -652,7 +652,7 @@ impl Hud {
                 self.u.text(&p.prompt.get(), cx, py + 22., 18., Hud::CREAM, 0.5, 0);
             }
         }
-        let t: Ref<Actor> = if !p.lock.peek().is_null() { p.lock.get() } else if self.target_t.get() > 0. { self.target.get() } else if !p.facing.peek().is_null() && p.facing.get().foe() { p.facing.get().up_to::<Actor>().clone() } else { Ref::NULL };
+        let t: Ref<Actor> = if !p.lock.peek().is_null() { p.lock.get() } else if self.target_t.get() > 0. { self.target.get() } else if !p.facing.peek().is_null() && p.facing.peek().foe() { p.facing.get().up_to::<Actor>().clone() } else { Ref::NULL };
         self.target_t.sub(dt);
         if !t.is_null() && !(t.dead() && t.die_age() > 1.2) {
             let mut u8: Ref<Mob> = Default::default();
@@ -726,7 +726,7 @@ impl Hud {
     /// Ores that shimmer through the rock.
     pub fn senses(&self, q: &Ref<Perks>) {
         if !q.has(Perk::ORE_SENSE) { return; }
-        for o in q.ores.iter() {
+        for o in q.ores.look() {
             let s: Arr<f32> = self.project(o[0], o[1], o[2]);
             if (s[2] as f64) < 0.4 { continue; }
             let d: f64 = (Actor::sq(o[0] - self.g.cam.x.get()) + Actor::sq(o[1] - self.g.cam.y.get()) + Actor::sq(o[2] - self.g.cam.z.get())).sqrt();
@@ -805,7 +805,7 @@ impl Hud {
             Build::ROOF => { s!("Two clicks   [Shape]: turn ridge   [Wheel]: material") }
             Build::REMOVE => { s!("Two clicks take away everything between") }
             _ => {
-                cat!("[Shape]: ", Build::st().SHAPES[b.shape.get()].clone().to_lower_case(), "   [Wheel]: material",
+                cat!("[Shape]: ", Build::st().SHAPES[b.shape.get()].to_lower_case(), "   [Wheel]: material",
                     if b.mode.get() == Build::BLOCK { s!("") } else { s!("   Two clicks") })
             }
         };
@@ -821,11 +821,11 @@ impl Hud {
                 continue;
             }
             self.u.alpha.set(min(1., q.t.get() * 2.) as f32);
-            let s: Str = cat!(if q.s.peek().n.get() > 1 { cat!(q.s.peek().n.get(), " ") } else { s!("") }, q.s.get().name());
+            let s: Str = cat!(if q.s.peek().n.get() > 1 { cat!(q.s.peek().n.get(), " ") } else { s!("") }, q.s.peek().name());
             let tw: f32 = self.u.width(&s, 19., 0);
             self.u.rect(w - tw - 84., y - 20., tw + 62., 40., 12., 0x90121920_u32 as i32);
             self.u.icon(self.g.gear.icon(&q.s.get()), w - 62., y - 18., 36., 0xffffffff_u32 as i32);
-            self.u.text(&s, w - 72., y + 7., 19., Hud::name_color(&q.s.get()), 1., 0);
+            self.u.text(&s, w - 72., y + 7., 19., Hud::name_color(q.s.peek()), 1., 0);
             y -= 45.;
         }
         self.u.alpha.set(1.);
@@ -835,7 +835,7 @@ impl Hud {
         if self.g.world.peek().is_null() { return; }
         let mut n: i32 = 0;
         let mut b: Buf = Default::default();
-        for c in self.g.world.get().all().iter() {
+        for c in self.g.world.peek().all().iter() {
             if c.state.get() != Chunk::READY || n >= 24 { continue; }
             let k: i64 = Chunk::key(c.cx.get() & 31, c.cz.get() & 31);
             if self.mapped.get(&k) == c { continue; }
@@ -858,7 +858,7 @@ impl Hud {
         let mins: i32 = (self.g.time.get() * 24. * 60.) as i32;
         self.u.ring(cx, cy, r + 7., 4., self.g.time.get() as f32, if self.g.sky.day.get() as f64 > 0.4 { 0xffffd070_u32 as i32 } else { 0xff8aa4e8_u32 as i32 }, 0x90141a20_u32 as i32);
         self.u.label(&say!(&s!("Day %d   %02d:%02d"), self.g.day.get(), mins / 60, mins % 60), cx, cy + r + 32., 18., Hud::CREAM, 0.5, 0);
-        let b: i32 = self.g.world.get().biome(a.m.x(), a.m.z());
+        let b: i32 = self.g.world.peek().biome(a.m.x(), a.m.z());
         if b >= 0 { self.u.label(&Gen::st().BIOMES[b].clone(), cx, cy + r + 53., 17., 0xffffe2a6_u32 as i32, 0.5, 0); }
         self.u.label(&(if !self.g.here.peek().is_null() { self.g.here.peek().name.get() } else { self.g.region.get() }), cx, cy + r + 73., 16., Hud::CREAM,
             0.5, 0);
@@ -891,7 +891,7 @@ impl Hud {
     pub fn names(&self, cx: f32, dt: f64) {
         let p: Ref<Player> = self.g.player.get();
         let now: Any = p.seen();
-        let foe_bar: bool = !p.lock.peek().is_null() || self.target_t.get() > 0. || !p.facing.peek().is_null() && p.facing.get().foe();
+        let foe_bar: bool = !p.lock.peek().is_null() || self.target_t.get() > 0. || !p.facing.peek().is_null() && p.facing.peek().foe();
         self.seen_t.sub(dt);
         if foe_bar {
             self.seen_t.set(0.);
@@ -914,7 +914,7 @@ impl Hud {
             } else {
                 let mut d: Ref<decor::Thing> = Default::default();
                 if now.bind_to(&mut d) {
-                    self.seen_name.set(d.s.get().name());
+                    self.seen_name.set(d.s.peek().name());
                     self.seen_icon.set(if !d.s.peek().tool.peek().is_null() || !d.s.peek().wear.peek().is_null() { 0 } else { d.s.peek().id.get() });
                     self.seen_mark.set(0);
                     self.seen_note.set(s!("Decoration"));
@@ -960,11 +960,11 @@ impl Hud {
     /// A golden mark over everyone who needs something, a green one where a promise can be kept.
     pub fn asks(&self) {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
-        for m in self.g.mobs.iter() {
-            if m.life.peek().is_null() || m.dead() || m.trust() < 0. || m.dist(&a) > 34. || self.g.talking.get() == m { continue; }
-            let q: Ref<quests::Quest> = self.g.quests.at(&m);
-            let done: bool = !q.is_null() && self.g.quests.here(&m, &q);
-            if !q.is_null() && !done || q.is_null() && self.g.quests.offer(&m).is_null() { continue; }
+        for m in self.g.mobs.look() {
+            if m.life.peek().is_null() || m.dead() || m.trust() < 0. || m.dist(&a) > 34. || self.g.talking.get() == *m { continue; }
+            let q: Ref<quests::Quest> = self.g.quests.at(m);
+            let done: bool = !q.is_null() && self.g.quests.here(m, &q);
+            if !q.is_null() && !done || q.is_null() && self.g.quests.offer(m).is_null() { continue; }
             let s: Arr<f32> = self.project(m.m.x(), m.m.y() + m.m.h() + 0.62 + 0.05 * (self.g.clock.get() * 2.4 + (m.npc_key() % 7) as f64).sin(), m.m.z());
             if (s[2] as f64) < 0.3 { continue; }
             let k: f32 = rt::names::max(0.55, min(1.15, 9. / rt::names::max(3., m.dist(&a)))) as f32;
@@ -1003,7 +1003,7 @@ impl Hud {
     pub fn effects(&self, mut x: f32, y: f32, l: &Ref<Lore>) {
         let a: Ref<Actor> = self.g.player.peek().a.clone();
         let time: Arr<f64> = arr![a.poison(), a.bleeding(), a.burning(), a.frozen(), a.webbed(), a.stun()];
-        let labels: Arr<Str> = arr![cat!("Poison", if a.poisoned_by.get().is_empty() { s!("") } else { cat!(" from ", a.poisoned_by.get()) }), s!("Bleeding"),
+        let labels: Arr<Str> = arr![cat!("Poison", if a.poisoned_by.peek().is_empty() { s!("") } else { cat!(" from ", a.poisoned_by.get()) }), s!("Bleeding"),
             s!("Burning"), s!("Frozen"), s!("Webbed"), s!("Stunned")];
         let icons: Arr<i32> = arr![Items::VENOMFANG, Items::FANG, Blocks::TORCH, Blocks::ICE, Props::WEB, Items::BONES];
         let mut row: f32 = y - 48.;
@@ -1011,7 +1011,7 @@ impl Hud {
             let dx: f64 = self.attacker.peek().m.x() - a.m.x();
             let dz: f64 = self.attacker.peek().m.z() - a.m.z();
             let angle: f64 = Actor::wrap(dx.atan2(-dz) - self.g.player.peek().yaw.get());
-            let text: Str = cat!(Epitaph::called(self.attacker.get().up_to::<Actor>()),
+            let text: Str = cat!(Epitaph::called(self.attacker.peek().up_to::<Actor>()),
                 if angle.abs() > 2.36 { s!(" behind you") } else if angle.abs() < 0.78 { s!(" ahead") } else if angle > 0. { s!(" on your right") } else { s!(" on your left") });
             self.u.panel(x, row, self.u.width(&text, 16., 0) + 26., 36., 12., Hud::INK, 0x99ec764f_u32 as i32, 1.);
             self.u.text(&text, x + 13., row + 24., 16., 0xffff926e_u32 as i32, 0., 0);
@@ -1082,7 +1082,7 @@ impl Hud {
             self.u.picture(cx - r, cy - r, r * 2., r * 2., if round { r } else { 16. }, ((x - span) / Hud::MAP as f64) as f32,
                 ((z - span) / Hud::MAP as f64) as f32, ((x + span) / Hud::MAP as f64) as f32, ((z + span) / Hud::MAP as f64) as f32, 0xffffffff_u32 as i32);
         }
-        for m in self.g.mobs.iter() {
+        for m in self.g.mobs.look() {
             if m.dead() { continue; }
             let dx: f64 = m.m.x() - x;
             let dz: f64 = m.m.z() - z;
@@ -1096,7 +1096,7 @@ impl Hud {
             self.u.rect(cx + dx as f32 * k - s / 2., cy + dz as f32 * k - s / 2., s, s, s / 2., c);
         }
         if self.g.player.peek().perks.has(Perk::NOSE) {
-            for q in self.g.player.peek().perks.chests.iter() {
+            for q in self.g.player.peek().perks.chests.look() {
                 let dx: f64 = q[0] - x;
                 let dz: f64 = q[1] - z;
                 if if round { dx * dx + dz * dz > span * span * 0.92 } else { rt::names::max(dx.abs(), dz.abs()) > span * 0.98 } { continue; }

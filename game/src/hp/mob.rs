@@ -199,7 +199,7 @@ impl Mob {
         match k {
             actor::Kind::SHEEP | actor::Kind::HEN | actor::Kind::DEER | actor::Kind::BOAR | actor::Kind::WOLF | actor::Kind::COW | actor::Kind::PIG | actor::Kind::RABBIT | actor::Kind::GATOR | actor::Kind::DONKEY | actor::Kind::HORSE | actor::Kind::CAMEL | actor::Kind::BEAR | actor::Kind::CAT => {
                 self.set_scale((if k == actor::Kind::RABBIT { 1.1 } else { 0.9 }) + self.rnd.next_double() * 0.22);
-                let c: Arr<i32> = Wilds::coat(k, g.world.get().biome(x, z), &self.rnd);
+                let c: Arr<i32> = Wilds::coat(k, g.world.peek().biome(x, z), &self.rnd);
                 if !c.is_null() {
                     self.tint_a.set(c[0]);
                     self.tint_b.set(c[1]);
@@ -472,7 +472,7 @@ impl Mob {
             + (if s == Spell::STARFALL { 3 } else { 0 }) as f64);
         if self.furious() { self.set_cast_t(self.cast_t() * 0.65); }
         if !self.f.peek().is_null() && self.kind.get() != actor::Kind::GOLEM {
-            self.f.get().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.);
+            self.f.peek().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.);
         }
         let c: i32 = 0xff000000_u32 as i32 | s.color.get();
         for i in 0..14 {
@@ -518,8 +518,8 @@ impl Mob {
     pub fn shop(&self) -> Ref<Shop> {
         if self.shop.peek().is_null() || self.shop.peek().period.get() != Shop::period(self.g.day.get()) {
             self.shop.set(Shop::new(self.job(), self.npc_key(), self.g.day.get(), self.g.luck()));
-            self.shop.get().restore(&self.g.shops.get(&self.npc_key()));
-            self.g.shops.put_quiet(self.npc_key(), self.shop.get().state());
+            self.shop.peek().restore(&self.g.shops.get(&self.npc_key()));
+            self.g.shops.put_quiet(self.npc_key(), self.shop.peek().state());
         }
         self.shop.get()
     }
@@ -587,13 +587,13 @@ impl Mob {
     }
     pub fn fed_by_now(&self) -> i32 { self.fed_by() }
     pub fn wide(&self) -> f64 {
-        if self.kin.peek().is_null() { self.kind.get().w.get() } else if self.kin.get().pal() { 0.22 * self.kin.get().tall / 0.5 } else {
-            max(0.16, self.kind.get().w.get() * self.kin.get().tall / self.g.cast.get(&self.kind.get().model).height.get())
+        if self.kin.peek().is_null() { self.kind.get().w.get() } else if self.kin.peek().pal() { 0.22 * self.kin.peek().tall / 0.5 } else {
+            max(0.16, self.kind.get().w.get() * self.kin.peek().tall / self.g.cast.get(&self.kind.get().model).height.get())
         }
     }
     pub fn high(&self) -> f64 {
-        if self.kin.peek().is_null() { self.kind.get().h.get() } else if self.kin.get().pal() { self.kin.get().tall * 0.9 } else {
-            self.kind.get().h.get() * self.kin.get().tall / self.g.cast.get(&self.kind.get().model).height.get()
+        if self.kin.peek().is_null() { self.kind.get().h.get() } else if self.kin.peek().pal() { self.kin.peek().tall * 0.9 } else {
+            self.kind.get().h.get() * self.kin.peek().tall / self.g.cast.get(&self.kind.get().model).height.get()
         }
     }
     /// What to call this one.
@@ -655,7 +655,7 @@ impl Mob {
             self.f.peek().travel.seat_y.set(0.10);
             self.f.peek().travel.doze.set(true);
         } else if !self.q.peek().is_null() { self.q.peek().rest.set(max(self.q.peek().rest.get(), self.nap())); }
-        if !self.face.peek().is_null() { self.face.get().set_mood(face::Feel::ASLEEP); }
+        if !self.face.peek().is_null() { self.face.peek().set_mood(face::Feel::ASLEEP); }
     }
     /// How far a body without a way of its own to lie sinks down.
     pub fn sunk(&self) -> f64 { self.nap() }
@@ -747,12 +747,12 @@ impl Mob {
             || j == Job::CANDLEMAKER || j == Job::MASON;
         let build: i32 = if j == Job::CHILD || j == Job::GUARD { 1 } else if apron || r.next_boolean() { 0 } else { 1 };
         self.person.set(Person::folk(&r, self.years.get() as f64));
-        self.person.get().looks(&self.looks);
+        self.person.peek().looks(&self.looks);
         let kid: bool = j == Job::CHILD;
         if kid {
             self.cut.set(2 - build);
             self.model(&self.g.cast.get(&cat!("folk", build + r.next_int_below(3) * 2 + (if self.person.peek().female.get() { 0 } else { 6 }))));
-            self.person.get().into_(&self.pose.get());
+            self.person.peek().into_(self.pose.peek());
             self.set_fit(-1);
         } else {
             // the same bodies as the hero, dressed for the trade
@@ -784,10 +784,10 @@ impl Mob {
                 self.worn.set(wear::Slot::SHIELD.ordinal(), Wear::new(wear::Slot::SHIELD, 5, Rarity::UNCOMMON, wear::Boon::NONE));
             }
         }
-        if !kid && j != Job::GUARD { self.dressed(j, &r, &self.person.get()); }
+        if !kid && j != Job::GUARD { self.dressed(j, &r, self.person.peek()); }
         self.wear.set(w.to_arr());
         if !kid {
-            self.set_scale(self.person.get().scale() * (if self.years.get() < 20 { 0.955 } else if self.years.get() > 62 { 0.965 } else { 1. }));
+            self.set_scale(self.person.peek().scale() * (if self.years.get() < 20 { 0.955 } else if self.years.get() > 62 { 0.965 } else { 1. }));
             self.set_size(1.);
         } else {
             self.set_scale((if self.years.get() < 15 { 0.64 + (self.years.get() - 8) as f64 * 0.025 } else if self.years.get() < 20 { 0.90 } else { 0.95 })
@@ -894,8 +894,8 @@ impl Mob {
         if self.kind.get().proud() || self.foe() {
             self.set_target(by);
             self.set_warned(0.);
-            for o in self.g.mobs.iter() {
-                if o != me(self) && o.kind.get() == self.kind.get() && self.foe() && o.foe() && o.target().is_null()
+            for o in self.g.mobs.look() {
+                if *o != me(self) && o.kind.get() == self.kind.get() && self.foe() && o.foe() && o.target().is_null()
                     && o.dist(me(self).up_to::<Actor>()) < 14. { o.set_target(by); }
             }
         } else {
@@ -908,7 +908,7 @@ impl Mob {
                 }
                 self.feel(face::Feel::FEAR, 4.);
                 self.set_trust(self.trust() - 1.);
-                for o in self.g.mobs.iter() {
+                for o in self.g.mobs.look() {
                     if !o.life.peek().is_null() && o.job() == Job::GUARD && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 24. {
                         o.set_target(by);
                         o.set_trust(min(o.trust(), -1.));
@@ -936,7 +936,7 @@ impl Mob {
         {
             let mut t: f64 = 0.6;
             while t < l - 0.4 {
-                if self.g.world.get().solid_at(a[0] + dx / l * t, a[1] + dy / l * t, a[2] + dz / l * t) { return false; }
+                if self.g.world.peek().solid_at(a[0] + dx / l * t, a[1] + dy / l * t, a[2] + dz / l * t) { return false; }
                 t += 0.6;
             }
         }
@@ -956,7 +956,7 @@ impl Mob {
     /// `fair` as `Mob` does it.
     pub fn fair_own(&self) -> bool {
         !self.dead() && self.slumber() <= 0. && self.tame.peek().is_null() && (self.target() == self.g.player.peek().a || self.foe() && !self.routed()
-            && (!self.last().is_null() || !self.target().is_null() || !(!self.den.peek().is_null() && self.g.delve.peaceful(&self.den.get()) || self.fed() > 0.
+            && (!self.last().is_null() || !self.target().is_null() || !(!self.den.peek().is_null() && self.g.delve.peaceful(self.den.peek()) || self.fed() > 0.
             || self.lured() > 0.)))
     }
     // ------------------------------------------------------------ hunger, fear and company
@@ -984,8 +984,8 @@ impl Mob {
         self.set_tx(self.m.x() * 2. - x + self.rnd.next_gaussian());
         self.set_tz(self.m.z() * 2. - z + self.rnd.next_gaussian());
         if lead {
-            for o in self.g.mobs.iter() {
-                if o != me(self) && o.kind.get() == self.kind.get() && !o.dead() && o.flee() < 0. && o.dist(me(self).up_to::<Actor>()) < 14. { o.bolt(x, z,
+            for o in self.g.mobs.look() {
+                if *o != me(self) && o.kind.get() == self.kind.get() && !o.dead() && o.flee() < 0. && o.dist(me(self).up_to::<Actor>()) < 14. { o.bolt(x, z,
                     false); }
             }
         }
@@ -997,7 +997,7 @@ impl Mob {
     /// Animals that eat grass look out for hunters and for people in a hurry.
     pub fn graze(&self, p: &Ref<Actor>) {
         if self.flee() > 0. || !self.target().is_null() { return; }
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             if !o.kind.get().hunter() || o.dead() || !(o.target().same_as(&me(self)) && self.dist(o.up_to::<Actor>()) < 15.
                 || self.dist(o.up_to::<Actor>()) < 7. && o.fed() <= 0.) { continue; }
             if self.kind.get() == actor::Kind::DONKEY && o.kind.get() == actor::Kind::WOLF {
@@ -1050,7 +1050,7 @@ impl Mob {
         if !self.last().is_null() { return; }
         let mut meal: Ref<game::Drop> = Ref::NULL;
         let mut best: f64 = 14.;
-        for d in self.g.drops.iter() {
+        for d in self.g.drops.look() {
             if self.tasty(d.s.peek().id.get()) {
                 let q: f64 = hypot(d.x() - self.m.x(), d.z() - self.m.z()) + (d.y() - self.m.y()).abs() * 2.;
                 if q < best {
@@ -1075,7 +1075,7 @@ impl Mob {
         if !self.target().is_null() { return; }
         let mut o: Ref<Mob> = Ref::NULL;
         best = (if self.kind.get() == actor::Kind::GATOR { 7 } else if self.kind.get() == actor::Kind::BEAR { 9 } else { 26 }) as f64;
-        for q in self.g.mobs.iter() {
+        for q in self.g.mobs.look() {
             if q.prey() && !q.dead() && (self.kind.get() != actor::Kind::WOLF || !q.kind.get().large()) && self.dist(q.up_to::<Actor>()) < best
                 && self.sees(q.up_to::<Actor>(), 26.) {
                 best = self.dist(q.up_to::<Actor>());
@@ -1096,8 +1096,8 @@ impl Mob {
         let mut x: f64 = 0.;
         let mut z: f64 = 0.;
         let mut n: i32 = 0;
-        for o in self.g.mobs.iter() {
-            if o != me(self) && o.kind.get() == self.kind.get() && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 26. {
+        for o in self.g.mobs.look() {
+            if *o != me(self) && o.kind.get() == self.kind.get() && !o.dead() && o.dist(me(self).up_to::<Actor>()) < 26. {
                 x += o.m.x();
                 z += o.m.z();
                 n += 1;
@@ -1128,8 +1128,8 @@ impl Mob {
             self.set_target(&Ref::NULL);
             if self.horse.peek().busy.get() { return; }
             if self.slumber() <= 0. && self.think() < 0. {
-                for o in self.g.mobs.iter() {
-                    if o != me(self) && !o.dead() && o.horse.peek().is_null() && (o.target().same_as(&me(self)) || o.foe() && !Tame::own(o.up_to::<Actor>())
+                for o in self.g.mobs.look() {
+                    if *o != me(self) && !o.dead() && o.horse.peek().is_null() && (o.target().same_as(&me(self)) || o.foe() && !Tame::own(o.up_to::<Actor>())
                         || !o.f.peek().is_null() && !o.f.peek().attack.peek().is_null()) && self.dist(o.up_to::<Actor>()) < 7. {
                         self.bolt(o.x(), o.z(), false);
                         break;
@@ -1157,7 +1157,7 @@ impl Mob {
         }
         if self.think() < 0. {
             self.set_think(0.25 + self.rnd.next_double() * 0.2);
-            if self.slumber() > 0. { self.set_target(&Ref::NULL); } else if !self.tame.peek().is_null() { self.tame.get().mind(); } else if !Tame::tempted(&me(self)) { self.mind(); }
+            if self.slumber() > 0. { self.set_target(&Ref::NULL); } else if !self.tame.peek().is_null() { self.tame.peek().mind(); } else if !Tame::tempted(&me(self)) { self.mind(); }
         }
         let v: Arr<f64> = if self.slumber() > 0. { arr![0., 0., f64::NAN] } else if !self.tame.peek().is_null()
             && self.stun() <= 0. { self.tame.get().intent(dt, run) } else if self.stun() <= 0. { self.intent(dt, run) } else { arr![0., 0., f64::NAN] };
@@ -1212,9 +1212,9 @@ impl Mob {
         if self.rooted() || !self.march.peek().is_null() || self.kind.get() == actor::Kind::MIMIC || self.kind.get().hunter()
             && (self.kind.get() == actor::Kind::GATOR || self.fed() > 0.) { return Ref::NULL; }
         let mut best: Ref<Mob> = Ref::NULL;
-        for o in self.g.mobs.iter() {
+        for o in self.g.mobs.look() {
             let mut z: Ref<Fiend> = Default::default();
-            if o.dead() || o.kind.get() == actor::Kind::DRAGON || o.kind.get() == actor::Kind::MIMIC || !self.rivals(&o) || o.bind_to(&mut z) && (z.stone.get()
+            if o.dead() || o.kind.get() == actor::Kind::DRAGON || o.kind.get() == actor::Kind::MIMIC || !self.rivals(o) || o.bind_to(&mut z) && (z.stone.get()
                 || z.asleep.get()) { continue; }
             let d: f64 = self.dist(o.up_to::<Actor>());
             if d < r && self.sees(o.up_to::<Actor>(), r) {
@@ -1240,7 +1240,7 @@ impl Mob {
         if !self.place.peek().is_null() && self.target().is_a::<Mob>() && self.target() != self.last() && hypot(self.m.x() - self.hx(),
             self.m.z() - self.hz()) > 20. { self.set_target(&Ref::NULL); }
         if self.routed() || self.scared() > 0. || self.kind.get() == actor::Kind::GUTTER && self.flee() > 0. || !self.den.peek().is_null()
-            && self.last().is_null() && self.g.delve.peaceful(&self.den.get()) || (self.fed() > 0. || self.lured() > 0.)
+            && self.last().is_null() && self.g.delve.peaceful(self.den.peek()) || (self.fed() > 0. || self.lured() > 0.)
             && self.last().is_null() { self.set_target(&Ref::NULL); } else if !self.road.peek().is_null()
             && self.road.peek().leaving.get() { self.set_target(&Ref::NULL); } else if self.foe() && !self.g.peaceful.get() {
             if !self.target().is_null() {
@@ -1251,12 +1251,12 @@ impl Mob {
             } else if self.kind.get() == actor::Kind::BEAR && self.last().is_null() { self.warn(&p); } else {
                 let mut r: f64 = Wilds::reach(self.kind.get());
                 if self.g.player.peek().crouch.get() { r *= 0.5; }
-                r *= self.g.player.peek().perks.less(perk::Bonus::QUIET) * self.g.player.get().hush();
+                r *= self.g.player.peek().perks.less(perk::Bonus::QUIET) * self.g.player.peek().hush();
                 if !self.g.player.peek().perks.hidden() && self.sees(&p, r) {
                     self.set_target(&p);
                     self.g.noticed(&me(self));
                 } else {
-                    for o in self.g.mobs.iter() {
+                    for o in self.g.mobs.look() {
                         if o.civil() && !o.dead() && self.dist(o.up_to::<Actor>()) < 14. && self.sees(o.up_to::<Actor>(), 14.) {
                             self.set_target(o.up_to::<Actor>());
                             break;
@@ -1268,8 +1268,8 @@ impl Mob {
                 };
                 if !enemy.is_null() { self.set_target(enemy.up_to::<Actor>()); }
                 if !self.target().is_null() {
-                    for o in self.g.mobs.iter() {
-                        if o != me(self) && o.kind.get() == self.kind.get() && o.foe() && o.target().is_null()
+                    for o in self.g.mobs.look() {
+                        if *o != me(self) && o.kind.get() == self.kind.get() && o.foe() && o.target().is_null()
                             && self.dist(o.up_to::<Actor>()) < 10. { o.set_target(&self.target()); }
                     }
                 }
@@ -1286,7 +1286,7 @@ impl Mob {
                 self.cry(&s!("shout"), 1.);
             }
             if self.target().is_null() {
-                for o in self.g.mobs.iter() {
+                for o in self.g.mobs.look() {
                     if !o.dead() && o.foe() && o.dist(me(self).up_to::<Actor>()) < 20. && self.sees(o.up_to::<Actor>(), 20.) {
                         self.set_target(o.up_to::<Actor>());
                         self.cry(&s!("shout"), 1.);
@@ -1300,7 +1300,7 @@ impl Mob {
                 self.hold(&Ref::NULL);
             }
         } else if self.civil() && self.flee() < 0. {
-            for o in self.g.mobs.iter() {
+            for o in self.g.mobs.look() {
                 if !o.dead() && o.foe() && o.dist(me(self).up_to::<Actor>()) < 11. {
                     // the lizard folk do not run from monsters
                     if self.lizard() >= 0 {
@@ -1332,7 +1332,7 @@ impl Mob {
         self.cry(&s!("shout"), 1.);
     }
     pub fn frightened(&self) {
-        if !self.face.get().feels(face::Feel::FEAR) {
+        if !self.face.peek().feels(face::Feel::FEAR) {
             self.act(Gesture::RECOIL);
             self.tell(&(if self.hp() < self.max() * 0.5 && self.rnd.next_boolean() { s!("help") } else { s!("fear") }), &s!("gasp"), 0.9);
         }
@@ -1422,7 +1422,7 @@ impl Mob {
                 for s in -1..=1 {
                     let x: f64 = self.m.x() + dx * far - dz * s as f64 * self.m.w() * 0.7;
                     let z: f64 = self.m.z() + dz * far + dx * s as f64 * self.m.w() * 0.7;
-                    if self.g.world.get().solid_at(x, self.m.y() + 1.3, z) || s == 0 && self.swim.feared(x, z) { return true; }
+                    if self.g.world.peek().solid_at(x, self.m.y() + 1.3, z) || s == 0 && self.swim.feared(x, z) { return true; }
                 }
                 far += 0.7;
             }
@@ -1487,10 +1487,10 @@ impl Mob {
         if sp > 0.1 && self.m.ground() {
             let ax: f64 = self.m.x() + wx / sp * (0.7 + self.m.w());
             let az: f64 = self.m.z() + wz / sp * (0.7 + self.m.w());
-            let md: i32 = self.g.space.get().medium(ax, self.m.y() - 0.3, az);
-            let drop: bool = !self.g.world.get().solid_at(ax, self.m.y() + 0.35, az) && !self.g.world.get().solid_at(ax, self.m.y() - 0.1, az)
-                && !self.g.world.get().solid_at(ax, self.m.y() - 0.6, az) && !self.g.world.get().solid_at(ax, self.m.y() - 1.6, az)
-                && !self.g.world.get().solid_at(ax, self.m.y() - 2.6, az) && !self.g.world.get().solid_at(ax, self.m.y() - 3.4, az);
+            let md: i32 = self.g.space.peek().medium(ax, self.m.y() - 0.3, az);
+            let drop: bool = !self.g.world.peek().solid_at(ax, self.m.y() + 0.35, az) && !self.g.world.peek().solid_at(ax, self.m.y() - 0.1, az)
+                && !self.g.world.peek().solid_at(ax, self.m.y() - 0.6, az) && !self.g.world.peek().solid_at(ax, self.m.y() - 1.6, az)
+                && !self.g.world.peek().solid_at(ax, self.m.y() - 2.6, az) && !self.g.world.peek().solid_at(ax, self.m.y() - 3.4, az);
             let pool: bool = md == 1 || drop && self.swim.depth(ax, az) > 0.;
             let brave: bool = !self.target().is_null() || self.flee() >= 0. || self.crossing() || self.kind.get() == actor::Kind::GATOR
                 || Tame::own(me(self).up_to::<Actor>());
@@ -1502,8 +1502,8 @@ impl Mob {
                 self.set_pause(0.6);
             }
         }
-        for o in self.g.mobs.iter() {
-            if o != me(self) && !o.dead() {
+        for o in self.g.mobs.look() {
+            if *o != me(self) && !o.dead() {
                 let dx: f64 = self.m.x() - o.m.x();
                 let dz: f64 = self.m.z() - o.m.z();
                 let r: f64 = self.m.w() + o.m.w() + 0.12;
@@ -1516,7 +1516,7 @@ impl Mob {
             }
         }
         if self.kind.get() == actor::Kind::GLOB || self.kind.get() == actor::Kind::MIMIC { self.hopping(dt, wx, wz, sp); } else {
-            let drive: f64 = if self.f.peek().is_null() { 0. } else { self.f.get().drive() * self.size() * 0.8 };
+            let drive: f64 = if self.f.peek().is_null() { 0. } else { self.f.peek().drive() * self.size() * 0.8 };
             if drive > 0. {
                 wx = hpcore::exact::sin(self.yaw()) * drive;
                 wz = hpcore::exact::cos(self.yaw()) * drive;
@@ -1627,7 +1627,7 @@ impl Mob {
         self.set_chat(self.chat() - dt);
         still.set(2, self.yaw_to(self.mate().m.x(), self.mate().m.z()));
         self.set_turn_t(self.turn_t() - dt);
-        if self.f.get().act().is_null() && self.turn_t() < 0. {
+        if self.f.peek().act().is_null() && self.turn_t() < 0. {
             let end: bool = self.chat() < 2.6;
             self.set_turn_t(if end { 9. } else { 0.5 + self.rnd.next_double() * 1.1 });
             let says: bool = self.teller.get();
@@ -1704,11 +1704,11 @@ impl Mob {
     }
     /// In the middle of a blow of its own.
     pub fn busy(&self) -> bool {
-        !self.f.get().act().is_null() && (self.f.get().playing(&s!("rake")) || self.f.get().playing(&s!("butt")) || self.f.get().playing(&s!("lunge"))
-            || self.f.get().playing(&s!("stamp")) || self.f.get().playing(&s!("buffet")) || self.f.get().playing(&s!("whip"))
-            || self.f.get().playing(&s!("roar")))
+        !self.f.peek().act().is_null() && (self.f.peek().playing(&s!("rake")) || self.f.peek().playing(&s!("butt")) || self.f.peek().playing(&s!("lunge"))
+            || self.f.peek().playing(&s!("stamp")) || self.f.peek().playing(&s!("buffet")) || self.f.peek().playing(&s!("whip"))
+            || self.f.peek().playing(&s!("roar")))
     }
-    pub fn throwing(&self) { self.f.get().play(&s!("throw"), &Mob::st().THROW, &Motion::st().UPPER, 1.); }
+    pub fn throwing(&self) { self.f.peek().play(&s!("throw"), &Mob::st().THROW, &Motion::st().UPPER, 1.); }
     pub fn throws_at(&self, o: &Ref<Actor>, d: f64, ux: f64, uz: f64) {
         let h: Arr<f64> = self.hand(0, self.model.peek().scale.get() * self.scale());
         let vy: f64 = (o.m.y() + 1. - h[1]) / (d / 15.) + 9.8 * d / 30.;
@@ -1748,7 +1748,7 @@ impl Mob {
         if !self.f.peek().attack.peek().is_null() {
             if self.f.peek().time.get() > self.f.peek().attack.peek().cancel.get() && self.combo() > 0 && gap < reach * 1.25 {
                 self.set_combo(self.combo() - 1);
-                self.f.get().press(1);
+                self.f.peek().press(1);
             }
             return r.clone();
         }
@@ -1759,7 +1759,7 @@ impl Mob {
         if self.cool() < 0.3 && Wild::feat(&me(self), o, gap, ux, uz) { return r.clone(); }
         if self.cool() < 0. && gap < reach {
             self.set_combo(self.rnd.next_int_below(if self.kind.get() == actor::Kind::GOLEM { 2 } else { 3 }));
-            self.f.get().press(if self.rnd.next_int_below(5) == 0 { 2 } else { 1 });
+            self.f.peek().press(if self.rnd.next_int_below(5) == 0 { 2 } else { 1 });
             self.set_cool((if self.kind.get() == actor::Kind::GOLEM { 1.5 } else { 1. }) + self.rnd.next_double() * 1.5 + self.combo() as f64 * 0.5);
             self.g.sound.at(&self.voice(false), self.m.x(), self.m.y() + self.m.h() * 0.8, self.m.z(), 0.8, 1.05);
             return r.clone();
