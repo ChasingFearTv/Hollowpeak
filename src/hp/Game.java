@@ -339,7 +339,7 @@ public final class Game {
     void nightWatch(long site,double distance){
         if(distance<25 && done.add("nightWatch"+site))toast("These dead rise after dark. Return at night to face them.");
     }
-    double quietSpawn;
+    public double quietSpawn;
     private void spawn() {
         int herd = 0, foes = 0; for (Mob m : mobs) if (!m.dead() && !(Tame.own(m))) { if (m.foe()) foes++; else if (m.kind != Actor.Kind.FOLK) herd++; } double a = rnd.nextDouble() * 6.283, r = 26 + rnd.nextDouble() * 44, x = player.a.m.x() + Math.sin(a) * r, z = player.a.m.z() + Math.cos(a) * r; if (!world.ready(x, z) || !world.ready(x + 4, z + 4) || !world.ready(x - 4, z - 4)) return; double top = world.floor(x, H - 6, z); boolean night = sky.day < .3 && state == PLAY; int bio = world.biome(x, z);
         boolean soil = top > SEA + .5 && world.id((int) Math.floor(x), (int) Math.floor(top - .3), (int) Math.floor(z)) <= REDROCK, farm = world.main.townAt(x, z, 34) != null;

@@ -363,6 +363,8 @@ impl Play {
             "cave" => { Play::cave(); }
             "save" => { Play::save(); }
             "mobs" => { Play::mobs(); }
+            "risers" => { Play::risers(); }
+            "honey" => { Play::honey(); }
             "mats" => { Play::mats(); }
             "sail" => { Play::sail(); }
             "spells" => { Play::spells(); }
@@ -426,8 +428,8 @@ impl Play {
             s!("soft"), s!("tresses"), s!("gothic"), s!("bust"), s!("faces2"), s!("lagging"), s!("piglet"), s!("feud"), s!("toil"), s!("visit"), s!("upgrade"),
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
-            s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("mats"), s!("sail"),
-            s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
+            s!("mats"), s!("sail"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));
@@ -7564,6 +7566,72 @@ impl Play {
             && !Play::st().g.peek().player.peek().bag.s[7].tool.peek().is_null() && Play::st().g.peek().player.peek().bag.s[7].tool.peek().type_.get() == items::Type::SCYTHE);
         Play::ok(&s!("the built block is there"), Play::st().g.peek().world.peek().id(bx, by, bz) == Blocks::MARBLE);
     }
+    /// The same bear and the same honey many times: how often it finds it, and how often it goes for whoever stays.
+    pub fn honey() {
+        Play::arena();
+        let a: Ref<Actor> = Play::st().g.peek().player.peek().a.clone();
+        let mut fed: i32 = 0;
+        let mut angry: i32 = 0;
+        let n: i32 = 24;
+        for i in 0..n {
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().drops.clear();
+            a.set_hp(a.max());
+            Play::step(2);
+            let bear: Ref<Mob> = Play::foe(actor::Kind::BEAR, 8.);
+            Play::step(40);
+            if i % 2 == 1 {
+                let hp: f64 = a.hp();
+                {
+                    let mut k: i32 = 0;
+                    while k < 12 && bear.target() != a && a.hp() >= hp {
+                        Play::pass(1.);
+                        k += 1;
+                    }
+                }
+                if bear.target() == a || a.hp() < hp { angry += 1; }
+                continue;
+            }
+            Play::st().g.peek().drop_(&items::Stack::new_2(Items::HONEY, 1), bear.m.x() + 2., bear.m.y() + 0.5, bear.m.z(), 0., 0., 0.).set_age(-20.);
+            Play::pass(6.);
+            if bear.fed() > 0. && bear.target().is_null() { fed += 1; }
+        }
+        println!("{}", &cat!("        content with honey ", fed, " of ", n / 2, ", attacks whoever stays ", angry, " of ", n / 2));
+        Play::ok(&s!("bears like honey"), fed >= n / 4);
+        Play::st().g.peek().mobs.clear();
+    }
+    /// Who appears by day and by night: the rule for it many times over, with everybody gone again after each time.
+    pub fn risers() {
+        {
+            let mut i: i32 = 0;
+            while i < 3000 && !Play::st().g.peek().world.peek().settled() {
+                Play::step(1);
+                i += 1;
+            }
+        }
+        for t in arr![0.95, 0.45].iter() {
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().time.set(t);
+            Play::step(200);
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().quiet_spawn.set(0.);
+            let seen: Map<Str, i32> = Map::sorted();
+            let mut foes: i32 = 0;
+            let mut times: i32 = 0;
+            for i in 0..20000 {
+                Play::st().g.get().populate(1);
+                if Play::st().g.peek().mobs.is_empty() { continue; }
+                times += 1;
+                for m in Play::st().g.peek().mobs.look() {
+                    seen.merge(m.kind.get().name(), 1, |&a0: &i32, &a1: &i32| (a0 + a1));
+                    if m.kind.get().foe() { foes += 1; }
+                }
+                Play::st().g.peek().mobs.clear();
+            }
+            println!("{}", &cat!("        time ", t, ": somebody came ", times, " times of 20000, ", foes, " enemies: ", seen));
+            Play::ok(&cat!("somebody comes at ", t), times > 0);
+        }
+    }
     pub fn mobs() {
         Play::arena();
         let mut i: i32 = 0;
@@ -7581,6 +7649,8 @@ impl Play {
         Play::shot(&s!("mobs"));
         Play::st().g.peek().mobs.clear();
         Play::st().g.peek().time.set(0.95);
+        // A new world stays quiet for a while.
+        Play::st().g.peek().quiet_spawn.set(0.);
         Play::step(1200);
         let n: i64 = (Play::st().g.peek().mobs.clone().filter(|m: &Ref<Mob>| m.kind.get().foe()).size() as i64);
         Play::ok(&cat!("enemies appear at night (", n, ")"), n > 0);
