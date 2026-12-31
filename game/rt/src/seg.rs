@@ -268,6 +268,14 @@ impl<T: Copy + 'static> View<T> {
         self.p.pos.add(a.len());
         self
     }
+    /// n of the numbers of a, beginning with number from.
+    pub fn write_part(&self, a: &Arr<T>, from: i32, n: i32) -> &Self {
+        let (i, s) = (self.p.pos.get(), &a.slice()[from as usize..(from + n) as usize]);
+        unsafe { std::ptr::copy_nonoverlapping(s.as_ptr() as *const u8, self.at_(i, n) as *mut u8, size_of_val(s)) }
+        self.turn(self.at_(i, n), n as usize);
+        self.p.pos.add(n);
+        self
+    }
     pub fn write_at(&self, i: i32, a: &Arr<T>) -> &Self {
         unsafe { std::ptr::copy_nonoverlapping(a.as_ptr() as *const u8, self.at_(i, a.len()) as *mut u8, size_of_val(a.slice())) }
         self.turn(self.at_(i, a.len()), a.len() as usize);

@@ -7,13 +7,19 @@ use crate::prelude::*;
 pub struct Pictures;
 /// What all of `Pictures` share.
 #[derive(Default)]
-pub struct PicturesStatics { pub dir: Var<Path>, }
+pub struct PicturesStatics {
+    pub dir: Var<Path>,
+    pub KEYS: Fin<Map<Str, Str>>,
+}
 static PICTURES_STATICS: rt::shared::Statics<PicturesStatics> = rt::shared::Statics::new();
 #[allow(dead_code)]
 impl Pictures {
     #[inline]
     pub fn st() -> &'static PicturesStatics { PICTURES_STATICS.get(Self::begin_statics) }
-    fn begin_statics(st: &'static PicturesStatics) { st.dir.set(Pictures::find()); }
+    fn begin_statics(st: &'static PicturesStatics) {
+        st.dir.set(Pictures::find());
+        Fin::init(&st.KEYS, Map::new());
+    }
     /// A packaged game that still lies in the folder it was made in (folder/dist/name/app) looks into folder/art itself, so that new pictures show without
     /// making the package again.
     pub fn find() -> Path {
@@ -26,6 +32,13 @@ impl Pictures {
         p
     }
     pub fn key(s: &Str) -> Str {
+        let mut k: Str = Pictures::st().KEYS.get(s);
+        if k.is_null() {
+            Pictures::st().KEYS.put_quiet(s.clone(), { k = Pictures::plain(s); k.clone() });
+        }
+        k
+    }
+    pub fn plain(s: &Str) -> Str {
         s.to_lower_case().replace_all(&s!("\\.(png|jpe?g)$"), &s!("")).replace_all(&s!("\\s*\\(\\d+\\)$"), &s!("")).replace_all(&s!("[^a-z0-9]"), &s!(""))
     }
     /// All pictures in these folders by key; an earlier folder wins.

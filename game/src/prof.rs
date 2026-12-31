@@ -1,4 +1,4 @@
-//! Finds out where the time goes: with HP_PROF=<from>,<seconds> the program looks at all its threads a few hundred times a second
+//! Finds out where the time goes: with HP_PROF=<from>,<seconds> (and HP_PROF_MAIN=1 for the main thread alone) the program looks at all its threads a few hundred times a second
 //! and prints the lines and functions they were seen in most. Only for working on the game.
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -73,31 +73,36 @@ const DEEP: usize = 24;
 pub fn begin() {
     let Ok(v) = std::env::var("HP_PROF") else { return };
     let (from, long) = v.split_once(',').map_or((0., 5.), |(a, b)| (a.parse().unwrap(), b.parse().unwrap()));
+    let only = if std::env::var("HP_PROF_MAIN").is_ok() { unsafe { GetCurrentThreadId() } } else { 0 };
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs_f64(from));
         let end = std::time::Instant::now() + std::time::Duration::from_secs_f64(long);
         let mut seen: HashMap<Vec<u64>, u32> = HashMap::new();
         let mut busy: HashMap<u32, u64> = HashMap::new();
         while std::time::Instant::now() < end {
-            unsafe { look(&mut seen, &mut busy) }
+            unsafe { look(&mut seen, &mut busy, only) }
             std::thread::sleep(std::time::Duration::from_millis(3));
         }
         unsafe { tell(&seen) }
     });
 }
-unsafe fn look(seen: &mut HashMap<Vec<u64>, u32>, busy: &mut HashMap<u32, u64>) {
+unsafe fn look(seen: &mut HashMap<Vec<u64>, u32>, busy: &mut HashMap<u32, u64>, only: u32) {
     unsafe {
-        let s = CreateToolhelp32Snapshot(4, 0);
-        let mut e = Entry { size: 28, ..Default::default() };
         let mut l = vec![];
-        let mut on = Thread32First(s, &mut e);
-        while on != 0 {
-            if e.owner == std::process::id() && e.thread != GetCurrentThreadId() {
-                l.push(e.thread)
+        if only != 0 {
+            l.push(only)
+        } else {
+            let s = CreateToolhelp32Snapshot(4, 0);
+            let mut e = Entry { size: 28, ..Default::default() };
+            let mut on = Thread32First(s, &mut e);
+            while on != 0 {
+                if e.owner == std::process::id() && e.thread != GetCurrentThreadId() {
+                    l.push(e.thread)
+                }
+                on = Thread32Next(s, &mut e)
             }
-            on = Thread32Next(s, &mut e)
+            CloseHandle(s);
         }
-        CloseHandle(s);
         for id in l {
             let h = OpenThread(0x4a, 0, id);
             if h.is_null() {

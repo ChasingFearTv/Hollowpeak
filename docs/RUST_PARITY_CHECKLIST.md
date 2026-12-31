@@ -42,21 +42,42 @@ As of 2026-12-31, branch `feature/rust-game`. The converter has no gaps left in 
 | Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. A real update from start to end was not tried |
 | Memory | Proven | Closed worlds are let go. Objects after five worlds: 1,562 MB, Java 1,502 MB |
 | Packaged game without Java | Runs | `tools/rust_package.sh`. It passed its own check |
-| Pictures of the same place | Open | Only a few were compared by eye |
-| Files written by one version and read by the other | Open | |
-| Frame times | Open | |
+| Pictures of the same place | Compared | 233 pairs from the scenes, average brightness 130.3 and 131.0. The 20 pairs that differ most or show most were looked at: clouds, chance and loading differ, nothing else was seen |
+| Files written by one version and read by the other | Proven | `SaveCopy`: 27 worlds, two of them with chests, options and graphics settings opened and saved in both. All files are the same byte for byte once unpacked |
+| Frame times | Same | `Play pace`, see below |
+| Lasting changes | Proven | `RealmPlay keep`: door, blocks, chest, bag and 41 people the same after a long way and after a restart |
 | Played by hand | Open | The owner |
 
 ### Scenes
 
 All 53 groups of `playtest.sh` were played in Rust with Vulkan at 960 x 540: 602 checks passed, 30 failed, and nothing crashed. Every group with a failure was also played in Java.
 
-@@SCENES@@
+| What failed in Rust | What came of it |
+| --- | --- |
+| Most of the 30 | The same check fails in Java |
+| `worlds`, `memory climb cave` | Faults of the Rust game, repaired: worlds with guards or pets in them were kept in memory, and the memory figure counted more than Java's does. Both pass now |
+| `mobs` with seed 77 | A fault of the check. A new world stays quiet for 50 seconds, and Rust loads in fewer frames, so the check ended before the first enemy could come. Counted over 20,000 tries (`Play risers`), 1,450 enemies came by night in Rust and 1,478 in Java. The check no longer waits, and passes in both |
+| `herd stock` | Chance: Java fails it too now and then. Counted (`Play honey`): the same 12 of 12 and 6 of 12 bears take the honey in both |
+| `habitat` | The same check fails in Java, with other numbers of animals |
+
+### Speed
+
+RTX card of the owner, 2560 x 1440, High, full resolution, Vulkan in both, seed 1337, three runs each in turns with nothing else running:
+
+| | Java | Rust |
+| --- | --- | --- |
+| Town | 112 to 113 fps, slowest frame 13.0 to 13.9 ms | 114 to 116 fps, 11.6 to 13.3 ms |
+| Open land | 162 to 163 fps, slowest frame 12.2 to 33.2 ms | 161 to 165 fps, 11.2 to 11.7 ms |
+| Processor time in a frame, town | 2.1 to 2.4 ms | 3.2 to 3.3 ms |
+| A world opens | 1.4 to 2.0 s | 1.3 s |
+
+The graphics card sets the pace in both, so the move alone does not raise the frame rate. The higher processor time in towns is spread thinly over reference counting and list locks. It is the first thing to improve by hand after freezing.
 
 ## Differences that will stay
 
 - Vulkan only. OpenGL ended with the Java version.
 - Two tables count as equal when they hold the same, as in Java. Until 2026-12-31 the Rust game compared them by identity.
+- Regional voices (`m3`, `w3`) have no songs in `res/sing`, so these people do not sing. The original has the same fault.
 - An emoji splits into one sign in Rust and two halves in Java.
 
 ## Left

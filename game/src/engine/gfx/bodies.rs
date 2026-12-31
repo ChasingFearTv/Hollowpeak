@@ -130,13 +130,8 @@ impl Bodies {
     pub fn draw_15(&self, m: &Ref<Mesh>, bones: &Arr<f32>, mask: i32, cuts: i32, face: i32, look: &Arr<i32>, tint_a: i32, tint_b: i32, tint_c: i32, hurt: f32,
         dissolve: f32, glow: f32, light: f32, hide: i32, marks: i32) -> bool {
         if self.n.get() >= 8192 || self.nb.get() + m.bones.get() > 160000 || !self.upload(m) { return false; }
-        {
-            let mut i: i32 = 0;
-            while i < m.bones.get() * 12 {
-                self.bb.peek().put_float(bones[i]);
-                i += 1;
-            }
-        }
+        Floats::of(self.bb.peek()).write_part(bones, 0, m.bones.get() * 12);
+        self.bb.peek().set_position(self.bb.peek().position() + m.bones.get() * 48);
         for k in 0..3 { self.at.set(self.n.get() * 4 + k, bones[k * 4 + 1] * Bodies::HEART + bones[k * 4 + 3]); }
         self.at.set(self.n.get() * 4 + 3, ((bones[0] * bones[0] + bones[4] * bones[4] + bones[8] * bones[8]) as f64).sqrt() as f32 * m.reach.get() * 1.5
             + 0.25);
@@ -164,6 +159,7 @@ impl Bodies {
     /// Lists what every pass draws. view: from camera-relative places to the screen; shade: to the square 0 to 1 of each shadow map.
     pub fn prepare_2(&self, view: &Arr<f32>, shade: &Arr<Arr<f32>>) {
         let c: Buf = self.cmd.next();
+        let all: Arr<Ref<Mesh>> = self.order.to_arr();
         let mut total: i32 = 0;
         for p in 0..Bodies::PASSES {
             self.from.set(p, total);
@@ -175,7 +171,7 @@ impl Bodies {
                 let mut i: i32 = 0;
                 while i < self.n.get() {
                     'c1: {
-                        let mut m: Ref<Mesh> = self.order.get(i);
+                        let mut m: Ref<Mesh> = all[i].clone();
                         let x: f32 = self.at[i * 4];
                         let y: f32 = self.at[i * 4 + 1];
                         let z: f32 = self.at[i * 4 + 2];
