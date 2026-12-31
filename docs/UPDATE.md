@@ -27,7 +27,7 @@
 These need a new world. Your existing worlds keep their land.
 
 * Woods have clearings, thickets, young trees and scrub along their edges. Glassroot Basin has pools with crystal rims. Frostveil has level snow benches.
-* People live in hamlets, villages, towns and large towns, from 4 to more than 100 buildings. There are six building styles. Everybody has a bed, and grown people have a place to work.
+* People live in hamlets, villages, towns and large towns, from 4 to more than 100 buildings. There are six building styles. Everybody has a bed, and grown people have a place to work. Traders stand at market stalls in towns.
 * Trails lead from where you start to the nearest settlement. Signposts at gates and forks name the next places and point the way.
 * Three kinds of ruined towns: Drowned Quay, Bellfall and Briar Crown. Old broken roads lead there, and each hides a chest and the pages of somebody who saw it happen.
 * Six new kinds of deep places, each with its own puzzle and a second way out: Ashen Crypt, Rootbound Abbey, Flooded Mint, Silent Refuge, Emberworks and White Signal. The last three are bunkers with small entrances. Look for what does not belong in the wild.

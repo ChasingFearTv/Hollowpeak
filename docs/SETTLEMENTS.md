@@ -26,6 +26,7 @@ New worlds use the `REALMS` generation, save number `0x48505038` (HPP8). It is p
 
 - A plan depends only on the seed and its cell, never on the order of loading. Trails ask where places are, not for their finished plans. Town plans ask `arrivals` where a trail comes in.
 - The ground of a place is claimed before anything grows. Farms, inns, lairs, wells and the older dungeons ask `ruins_near` and the town reach first.
+- Walls are closed right after the roofs, before doors and windows (`Kit::close`). What a tower without a roof holds counts as inside, or its passages get walled up. Run `walks` after every change to it.
 - Every house, chest and puzzle part must be reachable for a walker who cannot climb furniture or fences. A site that fails gives way to another one.
 - Raise the save number when the land changes after a release, and the library version in `lib.rs` and `Core.java` when a Rust function changes its meaning.
 
@@ -51,7 +52,9 @@ COVERAGE=1 FIRST=0 SEEDS=4 cargo test --release --offline --lib realm::check::co
 
 | Test | Shows |
 | --- | --- |
-| `towns`, `houses` | Building counts, rooms, beds and work |
+| `towns` | Building counts, rooms, people, market stalls, and that every building is whole |
+| `houses`, `landmarks` | Every kind of house and public building: beds, work and stairs can be reached. They fail when one cannot |
+| `tight` | No air from outside gets to a bed while the doors are shut. Barns, watchtowers, domes and cloisters are open on purpose |
 | `walks` | Every villager from bed to work, bed to meeting place and back |
 | `trails`, `ruins`, `delves` | Roads, ruins and deep places walked on finished chunks |
 | `orders` (`ORDERS=1`) | The same chunks forward, backward, shuffled and at the same time |
