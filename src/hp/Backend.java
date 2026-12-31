@@ -35,7 +35,7 @@ final class Backend {
     static void started() { if (note != null) try { Files.deleteIfExists(note); } catch (IOException e) { Log.info("the note about Vulkan stays: " + e); } }
     /** Vulkan could not start. Starts the game once more, which then uses OpenGL. False when that cannot be done or would not help. */
     static boolean again(String[] args, Path settings) {
-        if (note == null || wanted(settings) == 1) return false; Optional<String> exe = ProcessHandle.current().info().command();
+        if (note == null || !Files.exists(note) || wanted(settings) == 1) return false; /* only a start that failed, not a fault while playing */ Optional<String> exe = ProcessHandle.current().info().command();
         if (exe.isEmpty() || !exe.get().toLowerCase(Locale.ROOT).endsWith("hollowpeak.exe")) return false; // started by hand with its own options
         try { List<String> l = new ArrayList<>(List.of(exe.get())); l.addAll(List.of(args)); new ProcessBuilder(l).inheritIO().start(); Log.info("starting again with OpenGL"); return true; } catch (IOException e) { Log.error("could not start again", e); return false; }
     }
