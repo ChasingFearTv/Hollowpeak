@@ -200,7 +200,8 @@ impl Installer {
             if Installer::retire(&root, &work).is_err() { Log::info(&cat!("Previous build remains in ", Str::from(work.to_string_lossy().into_owned()))); }
         });
     }
-    /// Removes what the old package brought: files the new one has as well, and the Java the old one ran on. Anything else stays.
+    /// Removes what the old package brought: files the new one has as well, finished pictures and models, which the game makes again when
+    /// it needs them, and the Java the old one ran on. Anything else stays.
     pub fn retire(root: &At, work: &At) -> Result<()> {
         let (previous, helper) = (work.join("previous"), work.join("helper"));
         let java = Installer::java(&previous);
@@ -216,7 +217,8 @@ impl Installer {
             let name = old.strip_prefix(&previous).unwrap();
             let s = name.to_string_lossy().replace('\\', "/");
             let engine = java && (s.starts_with("runtime/") || s.starts_with("app/native/") || s.matches('/').count() == 1 && s.starts_with("app/") && [".jar", ".cfg", ".xml"].iter().any(|e| s.ends_with(e)));
-            if engine || root.join(name).is_file() { Installer::delete(&old)?; }
+            let made = s.starts_with("app/made/") && s.ends_with(".bin");
+            if engine || made || root.join(name).is_file() { Installer::delete(&old)?; }
         }
         let _ = fs::remove_dir(&previous);
         if previous.exists() { Log::info(&cat!("Additional files preserved in ", Str::from(previous.to_string_lossy().into_owned()))); } else { Installer::cleanup(work); }

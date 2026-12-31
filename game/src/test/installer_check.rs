@@ -86,7 +86,7 @@ impl InstallerCheck {
         assert!(work.join("one/Hollowpeak").is_dir());
         // what is left of the version before: its own files go, the player's stay
         let new = [("Hollowpeak.exe", "new"), ("glfw.dll", ""), ("OpenAL.dll", ""), ("app/res/version.txt", "2"), ("app/res/a.png", "")];
-        let java = [("Hollowpeak.exe", "old"), ("app/Hollowpeak.cfg", ""), ("app/hollowpeak.jar", ""), ("app/lwjgl.jar", ""), ("app/native/hpcore.dll", ""), ("runtime/bin/server/jvm.dll", ""), ("runtime/release", ""), ("app/res/version.txt", "1"), ("app/res/a.png", "")];
+        let java = [("Hollowpeak.exe", "old"), ("app/Hollowpeak.cfg", ""), ("app/hollowpeak.jar", ""), ("app/lwjgl.jar", ""), ("app/native/hpcore.dll", ""), ("app/made/model_old.bin", ""), ("runtime/bin/server/jvm.dll", ""), ("runtime/release", ""), ("app/res/version.txt", "1"), ("app/res/a.png", "")];
         for (n, mine) in [("clean", false), ("mine", true)] {
             let w = Installer::staging(&dir(n)).unwrap();
             let root = w.with_file_name("Hollowpeak");

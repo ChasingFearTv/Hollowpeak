@@ -17,21 +17,21 @@ impl Log {
         let file = std::fs::create_dir_all(p.get_parent().real()).and_then(|_| std::fs::File::create(p.real()));
         match file {
             Ok(o) => *Log::st().out.lock().unwrap() = Some(o),
-            Err(e) => eprintln!("no log file: {e}"),
+            Err(e) => { let _ = writeln!(std::io::stderr(), "no log file: {e}"); }
         }
     }
     fn line(s: &str) {
         if let Some(o) = &mut *Log::st().out.lock().unwrap() { let _ = o.write_all(format!("{s}\r\n").as_bytes()); }
     }
     pub fn info(s: &Str) {
-        println!("{s}");
+        let _ = writeln!(std::io::stdout(), "{s}"); // nobody may be listening any more
         Log::line(s.as_str());
     }
     pub fn error(s: &Str, t: &Ex) {
         Log::st().errors.add(1);
         let mut l = format!("ERROR {s}");
         if !t.is_null() { l.push('\n'); l.push_str(&t.trace()); }
-        eprintln!("{l}");
+        let _ = writeln!(std::io::stderr(), "{l}");
         Log::line(&l);
     }
 }

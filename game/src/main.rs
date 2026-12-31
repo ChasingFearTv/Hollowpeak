@@ -27,7 +27,22 @@ fn beside() {
     }
 }
 
+/// The updater of an older version starts the game with pipes for what it says, and ends at once. Printing into a closed pipe would stop the game.
+fn quiet() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetStdHandle(which: u32, h: usize) -> i32;
+    }
+    if std::env::var_os("HOLLOWPEAK_PREVIOUS").is_some() {
+        unsafe {
+            SetStdHandle(-11i32 as u32, 0);
+            SetStdHandle(-12i32 as u32, 0);
+        }
+    }
+}
+
 fn main() {
+    quiet();
     game::hand::began();
     game::prof::begin();
     #[cfg(feature = "census")]
