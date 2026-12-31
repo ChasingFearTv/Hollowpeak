@@ -26,7 +26,29 @@ public final class StoryCheck {
             if(!kinds.containsAll(List.of("hello","grumble","haste","rude","friend","hurt","bye")))
                 throw new AssertionError("Missing interactions in "+voice);
         }
-        System.out.println(Achievement.ALL.length+" achievements and "+total+" voiced lines checked");
+        int heard=loudness(dir);
+        System.out.println(Achievement.ALL.length+" achievements and "+total+" voiced lines checked, "+heard+" lines neither too loud nor cut off");
+    }
+    /** Every line of every voice: a badly packed recording is a loud noise, with its peaks pressed flat against the limit. */
+    static int loudness(java.nio.file.Path dir) throws java.io.IOException {
+        List<java.nio.file.Path> texts;
+        try(var files=java.nio.file.Files.list(dir)){texts=files.filter(f->f.toString().endsWith(".txt")).sorted().toList();}
+        int n=0;
+        for(var text:texts) {
+            String voice=text.getFileName().toString().replace(".txt","");
+            var samples=engine.audio.Qoa.open(java.nio.file.Files.readAllBytes(dir.resolve(voice+".qoa"))).all();
+            for(String line:java.nio.file.Files.readAllLines(text)) {
+                var p=line.split("\\|",4);
+                if(p.length<4)continue;
+                int start=Integer.parseInt(p[1]), stop=Math.min(samples.length,Integer.parseInt(p[2])), full=0;
+                double sum=0;
+                for(int i=start;i<stop;i++){sum+=(double)samples[i]*samples[i];if(Math.abs((int)samples[i])>=32700)full++;}
+                double level=10*Math.log10(sum/Math.max(1,stop-start)/(32768.*32768)+1e-12);
+                if(level>-14 || full>20)throw new AssertionError("%s is too loud or cut off (%.1f dB, %d samples at the limit): %s".formatted(voice,level,full,p[3]));
+                n++;
+            }
+        }
+        return n;
     }
     public static boolean all(){
         Set<String> keys=new HashSet<>();

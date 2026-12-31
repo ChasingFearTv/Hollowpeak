@@ -129,6 +129,20 @@ The other failures are the known ones above.
 | Speed at 1440p, High, one run | Town 124 fps, land 179 fps, slowest 1% above 11.0 and 11.5 ms |
 | `tools/windows_release.py --version 1.0.6`, on this PC | ZIP of 1,947,670,162 bytes, below the limit of 2 GiB. The game from it passed `--check` with Vulkan |
 
+## Damaged villager voices, 2026-12-30
+
+The owner heard villagers that were far too loud and distorted. `res/voices/m3.qoa` and `w3.qoa`, used by about two in five villagers, were 15 dB louder than all others and full of samples at the limit. They were already so in 1.0.5. The files had been packed wrongly. The unpacking is right.
+
+Both were packed again with `engine.audio.Qoa.pack` from the clean recordings of the same length, each line at the volume of the other villagers. Texts and times are unchanged.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Loudness of a line, other villagers about -22 LUFS | -6 to -8 | -22 to -25 |
+| Samples at the limit, both voices | 195,094 | 0 |
+| Offline speech recognition hears the written line | 0 of 40 | 26 of 40. The sound voice `m1` gets 16 of 20 |
+
+`hp.StoryCheck` now refuses a recording that is too loud or cut off, in all 14 voices. It refuses the old files.
+
 ## Not tested
 
 - Play by hand, on either version.
