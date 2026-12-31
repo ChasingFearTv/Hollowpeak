@@ -62,7 +62,7 @@ All 53 groups of `playtest.sh` were played in Rust with Vulkan at 960 x 540: 602
 
 ### Speed
 
-RTX card of the owner, 2560 x 1440, High, full resolution, Vulkan in both, seed 1337, three runs each in turns with nothing else running:
+GeForce RTX 4070 Ti, 2560 x 1440, High, full resolution, Vulkan in both, seed 1337, three runs each in turns with nothing else running:
 
 | | Java | Rust |
 | --- | --- | --- |
