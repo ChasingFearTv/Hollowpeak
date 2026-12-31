@@ -23,7 +23,7 @@ Done in Rust: world generation, distant land, chunk meshes, chunk storage, strea
 
 Loose ends:
 
-- `the phoenix rises once` failed one time out of 23 and is not explained. The check prints the hero's state now.
+- `the phoenix rises once` failed one time out of 17 and is not explained. The check prints the hero's state now.
 - The slowest 1% of frames on open land went from about 11 to 13 ms.
 - The full set of scenes last ran on `0513f7ab`, before the crash fix in `c1d9bb70`. `save`, `siege`, `glass` and the old worlds passed after it.
 - Rays, hit tests and the fighter are slightly slower in Rust than in Java, because each call copies its numbers.

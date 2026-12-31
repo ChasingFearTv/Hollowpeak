@@ -90,7 +90,7 @@ All 55 scene groups on Vulkan with `0513f7ab`: **609 of 636 checks passed.** No 
 | --- | --- |
 | `fight2 pets` | `they keep up on a run` depends on chance. Failed in 1 of 2 repeats with Rust and in 1 of 2 with Java |
 | `keys` | `Esc cancels` failed once, then passed 2 of 2 with Rust and with Java. It failed once in the original too |
-| `level cards title` | `the phoenix rises once` failed once, and the two checks after it because the hero was dead. **Not explained.** 14 repeats with Rust and 8 with Java passed. The check now prints the hero's state |
+| `level cards title` | `the phoenix rises once` failed once, and the two checks after it because the hero was dead. **Not explained.** 8 repeats with Rust and 8 with Java passed. The check now prints the hero's state |
 
 | Check | Result |
 | --- | --- |
