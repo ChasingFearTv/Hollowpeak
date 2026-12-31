@@ -16,12 +16,15 @@ final class Backend {
     private static Path note;
     /** Vulkan did not start last time, and Automatic therefore means OpenGL. */
     static boolean failed;
+    /** The choice this game started with. Another one waits for the next start. */ private static int chosen;
+    /** What the options say below the choice, or null. */
+    static String hint(int now) { return now != chosen ? "Restart the game to use " + (now == 0 ? "the new choice" : NAMES[now]) + ". Nothing changes until then." : now == 0 && failed ? "Vulkan did not start last time, so this is OpenGL." : null; }
 
     static void choose(Path home, Path settings, boolean safe) {
-        note = home.resolve("vulkan-start.txt"); failed = Files.exists(note) && version().equals(read(note));
+        chosen = wanted(settings); note = home.resolve("vulkan-start.txt"); failed = Files.exists(note) && version().equals(read(note));
         if (System.getProperty("engine.backend") != null) { failed = false; note = null; return; } // somebody has said it
         boolean there = System.getProperty("engine.vulkan") != null && Files.exists(Path.of(System.getProperty("engine.vulkan")));
-        int want = safe ? 2 : wanted(settings); boolean vulkan = there && (want == 1 || want == 0 && !failed);
+        int want = safe ? 2 : chosen; boolean vulkan = there && (want == 1 || want == 0 && !failed);
         System.setProperty("engine.backend", vulkan ? "vulkan" : "opengl");
         Log.info("Renderer: " + (vulkan ? "Vulkan" : "OpenGL") + (safe ? ", safe mode" : !there ? ", Vulkan is not packed along" : want == 0 && failed ? ", because Vulkan did not start last time" : ""));
         if (vulkan) try { Files.createDirectories(home); Files.writeString(note, version()); } catch (IOException e) { Log.info("no note about Vulkan: " + e); } else note = null;

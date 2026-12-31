@@ -106,12 +106,35 @@ All 55 scene groups on Vulkan with `0513f7ab`: **609 of 636 checks passed.** No 
 
 **Found and fixed:** changing about 20,000 blocks in one frame stopped the game on Vulkan, because uploads were kept without a limit (`c1d9bb70`). `save`, `siege` and `glass` passed afterwards. The full set has not been repeated on `c1d9bb70`.
 
+## After creatures, damage and items moved to Rust, 2026-12-30
+
+All 55 scene groups on Vulkan with `a894a122`: **602 of 633 checks passed.** No line says that Java had to step in. Three groups did worse than in the run before and were repeated:
+
+| Scene | Finding |
+| --- | --- |
+| `grave travel` | A fault in the test, now corrected. It struck before the robber's clothes were loaded, and somebody undressed may not attack. It failed 4 of 9 times with Rust and 1 of 5 with Java, then passed 8 of 8 |
+| `guns limbs` | `Iron Pistol hits at a distance` failed once, then passed 2 of 2 with Rust and once with Java. Not explained |
+| `siege` | Guards and raiders never met. Passed 2 of 2 afterwards |
+
+The other failures are the known ones above.
+
+| Check | Result |
+| --- | --- |
+| `MindCheck`, Rust against Java, 14 scenes with every creature, 200 things and 900 guarded blows | 13 scenes: every digit the same. `folk` differs from frame 92 on, as it does between two runs of one build |
+| `hp.RustCheck`, all parts | 0 different |
+| 1,600 chunks of `ECOLOGY` and `WILDS`, with Rust and Java, `hp.LegacyTerrainCheck` | Same as before, released worlds match |
+| `hp.WorldUpgradeCheck` | 4 old worlds and 1 new world saved and opened again. The original files did not change |
+| `StartupCheck` `StoryCheck` `GripCheck` `EcologyCheck` `LargeTownCheck` `FrontierCheck`, Rust unit tests | Passed |
+| `settings`, `menus` | 23 of 23, 13 of 13 |
+| Speed at 1440p, High, one run | Town 124 fps, land 179 fps, slowest 1% above 11.0 and 11.5 ms |
+| `tools/windows_release.py --version 1.0.6`, on this PC | ZIP of 1,947,670,162 bytes, below the limit of 2 GiB. The game from it passed `--check` with Vulkan |
+
 ## Not tested
 
 - Play by hand, on either version.
 - Sound by ear.
 - Old saves from other players. Four test worlds passed.
-- The packaged Windows game and a real update.
+- A real update from one version to the next, and the release step on GitHub's machine.
 - Hardware other than the development PC.
 - The 71 scenes that `playtest.sh` leaves out unless named.
 

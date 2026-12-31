@@ -6,19 +6,19 @@ For whoever continues the Rust and Vulkan work, with any assistant. Read this, t
 
 | | |
 | --- | --- |
-| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `c1d9bb70`, later commits are records and tests |
+| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `a894a122` |
 | Shared? | No. The branch and the `archive/*` tags exist only on this PC. Nothing is pushed, merged or published |
 | Playable copy | `dist/Hollowpeak-Rust-Test`, not in Git, with its own worlds. Built from `c1d9bb70`. The owner has not tried it yet |
 | Other checkouts | `C:\Users\marti\hollowpeak` holds the owner's uncommitted documents and pictures. `hollowpeak-native` and `hollowpeak-textures` are other work. None of it was changed |
 
-Done in Rust: world generation, distant land, chunk meshes, chunk storage, streaming, saves, collision, movement, path-finding, skeletons, fighting moves, soft bodies, hit tests. Vulkan draws the whole game. OpenGL is still the default.
+Done in Rust: world generation, distant land, chunk meshes, chunk storage, streaming, saves, collision, movement, path-finding, skeletons, fighting moves, soft bodies, hit tests, creatures with their minds and fights, damage, things on the ground. Vulkan draws the whole game. The packaged game starts with it and falls back to OpenGL.
+
+Steps 1 to 5 are finished. What stays Java for now is in [the progress file](HOLLOWPEAK_RECOVERY_PROGRESS.md#rust-systems-of-the-game).
 
 ## What is open
 
-1. **The owner plays the test copy.** They want to check it before anything goes to `main`.
-2. **Prepare the update**, or **finish step 5 first**. The owner was asked which comes next and has not answered.
-   - The update: see [Before this can be released](HOLLOWPEAK_RECOVERY_PROGRESS.md#before-this-can-be-released). Without that work a release would play in Java and OpenGL.
-   - Step 5: creatures' decisions, damage and items are still Java. Give Rust the ownership of creatures and items first, the way `stream.rs` owns the chunks.
+1. **The owner plays the test copy** and says whether it may go out, and whether Vulkan may be the default.
+2. **Then the release**, see [Before this can be released](HOLLOWPEAK_RECOVERY_PROGRESS.md#before-this-can-be-released). Open the pull request as a draft: a ready one merges and publishes by itself.
 3. After Rust: bigger cities, the other bunker kinds and more puzzles, in Rust only.
 
 Loose ends:
@@ -56,6 +56,7 @@ The setup script was tried and works on this PC. It prints the folder, called `N
 | `rc.sh <parts>` | Compares Rust with Java: `blocks smooth voxels land rivers bones swinging fights`, `bodies:0123`, `stream:0123` |
 | `verify.sh <parts>` | The same, plus the released worlds of 1.0.4 and 1.0.5 |
 | `re.sh rs <tag> <rust or off> <times> <scene>` | One scene on Vulkan. `reg.sh` does it on OpenGL |
+| `mind.sh <build> <tag> <rust or off>`, `minds.sh <a> <b>` | Records what creatures and things do in 14 scenes, and compares two recordings. `X="-Dhp.minds=off"` lets Java think. Scene `folk` differs from frame 92 on between any two runs |
 | `scenes-rs.sh` | All 55 scene groups, about 15 minutes. It skips those that already have a result |
 | `pace.sh rs <tag> rust` | Frame times. Set `X="-Dpreset=2 -Drt=1 -Dfull=true"` first and run nothing else |
 | `j2r.sh` | Translates dense Java into a first draft of Rust |
