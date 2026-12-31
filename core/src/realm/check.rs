@@ -2,7 +2,7 @@
 //! variable REALM_DUMP; without it they do nothing. Pictures and tables go to REALM_OUT.
 use crate::build::facts::Facts;
 use crate::build::ids::*;
-use crate::build::plan::Plan;
+use crate::build::plan::{Gen, Plan};
 use crate::chunk::Chunk;
 use crate::land::Style;
 use crate::noise::Noise;
@@ -615,4 +615,321 @@ fn furnishings() {
         }
     }
     println!("walls for walkers: {l:?}");
+}
+
+/// Every lattice in every position, on real ground: does it fit, can it be finished?
+#[test]
+fn lattices() {
+    if dump().is_none() {
+        return;
+    }
+    use crate::build::ids::Den as D;
+    let only = std::env::var("FAMILY").unwrap_or_default();
+    for seed in [1, 42] {
+        let w = world(seed);
+        w.walk(|m| {
+            let mut sites = vec![];
+            for i in -2..=2 {
+                for j in -2..=2 {
+                    sites.extend(w.den(m, 1, (i, j)).filter(|_| sites.len() < 3));
+                }
+            }
+            for kind in [D::Catacomb, D::Abbey, D::Mint, D::Refuge, D::Ember, D::Signal] {
+                if !only.is_empty() && format!("{kind:?}") != only {
+                    continue;
+                }
+                let mut why: std::collections::BTreeMap<String, i32> = Default::default();
+                let (mut ok, mut all) = (0, 0);
+                for s in &sites {
+                    for n in 0..16 {
+                        let mut q = (**s).clone();
+                        q.kind = kind;
+                        q.seed ^= n * 7919;
+                        all += 1;
+                        let mut g = Gen::new(&w, m);
+                        match g.vault_as(&Arc::new(q), n as usize & 1, n >> 1 & 1 == 1, n >> 2) {
+                            Ok(p) => {
+                                ok += 1;
+                                if let crate::build::plan::About::Vault(v) = &p.about && n < 2 {
+                                    println!("{kind:?} graph {}: {} rooms, {} acts, way {}, {} states, {} dwellers, {} cells", v.graph, v.rooms(), v.acts.len(), v.way.len(), v.states, v.dungeon.dwellers.len(), v.cells.len());
+                                }
+                            },
+                            Err(e) => *why.entry(format!("graph {}: {e}", n & 1)).or_default() += 1,
+                        }
+                    }
+                }
+                println!("{kind:?}: {ok} of {all}");
+                for (e, n) in why {
+                    println!("   {n} x {e}");
+                }
+            }
+        });
+    }
+}
+
+/// Walks through deep places as they lie in real chunks, uses what the solver used, and looks whether every room can be reached.
+/// FAMILY, PER: how many of each family, SEEDS.
+#[test]
+fn delves() {
+    if dump().is_none() {
+        return;
+    }
+    use crate::build::plan::About;
+    let only = std::env::var("FAMILY").unwrap_or_default();
+    let per = env("PER", 2) as usize;
+    let found: Mutex<Vec<(String, usize, i32, (i32, i32))>> = Mutex::new(vec![]);
+    each(env("SEEDS", 6) as usize, |i| {
+        let w = world(SEEDS[i]);
+        for (t, kind) in [(11, 3), (12, 4)] {
+            for a in -2..=1 {
+                for b in -2..=1 {
+                    if let Some(s) = w.walk(|m| w.den(m, kind, (a, b))) {
+                        found.lock().unwrap().push((format!("{:?}", s.kind), i, t, (a, b)));
+                    }
+                }
+            }
+        }
+    });
+    let mut l = found.into_inner().unwrap();
+    l.sort();
+    let mut had: HashMap<String, usize> = HashMap::new();
+    l.retain(|q| {
+        let n = had.entry(q.0.clone()).or_default();
+        *n += 1;
+        *n <= per && (only.is_empty() || only == q.0)
+    });
+    println!("found {had:?}");
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|e| {
+        for _ in 0..env("THREADS", 6) {
+            e.spawn(|| {
+                loop {
+                    let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((name, i, t, k)) = l.get(n) else { break };
+                    let w = Arc::new(world(SEEDS[*i]));
+                    let r = Arc::new(rules());
+                    let Some(p) = plan_of(&w, *t, *k) else {
+                        println!("{name} seed {} {k:?}: NOTHING STANDS THERE", SEEDS[*i]);
+                        continue;
+                    };
+                    let About::Vault(v) = &p.about else { continue };
+                    let mut s = crate::stream::Stream::new(1);
+                    s.open(w.clone());
+                    s.look(r.clone(), false);
+                    let e = p.reach;
+                    let mut q = Piece::of(&w, &r, e[0] - 8, e[2] - 8, e[1] + 8, e[3] + 8, false);
+                    for c in q.c.values_mut() {
+                        s.s.put(c);
+                    }
+                    // what else is down there
+                    for (t, c) in crate::build::sites::CELLS.iter().enumerate() {
+                        let c = if t == 0 { w.spacing() } else { *c };
+                        for a in (p.at[0] - 300).div_euclid(c)..=(p.at[0] + 300).div_euclid(c) {
+                            for b in (p.at[2] - 300).div_euclid(c)..=(p.at[2] + 300).div_euclid(c) {
+                                let Some(o) = plan_of(&w, t as i32, (a, b)) else { continue };
+                                let (r, q) = (o.reach, p.reach);
+                                if o.at != p.at && r[0] < q[1] && q[0] < r[1] && r[2] < q[3] && q[2] < r[3] && t != 13 && t > 0 && (t < 1 || t > 3) {
+                                    println!("      {name} shares ground with plan {t} at {:?}, {} away", o.at, (((o.at[0] - p.at[0]).pow(2) + (o.at[2] - p.at[2]).pow(2)) as f64).sqrt() as i32);
+                                }
+                            }
+                        }
+                    }
+                    let mut state = v.puzzle.start();
+                    let mut out = vec![];
+                    let show = |q: &mut Piece, state: &[u8]| {
+                        let mut hit = std::collections::HashSet::new();
+                        for c in v.show(state) {
+                            if q.get(c.at[0], c.at[1], c.at[2]) != c.v {
+                                q.put(c.at[0], c.at[1], c.at[2], c.v);
+                                hit.insert((c.at[0] >> 5, c.at[2] >> 5));
+                            }
+                        }
+                        for k in hit {
+                            s.s.put(q.c.get_mut(&k).unwrap());
+                        }
+                    };
+                    let mid = |p: [i32; 3]| [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5];
+                    let go = |a: [i32; 3], b: [i32; 3]| {
+                        let l = crate::body::Land::new(&s.s).unwrap();
+                        let (a, b) = (mid(a), mid(b));
+                        crate::route::find(&l, a, b, &[]).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8))
+                    };
+                    // room by room, as somebody walks who looks around first
+                    let hall = |p: [i32; 3]| v.halls.iter().position(|h| !h.well && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz && p[1] >= h.y - 5 && p[1] < h.y + h.h && h.name != "cloister").or_else(|| v.halls.iter().position(|h| h.name == "cloister" && p[1] == h.y && (h.x - p[0]).abs() <= h.hx && (h.z - p[2]).abs() <= h.hz)).unwrap_or(if v.exit == Some(p) { v.halls.iter().position(|h| h.name == "out").unwrap() } else { 0 });
+                    let go = |a: [i32; 3], b: [i32; 3], state: &[u8]| {
+                        let (from, to) = (hall(a), hall(b));
+                        let mut by = vec![None; v.halls.len()];
+                        let mut todo = std::collections::VecDeque::from([from]);
+                        while let Some(i) = todo.pop_front() {
+                            for (k, t) in v.ties.iter().enumerate() {
+                                if (t.0 == i || t.1 == i) && v.puzzle.open(state, t.2) && by[t.0 + t.1 - i].is_none() && t.0 + t.1 - i != from {
+                                    by[t.0 + t.1 - i] = Some(k);
+                                    todo.push_back(t.0 + t.1 - i);
+                                }
+                            }
+                        }
+                        let mut l = vec![b];
+                        let mut i = to;
+                        while i != from {
+                            let Some(k) = by[i] else { return false };
+                            let d = v.doors[k];
+                            let (near, other) = if v.ties[k].0 == i { (d[0], d[1]) } else { (d[1], d[0]) };
+                            l.extend([near, other]);
+                            i = v.ties[k].0 + v.ties[k].1 - i;
+                            let mut q = v.halls[i].rests.clone();
+                            if i == from && b != a {
+                                q.clear();
+                            }
+                            if other[1] < v.halls[i].up - 3 {
+                                q.reverse();
+                            }
+                            l.extend(q);
+                        }
+                        if from == 0 || v.halls[from].well {
+                            let mut q = v.halls[from].rests.clone();
+                            if l.last().unwrap()[1] < v.halls[from].up - 3 {
+                                q.reverse();
+                            }
+                            l.extend(q);
+                        }
+                        if to == 0 || v.halls[to].well {
+                            let mut q = v.halls[to].rests.clone();
+                            if b[1] < v.halls[to].up - 3 {
+                                q.reverse();
+                            }
+                            l.splice(1..1, q);
+                        }
+                        l.push(a);
+                        l.reverse();
+                        l.windows(2).all(|w| w[0] == w[1] || go(w[0], w[1]) || { println!("      {name} {} breaks from {:?} to {:?}", w[0].len(), w[0], w[1]); false })
+                    };
+                    let d = &v.dungeon;
+                    let door = d.marks[3].unwrap();
+                    let beside = |q: &Piece, p: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|s| [p[0] + s[0], p[1], p[2] + s[1]]).into_iter().find(|c| q.get(c[0], c[1], c[2]) == 0).unwrap_or(p);
+                    let chest = beside(&q, d.marks[2].unwrap());
+                    if go(door, chest, &state) {
+                        out.push("the goal is open from the start".into());
+                    }
+                    let mut at = door;
+                    for a in &v.way {
+                        if !go(at, a.stand, &state) {
+                            out.push(format!("{:?} in {} cannot be reached from {at:?}", a.what, v.halls[a.room].name));
+                        }
+                        state = v.puzzle.act(&state, a.what).state;
+                        show(&mut q, &state);
+                        at = a.stand;
+                    }
+                    if !v.puzzle.done(&state) {
+                        out.push("not done".into());
+                    }
+                    if !go(at, chest, &state) {
+                        out.push(format!("no way to the goal from {at:?} to {chest:?}"));
+                    }
+                    if let Some(e) = v.exit {
+                        if !go(chest, e, &state) {
+                            out.push(format!("no way out from {chest:?} to {e:?}"));
+                        }
+                    } else if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Back) {
+                        if !go(chest, a.stand, &state) {
+                            out.push("no way to the lever of the shortcut".into());
+                        }
+                        state = v.puzzle.act(&state, a.what).state;
+                        show(&mut q, &state);
+                    }
+                    if !go(chest, door, &state) {
+                        out.push("no way back".into());
+                    }
+                    if let Some(a) = v.acts.iter().find(|a| a.what == super::puzzle::Do::Weight) {
+                        state = v.puzzle.act(&state, a.what).state;
+                        show(&mut q, &state);
+                    }
+                    for h in v.halls.iter().filter(|h| !h.well && h.name != "east_floor") {
+                        let c = (0..60).map(|k| [h.x + (k % 7) - 3, h.y - if h.name == "west_floor" { 5 } else { 0 }, h.z + k / 7 - 3]).find(|c| (0..2).all(|y| q.get(c[0], c[1] + y, c[2]) == 0) && q.get(c[0], c[1] - 1, c[2]) != 0);
+                        match c {
+                            None => out.push(format!("{} has no free floor", h.name)),
+                            Some(c) => if !go(at, c, &state) { out.push(format!("{} {c:?} cannot be reached", h.name)) },
+                        }
+                    }
+                    for a in &v.acts {
+                        if !go(at, a.stand, &state) && !matches!(a.what, super::puzzle::Do::Die) {
+                            out.push(format!("{:?} in {} {:?} is out of reach", a.what, v.halls[a.room].name, a.stand));
+                        }
+                    }
+                    for c in &d.dwellers {
+                        if q.get(c.at[0].floor() as i32, c.at[1] as i32, c.at[2].floor() as i32) != 0 {
+                            out.push(format!("a dweller stands in a block at {:?}", c.at));
+                        }
+                    }
+                    println!("{name} seed {} at {} {} {} graph {}: {} rooms, {} uses, {}", SEEDS[*i], p.at[0], p.at[1], p.at[2], v.graph, v.rooms(), v.way.len(), if out.is_empty() { "walked".into() } else { format!("{} PROBLEMS\n    {}", out.len(), out[..out.len().min(8)].join("\n    ")) });
+                    s.close();
+                }
+            });
+        }
+    });
+}
+
+/// The decks of deep places from above, with the ceilings off, and what stands over them. FAMILY, GRAPH.
+#[test]
+fn vault_pictures() {
+    if dump().is_none() {
+        return;
+    }
+    use crate::build::ids::Den as D;
+    let f = Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap());
+    let c = Colors::read();
+    let only = std::env::var("FAMILY").unwrap_or_default();
+    let w = world(env("SEED", 1));
+    let r = rules();
+    w.walk(|m| {
+        for kind in [D::Catacomb, D::Abbey, D::Mint, D::Refuge, D::Ember, D::Signal] {
+            let name = format!("{kind:?}").to_lowercase();
+            if !only.is_empty() && name != only {
+                continue;
+            }
+            let mut hit = None;
+            for a in -4..4 {
+                for b in -4..4 {
+                    for k in [3, 4] {
+                        if hit.is_none() && let Some(s) = w.den(m, k, (a, b)).filter(|s| s.kind == kind) {
+                            hit = Some((k + 8, (a, b), s));
+                        }
+                    }
+                }
+            }
+            let Some((t, k, s)) = hit else { continue };
+            let p = plan_of(&w, t, k).unwrap();
+            let crate::build::plan::About::Vault(v) = &p.about else { continue };
+            let e = p.reach;
+            let q = Piece::of(&w, &r, e[0] - 4, e[2] - 4, e[1] + 4, e[3] + 4, false);
+            let (cx, cz) = ((e[0] + e[1]) / 2, (e[2] + e[3]) / 2);
+            let half = ((e[1] - e[0]).max(e[3] - e[2])) / 2 + 2;
+            println!("{name} at {} {} {} graph {} middle {cx} {cz}", s.x, s.y, s.z, v.graph);
+            view(&q, &f, &c, &format!("{name}-top.ppm"), [s.x, s.z], 26, [s.y - 6, s.y + 26], 12, env("TURN", 0), true);
+            let mut levels: Vec<i32> = v.halls.iter().filter(|h| !h.well).map(|h| h.y).collect();
+            levels.sort();
+            levels.dedup();
+            let mut decks: Vec<i32> = vec![];
+            for y in levels {
+                if decks.last().is_none_or(|d| y - d > 5) {
+                    decks.push(y);
+                }
+            }
+            for (n, y) in decks.iter().enumerate() {
+                // only what belongs to the place
+                let mut d = Piece { c: HashMap::new() };
+                let vol = p.vol.as_ref().unwrap();
+                for z in vol.z0..vol.z0 + vol.d {
+                    for x in vol.x0..vol.x0 + vol.w {
+                        for u in y - 6..=y + 3 {
+                            let b = vol.get(x, u, z);
+                            if b != crate::build::plan::NONE && (u < y + 3 || q.get(x, u, z) != 0) {
+                                d.put(x, u, z, q.get(x, u, z));
+                            }
+                        }
+                    }
+                }
+                view(&d, &f, &c, &format!("{name}-deck{n}.ppm"), [cx, cz], half, [y - 6, y + 3], 8, 0, true);
+            }
+        }
+    });
 }

@@ -5,8 +5,10 @@ mod check;
 pub mod arch;
 pub mod civic;
 pub mod kit;
+pub mod lattice;
 #[allow(dead_code)]
 pub mod lib;
+pub mod puzzle;
 pub mod region;
 pub mod ruin;
 pub mod town;

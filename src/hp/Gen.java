@@ -382,7 +382,7 @@ public final class Gen {
     /** Nothing big stands here. */ boolean clear(double x, double z, double rad) { return featuresNear(x, z, rad, false).isEmpty() && doorsNear(x, z, rad + 20).isEmpty(); }
     List<Feature> featuresNear(double x, double z, double rad, boolean deep) { if(S.bare) return new ArrayList<>();
         ArrayList<Feature> out = null;
-        if (deep) for (Dungeon.Site s : deepNear(x, z, rad + Dungeon.REACH)) { Feature f = deepFeature(s); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } }
+        if (deep) for (Dungeon.Site s : deepNear(x, z, rad + deepReach())) { Feature f = deepFeature(s); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } }
         for (int t = 0; t < (S.realms ? 14 : 11); t = t == 3 ? 7 : t == 10 ? 13 : t + 1) { int C = t==0?spacing():FC[t]; double q = rad + (t == 13 ? Ruin.REACH : t == 10 ? Deepwell.FAR : t == 0 ? townReach() : t >= 8 ? 36 : t == 7 ? 26 : 20); for (int i = (int) Math.floor((x - q) / C); i <= Math.floor((x + q) / C); i++) for (int j = (int) Math.floor((z - q) / C); j <= Math.floor((z + q) / C); j++) { if (t == 0) { Town.Site s = site(i, j); if (s == null || Math.hypot(Math.max(0, Math.abs(s.x - x) - rad), Math.max(0, Math.abs(s.z - z) - rad)) > s.radius + 34) continue; } Feature f = feature(t, i, j); if (f != null && x + rad >= f.minX && x - rad <= f.maxX && z + rad >= f.minZ && z - rad <= f.maxZ) { if (out == null) out = new ArrayList<>(2); out.add(f); } } }
         return out == null ? List.of() : out;
     }
@@ -428,6 +428,7 @@ public final class Gen {
     public Dungeon.Site deep(int kind, int gx, int gz) { long k = Chunk.key(gx * 8 + kind, gz); Object o = S.deeps.get(k); if (o == null) { Gen g = new Gen(S, true); Dungeon.Site s; Core.Numbers q = Core.on ? Core.site(S, kind < 3 ? kind : kind + 2, gx, gz) : null; if (q != null) s = q == Core.Numbers.NONE ? null : Dungeon.read(q, kind == 2, kind == 0 ? site(gx, gz) : null); else if (S.realms) s = null; else if (kind == 0) { Town.Site t = site(gx, gz); s = t == null ? null : Dungeon.lair(g, t, gx, gz); } else s = kind == 1 ? Dungeon.wild(g, gx, gz) : Dungeon.cave(g, gx, gz); if (s != null) s.cell = new int[]{plan(kind), gx, gz};
             // Publish only after the cell key used by deepFeature has been assigned.
             S.deeps.put(k, o = s == null ? NONE_ : s); } return o == NONE_ ? null : (Dungeon.Site) o; }
+    /** How far a dungeon may reach from its door in this kind of world. */ int deepReach() { return S.realms ? Dungeon.DEPTH : Dungeon.REACH; }
     /** Dungeons whose entrance lies within rad. */
     public List<Dungeon.Site> deepNear(double x, double z, double rad) { return deepNear(x, z, rad, 3); }
     /** The same, but only those with a door under the open sky. */ List<Dungeon.Site> doorsNear(double x, double z, double rad) { return deepNear(x, z, rad, 2); }
@@ -700,5 +701,5 @@ public final class Gen {
         return best;
     }
     /** How rich a chest is at a place: 0 in a village house, 1 to 2 in ruins, up to 5 in the deepest dungeon. */
-    double lootLevel(int x, int y, int z) { for (Dungeon.Site s : deepNear(x, z, Dungeon.REACH)) { Dungeon d = dungeon(s); if (d != null && d.holds(x, y, z)) return Math.min(5, 1.3 + s.might * 2.6 + (d.vault != null && d.vault[0] == x && d.vault[1] == y && d.vault[2] == z ? .9 : 0)); } for (Summit s : summitsNear(x, z, 30)) if (Math.abs(y - s.site.y) < 14) return 5; for (Place s : standing(x, z, 32)) if (Math.abs(x - s.site.x) < s.site.type.reach && Math.abs(z - s.site.z) < s.site.type.reach && y > s.top - 4) return s.level; double ground = land(x, z, new Col()).h, deep = ground - y; return deep > 9 ? Math.min(5, 1.4 + deep / 45) : y > 330 ? 3.2 : nearSite(x, z, 10) ? 0 : 1; }
+    double lootLevel(int x, int y, int z) { for (Dungeon.Site s : deepNear(x, z, deepReach())) { Dungeon d = dungeon(s); if (d != null && d.holds(x, y, z)) return Math.min(5, 1.3 + s.might * 2.6 + (d.vault != null && d.vault[0] == x && d.vault[1] == y && d.vault[2] == z ? .9 : 0)); } for (Summit s : summitsNear(x, z, 30)) if (Math.abs(y - s.site.y) < 14) return 5; for (Place s : standing(x, z, 32)) if (Math.abs(x - s.site.x) < s.site.type.reach && Math.abs(z - s.site.z) < s.site.type.reach && y > s.top - 4) return s.level; double ground = land(x, z, new Col()).h, deep = ground - y; return deep > 9 ? Math.min(5, 1.4 + deep / 45) : y > 330 ? 3.2 : nearSite(x, z, 10) ? 0 : 1; }
 }

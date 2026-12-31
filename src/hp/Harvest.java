@@ -32,7 +32,7 @@ public final class Harvest {
 
     /** Breaks a voxel the way a tool would. items is false when the tool is too weak to get anything out of it. */
     public void breakAt(int x, int y, int z, Items.Tool t, boolean items) {
-        if (g.world.id(x, y, z) == CHEST && Fiend.trap(g, x, y, z)) return;
+        if (g.world.id(x, y, z) == CHEST && Fiend.trap(g, x, y, z)) return; if (g.delve.fast(x, y, z)) return;
         World w = g.world; int v = w.get(x, y, z), id = what(v); if (id == AIR || id == WATER || id == LAVA || id == BEDROCK) return;
         int luck = t != null && t.gem == 5 ? 1 : 0; twice = t != null && Growth.ore(id) > 0 && (v & PLACED) == 0 && g.rnd.nextDouble() < Charm.PROSPECT.part(t.charm(Charm.PROSPECT)); boolean smelt = t != null && t.gem == 2; w.begin();
         if (KIND[id] == K_TRUNK && id != CACTUS && (v & PLACED) == 0) fell(x, y, z, luck); else {

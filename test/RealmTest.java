@@ -1,0 +1,22 @@
+package hp;
+
+import java.util.*;
+
+/** What the tests of realms need to see of the game. */
+public final class RealmTest {
+    /** The nearest dungeon of a type (its number), looked for among the deep places of realms. */
+    public static Dungeon find(Game g, int type, double x, double z) {
+        for (double r = 900; r < 9000; r *= 1.6) { Dungeon.Site b = null; double best = r; for (Dungeon.Site s : g.world.gen().deepNear(x, z, r)) if (s.type.ordinal() == type && Math.hypot(s.x - x, s.z - z) < best) { b = s; best = Math.hypot(s.x - x, s.z - z); } if (b != null) return g.world.gen().dungeon(b); }
+        return null;
+    }
+    public static int[] answer(Dungeon d) { return d.answer; } public static List<int[]> stairs(Dungeon d) { return d.stairs; }
+    public static byte[] state(Game g, Dungeon d) { return g.delve.deed(d.site).state.clone(); }
+    public static boolean solved(Game g, Dungeon d) { return g.delve.deed(d.site).is(Delve.SOLVED); }
+    public static int due(Game g, Dungeon d) { var q = g.delve.deed(d.site).due; return q == null ? -1 : q.size(); }
+    /** A way as villagers find it, or null. */
+    public static List<double[]> way(Game g, double x, double y, double z, double[] to) { Route r = new Route(g.world, x, y, z, to); r.run(); return r.way; }
+    public static Bag chest(Game g, int[] p) { return g.chest(p[0], p[1], p[2]); }
+    public static int gates(Game g, Dungeon d) { int n = 0; Dungeon.Vol v = d.vol; for (int z = v.z0; z < v.z0 + v.d; z++) for (int x = v.x0; x < v.x0 + v.w; x++) for (int y = v.y0; y < v.y0 + v.h; y++) { int q = v.get(x, y, z); if (q != Dungeon.NONE && (q & 255) == Props.BARS && g.world.ready(x, z) && (g.world.get(x, y, z) & 255) == Props.BARS) n++; } return n; }
+    public static void door(Game g, int x, int y, int z) { g.harvest.door(x, y, z); }
+    public static long dwellers(Game g, Dungeon d) { return g.mobs.stream().filter(m -> m.den == d && !m.dead()).count(); }
+}

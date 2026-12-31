@@ -8,9 +8,9 @@ import java.util.*;
 
 /** What the hero does to the old places of the world: who is still down there, which bars stand open, what was read, and how it all ended. */
 public final class Delve {
-    static final int SEEN = 1, HEARD = 2, READ = 4, WON = 8, PEACE = 16, RELIC = 32, OPEN = 64;
+    static final int SEEN = 1, HEARD = 2, READ = 4, WON = 8, PEACE = 16, RELIC = 32, OPEN = 64, /** The puzzle of a deep place of realms is solved. */ SOLVED = 128;
     /** The memory of one dungeon. fallen has a bit for everybody who lived there. */
-    static final class Deed { int x, z, flags, day, foe; long fallen; String name = "", about = ""; boolean is(int f) { return (flags & f) != 0; } }
+    static final class Deed { int x, z, flags, day, foe; long fallen; String name = "", about = ""; /** How the puzzle stands. Empty until somebody touches it. */ byte[] state = {}; /** Cells that have still to change: x, y, z, voxel, and three it may be now. Null until it was looked after. */ ArrayDeque<int[]> due; boolean is(int f) { return (flags & f) != 0; } }
     /** A page the hero keeps. */
     public static final class Note { public final String title, text; public final int day; Note(String t, String x, int d) { title = t; text = x; day = d; } }
 
@@ -25,18 +25,19 @@ public final class Delve {
     /** Has the hero ended the trouble of this town, one way or the other? */ public boolean tamed(Town t) { Dungeon.Site s = lair(t); Deed d = s == null ? null : deeds.get(s.key); return d != null && d.is(WON | PEACE); }
     boolean peaceful(Dungeon d) { Deed q = deeds.get(d.site.key); return q != null && q.is(PEACE); }
     public boolean won(Dungeon d) { return deed(d.site).is(WON); }
-    /** The dungeon around a place, or null. */ Dungeon at(double x, double y, double z) { for (Dungeon.Site s : g.world.gen().deepNear(x, z, Dungeon.REACH)) { Dungeon d = g.world.gen().dungeon(s); if (d != null && d.holds(x, y, z)) return d; } return null; }
+    /** The dungeon around a place, or null. */ Dungeon at(double x, double y, double z) { for (Dungeon.Site s : g.world.gen().deepNear(x, z, g.world.gen().deepReach())) { Dungeon d = g.world.gen().dungeon(s); if (d != null && d.holds(x, y, z)) return d; } return null; }
     boolean holds(double x, double y, double z) { return near != null && near.holds(x, y, z); }
 
     // ------------------------------------------------------------ every moment
     void update(double dt) {
         spikes(dt); t -= dt; if (t > 0) return; t = .35; Actor a = g.player.a; inside = near = null; double best = 1e9;
-        for (Dungeon.Site s : g.world.gen().deepNear(a.m.x(), a.m.z(), 105)) {
+        for (Dungeon.Site s : g.world.gen().deepNear(a.m.x(), a.m.z(), g.world.gen().deepReach() + 27)) {
             if (!g.world.ready(s.x, s.z)) continue; Dungeon d = g.world.gen().dungeon(s); if (d == null) continue; Deed q = deed(s); double far = Math.hypot(a.m.x() - s.x, a.m.z() - s.z); if (far < best) { best = far; near = d; } boolean in = d.holds(a.m.x(), a.m.y() + .5, a.m.z()); if (in) inside = d;
             if (!q.is(SEEN) && (in || Math.hypot(a.m.x() - d.door[0], a.m.z() - d.door[2]) < 15 && Math.abs(a.m.y() - d.door[1]) < 12)) { q.flags |= SEEN; g.hud.banner(s.name, s.about()); g.sound.ui("goal", .35, .7); g.goal("dungeon"); g.player.growth.find(Growth.PLACE); }
             if (s.deep && !q.is(SEEN) && far < 60 && Math.abs(a.m.y() - d.door[1]) < 40 && a.m.y() < g.world.gen().groundY(a.m.x(), a.m.z()) - 8 && g.rnd.nextInt(26) == 0) g.sound.at(s.type == Dungeon.Type.HIVE ? "chitter" : "cave", d.door[0], d.door[1] + 1, d.door[2], 1.6, .7);
-            wake(d, q); gates(d, q);
+            wake(d, q); gates(d, q); mend(d, q);
         }
+        if (inside != null) near = inside;
     }
     /** Dwellers appear while the hero is still some rooms away. */
     private void wake(Dungeon d, Deed q) {
@@ -52,6 +53,28 @@ public final class Delve {
         for (Dungeon.Lock o : d.locks) { if ((q.fallen & o.need) != o.need && !q.is(PEACE)) continue; World w = g.world; int[] b = o.bars.get(0); if (!w.ready(b[0], b[2])) continue; boolean shut = false; for (int[] p : o.bars) shut |= (w.get(p[0], p[1], p[2]) & 255) == Props.BARS; if (!shut) continue;
             w.begin(); for (int[] p : o.bars) if ((w.get(p[0], p[1], p[2]) & 255) == Props.BARS) w.set(p[0], p[1], p[2], AIR, 0); w.end(); g.sound.at("gate", b[0], b[1], b[2], 1, .8); g.toast(o.word); }
     }
+    // ------------------------------------------------------------ the puzzles of realms
+    /** Lets the rooms look the way the puzzle stands, as far as they are loaded. What the hero dug away or built stays. */
+    private void mend(Dungeon d, Deed q) {
+        if (!d.site.type.vault()) return;
+        if (q.due == null) { q.due = new ArrayDeque<>(); if (q.state.length > 0) { Core.Numbers n = Core.turn(g.world.gen().S, d.site.cell, q.state, -1); if (n != null) turned(q, n); } }
+        if (q.due.isEmpty()) return; World w = g.world; w.begin();
+        for (int k = q.due.size(); k > 0; k--) { int[] c = q.due.poll(); if (!w.ready(c[0], c[2])) { q.due.add(c); continue; } int v = w.get(c[0], c[1], c[2]); if (v != c[3] && (v == c[4] || v == c[5] || v == c[6]) && !((c[3] & 255) == Props.BARS && v == AIR)) w.set(c[0], c[1], c[2], c[3], 0); }
+        w.end();
+    }
+    /** Takes over what Core.turn says: whether this was the solution just now, whether it did any good, and the words. */
+    private Object[] turned(Deed q, Core.Numbers n) {
+        boolean done = n.i() != 0, news = n.i() != 0, good = n.i() != 0; byte[] s = new byte[n.i()]; for (int k = 0; k < s.length; k++) s[k] = (byte) n.i(); q.state = s; if (done) q.flags |= SOLVED; String word = n.text(); q.due.clear(); for (int k = n.i(); k > 0; k--) q.due.add(n.i(7)); return new Object[]{news, good, word};
+    }
+    private static Dungeon.Act act(Dungeon d, int x, int y, int z) { if (d != null) for (Dungeon.Act a : d.acts) if (same(a.at(), x, y, z)) return a; return null; }
+    /** Is this part of a puzzle, or does it carry one? Such things cannot be broken, or nobody could ever solve it. */
+    public boolean fast(int x, int y, int z) { return act(near, x, y, z) != null || act(near, x, y + 1, z) != null; }
+    private void turn(Dungeon d, Deed q, int act) {
+        if (q.due == null) mend(d, q); Core.Numbers n = Core.turn(g.world.gen().S, d.site.cell, q.state, act); if (n == null) return; Object[] o = turned(q, n); mend(d, q); int[] p = d.acts.get(act).at(); boolean news = (boolean) o[0], good = (boolean) o[1]; String word = (String) o[2];
+        g.toast(word); g.sound.at(news ? "gate" : g.world.id(p[0], p[1], p[2]) == Props.BELL ? "bell" : good ? "clink" : "click", p[0] + .5, p[1] + .5, p[2] + .5, 1, good ? 1 : .8); if (!news) return;
+        q.day = q.day == 0 ? g.day : q.day; g.sound.ui("won", .7, 1); g.hud.banner(d.site.name + " opens", word); g.player.growth.gain(Growth.quiet(d.site.might)); note(d.site.name, word + ". What was kept here can be reached now.");
+    }
+
     /** Spikes hurt everyone who does not walk with care. */
     private void spikes(double dt) {
         if ((beastT -= dt) < 0) { beastT = .9; if (inside == null) for (Mob m : g.mobs) if (!m.dead() && m.life == null && g.hostile(m, g.player.a) && m.m.ground() && g.world.id((int) Math.floor(m.m.x()), (int) Math.floor(m.m.y() + .1), (int) Math.floor(m.m.z())) == Props.SPIKES) { Actor.Blow b = new Actor.Blow(); b.why = "SPIKES"; b.damage = 3; b.lift = 3; b.dx = Math.sin(m.yaw()); b.dz = Math.cos(m.yaw()); b.push = 2; m.take(b); } }
@@ -77,11 +100,11 @@ public final class Delve {
     // ------------------------------------------------------------ things that can be used
     /** What a right click does here, or null. */
     String use(int x, int y, int z) {
-        if (near == null) return null; Deed q = deed(near.site); if (near.book != null && same(near.book, x, y, z)) return "read the old pages"; if (near.heart != null && same(near.heart, x, y, z)) return q.is(PEACE) ? "stand still for a moment" : q.is(WON) ? null : q.is(READ) || q.is(RELIC) ? "give " + near.giftWord : "look at it closely"; return null;
+        if (near == null) return null; Deed q = deed(near.site); Dungeon.Act w = act(near, x, y, z); if (w != null) return w.word(); if (near.book != null && same(near.book, x, y, z)) return "read the old pages"; if (near.heart != null && same(near.heart, x, y, z)) return q.is(PEACE) ? "stand still for a moment" : q.is(WON) ? null : q.is(READ) || q.is(RELIC) ? "give " + near.giftWord : "look at it closely"; return null;
     }
     private static boolean same(int[] p, int x, int y, int z) { return p[0] == x && p[1] == y && p[2] == z; }
     boolean used(int x, int y, int z) {
-        if (use(x, y, z) == null) return false; Dungeon d = near; Deed q = deed(d.site); if (same(d.book, x, y, z)) { if (!q.is(READ)) { g.player.growth.find(Growth.PAGES); g.leaves.leaf(); } q.flags |= READ; String s = String.join("\n", d.pages); note(d.site.name, s); g.menu.read(d.site.name, s); g.goal("read"); return true; }
+        if (use(x, y, z) == null) return false; Dungeon d = near; Deed q = deed(d.site); for (int k = 0; k < d.acts.size(); k++) if (same(d.acts.get(k).at(), x, y, z)) { turn(d, q, k); return true; } if (same(d.book, x, y, z)) { if (!q.is(READ)) { g.player.growth.find(Growth.PAGES); g.leaves.leaf(); } q.flags |= READ; String s = String.join("\n", d.pages); note(d.site.name, s); g.menu.read(d.site.name, s); g.goal("read"); return true; }
         if (q.is(PEACE)) { g.toast("All is quiet"); return true; } if (!q.is(READ) && !q.is(RELIC)) { g.toast("It waits for something. Perhaps somebody wrote down what"); return true; } boolean relic = d.gift == Items.RELIC;
         if (relic && !q.is(RELIC)) { g.toast("The warden of this place carries " + d.giftWord); return true; } if (g.player.bag.count(d.gift) < d.gifts) { g.toast("You need " + d.giftWord); return true; }
         g.player.bag.take(d.gift, d.gifts); q.flags |= PEACE; q.day = g.day; for (Mob o : g.mobs) if (o.den == d) { o.target(null); o.last(null); } for (int i = 0; i < 40; i++) g.fx.add(Fx.STAR, x + .5 + g.rnd.nextGaussian() * .5, y + 1 + g.rnd.nextDouble(), z + .5 + g.rnd.nextGaussian() * .5, g.rnd.nextGaussian() * .6, 1.4 + g.rnd.nextDouble(), g.rnd.nextGaussian() * .6, .16, 1.6, 0xffffe8a0, 5, -.3, .6); g.sound.at("spell_soft", x, y, z, 1, .8);
@@ -100,11 +123,11 @@ public final class Delve {
     void note(String title, String text) { for (Note n : notes) if (n.title.equals(title) && n.text.equals(text)) return; notes.add(new Note(title, text, g.day)); }
 
     void write(DataOutputStream o) throws IOException {
-        o.writeInt(deeds.size()); for (var e : deeds.entrySet()) { Deed d = e.getValue(); o.writeLong(e.getKey()); o.writeInt(d.x); o.writeInt(d.z); o.writeInt(d.flags); o.writeInt(d.day); o.writeInt(d.foe); o.writeLong(d.fallen); o.writeUTF(d.name); o.writeUTF(d.about); }
+        o.writeInt(deeds.size()); for (var e : deeds.entrySet()) { Deed d = e.getValue(); o.writeLong(e.getKey()); o.writeInt(d.x); o.writeInt(d.z); o.writeInt(d.flags); o.writeInt(d.day); o.writeInt(d.foe); o.writeLong(d.fallen); o.writeUTF(d.name); o.writeUTF(d.about); if (g.world.shared.realms) { o.writeInt(d.state.length); o.write(d.state); } }
         o.writeInt(notes.size()); for (Note n : notes) { o.writeUTF(n.title); o.writeUTF(n.text); o.writeInt(n.day); }
     }
     void read(DataInputStream i) throws IOException {
-        clear(); int n = i.readInt(); for (int k = 0; k < n; k++) { long key = i.readLong(); Deed d = new Deed(); d.x = i.readInt(); d.z = i.readInt(); d.flags = i.readInt(); d.day = i.readInt(); d.foe = i.readInt(); d.fallen = i.readLong(); d.name = i.readUTF(); d.about = i.readUTF(); deeds.put(key, d); }
+        clear(); int n = i.readInt(); for (int k = 0; k < n; k++) { long key = i.readLong(); Deed d = new Deed(); d.x = i.readInt(); d.z = i.readInt(); d.flags = i.readInt(); d.day = i.readInt(); d.foe = i.readInt(); d.fallen = i.readLong(); d.name = i.readUTF(); d.about = i.readUTF(); if (g.world.shared.realms) { int l = i.readInt(); if (l < 0 || l > 64) throw new IOException("a puzzle of " + l + " parts"); d.state = i.readNBytes(l); if (d.state.length != l) throw new EOFException(); } deeds.put(key, d); }
         n = i.readInt(); for (int k = 0; k < n; k++) notes.add(new Note(i.readUTF(), i.readUTF(), i.readInt()));
     }
 }

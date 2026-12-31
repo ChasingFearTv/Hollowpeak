@@ -288,11 +288,11 @@ impl Gen<'_> {
             if t > 20 && best.is_some() {
                 break;
             }
-            let x = ((gx as f64 + 0.09 + 0.82 * r.next()) * size).floor();
-            let z = ((gz as f64 + 0.09 + 0.82 * r.next()) * size).floor();
+            let x = ((gx as f64 + 0.14 + 0.72 * r.next()) * size).floor();
+            let z = ((gz as f64 + 0.14 + 0.72 * r.next()) * size).floor();
             let c = *self.column(x, z);
             // enough ground below for all decks, and none of them close to the bottom of the world
-            if c.h < (SEA + 5) as f64 || c.edge < 16. || c.mm > 0.6 || hypot(x, z) < 130. || w.near_site(self.m, x, z, 58.) || self.w.ruins_near(self.m, x, z, 60.) {
+            if c.h < (SEA + 5) as f64 || c.edge < 16. || c.mm > 0.6 || hypot(x, z) < 130. || w.near_site(self.m, x, z, 96.) || self.w.ruins_near(self.m, x, z, 96.) {
                 continue;
             }
             let (mut rough, mut low): (f64, i32) = (0., 0);
@@ -303,6 +303,10 @@ impl Gen<'_> {
                 low += i32::from(o.edge < 6. || o.h < (SEA + 2) as f64);
             }
             if rough > 3.2 || low > 0 || w.chasms_near(self.m, x, z, 210.).iter().any(|q| hypot(q[0] - x, q[1] - z) < q[2] + DEPTH) {
+                continue;
+            }
+            // a dungeon goes before a shelter
+            if kind == 1 && w.vaults_near(self.m, x, z, 2. * DEPTH - 20., 1) {
                 continue;
             }
             let mut deepest = 1e9f64;
@@ -377,6 +381,13 @@ impl World {
             }
         }
         lack
+    }
+    /// Is there a deep place of realm/ within reach? Of the first kind only, or of both.
+    pub fn vaults_near(&self, m: &mut Walker, x: f64, z: f64, far: f64, kinds: i32) -> bool {
+        self.style.realms && (0..kinds).any(|k| {
+            let c = VAULTS[k as usize] as f64;
+            (floor((x - far) / c)..=floor((x + far) / c)).any(|i| (floor((z - far) / c)..=floor((z + far) / c)).any(|j| self.den(m, 3 + k, (i, j)).is_some_and(|s| hypot(s.x as f64 - x, s.z as f64 - z) < far)))
+        })
     }
     pub fn ruins_near(&self, m: &mut Walker, x: f64, z: f64, margin: f64) -> bool {
         let (c, r) = (RUINS as f64, 80. + margin);

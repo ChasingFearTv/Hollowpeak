@@ -48,7 +48,7 @@ final class Chart {
             for (Object[] p : g.heights.known()) { int X = ((Number) p[0]).intValue(), Z = ((Number) p[1]).intValue(); float X0 = px(X), Y0 = py(Z); for (int i = 0; i < 7; i++) u.rect(X0 - 1 - i * 1.1f, Y0 - 7 + i * 2, 2 + i * 2.2f, 2.2f, 0, i < 2 ? 0xffffffff : 0xff9ab0c8); tag(u, String.valueOf(p[3]), X, Z, 0xffd8e8f8, 1800); l.add(new Pin(fixed(String.valueOf(p[3]), X + .5, 0, Z + .5, false, 5), false, 7)); }
             for (Boat b : g.boats) dot(u, b.x, b.z, 0xffc89060, 6); for (Quests.Quest q : g.quests.open) { double[] to = g.quests.to(q); if (to != null) dot(u, to[0], to[1], 0xffffc845, q == g.quests.tracked ? 8 : 6); }
         }
-        for (Delve.Deed d : g.delve.known()) { dot(u, d.x, d.z, d.is(Delve.WON | Delve.PEACE) ? 0xff8a9a8a : 0xffb8505a, 6); tag(u, d.name, d.x, d.z, 0xfff0c8b8, 1600); l.add(new Pin(fixed(d.name, d.x + .5, 0, d.z + .5, false, 3), false, 6)); }
+        for (Delve.Deed d : g.delve.known()) { dot(u, d.x, d.z, d.is(Delve.WON | Delve.PEACE | Delve.SOLVED) ? 0xff8a9a8a : 0xffb8505a, 6); tag(u, d.name, d.x, d.z, 0xfff0c8b8, 1600); l.add(new Pin(fixed(d.name, d.x + .5, 0, d.z + .5, false, 3), false, 6)); }
         dot(u, sx, sz, 0xff5a8ae0, 8); l.add(new Pin(fixed("Home", sx, g.player.spawnY, sz, true, 1), false, 8)); for (Marks.Mark q : g.marks.own) if (!caves || Math.abs(q.y - g.player.a.m.y() - down) < 60 || span > 200) l.add(new Pin(q, true, 8)); for (Marks.Grave q : g.marks.graves) l.add(new Pin(q, true, 11)); return l;
     }
     private void names(Ui u) {

@@ -219,7 +219,7 @@ impl World {
     }
     /// Is there no town, no dungeon and no other building where a landmark wants to stand?
     pub fn vacant(&self, m: &mut Walker, x: f64, z: f64) -> bool {
-        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.) && !self.realm_near(m, x, z, 30.)
+        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.) && !self.realm_near(m, x, z, 120.)
     }
     /// Every plan that touches a square of this half width: Gen.featuresNear. deep: dungeons too.
     pub fn plans_near(&self, m: &mut Walker, x: f64, z: f64, rad: f64, deep: bool) -> Vec<Arc<Plan>> {

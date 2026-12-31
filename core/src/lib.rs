@@ -64,7 +64,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    16
+    17
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -279,6 +279,27 @@ pub unsafe extern "C" fn hp_plan_take(p: *const Shown, numbers: *mut f64, v: *mu
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hp_plan_free(p: *mut Shown) {
     drop(unsafe { Box::from_raw(p) });
+}
+
+/// The puzzle of a deep place of realm/: what a use (act, or -1 for none) makes of its state, see Vault::turn. The state may be empty, which is
+/// how it stands at first. Gives how many numbers there are; when that is more than fit, nothing was written. -1 when there is no puzzle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hp_turn(w: *const World, t: i32, gx: i32, gz: i32, state: *const u8, len: i32, act: i32, out: *mut f64, room: i32) -> i32 {
+    let (w, state, out) = unsafe { (&*w, from_raw_parts(state, len as usize), from_raw_parts_mut(out, room as usize)) };
+    let work = || {
+        let plan = w.walk(|m| w.plan(m, t, (gx, gz)))?;
+        let build::plan::About::Vault(v) = &plan.about else { return None };
+        Some(v.turn(state, act))
+    };
+    match catch_unwind(AssertUnwindSafe(work)) {
+        Ok(Some(n)) => {
+            if n.len() <= out.len() {
+                out[..n.len()].copy_from_slice(&n);
+            }
+            n.len() as i32
+        }
+        _ => -1,
+    }
 }
 
 /// Fills chunks for one thread at a time. Lives until hp_chunk_free.

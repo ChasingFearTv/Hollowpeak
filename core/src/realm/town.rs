@@ -893,7 +893,7 @@ impl<'a> Lay<'a, '_> {
             let (x, z) = (s.x as f64 + cos(a) * d, s.z as f64 + sin(a) * d);
             let Some(to) = nearest(&self.d.road, x, z, 0.5) else { return false };
             let t = facing(x - to[0], z - to[1]) as usize;
-            if let Some(l) = self.d.fit(&turned[t], floor(x), floor(z), if k < 100 { 3. } else if k < 260 { 5.5 } else { 7.5 }, 2.2).filter(|l| self.inside(l)) {
+            if let Some(l) = self.d.fit(&turned[t], floor(x), floor(z), if k < 100 { 3. } else if k < 260 { 5.5 } else { 9.5 }, 2.2).filter(|l| self.inside(l)) {
                 // the way to its door may not lead through a house
                 let (n, mut free) = ((hypot(to[0] - x, to[1] - z) / 1.5) as i32, true);
                 for i in 1..n {

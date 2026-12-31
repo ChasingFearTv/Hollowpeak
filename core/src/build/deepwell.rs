@@ -76,7 +76,7 @@ impl Gen<'_> {
                 }
                 let e = [x + d[0] * 58, z + d[1] * 58];
                 let (ex, ez) = (e[0] as f64, e[1] as f64);
-                if w.door(self.m, ex, ez, 40.) || w.stands(self.m, 8, ex, ez, 44.) || w.stands(self.m, 9, ex, ez, 44.) {
+                if w.door(self.m, ex, ez, 40.) || w.vaults_near(self.m, ex, ez, 170., 2) || w.stands(self.m, 8, ex, ez, 44.) || w.stands(self.m, 9, ex, ez, 44.) {
                     continue;
                 }
                 let score = (hi - lo) * 0.06 + (high - low) * 0.16 + i as f64 * 0.05 + r.next() * 0.3;

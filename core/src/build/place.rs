@@ -207,7 +207,7 @@ impl Gen<'_> {
             }
             let (lo, hi) = self.range(x, z, h, reach);
             let rough = (hi - lo) / t.rough();
-            if lo < sea + 1.4 || rough > 1.9 || w.door(self.m, x as f64, z as f64, (reach + 26) as f64) || self.torn(x, z, reach + 70, reach as f64 + 12.) {
+            if lo < sea + 1.4 || rough > 1.9 || w.door(self.m, x as f64, z as f64, (reach + 26) as f64) || w.vaults_near(self.m, x as f64, z as f64, (reach + 106) as f64, 2) || self.torn(x, z, reach + 70, reach as f64 + 12.) {
                 continue;
             }
             let wanted = match t {

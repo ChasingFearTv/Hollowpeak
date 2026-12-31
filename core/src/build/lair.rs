@@ -81,7 +81,7 @@ impl Gen<'_> {
             }
             let (lo, hi) = self.range(x, z, h, reach);
             let rough = (hi - lo) / (if coast { 6. } else { t.rough() });
-            if lo < sea + (if coast { -9. } else { 1.4 }) || rough > 1.9 || w.door(self.m, fx, fz, (reach + 26) as f64) || self.torn(x, z, reach + 70, reach as f64 + 12.) {
+            if lo < sea + (if coast { -9. } else { 1.4 }) || rough > 1.9 || w.door(self.m, fx, fz, (reach + 26) as f64) || w.vaults_near(self.m, fx, fz, (reach + 106) as f64, 2) || self.torn(x, z, reach + 70, reach as f64 + 12.) {
                 continue;
             }
             let score = rough + i as f64 * 0.06 - (if coast { 0.6 } else { 0. });
