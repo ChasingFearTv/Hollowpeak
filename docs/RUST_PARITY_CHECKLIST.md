@@ -83,6 +83,7 @@ The graphics card sets the pace in both, so the move alone does not raise the fr
 ## Left
 
 1. The open rows above.
-2. A real update from an installed Java version. Versions 1.0.5 and 1.0.6 only accept a package with `app/hollowpeak.jar` and `runtime/bin/server/jvm.dll` in it, so the first Rust release needs small stand-in files with these names.
-3. `package.sh`, `tools/windows_release.py` and the workflows still build the Java game.
-4. Freeze the translation, then the renderer features of the requirement in `PROGRESS.md`, LabPBR first.
+2. AMD and Intel graphics cards.
+3. Freeze the translation: `game/src` becomes the source, the converter goes. Then the renderer features the owner asked for, LabPBR first.
+
+Done since: `tools/windows_release.py` and both workflows build and check the Rust game without Java. A copy of an installed 1.0.5 was updated with the finished ZIP. The package keeps two stand-in files for this (`app/hollowpeak.jar`, `runtime/bin/server/jvm.dll`), because versions up to 1.0.6 refuse an update without them. Their updater also closes the output of the game it starts, so the game must never fail when it cannot print.

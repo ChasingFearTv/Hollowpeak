@@ -1,5 +1,7 @@
 # Handoff, 2026-12-30
 
+> From before the whole game moved to Rust. For the state since 1.1.0 read the [parity checklist](RUST_PARITY_CHECKLIST.md).
+
 For whoever continues the Rust and Vulkan work, with any assistant. Read this, then [HOLLOWPEAK_RECOVERY_PROGRESS.md](HOLLOWPEAK_RECOVERY_PROGRESS.md), which holds the milestones, how each system works and the owner's decisions.
 
 ## Where it stands

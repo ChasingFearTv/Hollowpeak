@@ -208,7 +208,7 @@ Sometimes the greatest adventure is simply stopping to appreciate the world arou
 
 ## Powered by Its Own Engine
 
-Hollowpeak is built from the ground up using a custom game engine written in Rust and powered by Vulkan. On a PC where Vulkan cannot start, it falls back to OpenGL.
+Hollowpeak is built from the ground up using a custom game engine written in Rust and powered by Vulkan. It needs a graphics card and driver with Vulkan 1.3.
 
 Rather than relying on an established commercial game engine, Hollowpeak contains its own systems for rendering, animation, physics, combat, audio, procedural generation, and user interfaces.
 
@@ -216,7 +216,7 @@ Rather than relying on an established commercial game engine, Hollowpeak contain
 
 | System | Technology |
 |---|---|
-| Graphics | Custom OpenGL renderer |
+| Graphics | Custom Vulkan renderer |
 | World | Procedural terrain and voxel systems |
 | Lighting | Voxel-based ray-traced lighting |
 | Rendering | GPU-driven visibility and occlusion culling |
@@ -315,7 +315,7 @@ Whether you wish to improve the engine, refine gameplay, create artwork, report 
 
 **Created by [ChasingFearTv](https://github.com/ChasingFearTv)**
 
-Built using Rust, Vulkan, OpenGL, and a custom game engine.
+Built using Rust, Vulkan, and a custom game engine.
 
 Special acknowledgment to the MakeHuman community and the creators of the third-party resources used throughout the project.
 

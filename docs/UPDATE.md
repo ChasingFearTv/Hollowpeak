@@ -4,7 +4,7 @@
 
 * The whole game now runs as a **Rust** program and draws with **Vulkan**. It no longer contains or needs Java. Gameplay, content, your saves and how far you can see stay as they were.
 * **Check for Update** in an older version brings you here. Your worlds and settings stay in `Saved Games\Hollowpeak`.
-* If Vulkan cannot start on your PC, the game goes back to OpenGL by itself. You can also choose with **Options > Graphics > Renderer**. The change counts from the next start. Safe Mode always uses OpenGL.
+* The game now needs a graphics card and driver with **Vulkan 1.3**. OpenGL is no longer available. If the game cannot start, update your graphics driver first.
 
 ## One page for graphics
 
