@@ -633,7 +633,8 @@ impl Motion {
         p.q.set(I.chest.get(), C.clone());
         let Ws: Arr<f64> = Q::mul(&Wh, &S);
         let Wc: Arr<f64> = Q::mul(&Ws, &C);
-        let hp: Arr<f64> = arr![r.get(I.hips.get()).x.get() + p.root[0], r.get(I.hips.get()).y.get() + p.root[1], r.get(I.hips.get()).z.get() + p.root[2]];
+        let hp: Arr<f64> = arr![r.bones.at(I.hips.get()).x.get() + p.root[0], r.bones.at(I.hips.get()).y.get() + p.root[1], r.bones.at(I.hips.get()).z.get()
+            + p.root[2]];
         let sp: Arr<f64> = Motion::at(&r, &hp, &Wh, I.hips.get(), I.spine.get());
         let cp: Arr<f64> = Motion::at(&r, &sp, &Ws, I.spine.get(), I.chest.get());
         let flip: f64 = (if c[Motion::HPIT].abs() > 1.6 { 0 } else { 1 }) as f64;
@@ -1282,9 +1283,9 @@ impl Ids {
         Fin::init(&self.shin_r, r.id(&s!("shinR")));
         Fin::init(&self.foot_r, r.id(&s!("footR")));
         Fin::init(&self.arm, (Motion::len(r, self.arm_l.get(), self.fore_l.get()) + Motion::len(r, self.fore_l.get(), self.hand_l.get())) / 0.525);
-        Fin::init(&self.shoulder, r.get(self.arm_l.get()).y.get());
-        Fin::init(&self.leg, r.get(self.leg_l.get()).y.get() / 0.90);
-        Fin::init(&self.wide, rt::names::max(0., r.get(self.arm_l.get()).x.get().abs() - 0.165 * self.arm.get() - 0.04));
+        Fin::init(&self.shoulder, r.bones.at(self.arm_l.get()).y.get());
+        Fin::init(&self.leg, r.bones.at(self.leg_l.get()).y.get() / 0.90);
+        Fin::init(&self.wide, rt::names::max(0., r.bones.at(self.arm_l.get()).x.get().abs() - 0.165 * self.arm.get() - 0.04));
     }
 }
 

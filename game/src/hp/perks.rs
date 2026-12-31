@@ -974,7 +974,7 @@ impl Perks {
                     let mut i: i32 = 0;
                     while i < a.model.peek().rig.peek().size() {
                         'c1: {
-                            if man && !a.model.peek().rig.peek().get(i).name.matches(&s!("head|chest|spine")) { break 'c1; }
+                            if man && !a.model.peek().rig.peek().bones.at(i).name.matches(&s!("head|chest|spine")) { break 'c1; }
                             for q in arr![a.pose.peek().wp[i].clone(), a.pose.peek().tip(i, sc)].iter() {
                                 for j in 0..3 {
                                     lo.set(j, min(lo[j], q[j]));

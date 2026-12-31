@@ -329,7 +329,7 @@ impl Models {
             if rig.find(&n) >= 0 || a.is_null() { continue; }
             let up: i32 = rig.find(&q.get(1).take::<Str>());
             rig.bone(&n, &q.get(1).take::<Str>(), &arr![a[0], a[1], a[2], a[3], a[4], a[5], Json::num(&q.get(2), 0.03)]);
-            if n.equals(&s!("tail1")) && rig.find(&s!("armL")) < 0 || rig.get(up).soft.get() { rig.soft(); }
+            if n.equals(&s!("tail1")) && rig.find(&s!("armL")) < 0 || rig.bones.at(up).soft.get() { rig.soft(); }
         }
         let to: Arr<i32> = Arr::<i32>::new(r.names.peek().len());
         for i in 0..to.len() {
@@ -379,7 +379,7 @@ impl Models {
         let done: Arr<bool> = Arr::<bool>::new(4);
         for c in 0..4 {
             if v[c] == 0 || done[c] || id[c] >= half.len() || half[id[c]] < 0 { continue; }
-            let up: i32 = rig.get(id[c]).parent.get();
+            let up: i32 = rig.bones.at(id[c]).parent.get();
             for a in 0..4 {
                 if a != c && id[a] == up && v[a] > 0 && !done[a] {
                     let all: i32 = v[a] + v[c];

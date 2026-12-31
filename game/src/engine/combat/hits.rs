@@ -41,7 +41,7 @@ impl Hits {
     pub fn hit(b: &Ref<Pose>, f: &Arr<f64>) -> Ref<Hit> {
         let h: Ref<Hit> = Hit::new();
         h.bone.set(f[0] as i32);
-        h.part.set(b.rig.get(h.bone.get()).part.get());
+        h.part.set(b.rig.bones.at(h.bone.get()).part.get());
         h.x.set(f[1]);
         h.y.set(f[2]);
         h.z.set(f[3]);

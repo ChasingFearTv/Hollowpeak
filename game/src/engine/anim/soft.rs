@@ -42,7 +42,7 @@ impl Soft {
         let mut n: i32 = 0;
         for b in r.bones.look() {
             if b.soft.get() && b.hang.get() == 0. { n += 1; } else if b.hang.get() > 0.
-                && !(r.get(b.parent.get()).hang.get() > 0.) { self.strands.add(Strand::new(r, b.id.get())); }
+                && !(r.bones.at(b.parent.get()).hang.get() > 0.) { self.strands.add(Strand::new(r, b.id.get())); }
         }
         Fin::init(&self.ids, Arr::<i32>::new(n));
         Fin::init(&self.was, Arr::<Arr<f64>>::new(n));

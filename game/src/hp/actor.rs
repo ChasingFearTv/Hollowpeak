@@ -1580,7 +1580,7 @@ impl Actor {
             l = attack::Limb::FIST_R;
         }
         let e: i32 = r.id(&(if l == attack::Limb::FIST_L { s!("handL") } else if l == attack::Limb::FIST_R { s!("handR") } else if l == attack::Limb::FOOT_L { s!("footL") } else { s!("footR") }));
-        arr![self.pose.peek().wp[r.get(e).parent.get()].clone().copy(), self.pose.peek().tip(e, sc)]
+        arr![self.pose.peek().wp[r.bones.at(e).parent.get()].clone().copy(), self.pose.peek().tip(e, sc)]
     }
     pub fn faces(&self, dt: f64) {
         if self.face.peek().is_null() { return; }

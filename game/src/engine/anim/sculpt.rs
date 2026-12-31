@@ -437,7 +437,7 @@ impl Sculpt {
     pub fn mirror(&self) -> Ref<Sculpt> {
         let p: Ref<Prim> = self.last.get();
         let m: Ref<Prim> = Prim::new();
-        let n: Str = self.rig.get(p.bone.get()).name.clone();
+        let n: Str = self.rig.bones.at(p.bone.get()).name.clone();
         m.type_.set(p.type_.get());
         m.bone.set(if n.ends_with(&s!("L")) { self.rig.id(&cat!(n.substring_to(0, n.len() - 1), "R")) } else { p.bone.get() });
         m.a.set(arr![-p.a.peek()[0], p.a.peek()[1], p.a.peek()[2]]);
@@ -818,7 +818,7 @@ impl Sculpt {
         let S: i32 = b.p.peek().len() - 1;
         let step: i32 = if self.detail.get() > 1.5 && S > 5 { 2 } else { 1 };
         let mut before: i32 = 0;
-        let part: i32 = self.rig.get(b.bones.peek()[0]).part.get();
+        let part: i32 = self.rig.bones.at(b.bones.peek()[0]).part.get();
         let half: f64 = b.wide.get() * 0.5 * (if self.detail.get() > 1. { self.detail.get() * 0.85 } else { 1. });
         let mut len: f64 = 0.;
         let run: Arr<f64> = Arr::<f64>::new(S + 1);
@@ -916,7 +916,7 @@ impl Sculpt {
         if b.far.get() != (self.detail.get() > 1.5) { return; }
         let first: i32 = self.nv.get();
         let col: i32 = Sculpt::grey(0xffffff, b.shade.get());
-        let part: i32 = self.rig.get(b.bones.peek()[0]).part.get();
+        let part: i32 = self.rig.bones.at(b.bones.peek()[0]).part.get();
         {
             let mut i: i32 = 0;
             while i < b.p.peek().len() {
@@ -973,7 +973,7 @@ impl Sculpt {
     pub fn visage(&self, b: &Ref<Look>) {
         let head: i32 = self.rig.id(&s!("head"));
         let chest: i32 = self.rig.id(&s!("chest"));
-        let cut: f64 = self.rig.get(head).y.get();
+        let cut: f64 = self.rig.bones.at(head).y.get();
         for p in b.v.peek().level[if self.detail.get() > 1.5 { 1 } else { 0 }].slice() {
             let n: i32 = p.v.peek().len() / Visage::N;
             let N: i32 = Visage::N;
@@ -988,7 +988,7 @@ impl Sculpt {
                 while i < p.t.peek().len() {
                     let mut y: f64 = 0.;
                     for e in 0..3 { y += (v[p.t.peek()[i + e] * N + 1] as f64 * b.k.get() + b.up.get()) / 3.; }
-                    let part: i32 = if y < cut { self.rig.get(chest).part.get() } else { self.rig.get(head).part.get() };
+                    let part: i32 = if y < cut { self.rig.bones.at(chest).part.get() } else { self.rig.bones.at(head).part.get() };
                     let s: i32 = if y < cut { 0 } else { 1 };
                     let q: Arr<i32> = Arr::<i32>::new(3);
                     for e in 0_i32..3 {
@@ -1106,7 +1106,7 @@ impl Sculpt {
         let U: i32 = b.nu.get() / st;
         let V: i32 = b.nv.get() / st;
         let W: i32 = b.nu.get() + 1;
-        let part: i32 = self.rig.get(b.bones.peek()[0]).part.get();
+        let part: i32 = self.rig.bones.at(b.bones.peek()[0]).part.get();
         let n: Arr<Arr<f64>> = grid![f64; b.p.peek().len(), 3];
         let mut side: f64 = 0.;
         {
@@ -1314,13 +1314,13 @@ impl Sculpt {
             w.set(b, rt::names::max(w[b], q));
         }
         for i in 0..w.len() {
-            let pi: i32 = self.rig.get(i).parent.get();
-            let pd: i32 = self.rig.get(dom).parent.get();
+            let pi: i32 = self.rig.bones.at(i).parent.get();
+            let pd: i32 = self.rig.bones.at(dom).parent.get();
             if i != dom && pi != dom && pd != i && pi != pd { w.set(i, 0.); }
         }
         // only neighbours in the skeleton share skin, never the other leg
         if !g.given.peek().is_null() || !g.like.peek().is_null() { self.hinge(&w, dom, x, y, z); }
-        if self.rig.digits.get() && (best.mat.get() != Sculpt::METAL) | (self.rig.get(dom).digit.get() > 0) | self.rig.get(dom).name.starts_with(&s!("hand")) { self.hand(x, y, z, &w, dom); }
+        if self.rig.digits.get() && (best.mat.get() != Sculpt::METAL) | (self.rig.bones.at(dom).digit.get() > 0) | self.rig.bones.at(dom).name.starts_with(&s!("hand")) { self.hand(x, y, z, &w, dom); }
         o.col.set(best.col.get());
         o.mat.set(best.mat.get());
         o.glow.set(best.glow.get());
@@ -1353,7 +1353,7 @@ impl Sculpt {
         let pack: Arr<i32> = self.weigh(x, y, z, &w);
         o.bones.set(pack[0]);
         o.weights.set(pack[1]);
-        let mut part: i32 = self.rig.get(bi[0]).part.get();
+        let mut part: i32 = self.rig.bones.at(bi[0]).part.get();
         for q in self.rig.cuts.look() {
             let b: Ref<rig::Bone> = self.rig.get(q.bone.get());
             let dx: f64 = x - b.x.get();
@@ -1413,7 +1413,7 @@ impl Sculpt {
         let e: Ref<rig::Bone> = self.rig.get(first.id.get() + 2);
         let r: f64 = (if thumb { 0.014 } else { 0.0095 }) * k;
         let r1: f64 = (if thumb { 0.010 } else { 0.0075 }) * k;
-        let own: f64 = if self.rig.get(dom).digit.get() > 0 { 1. } else { 1. - Sculpt::soft(0.006 * k, 0.020 * k, near) };
+        let own: f64 = if self.rig.bones.at(dom).digit.get() > 0 { 1. } else { 1. - Sculpt::soft(0.006 * k, 0.020 * k, near) };
         let a: f64 = Sculpt::soft(-r, r * 0.8, Sculpt::along(&first, first.x.get(), first.y.get(), first.z.get(), x, y, z)) * own;
         let c: f64 = Sculpt::soft(-r1, r1, Sculpt::along(&first, m.x.get(), m.y.get(), m.z.get(), x, y, z)) * a;
         let d: f64 = Sculpt::soft(-r1 * 0.9, r1 * 0.9, Sculpt::along(&m, e.x.get(), e.y.get(), e.z.get(), x, y, z)) * c;
@@ -1507,7 +1507,7 @@ impl Sculpt {
     }
     pub fn under(&self, bi: &Arr<i32>, bw: &Arr<f64>, part: i32) -> bool {
         for k in 0..4 {
-            if bw[k] > 0.05 && self.rig.get(bi[k]).part.get() == part { return true; }
+            if bw[k] > 0.05 && self.rig.bones.at(bi[k]).part.get() == part { return true; }
         }
         false
     }

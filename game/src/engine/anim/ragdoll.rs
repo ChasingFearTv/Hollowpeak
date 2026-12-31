@@ -154,13 +154,13 @@ impl Ragdoll {
         for i in 0..nb {
             if self.has[i] {
                 self.rod(self.head[i], self.tip_p[i], 1., 0);
-                let pa: i32 = self.rig.get(i).parent.get();
+                let pa: i32 = self.rig.bones.at(i).parent.get();
                 if pa >= 0 && self.has[pa] {
                     if self.head[i] != self.tip_p[pa] {
                         self.rod(self.head[pa], self.head[i], 1., 0);
                         self.rod(self.tip_p[pa], self.head[i], 1., 0);
                     }
-                    let lim: f64 = if self.rig.get(i).soft.get() { 0.25 } else { 0.52 };
+                    let lim: f64 = if self.rig.bones.at(i).soft.get() { 0.25 } else { 0.52 };
                     let a: i32 = self.head[pa];
                     let b: i32 = self.tip_p[i];
                     if a != b {
@@ -178,8 +178,8 @@ impl Ragdoll {
             }
         }
         for i in 0..nb {
-            if self.has[i] && !self.rig.get(i).soft.get() && self.rig.get(i).parent.get() >= 0 && self.rig.trunk.contains(&self.rig.get(i).parent.get())
-                && !core.contains(&self.head[i]) { core.add(self.head[i]); }
+            if self.has[i] && !self.rig.bones.at(i).soft.get() && self.rig.bones.at(i).parent.get() >= 0
+                && self.rig.trunk.contains(&self.rig.bones.at(i).parent.get()) && !core.contains(&self.head[i]) { core.add(self.head[i]); }
         }
         {
             let mut i: i32 = 0;
@@ -359,14 +359,14 @@ impl Ragdoll {
                 let mut l: i32 = -1;
                 let mut r: i32 = -1;
                 for i in 0..self.head.len() {
-                    if self.has[i] && self.rig.get(i).parent.get() == t && !self.rig.get(i).soft.get() {
-                        let dx: f64 = self.rig.get(i).x.get() - self.rig.get(t).x.get();
+                    if self.has[i] && self.rig.bones.at(i).parent.get() == t && !self.rig.bones.at(i).soft.get() {
+                        let dx: f64 = self.rig.bones.at(i).x.get() - self.rig.bones.at(t).x.get();
                         if dx > 0.03 { l = i; } else if dx < -0.03 { r = i; }
                     }
                 }
                 if l < 0 || r < 0 { continue; }
-                let rest: Arr<f64> = arr![self.rig.get(l).x.get() - self.rig.get(r).x.get(), self.rig.get(l).y.get() - self.rig.get(r).y.get(),
-                    self.rig.get(l).z.get() - self.rig.get(r).z.get()];
+                let rest: Arr<f64> = arr![self.rig.bones.at(l).x.get() - self.rig.bones.at(r).x.get(),
+                    self.rig.bones.at(l).y.get() - self.rig.bones.at(r).y.get(), self.rig.bones.at(l).z.get() - self.rig.bones.at(r).z.get()];
                 let cur: Arr<f64> = Q::rot(&self.wq[t], rest[0], rest[1], rest[2]);
                 let a: i32 = self.head[t];
                 let b: i32 = self.tip_p[t];

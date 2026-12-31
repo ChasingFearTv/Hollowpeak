@@ -191,7 +191,7 @@ impl Flesh {
             out.set(1, o[1] * k);
             out.set(2, o[2] * k);
             if b.flex.get() >= 0 {
-                let x: Arr<f64> = p.wq[p.rig.get(b.flex.get()).parent.get()].clone();
+                let x: Arr<f64> = p.wq[p.rig.bones.at(b.flex.get()).parent.get()].clone();
                 let y: Arr<f64> = p.wq[b.flex.get()].clone();
                 let c: f64 = (x[0] * y[0] + x[1] * y[1] + x[2] * y[2] + x[3] * y[3]).abs();
                 let ang: f64 = 2. * min(1., c).acos();

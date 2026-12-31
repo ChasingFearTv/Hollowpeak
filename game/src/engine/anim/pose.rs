@@ -335,7 +335,7 @@ impl Pose {
     pub fn halves(&self) {
         {
             let mut i: i32 = self.q.len() - 1;
-            while i > 0 && self.rig.get(i).mid.get() > 0 {
+            while i > 0 && self.rig.bones.at(i).mid.get() > 0 {
                 self.half(i);
                 i -= 1;
             }
@@ -453,7 +453,7 @@ impl Pose {
             {
                 let mut k: i32 = 0;
                 while k < self.leans.peek().len() {
-                    self.leans.get().set(k, Pose::lean_2(&self.rig, &self.rig.get(k)));
+                    self.leans.get().set(k, Pose::lean_2(&self.rig, self.rig.bones.at(k)));
                     k += 1;
                 }
             }

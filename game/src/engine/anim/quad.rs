@@ -270,7 +270,7 @@ impl Quad {
         p.q.set(nk, Q::mul(&Q::inv(&Wc), &Wn));
         let Wh: Arr<f64> = Q::mul(&Q::lerp(&Wn, &Q::euler(neck * 0.3, ny + tell, tell * 0.5), 0.55), &Q::euler(head, ny * 0.25, (t * 0.29).sin() * 0.05));
         p.q.set(hd, Q::mul(&Q::inv(&Wn), &Wh));
-        let hp: Arr<f64> = arr![r.get(hips).x.get() + p.root[0], r.get(hips).y.get() + p.root[1], r.get(hips).z.get() + p.root[2]];
+        let hp: Arr<f64> = arr![r.bones.at(hips).x.get() + p.root[0], r.bones.at(hips).y.get() + p.root[1], r.bones.at(hips).z.get() + p.root[2]];
         let hb: Ref<rig::Bone> = r.get(hips);
         let cb: Ref<rig::Bone> = r.get(chest);
         let co: Arr<f64> = Q::rot(&W, cb.x.get() - hb.x.get(), cb.y.get() - hb.y.get(), cb.z.get() - hb.z.get());
@@ -287,7 +287,7 @@ impl Quad {
             let e: i32 = r.id(&cat!(n, "ft", sd));
             let mut off: f64 = Quad::st().OFF[0][i] + (Quad::st().OFF[1][i] - Quad::st().OFF[0][i]) * g01;
             off += (Quad::st().OFF[2][i] - off) * g12;
-            let span: f64 = r.get(a).y.get() - r.get(e).y.get();
+            let span: f64 = r.bones.at(a).y.get() - r.bones.at(e).y.get();
             let own: f64 = min(1., span / (self.leg.get() * 0.8));
             let wide: f64 = min(amp, 1.15 * span);
             let u: f64 = ((ph + off) % 1. + 1.) % 1.;

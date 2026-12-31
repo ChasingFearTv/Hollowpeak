@@ -374,8 +374,8 @@ impl Person {
         let up: f64 = max(0., seat);
         let round: f64 = up * (2. - up);
         for i in 0..g.len() {
-            if !rig.get(i).flesh.get() { continue; }
-            let mut n: Str = rig.get(i).name.clone();
+            if !rig.bones.at(i).flesh.get() { continue; }
+            let mut n: Str = rig.bones.at(i).name.clone();
             let s: f64 = (if n.ends_with(&s!("L")) { 1 } else { -1 }) as f64;
             if n.ends_with(&s!("L")) || n.ends_with(&s!("R")) { n = n.substring_to(0, n.len() - 1); }
             g.set(i, match n.as_str() {
@@ -471,7 +471,7 @@ impl Person {
         f.firm.set(Person::clamp(0.30 + self.part[Person::MUSCLE] * 0.30 - self.build.get() * 0.15));
         let id: Arr<i32> = f.ids();
         for i in 0..id.len() {
-            let n: Str = rig.get(id[i]).name.clone();
+            let n: Str = rig.bones.at(id[i]).name.clone();
             f.heft.set(i, if n.starts_with(&s!("breast")) { if self.female.get() { 0.55 + bust * 0.75 } else { 0.25
                 + fat * 0.35 } } else if n.equals(&s!("belly")) { 0.45 + fat * 0.75 - self.part[Person::ABS] * 0.20 } else if n.starts_with(&s!("butt")) { 0.70
                 + self.part[Person::BUTT] * 0.30 + fat * 0.25 } else if n.starts_with(&s!("thigh")) { 0.75 + self.part[Person::THIGHS] * 0.20
@@ -483,7 +483,7 @@ impl Person {
     pub fn hold(f: &Ref<Flesh>, rig: &Ref<Rig>, w: &Arr<Ref<Wear>>) {
         let id: Arr<i32> = f.ids();
         for i in 0..id.len() {
-            let n: Str = rig.get(id[i]).name.clone();
+            let n: Str = rig.bones.at(id[i]).name.clone();
             let arm: bool = n.starts_with(&s!("delt")) || n.starts_with(&s!("bic")) || n.starts_with(&s!("tric")) || n.starts_with(&s!("fore"));
             let low: bool = n.starts_with(&s!("butt")) || n.starts_with(&s!("thigh")) || n.starts_with(&s!("calf"));
             let q: Ref<Wear> = w[if low { wear::Slot::LEGS.ordinal() } else { wear::Slot::CHEST.ordinal() }].clone();

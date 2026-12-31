@@ -10567,14 +10567,14 @@ impl Play {
         let e: i32 = r.get(r.id(x)).parent.get();
         {
             let mut b: i32 = i;
-            while r.get(b).parent.get() != e {
-                let p: i32 = r.get(b).parent.get();
+            while r.bones.at(b).parent.get() != e {
+                let p: i32 = r.bones.at(b).parent.get();
                 l += Play::dist(&a.pose.peek().wp[b], &a.pose.peek().wp[p]);
                 let q: Ref<rig::Bone> = r.get(b);
                 let o: Ref<rig::Bone> = r.get(p);
                 k += ((q.x.get() - o.x.get()) * (q.x.get() - o.x.get()) + (q.y.get() - o.y.get()) * (q.y.get() - o.y.get())
                     + (q.z.get() - o.z.get()) * (q.z.get() - o.z.get())).sqrt();
-                b = r.get(b).parent.get();
+                b = r.bones.at(b).parent.get();
             }
         }
         l / k / (a.model.peek().scale.get() * a.scale())

@@ -122,14 +122,14 @@ impl LegTest {
                                 let bn: Str = w.at.peek().split(&s!(" "))[0].replace(&s!("half:"), &s!(""));
                                 let b: i32 = r.id(&bn);
                                 let g: Arr<f64> = w.last.peek()[b].clone();
-                                let u: Arr<f64> = w.last.get()[r.get(b).parent.get()].clone();
+                                let u: Arr<f64> = w.last.get()[r.bones.at(b).parent.get()].clone();
                                 z.append(&say!(&s!(" turn %.0f about %.1f %.1f %.1f"), ((2. * min(1., g[3].abs()).acos()) * 57.29577951308232), g[0], g[1],
                                     g[2]));
                                 let hip: i32 = r.id(&cat!(bn.substring_to(0, 4), bn.substring(bn.len() - 1)));
                                 let ft: i32 = r.id(&cat!(bn.substring_to(0, 4), "ft", bn.substring(bn.len() - 1)));
                                 let lo: i32 = r.id(&cat!(bn.substring_to(0, 4), "lo", bn.substring(bn.len() - 1)));
-                                let l1: f64 = hypot(r.get(hip).y.get() - r.get(lo).y.get(), r.get(hip).z.get() - r.get(lo).z.get());
-                                let l2: f64 = hypot(r.get(ft).y.get() - r.get(lo).y.get(), r.get(ft).z.get() - r.get(lo).z.get());
+                                let l1: f64 = hypot(r.bones.at(hip).y.get() - r.bones.at(lo).y.get(), r.bones.at(hip).z.get() - r.bones.at(lo).z.get());
+                                let l2: f64 = hypot(r.bones.at(ft).y.get() - r.bones.at(lo).y.get(), r.bones.at(ft).z.get() - r.bones.at(lo).z.get());
                                 z.append(&say!(&s!("  hip to foot %.2f %.2f %.2f of legs %.2f + %.2f"), p.wp[ft][0] - p.wp[hip][0], p.wp[ft][1] - p.wp[hip][1],
                                     p.wp[ft][2] - p.wp[hip][2], l1, l2));
                                 println!("{}", &cat!("  ", w.at.get(), " ", rt::names::round(w.most.get()), z));

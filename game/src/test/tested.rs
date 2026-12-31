@@ -155,7 +155,7 @@ impl Tested {
                     all += 1;
                     if l > 2. * r && l - r > 0.02 * high as f64 {
                         bad += 1;
-                        let nm: Str = m.model.peek().rig.peek().get(z.v.peek()[a * 9 + 5] & 255).name.clone();
+                        let nm: Str = m.model.peek().rig.peek().bones.at(z.v.peek()[a * 9 + 5] & 255).name.clone();
                         by.merge(nm.clone(), 1, |&a0: &i32, &a1: &i32| (a0 + a1));
                     }
                 }
@@ -167,7 +167,7 @@ impl Tested {
         let now: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(m.pose.peek().wq.len());
         let was: Arr<Arr<f64>> = Tested::st().LAST.get(m);
         for i in 0_i32..now.len() {
-            let up: i32 = m.model.peek().rig.peek().get(i).parent.get();
+            let up: i32 = m.model.peek().rig.peek().bones.at(i).parent.get();
             now.set(i, if up < 0 { arr![0., 0., 0., 1.] } else { Q::mul(&Q::inv(&m.pose.peek().wq[up]), &m.pose.peek().wq[i]) });
             if !was.is_null() {
                 let mut d: f64 = 0.;
@@ -175,7 +175,7 @@ impl Tested {
                 let g: f64 = ((2. * min(1., d.abs()).acos()) * 57.29577951308232);
                 if g > turn {
                     turn = g;
-                    if g > 25. { where_.set(1, m.model.peek().rig.peek().get(i).name.clone()); }
+                    if g > 25. { where_.set(1, m.model.peek().rig.peek().bones.at(i).name.clone()); }
                 }
             }
         }
