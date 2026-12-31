@@ -82,9 +82,9 @@ public class UpdateCheck {
         Actor a=g.player.a;Mob m=Mob.of(g,Actor.Kind.HORSE,a.x(),a.y(),a.z());g.mobs.add(m);
         Separation.resolve(g);
         boolean changed=m.dist(a)>.05;
-        m.target=a;m.provoked(a);
+        m.target(a);m.provoked(a);
         g.mobs.remove(m);
-        return changed && m.target==null;
+        return changed && m.target()==null;
     }
     public static boolean king(Game g,int x,int y,int z) {
         Place.Site s=new Place.Site();s.x=x;s.y=y-1;s.z=z;s.seed=32;s.key=987654;
@@ -93,9 +93,9 @@ public class UpdateCheck {
         g.peaceful=false;
         g.places.held(p,true);
         int n=g.mobs.size();
-        g.mobs.removeIf(m->m.place==p && m.lord);
+        g.mobs.removeIf(m->m.place==p && m.lord());
         if(g.mobs.size()!=n-1 || n<2) return false;
         g.places.held(p,true);g.places.held(p,true);
-        return g.mobs.size()==n && g.mobs.stream().filter(m->m.lord && m.kind==Actor.Kind.WRAITH && m.name.equals("King Bell")).count()==1;
+        return g.mobs.size()==n && g.mobs.stream().filter(m->m.lord() && m.kind==Actor.Kind.WRAITH && m.name.equals("King Bell")).count()==1;
     }
 }

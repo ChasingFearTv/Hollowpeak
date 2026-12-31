@@ -82,7 +82,7 @@ public final class Epitaph {
     static Page about(Actor.Blow b, Random r) {
         ArrayList<String> l = new ArrayList<>(); String n = "Somebody"; if (b != null) {
             if (b.why != null) add(l, b.why, 1); Actor o = b.by; if (o != null) { n = called(o);
-                if (o.kind == Actor.Kind.FOLK) { add(l, o instanceof Mob m && m.lizard >= 0 ? "LIZARD" : "PEOPLE", 2); if (o instanceof Mob m && m.job() == Job.GUARD) add(l, "GUARD", 3); } else if (o.kind != Actor.Kind.HERO) add(l, o.kind.name(), 3);
+                if (o.kind == Actor.Kind.FOLK) { add(l, o instanceof Mob m && m.lizard() >= 0 ? "LIZARD" : "PEOPLE", 2); if (o instanceof Mob m && m.job() == Job.GUARD) add(l, "GUARD", 3); } else if (o.kind != Actor.Kind.HERO) add(l, o.kind.name(), 3);
                 if (b.gem == 2) add(l, "FIRE", 1); else if (b.gem == 3) add(l, "ICE", 1); else if (b.bullet) add(l, "SHOT", 1); else if (b.magic) add(l, "MAGIC", 1); } }
         if (l.isEmpty() || r.nextInt(9) == 0) add(l, "ANY", 1); l.removeIf(s -> SAID.contains(s) && l.size() > 1); if (l.isEmpty()) add(l, "ANY", 1);
         String s = l.get(r.nextInt(l.size())); SAID.addLast(s); if (SAID.size() > 40) SAID.removeFirst(); String[] p = s.replace("{n}", n).split("\\|", 2); return new Page(Character.toUpperCase(p[0].charAt(0)) + p[0].substring(1), p[1]);

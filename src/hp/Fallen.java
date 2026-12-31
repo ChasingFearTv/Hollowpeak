@@ -45,11 +45,11 @@ final class Fallen {
         if (!may(a)) { a.hold2(null); Arrays.fill(a.worn, null); return; }
         if (a.tool != null) { Items.Tool t = a.tool.copy(); t.used = (int) (t.uses() * (.30 + a.rnd.nextDouble() * .40)); a.hold2(t); }
         for (int i = 0; i < a.worn.length; i++) if (a.worn[i] != null) { Wear c = a.worn[i].copy(); c.used = Math.max(c.used, (int) (c.uses() * (.30 + a.rnd.nextDouble() * .40))); a.worn[i] = c; }
-        if (best(a) >= 0) a.rest = REST;
+        if (best(a) >= 0) a.rest(REST);
     }
     /** Old bodies make room for new ones, and those that are searched to the last button do not stay long. */
     static void tidy(Game g) {
-        int n = 0; Mob old = null; for (Mob q : g.mobs) if (q.dead && q.rest > 9 && q.dieAge < q.rest) { n++; if ((old == null || q.dieAge > old.dieAge) && !(g.menu.screen == Menu.LOOT && q == g.menu.fallen.body)) old = q; } if (n > MOST && old != null) old.rest = old.dieAge;
+        int n = 0; Mob old = null; for (Mob q : g.mobs) if (q.dead() && q.rest() > 9 && q.dieAge() < q.rest()) { n++; if ((old == null || q.dieAge() > old.dieAge()) && !(g.menu.screen == Menu.LOOT && q == g.menu.fallen.body)) old = q; } if (n > MOST && old != null) old.rest(old.dieAge());
     }
 
     /** Takes one piece. False when the bag has no room. */
@@ -59,15 +59,15 @@ final class Fallen {
         p.off().run(); double[] at = body.limps.isEmpty() ? body.mid() : body.limps.get(0).r.centre(); g.sound.ui(s.tool != null ? "clang" : s.wear.line() == Wear.Line.PLATE ? "clink" : "cloth", s.tool != null ? .28 : .6, s.tool != null ? 1.5 : .95 + g.rnd.nextDouble() * .15);
         g.fx.burst(Fx.PUFF, 6, at[0], at[1] + .2, at[2], .3, .8, .10, .7, 0x60c8b898, 1, 0); if (Rarity.of(s).ordinal() > 1) g.sound.ui("glitter", .5, 1.1); g.goal("loot");
         /* the dead of a town have friends */
-        if (body.civil() && body.road == null && !body.robbed) { body.robbed = true; Mob saw = null; for (Mob o : g.mobs) if (o != body && !o.dead && o.civil() && o.road == null && o.dist(body) < 18 && o.sees(me.a, 18)) saw = o; if (saw != null && saw.town() != null) { g.renown(saw.town().site, -2); saw.trust -= 2; saw.cry("gasp", 1); saw.act(engine.anim.Gesture.GASP); g.toast(saw.name + " saw you rob the dead. People will talk about it"); } }
-        if (best(body) < 0) body.rest = body.dieAge + AFTER; return true;
+        if (body.civil() && body.road == null && !body.robbed) { body.robbed = true; Mob saw = null; for (Mob o : g.mobs) if (o != body && !o.dead() && o.civil() && o.road == null && o.dist(body) < 18 && o.sees(me.a, 18)) saw = o; if (saw != null && saw.town() != null) { g.renown(saw.town().site, -2); saw.trust(saw.trust() - 2); saw.cry("gasp", 1); saw.act(engine.anim.Gesture.GASP); g.toast(saw.name + " saw you rob the dead. People will talk about it"); } }
+        if (best(body) < 0) body.rest(body.dieAge() + AFTER); return true;
     }
     void takeAll() { int n = 0; for (Piece p : pieces(body)) { if (!take(p)) break; n++; } if (n > 0 && pieces(body).isEmpty()) m.close(); }
     void open(Mob b) { body = b; scroll = 0; if (b.kind == Actor.Kind.FOLK && b.cut > 0 && b.person != null) { b.g.cast.bare(b.cut, b.person); b.g.cast.under(b.cut, b.person); } m.open(Menu.LOOT, false); }
 
     /** The list stands beside the body, so one can see it get lighter. */
     void draw(float W, float H) {
-        Game g = m.game(); Ui u = m.ui(); if (body == null || !body.dead || body.dieAge > body.rest || !g.mobs.contains(body)) { m.close(); return; }
+        Game g = m.game(); Ui u = m.ui(); if (body == null || !body.dead() || body.dieAge() > body.rest() || !g.mobs.contains(body)) { m.close(); return; }
         List<Piece> l = pieces(body); float row = 74, w = 560, h = Math.min(H - 60, 178 + Math.max(1, l.size()) * row), x = W - w - Math.max(30, W * .06f), y = H / 2 - h / 2; String n = title(body); m.frame(x, y, w, h, n);
         if (l.isEmpty()) u.text("There is nothing left to take.", x + w / 2, y + 134, 20, DIM, .5f, 0);
         float top = y + 88, space = h - 178; if (l.size() * row > space && m.over(x, top, w, space)) scroll -= (float) g.win.wheel * 60; scroll = Math.max(0, Math.min(scroll, l.size() * row - space)); int i = 0; Piece take = null;

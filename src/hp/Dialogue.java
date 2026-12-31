@@ -42,7 +42,7 @@ final class Dialogue {
     private static final String[] LIZARD_NO={"No warmth for you here.","My scales still rise at the sight of you.","Leave. I have no wish to bare my teeth.","I know the tread of trouble. Go."};
 
     static int seed(Mob m) {
-        long x=m.npcKey==-1 ? java.util.Objects.hashCode(m.name) : m.npcKey;
+        long x=m.npcKey()==-1 ? java.util.Objects.hashCode(m.name) : m.npcKey();
         x=(x^(x>>>30))*0xbf58476d1ce4e5b9L;
         return Long.hashCode(x^(x>>>27));
     }
@@ -50,11 +50,11 @@ final class Dialogue {
     private static String pick(String[] lines,int i){return lines[Math.floorMod(i,lines.length)];}
     static String text(Mob m,int turn,boolean hurt,int time){
         int s=seed(m), mood=mood(m), i=s+turn;
-        if(m.job()==Job.CHILD)return pick(m.trust<0?CHILD_NO:CHILD,i);
-        if(m.lizard>=0)return pick(m.trust<0?LIZARD_NO:LIZARD,i);
-        if(m.trust<0)return pick(REFUSALS[mood],i);
+        if(m.job()==Job.CHILD)return pick(m.trust()<0?CHILD_NO:CHILD,i);
+        if(m.lizard()>=0)return pick(m.trust()<0?LIZARD_NO:LIZARD,i);
+        if(m.trust()<0)return pick(REFUSALS[mood],i);
         if(hurt && turn%3==0)return HURT[mood];
-        if(m.trust>=2 && turn%3==0)return pick(FRIEND[mood],s+turn/3);
+        if(m.trust()>=2 && turn%3==0)return pick(FRIEND[mood],s+turn/3);
         if(time>=0 && turn%4==0)return TIME[mood][time];
         return pick(GREET[mood],i);
     }

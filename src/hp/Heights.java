@@ -23,24 +23,24 @@ public final class Heights {
     // ------------------------------------------------------------ every moment
     void update(double dt) {
         t -= dt; sign -= dt; lookT -= dt; Runnable news = found; if (news != null) { found = null; news.run(); } if (near != null) shine(near, dt); if (t > 0) return; t = .4; Actor a = g.player.a; here = near = null; double best = 1e9; World w = g.world;
-        if (lookT <= 0 && !busy) { lookT = 2; busy = true; double x = a.m.x, z = a.m.z; w.jobs.submit(30, () -> { try { List<Summit> l = w.gen().summitsNear(x, z, 460); if (g.world == w) close = l; } finally { busy = false; } }); }
+        if (lookT <= 0 && !busy) { lookT = 2; busy = true; double x = a.m.x(), z = a.m.z(); w.jobs.submit(30, () -> { try { List<Summit> l = w.gen().summitsNear(x, z, 460); if (g.world == w) close = l; } finally { busy = false; } }); }
         for (Summit s : close) {
-            double d = Math.hypot(s.site.x - a.m.x, s.site.z - a.m.z); if (d < best) { best = d; near = s; } if (d > 90 || !g.world.ready(s.site.x, s.site.z)) continue;
-            if (d < 24 && Math.abs(a.m.y - s.top) < 14) { here = s; if (!is(s, "seen")) { mark(s, "seen"); learn(s); g.hud.banner(s.site.name, s.site.type.about); g.sound.ui("goal", .5, .6); g.goal("summit"); g.player.growth.find(Growth.PLACE); g.player.growth.gain(60); } }
+            double d = Math.hypot(s.site.x - a.m.x(), s.site.z - a.m.z()); if (d < best) { best = d; near = s; } if (d > 90 || !g.world.ready(s.site.x, s.site.z)) continue;
+            if (d < 24 && Math.abs(a.m.y() - s.top) < 14) { here = s; if (!is(s, "seen")) { mark(s, "seen"); learn(s); g.hud.banner(s.site.name, s.site.type.about); g.sound.ui("goal", .5, .6); g.goal("summit"); g.player.growth.find(Growth.PLACE); g.player.growth.gain(60); } }
             people(s);
         }
     }
     private boolean there(Summit s, Actor.Kind k) { for (Mob m : g.mobs) if (m.peak == s && m.kind == k) return true; return false; }
     private void people(Summit s) {
         switch (s.site.type) {
-            case LAIR -> { if (g.peaceful || is(s, "slain") || there(s, Actor.Kind.DRAGON)) return; Fiend f = new Fiend(g, Actor.Kind.DRAGON, s.bed[0], s.bed[1], s.bed[2]); Random r = new Random(s.site.seed); f.hue(Fiend.Breath.of(g.warmth(s.site.x, s.site.z), g.world.biome(s.site.x, s.site.z), r)); f.yaw = r.nextDouble() * 6.28; f.peak = s; f.nest(s.bed[0], s.bed[1], s.bed[2], 1.2 + Math.min(.8, Math.hypot(s.site.x, s.site.z) / 9000)); g.mobs.add(f); }
-            case FORGE -> { if (g.peaceful || is(s, "blade") || there(s, Actor.Kind.GARGOYLE)) return; int i = 0; for (double[] p : s.posts) { Fiend f = new Fiend(g, Actor.Kind.GARGOYLE, p[0], p[1] + .05, p[2]); f.yaw = p[3]; f.peak = s; f.might = .9; f.max = f.hp = f.kind.hp * 1.5; f.watcher = true; f.stone = true; f.name = new String[]{"The First Watcher", "The Second Watcher", "The Third Watcher", "The Last Watcher"}[i++ & 3]; g.mobs.add(f); } }
-            case SAGE -> { if (there(s, Actor.Kind.FOLK)) return; double[] p = s.posts.get(0); Mob m = new Mob(g, Actor.Kind.FOLK, p[0], p[1], p[2]); m.folk(Job.STARGAZER, s.site.seed); m.peak = s; m.rooted = true; m.yaw = p[3]; m.name = Mob.NAMES[Math.floorMod(s.site.seed, Mob.NAMES.length)] + " of the " + s.site.name.substring(6) + " Garden"; g.mobs.add(m); }
+            case LAIR -> { if (g.peaceful || is(s, "slain") || there(s, Actor.Kind.DRAGON)) return; Fiend f = new Fiend(g, Actor.Kind.DRAGON, s.bed[0], s.bed[1], s.bed[2]); Random r = new Random(s.site.seed); f.hue(Fiend.Breath.of(g.warmth(s.site.x, s.site.z), g.world.biome(s.site.x, s.site.z), r)); f.yaw(r.nextDouble() * 6.28); f.peak = s; f.nest(s.bed[0], s.bed[1], s.bed[2], 1.2 + Math.min(.8, Math.hypot(s.site.x, s.site.z) / 9000)); g.mobs.add(f); }
+            case FORGE -> { if (g.peaceful || is(s, "blade") || there(s, Actor.Kind.GARGOYLE)) return; int i = 0; for (double[] p : s.posts) { Fiend f = new Fiend(g, Actor.Kind.GARGOYLE, p[0], p[1] + .05, p[2]); f.yaw(p[3]); f.peak = s; f.might(.9); f.max(f.hp(f.kind.hp * 1.5)); f.watcher = true; f.stone = true; f.name = new String[]{"The First Watcher", "The Second Watcher", "The Third Watcher", "The Last Watcher"}[i++ & 3]; g.mobs.add(f); } }
+            case SAGE -> { if (there(s, Actor.Kind.FOLK)) return; double[] p = s.posts.get(0); Mob m = new Mob(g, Actor.Kind.FOLK, p[0], p[1], p[2]); m.folk(Job.STARGAZER, s.site.seed); m.peak = s; m.rooted(true); m.yaw(p[3]); m.name = Mob.NAMES[Math.floorMod(s.site.seed, Mob.NAMES.length)] + " of the " + s.site.name.substring(6) + " Garden"; g.mobs.add(m); }
         }
     }
     /** Signs that can be seen from the valleys: smoke over a dragon, sparks over the forge, petals over the garden. */
     private void shine(Summit s, double dt) {
-        Actor a = g.player.a; double x = s.site.x + .5, z = s.site.z + .5, d = Math.hypot(x - a.m.x, z - a.m.z); Random r = g.rnd;
+        Actor a = g.player.a; double x = s.site.x + .5, z = s.site.z + .5, d = Math.hypot(x - a.m.x(), z - a.m.z()); Random r = g.rnd;
         if (s.site.type == Summit.Type.FORGE && !is(s, "blade") && s.altar != null && d < 60) { double y = s.altar[1] + 1.35 + .08 * Math.sin(g.clock * 1.7); g.show(blade(s), s.altar[0] + .5, y, s.altar[2] + .5); g.light(s.altar[0] + .5, y, s.altar[2] + .5, 1.2, .9, 2.4, 7); if (r.nextDouble() < dt * 9) g.fx.add(Fx.STAR, s.altar[0] + .5 + r.nextGaussian() * .3, y + r.nextGaussian() * .3, s.altar[2] + .5 + r.nextGaussian() * .3, 0, .5, 0, .10, 1, 0xffd0b8ff, 5, -.1, .6); }
         if (sign > 0) return; switch (s.site.type) {
             case LAIR -> { sign = .55; if (!is(s, "slain")) g.fx.add(Fx.SMOKE, x + r.nextGaussian(), s.top + 3, z + r.nextGaussian(), .4, 3.2, .3, d > 60 ? 2.6 : 1.6, 24, 0xc0707078, 0, 0, 0); }
@@ -58,15 +58,15 @@ public final class Heights {
         if (here == null || here.site.type != Summit.Type.FORGE) return null; if (same(here.book, x, y, z)) return "read the smith's page"; if (!same(here.altar, x, y, z) || is(here, "blade")) return null;
         return watched(here) ? "take " + blade(here).name() : g.player.bag.count(Items.RAW_STAR) >= 3 ? "give 3 star metal for " + blade(here).name() : "take " + blade(here).name();
     }
-    /** Do the watchers still live? */ private boolean watched(Summit s) { for (Mob m : g.mobs) if (m.peak == s && m.kind == Actor.Kind.GARGOYLE && !m.dead) return ((Fiend) m).last != null; return false; }
+    /** Do the watchers still live? */ private boolean watched(Summit s) { for (Mob m : g.mobs) if (m.peak == s && m.kind == Actor.Kind.GARGOYLE && !m.dead()) return ((Fiend) m).last() != null; return false; }
     private double warned = -99;
     boolean used(int x, int y, int z) {
         if (use(x, y, z) == null) return false; Summit s = here; if (same(s.book, x, y, z)) { if (!is(s, "read")) { mark(s, "read"); g.player.growth.find(Growth.PAGES); } g.menu.read(s.site.name, s.page); return true; }
-        boolean alive = false; for (Mob m : g.mobs) alive |= m.peak == s && m.kind == Actor.Kind.GARGOYLE && !m.dead; if (alive && !watched(s) && g.player.bag.count(Items.RAW_STAR) >= 3) { g.player.bag.take(Items.RAW_STAR, 3); hand(s); g.toast("The fire takes the metal. The watchers close their eyes"); for (Mob m : g.mobs) if (m.peak == s && m instanceof Fiend f) { f.watcher = true; f.calm(4000); } return true; }
+        boolean alive = false; for (Mob m : g.mobs) alive |= m.peak == s && m.kind == Actor.Kind.GARGOYLE && !m.dead(); if (alive && !watched(s) && g.player.bag.count(Items.RAW_STAR) >= 3) { g.player.bag.take(Items.RAW_STAR, 3); hand(s); g.toast("The fire takes the metal. The watchers close their eyes"); for (Mob m : g.mobs) if (m.peak == s && m instanceof Fiend f) { f.watcher = true; f.calm(4000); } return true; }
         if (alive && !watched(s) && g.clock - warned > 12) { warned = g.clock; g.toast("The four at the corners are watching. Bring 3 raw star metal, or take it and answer for it"); g.sound.at("rock", s.altar[0], s.altar[1], s.altar[2], .8, .7); return true; }
-        hand(s); if (alive) { g.shake(.5); g.hud.banner("The watchers wake", "Four of them, and they have waited a long time"); for (Mob m : g.mobs) if (m.peak == s && m instanceof Fiend f && !f.dead) f.rouse(); } return true;
+        hand(s); if (alive) { g.shake(.5); g.hud.banner("The watchers wake", "Four of them, and they have waited a long time"); for (Mob m : g.mobs) if (m.peak == s && m instanceof Fiend f && !f.dead()) f.rouse(); } return true;
     }
-    private void hand(Summit s) { Items.Stack b = blade(s).copy(1); b.tool = blade(s).tool.copy(); mark(s, "blade"); if (g.player.bag.room(b)) { g.player.bag.add(b); g.hud.got(b); } else g.drop(b, g.player.a.m.x, g.player.a.m.y + 1, g.player.a.m.z, 0, 2, 0); g.sound.ui("goal", .7, 1.2); g.hud.banner(b.name(), "Made of a fallen star"); g.goal("blade"); for (int i = 0; i < 50; i++) g.fx.add(Fx.STAR, s.altar[0] + .5, s.altar[1] + 1.2, s.altar[2] + .5, g.rnd.nextGaussian() * 2, 1 + g.rnd.nextDouble() * 3, g.rnd.nextGaussian() * 2, .18, 1.4, 0xffd8c0ff, 6, 1, .6); }
+    private void hand(Summit s) { Items.Stack b = blade(s).copy(1); b.tool = blade(s).tool.copy(); mark(s, "blade"); if (g.player.bag.room(b)) { g.player.bag.add(b); g.hud.got(b); } else g.drop(b, g.player.a.m.x(), g.player.a.m.y() + 1, g.player.a.m.z(), 0, 2, 0); g.sound.ui("goal", .7, 1.2); g.hud.banner(b.name(), "Made of a fallen star"); g.goal("blade"); for (int i = 0; i < 50; i++) g.fx.add(Fx.STAR, s.altar[0] + .5, s.altar[1] + 1.2, s.altar[2] + .5, g.rnd.nextGaussian() * 2, 1 + g.rnd.nextDouble() * 3, g.rnd.nextGaussian() * 2, .18, 1.4, 0xffd8c0ff, 6, 1, .6); }
     /** Somebody who belongs to a summit fell. */
     void fallen(Mob m, Actor by) {
         if (m.kind != Actor.Kind.DRAGON || is(m.peak, "slain")) return; mark(m.peak, "slain"); if (by != g.player.a) return; g.hud.banner("The hoard is yours", m.name + " will not wake again"); g.player.growth.gain(200); g.goal("dragon");
@@ -87,7 +87,7 @@ public final class Heights {
             g.menu.choice.ask(m, m.name, "You climbed all this way, so you want something. They all do. I have three gifts, and I give one of them to whoever has beaten the only thing that ever really stood in their way.\nShall I ask it to stand up?", l); return true;
         }
         Items.Tool held = g.player.tool(); Items.Type type = held == null || held.type.digs() ? Items.Type.SWORD : held.type; Items.Stack arm = new Items.Stack(Loot.weapon(new Random(s.site.seed * 7L + type.ordinal()), type, Rarity.LEGENDARY, 5));
-        l.add(new Choice.Answer(arm.name(), "Legendary. It was left here by somebody who no longer needed it", arm, Rarity.LEGENDARY.argb(), () -> { give(s, m); if (g.player.bag.room(arm)) { g.player.bag.add(arm); g.hud.got(arm); } else g.drop(arm, m.m.x, m.m.y + 1, m.m.z, 0, 2, 0); }));
+        l.add(new Choice.Answer(arm.name(), "Legendary. It was left here by somebody who no longer needed it", arm, Rarity.LEGENDARY.argb(), () -> { give(s, m); if (g.player.bag.room(arm)) { g.player.bag.add(arm); g.hud.got(arm); } else g.drop(arm, m.m.x(), m.m.y() + 1, m.m.z(), 0, 2, 0); }));
         l.add(new Choice.Answer("What I know", "Two whole levels of experience", null, 0xffffd060, () -> { give(s, m); Growth q = g.player.growth; q.gain(Growth.need(q.level) + Growth.need(q.level + 1)); }));
         l.add(new Choice.Answer("What I see from here", "Every town, summit and old place within three kilometres, on your map", new Items.Stack(Props.TELESCOPE, 1), TEAL, () -> { give(s, m); survey(s.site.x, s.site.z, 3000); }));
         g.menu.choice.ask(m, m.name, "So. That was you, and you are still standing. Then you know something now that most people only suspect.\nChoose. I would not hurry.", l); return true;
@@ -97,8 +97,8 @@ public final class Heights {
     private void rest(Mob m) { g.player.rest(); g.toast("You are well rested for 30 minutes"); m.act(Gesture.NOD); }
     /** The hero's own shadow, with the same weapon. */
     private void duel(Mob m, Summit s) {
-        Actor a = g.player.a; Fiend f = new Fiend(g, Actor.Kind.WRAITH, s.site.x + .5, s.top + .1, s.site.z + 2.5); f.name = a.person.name + "'s Shadow"; f.peak = s; f.shadow = true; f.scale = 1.04; f.might = .4 + g.player.growth.level * .06; f.max = f.hp = a.max * 2.2 + 40; if (g.player.tool() != null) f.hold(g.player.tool().copy()); f.f.weapon.damage = Math.min(a.max * .28, f.f.weapon.damage); f.target = f.last = a; f.yaw = f.yawTo(a.m.x, a.m.z); g.mobs.add(f);
-        g.hud.banner(f.name, "It knows everything you are going to do"); g.sound.at("wraith", f.m.x, f.m.y + 1, f.m.z, 1, .7); g.fx.burst(Fx.PUFF, 30, f.m.x, f.m.y + .8, f.m.z, .5, 1.4, .7, 1.4, 0xb0302848, 0, -.1); m.feel(Face.Feel.CALM, 6);
+        Actor a = g.player.a; Fiend f = new Fiend(g, Actor.Kind.WRAITH, s.site.x + .5, s.top + .1, s.site.z + 2.5); f.name = a.person.name + "'s Shadow"; f.peak = s; f.shadow = true; f.scale(1.04); f.might(.4 + g.player.growth.level * .06); f.max(f.hp(a.max() * 2.2 + 40)); if (g.player.tool() != null) f.hold(g.player.tool().copy()); f.f.weapon.damage = Math.min(a.max() * .28, f.f.weapon.damage); f.target(f.last(a)); f.yaw(f.yawTo(a.m.x(), a.m.z())); g.mobs.add(f);
+        g.hud.banner(f.name, "It knows everything you are going to do"); g.sound.at("wraith", f.m.x(), f.m.y() + 1, f.m.z(), 1, .7); g.fx.burst(Fx.PUFF, 30, f.m.x(), f.m.y() + .8, f.m.z(), .5, 1.4, .7, 1.4, 0xb0302848, 0, -.1); m.feel(Face.Feel.CALM, 6);
     }
     void beaten(Mob shadow) { if (shadow.peak == null) return; mark(shadow.peak, "duel"); g.hud.banner("It lies at your feet again", "Go and talk to the sage"); g.sound.ui("goal", .6, .9); }
     /** Writes everything around a place on the map. */

@@ -23,7 +23,7 @@ final class FluidEffects {
         if(elapsed<.06)return;
         elapsed%=.06;
         var feet=g.player.a.m;
-        int cx=(int)Math.floor(feet.x), cy=(int)Math.floor(feet.y), cz=(int)Math.floor(feet.z);
+        int cx=(int)Math.floor(feet.x()), cy=(int)Math.floor(feet.y()), cz=(int)Math.floor(feet.z());
         // Visit every nearby column once per second. Stagger visits even on a large lake.
         for(int k=0;k<17;k++) {
             cursor=(cursor+79)%289;

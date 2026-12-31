@@ -39,7 +39,7 @@ final class Hands {
                 double[] rot=Q.lerp(q,corrected,blend);
                 pose.solve(at[0],at[1],at[2],rot,s);
                 double[] hand=grip(0);
-                double[] goal=Q.rot(axis,0,-(l.cy+l.dy*.5+.012)*a.size*S,Math.max(.46,.20-l.cz+l.dz*.5)*S);
+                double[] goal=Q.rot(axis,0,-(l.cy+l.dy*.5+.012)*a.size()*S,Math.max(.46,.20-l.cz+l.dz*.5)*S);
                 pose.solve(at[0]+(goal[0]-hand[0])*blend,at[1]+(goal[1]-hand[1])*blend,at[2]+(goal[2]-hand[2])*blend,rot,s);
             }
             double[] m = grip(0), o = Q.rot(pose.held(0), 0, l.muzzleY, l.muzzleZ); a.muzzle[0] = c.x + m[0] / S + o[0]; a.muzzle[1] = c.y + m[1] / S + o[1]; a.muzzle[2] = c.z + m[2] / S + o[2]; }
@@ -55,17 +55,17 @@ final class Hands {
     }
     private boolean boat() { return p.boat != null; } private static boolean solid(int id) { byte k = Blocks.KIND[id]; return k != Blocks.K_PLANT; }
     private static double eye(Rig r) { double as = (len(r, "armL", "foreL") + len(r, "foreL", "handL")) / .525; return r.get(r.id("armL")).y + (FirstPerson.EYE - 1.385) * as; } private static double len(Rig r, String a, String b) { Rig.Bone p = r.get(r.id(a)), q = r.get(r.id(b)); return Math.sqrt((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) + (p.z - q.z) * (p.z - q.z)); }
-    private double size() { return a().model.scale * a().scale * S; }
+    private double size() { return a().model.scale * a().scale() * S; }
     /** Middle of the fist, relative to the camera and as small as it is drawn. */ private double[] grip(int side) { return pose.grip(side, size()); }
-    /** Where the hand seems to be in the world. */ double[] hand(int side) { if (!ready) return a().grip(side, a().model.scale * a().scale); double[] o = grip(side); return new double[]{g.cam.x + o[0] / S, g.cam.y + o[1] / S, g.cam.z + o[2] / S}; }
+    /** Where the hand seems to be in the world. */ double[] hand(int side) { if (!ready) return a().grip(side, a().model.scale * a().scale()); double[] o = grip(side); return new double[]{g.cam.x + o[0] / S, g.cam.y + o[1] / S, g.cam.z + o[2] / S}; }
     double[] turn(int side) { return pose.held(side); }
 
     private final Flail chain = new Flail(); private double chainAge;
     void draw() {
-        if (!ready) return; Actor a = a(); Bodies B = g.R.bodies; float gone = (float) (1 - a.vis), hurt = (float) (a.hurt > .35 ? 1 : a.hurt * 1.5); int arms = 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5; Figure.draw(B, g.cast, a.model, a.fit, a.person, a.worn, a.wear, pose.matrices(0, 0, 0, size()), arms, 0, a.looks, a.tintA, a.tintB, hurt, gone, a.ghost, -1, true);
-        Items.Tool t = a.tool; Items.Stack h = p.held(); Wear sh = a.worn[Wear.Slot.SHIELD.ordinal()]; if (sh != null && a.f.weapon.kind.oneHand() && (h == null || h.tool != null) && !g.build.on && !p.gliding && !p.climbing && !a.f.travel.swim && p.boat == null) { double[][] o = Actor.shield(pose.rig, pose, true, true, size(), a.size * S, .55 + .45 * a.f.guarding(), false); g.gear.hold(g.gear.shield(sh), o[0][0], o[0][1], o[0][2], o[1], a.size * S * .86, hurt, gone, 0); }
+        if (!ready) return; Actor a = a(); Bodies B = g.R.bodies; float gone = (float) (1 - a.vis()), hurt = (float) (a.hurt() > .35 ? 1 : a.hurt() * 1.5); int arms = 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5; Figure.draw(B, g.cast, a.model, a.fit(), a.person, a.worn, a.wear, pose.matrices(0, 0, 0, size()), arms, 0, a.looks, a.tintA, a.tintB, hurt, gone, a.ghost, -1, true);
+        Items.Tool t = a.tool; Items.Stack h = p.held(); Wear sh = a.worn[Wear.Slot.SHIELD.ordinal()]; if (sh != null && a.f.weapon.kind.oneHand() && (h == null || h.tool != null) && !g.build.on && !p.gliding && !p.climbing && !a.f.travel.swim && p.boat == null) { double[][] o = Actor.shield(pose.rig, pose, true, true, size(), a.size() * S, .55 + .45 * a.f.guarding(), false); g.gear.hold(g.gear.shield(sh), o[0][0], o[0][1], o[0][2], o[1], a.size() * S * .86, hurt, gone, 0); }
         if (g.build.on || p.gliding || a.f.travel.swim && t == null || p.climbing) return;
-        if (t != null) { Gear.Look l = g.gear.tool(t); if (t.type == Items.Type.FLAIL) { double[] o = grip(0), e = Q.rot(turn(0), 0, 0, l.ringZ * a.size * S); for (int i = 0; i < 3; i++) o[i] += e[i]; chain.step(o, a.size * S, Math.max(0, Math.min(.05, age - chainAge)), Actor.FALL); chainAge = age; chain.draw(g.gear, g.gear.ball(t), g.gear.link(), new double[3], a.size * S, hurt, gone, 0); } for (int i = 0; i < (l.pair || a.second!=null ? 2 : 1); i++) { double[] o = grip(i); g.gear.hold(i==1 && a.second!=null?g.gear.tool(a.second):l, o[0], o[1], o[2], turn(i), a.size * S * handScale(i==1 && a.second!=null?a.second:t), hurt, gone, 0); } if (!t.type.gun()) gleam(t); trail(t); }
+        if (t != null) { Gear.Look l = g.gear.tool(t); if (t.type == Items.Type.FLAIL) { double[] o = grip(0), e = Q.rot(turn(0), 0, 0, l.ringZ * a.size() * S); for (int i = 0; i < 3; i++) o[i] += e[i]; chain.step(o, a.size() * S, Math.max(0, Math.min(.05, age - chainAge)), Actor.FALL); chainAge = age; chain.draw(g.gear, g.gear.ball(t), g.gear.link(), new double[3], a.size() * S, hurt, gone, 0); } for (int i = 0; i < (l.pair || a.second!=null ? 2 : 1); i++) { double[] o = grip(i); g.gear.hold(i==1 && a.second!=null?g.gear.tool(a.second):l, o[0], o[1], o[2], turn(i), a.size() * S * handScale(i==1 && a.second!=null?a.second:t), hurt, gone, 0); } if (!t.type.gun()) gleam(t); trail(t); }
         else if(h!=null && h.id==Items.BOW) {
             double[] o=grip(0),axis=Q.mul(view(),Q.axis(0,0,1,.29-.13*p.drawTime));
             Bow.held(g,p,o[0],o[1],o[2],axis,S*.80,hurt,gone);

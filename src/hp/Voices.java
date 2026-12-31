@@ -28,7 +28,7 @@ final class Voices {
     }
     /** The voice of this person, or null for children, robbers and whoever does not use words. */
     String of(Mob m) {
-        if (m.kind != Actor.Kind.FOLK || m.job() == Job.CHILD || m.outlaw || m.road != null && m.road.part.crook()) return null; if (m.lizard >= 0) return m.lizard == 1 || m.lizard == 3 ? "l2" : "l1"; if (m.person == null) return null;
+        if (m.kind != Actor.Kind.FOLK || m.job() == Job.CHILD || m.outlaw() || m.road != null && m.road.part.crook()) return null; if (m.lizard() >= 0) return m.lizard() == 1 || m.lizard() == 3 ? "l2" : "l1"; if (m.person == null) return null;
         boolean old = m.years >= 58;
         if(!old && m.job()!=Job.GUARD && Math.floorMod(Dialogue.seed(m)>>>8,5)<2)
             return m.person.female ? "w3" : "m3"; return m.person.female ? old ? "w2" : "w1" : m.job() == Job.GUARD ? "g1" : old ? "m2" : "m1";
@@ -45,24 +45,24 @@ final class Voices {
     }
     private double playLine(Actor a,String v,String kind,Line l,double loud,double pitch,boolean shown) {
         pitch = Math.max(.86, Math.min(1.16, pitch)); hush(a); Said s = new Said(); s.who = a; s.text = l.text; s.name = l.name; s.left = s.all = l.seconds / pitch; s.shown = shown; now.add(s); count++; last = v + " " + kind + ": " + l.text;
-        g.sound.at(l.name, a.m.x, a.m.y + 1.6, a.m.z, Math.min(1, loud * 1.25) * g.opt.voices, pitch); a.say(s.left * .92); return s.left;
+        g.sound.at(l.name, a.m.x(), a.m.y() + 1.6, a.m.z(), Math.min(1, loud * 1.25) * g.opt.voices, pitch); a.say(s.left * .92); return s.left;
     }
     /** Select once. The menu and the playback callback use the very same line. */
     void answer(Mob m,double after) {
         String voice=of(m);
         int turn=m.visits++, mood=Dialogue.mood(m);
         int time=g.time<.23 || g.time>.80 ? 1 : g.time<.42 ? 0 : -1;
-        boolean hurt=g.player.a.hp<g.player.a.max*.45;
+        boolean hurt=g.player.a.hp()<g.player.a.max()*.45;
         boolean regional="m3".equals(voice)||"w3".equals(voice);
-        String kind=m.trust<0?"grumble":hurt&&regional?"hurt":
-            m.trust>=2&&regional?"friend":mood==1&&regional?"rude":
+        String kind=m.trust()<0?"grumble":hurt&&regional?"hurt":
+            m.trust()>=2&&regional?"friend":mood==1&&regional?"rude":
             mood==2&&regional?"haste":time==0?"morning":time==1?"evening":"hello";
         Line selected=null;
         if(voice!=null && book(voice)!=null && (turn%2==0 || regional && turn%5==3)){
             selected=pick(voice,kind);
             if(selected!=null && selected.text.equals(m.response))selected=null;
         }
-        String text=selected==null && m.trust>=0 && turn%3==1?m.line():null;
+        String text=selected==null && m.trust()>=0 && turn%3==1?m.line():null;
         if(selected!=null)text=selected.text;
         else if(text==null || text.equals(m.response)){
             text=Dialogue.text(m,m.written++,hurt,time);
@@ -73,11 +73,11 @@ final class Voices {
         int visit=m.visits;
         hush(m);
         Runnable deliver=()->{
-            if(g.talking!=m || m.dead || m.visits!=visit)return;
+            if(g.talking!=m || m.dead() || m.visits!=visit)return;
             if(recorded!=null)playLine(m,voice,kind,recorded,.9,1+(m.tone()-1)*.25,false);
             else {
                 m.say(Math.min(4,1+m.response.length()*.045));
-                g.sound.at("folk"+m.sex(),m.m.x,m.m.y+1.2,m.m.z,.45*g.opt.voices,m.tone());
+                g.sound.at("folk"+m.sex(),m.m.x(),m.m.y()+1.2,m.m.z(),.45*g.opt.voices,m.tone());
             }
         };
         if(after>0)g.later(after+.15,deliver);else deliver.run();
@@ -92,18 +92,18 @@ final class Voices {
         int others = 0; for (Said s : now) if (s.who != m && s.who != g.player.a && s.who.dist(m) < 14) others++; if (others > (urgent ? 1 : 2)) return true; /* not everybody at once */ return speak(m, v, kind, loud, 1 + (m.tone() - 1) * .35, true) > 0;
     }
     /** Words nobody has recorded: written above the head, and heard as a murmur. */
-    void write(Mob m, String text, double loud) { if (m.dist(g.player.a) > 24) return; hush(m); Said s = new Said(); s.who = m; s.text = text; s.left = s.all = 1.2 + text.length() * .055; s.shown = true; now.add(s); count++; last = "written: " + text; m.say(s.left * .8); g.sound.at("folk" + m.sex(), m.m.x, m.m.y + 1.2, m.m.z, loud * g.opt.voices, m.tone()); }
+    void write(Mob m, String text, double loud) { if (m.dist(g.player.a) > 24) return; hush(m); Said s = new Said(); s.who = m; s.text = text; s.left = s.all = 1.2 + text.length() * .055; s.shown = true; now.add(s); count++; last = "written: " + text; m.say(s.left * .8); g.sound.at("folk" + m.sex(), m.m.x(), m.m.y() + 1.2, m.m.z(), loud * g.opt.voices, m.tone()); }
     /** Sings or hums a recorded part, from so many seconds into it. A null name only moves the mouth. */
-    void sing(Mob m, String sound, double seconds, double from, double loud, String title, boolean open) { hush(m); Said s = new Said(); s.who = m; s.text = title == null ? "" : title; s.name = sound; s.left = s.all = seconds; s.shown = title != null; now.add(s); if (sound != null) g.sound.at(sound, m.m.x, m.m.y + 1.6, m.m.z, loud * g.opt.voices, 1, from); if (open) m.say(seconds * .97); }
+    void sing(Mob m, String sound, double seconds, double from, double loud, String title, boolean open) { hush(m); Said s = new Said(); s.who = m; s.text = title == null ? "" : title; s.name = sound; s.left = s.all = seconds; s.shown = title != null; now.add(s); if (sound != null) g.sound.at(sound, m.m.x(), m.m.y() + 1.6, m.m.z(), loud * g.opt.voices, 1, from); if (open) m.say(seconds * .97); }
     void quiet(Actor a) { hush(a); }
     double left(Actor a) { for (Said s : now) if (s.who == a) return s.left; return 0; }
     /**
      * One beat of a conversation between two people: whoever's turn it is says a line, and then it is the other one's turn to answer. Returns false when words are not possible here.
      */
     boolean turn(Mob m, int topic, boolean end) {
-        Mob o = m.mate; if (o == null || m.dist(g.player.a) > 18 || of(m) == null || of(o) == null || book(of(m)) == null || book(of(o)) == null) return false; if (speaking(m) || speaking(o)) return true; if (!m.teller) return true;
+        Mob o = m.mate(); if (o == null || m.dist(g.player.a) > 18 || of(m) == null || of(o) == null || book(of(m)) == null || book(of(o)) == null) return false; if (speaking(m) || speaking(o)) return true; if (!m.teller) return true;
         String kind; int k = m.step; if (end) kind = topic == 0 && k > 0 ? "joke" : k > 1 && rnd.nextInt(3) > 0 ? "bye" : null; else if (topic == 5) kind = k % 2 == 0 ? "care" : "back"; else if (topic == 0) kind = k % 2 == 0 ? "gossip" : rnd.nextBoolean() ? "joke" : "reply"; else kind = k % 2 == 0 ? "gossip" : "reply";
-        if (kind != null) { String own = kind.equals("gossip") || kind.equals("care") ? g.gossip.tell(m, o, topic) : null; if (own != null) write(m, own, .5); else if (!person(m, kind, .62)) write(m, Dialogue.fallback(kind,rnd.nextInt(3)), .4); } m.teller = false; o.teller = true; if (!end) o.turnT = left(m) + .15 + rnd.nextDouble() * .5; m.step = o.step = k + 1; double stay = left(m) + (end ? .8 : 3.4); m.chat = Math.max(m.chat, stay); o.chat = Math.max(o.chat, stay); return true;
+        if (kind != null) { String own = kind.equals("gossip") || kind.equals("care") ? g.gossip.tell(m, o, topic) : null; if (own != null) write(m, own, .5); else if (!person(m, kind, .62)) write(m, Dialogue.fallback(kind,rnd.nextInt(3)), .4); } m.teller = false; o.teller = true; if (!end) o.turnT(left(m) + .15 + rnd.nextDouble() * .5); m.step = o.step = k + 1; double stay = left(m) + (end ? .8 : 3.4); m.chat(Math.max(m.chat(), stay)); o.chat(Math.max(o.chat(), stay)); return true;
     }
 
     // ------------------------------------------------------------ the hero
@@ -113,19 +113,19 @@ final class Voices {
     private static double gap(String k) { return switch (k) { case "level" -> 0; case "hello" -> 8; case "loot", "low", "win" -> 45; case "heal" -> 35; case "boss" -> 60; case "idle" -> 150; default -> 260; }; }
     /** The hero says something about what is going on, but not too often. Returns how long it takes, 0 when they keep it to themselves. */
     double remark(String kind) {
-        String v = hero(); Actor a = g.player.a; if (v == null || !g.opt.remarks || a.dead || g.state != Game.PLAY || speaking(a) || book(v) == null || clock < next.getOrDefault(kind, 0.0) || clock < talkAt && !kind.equals("level") && !kind.equals("hello") && !kind.equals("boss")) return 0;
+        String v = hero(); Actor a = g.player.a; if (v == null || !g.opt.remarks || a.dead() || g.state != Game.PLAY || speaking(a) || book(v) == null || clock < next.getOrDefault(kind, 0.0) || clock < talkAt && !kind.equals("level") && !kind.equals("hello") && !kind.equals("boss")) return 0;
         double s = speak(a, v, kind, .75, a.pitch(), true); next.put(kind, clock + gap(kind) * (.8 + rnd.nextDouble() * .5)); talkAt = clock + s + 12; return s;
     }
     void update(double dt, double cave) {
-        clock += dt; for (Iterator<Said> i = now.iterator(); i.hasNext(); ) { Said s = i.next(); s.left -= dt; if (s.left <= 0) { i.remove(); continue; } if (s.who.dead && s.who != g.player.a) { if (s.name != null) g.sound.stop(s.name); i.remove(); continue; } if (s.name != null) g.sound.move(s.name, s.who.m.x, s.who.m.y + 1.6, s.who.m.z); }
+        clock += dt; for (Iterator<Said> i = now.iterator(); i.hasNext(); ) { Said s = i.next(); s.left -= dt; if (s.left <= 0) { i.remove(); continue; } if (s.who.dead() && s.who != g.player.a) { if (s.name != null) g.sound.stop(s.name); i.remove(); continue; } if (s.name != null) g.sound.move(s.name, s.who.m.x(), s.who.m.y() + 1.6, s.who.m.z()); }
         look -= dt; if (look > 0) return; double el = .5 - look; look = .5;
-        for(Mob m:g.mobs)if(!m.dead && m.kind==Actor.Kind.FOLK && m.dist(g.player.a)<10) {
+        for(Mob m:g.mobs)if(!m.dead() && m.kind==Actor.Kind.FOLK && m.dist(g.player.a)<10) {
             String voice=of(m); if(voice!=null)book(voice);
         }
-        String v = hero(); if (v == null) return; book(v); Actor a = g.player.a; if (a.dead) { fight = 0; lowWas = 1; return; }
-        double h = a.hp / Math.max(1, a.max); if (h < .28 && lowWas >= .28) remark("low"); lowWas = h; if (g.battle > 0) fight += el; else { if (fight > 7 && h > .1) remark("win"); fight = 0; }
+        String v = hero(); if (v == null) return; book(v); Actor a = g.player.a; if (a.dead()) { fight = 0; lowWas = 1; return; }
+        double h = a.hp() / Math.max(1, a.max()); if (h < .28 && lowWas >= .28) remark("low"); lowWas = h; if (g.battle > 0) fight += el; else { if (fight > 7 && h > .1) remark("win"); fight = 0; }
         if (cave > .7) { dark += el; if (dark > 4 && lit > 60) { remark("cave"); lit = 0; } } else { dark = 0; lit += el; } if (g.town != null) { if (away > 60) remark("town"); away = 0; } else away += el;
-        if (time >= 0) { if (time < .80 && g.time >= .80) remark("night"); if (time < .92 && g.time >= .92) remark("tired"); } time = g.time; if (g.battle > 0) for (Mob m : g.mobs) if (!m.dead && m.target == a && m.dist(a) < 26 && m.max >= 260 && known.add(m)) { remark("boss"); break; }
+        if (time >= 0) { if (time < .80 && g.time >= .80) remark("night"); if (time < .92 && g.time >= .92) remark("tired"); } time = g.time; if (g.battle > 0) for (Mob m : g.mobs) if (!m.dead() && m.target() == a && m.dist(a) < 26 && m.max() >= 260 && known.add(m)) { remark("boss"); break; }
         if (g.battle <= 0 && !g.menu.isOpen()) idleAt -= el; if (idleAt < 0) { idleAt = 150 + rnd.nextDouble() * 200; remark("idle"); }
     }
     /** Lets the voice be heard in the character maker. Returns false while it is still being read. */

@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 13; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 14; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -31,8 +31,14 @@ final class Core {
             fill = l.downcallHandle(lib.find("hp_chunk_fill").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, I, I, P));
             blocks = l.downcallHandle(lib.find("hp_chunk_blocks").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P), in); rest = l.downcallHandle(lib.find("hp_chunk_columns").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P, P), in);
             sizes = l.downcallHandle(lib.find("hp_mesh_sizes").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in); take = l.downcallHandle(lib.find("hp_mesh_take").orElseThrow(), FunctionDescriptor.ofVoid(P, P, P, P, P, P, P, P), in);
-            Stream.link(lib, l, in); engine.anim.Solver.core = new Bones(lib, l, in); on = true; return true;
+            records(lib, l); Stream.link(lib, l, in); engine.anim.Solver.core = new Bones(lib, l, in); on = true; return true;
         } catch (Throwable t) { engine.core.Log.error("the Rust library cannot be used: playing with Java", t); return false; }
+    }
+    /** From here on Rust hands out the records of creatures. */
+    private static void records(SymbolLookup lib, Linker l) throws Throwable {
+        MemorySegment n = (MemorySegment) l.downcallHandle(lib.find("hp_creature_slots").orElseThrow(), FunctionDescriptor.of(ADDRESS)).invokeExact(); String s = n.reinterpret(1 << 16).getString(0), j = engine.phys.Body.SLOTS; if (!s.equals(j)) throw new IllegalStateException("Rust and Java do not agree on what a creature is: " + s);
+        var make = l.downcallHandle(lib.find("hp_creature").orElseThrow(), FunctionDescriptor.of(JAVA_LONG)); var gone = l.downcallHandle(lib.find("hp_creature_gone").orElseThrow(), FunctionDescriptor.ofVoid(JAVA_LONG));
+        engine.phys.Body.maker = new engine.phys.Body.Maker() { public long make() { try { return (long) make.invokeExact(); } catch (Throwable t) { throw bad(t); } } public void give(long at) { try { gone.invokeExact(at); } catch (Throwable t) { throw bad(t); } } };
     }
     /** Runs this when nobody holds the owner any more. */ static void give(Object owner, Runnable r) { DONE.register(owner, r); }
     static RuntimeException bad(Throwable t) { return t instanceof RuntimeException r ? r : new RuntimeException(t); }
@@ -180,7 +186,7 @@ final class Core {
             cells = l.downcallHandle(lib.find("hp_stream_cells").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P), in); land = l.downcallHandle(lib.find("hp_stream_land").orElseThrow(), FunctionDescriptor.of(I, P, I, I, P, P, P, P, P, P, P, P, P), in); give = l.downcallHandle(lib.find("hp_stream_give").orElseThrow(), FunctionDescriptor.ofVoid(P, I, I, P, P, P, P, P, P, P, P, P, P, I, P, I), in);
             set = f.apply("_set", FunctionDescriptor.of(I, P, I, I, I, I, I)); group = f.apply("_group", FunctionDescriptor.of(I, P, I)); update = f.apply("_update", FunctionDescriptor.of(I, P, D, D, I)); plan = f.apply("_plan", FunctionDescriptor.of(I, P, D, D, I, I)); taken = f.apply("_taken", FunctionDescriptor.of(I, P, I, I));
             events = l.downcallHandle(lib.find("hp_stream_events").orElseThrow(), FunctionDescriptor.ofVoid(P, P, I), in); next = l.downcallHandle(lib.find("hp_stream_next").orElseThrow(), FunctionDescriptor.of(I, P, P), in); ask = f.apply("_ask", FunctionDescriptor.of(I, P, I)); list = l.downcallHandle(lib.find("hp_stream_list").orElseThrow(), FunctionDescriptor.ofVoid(P, P), in);
-            move = l.downcallHandle(lib.find("hp_move").orElseThrow(), FunctionDescriptor.of(I, P, P, D, D, D), in); limp = l.downcallHandle(lib.find("hp_limp").orElseThrow(), FunctionDescriptor.of(I, P, P, I, P, I, I, P), in); ray = l.downcallHandle(lib.find("hp_ray").orElseThrow(), FunctionDescriptor.of(I, P, D, D, D, D, D, D, D, I, P), in); route = l.downcallHandle(lib.find("hp_route").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, P, I), in);
+            move = l.downcallHandle(lib.find("hp_move").orElseThrow(), FunctionDescriptor.of(I, P, JAVA_LONG, D, D, D), in); limp = l.downcallHandle(lib.find("hp_limp").orElseThrow(), FunctionDescriptor.of(I, P, P, I, P, I, I, P), in); ray = l.downcallHandle(lib.find("hp_ray").orElseThrow(), FunctionDescriptor.of(I, P, D, D, D, D, D, D, D, I, P), in); route = l.downcallHandle(lib.find("hp_route").orElseThrow(), FunctionDescriptor.of(I, P, P, P, I, P, I), in);
             again = f.apply("_again", FunctionDescriptor.ofVoid(P)); counts = l.downcallHandle(lib.find("hp_stream_counts").orElseThrow(), FunctionDescriptor.ofVoid(P, P, I), in); save = f.apply("_save", FunctionDescriptor.of(I, P, P, I, I, P)); load = f.apply("_load", FunctionDescriptor.of(I, P, P, I, I, P));
         }
         private final MemorySegment at; private Rules shown; private boolean cubic, opened; private final long[] four = new long[4], mesh = new long[23]; private final int[] five = new int[5];
@@ -194,7 +200,7 @@ final class Core {
         /** Any thread: voxel | density << 16, or -1 where there is no chunk. */
         int get(int x, int y, int z) { try { return (int) get.invokeExact(at, x, y, z); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         // any thread; what blocks look like has to be known, see ready
-        /** Moves a body, see Mover.numbers. */ boolean move(double[] m, double dt, double gravity, double terminal) { try { return (int) move.invokeExact(at, MemorySegment.ofArray(m), dt, gravity, terminal) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        /** Moves a body, see creature.rs. */ boolean move(long m, double dt, double gravity, double terminal) { try { return (int) move.invokeExact(at, m, dt, gravity, terminal) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         boolean limp(double[] joints, double[] rods, int steps, double[] out) { try { return (int) limp.invokeExact(at, MemorySegment.ofArray(joints), joints.length / 7, MemorySegment.ofArray(rods), rods.length / 4, steps, MemorySegment.ofArray(out)) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** 1 when it hits, 0 when not, -1 when Java has to look. */ int ray(double ox, double oy, double oz, double dx, double dy, double dz, double max, boolean plants, double[] out) { try { return (int) ray.invokeExact(at, ox, oy, oz, dx, dy, dz, max, plants ? 1 : 0, MemorySegment.ofArray(out)); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** x y z of each cell of a way; empty when there is none, null when Java has to look. */

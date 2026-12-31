@@ -64,7 +64,7 @@ final class Deck {
     }
     /** One card for another, or for pesoGems. */
     boolean deal(Mob o, Perk get, Perk give) {
-        if (no(o, get, give) != null) return false; Shop s = o.shop(); Bag b = g().player.bag; int v = balance(o, get, give); if (v > 0) { if (!g().creative) b.take(Items.PESO, v); s.purse += v; } else if (v < 0) { s.purse += v; Items.Stack q = new Items.Stack(Items.PESO, -v); q.n = b.add(q); if (q.n > 0) g().drop(q, g().player.a.m.x, g().player.a.m.y + 1, g().player.a.m.z, 0, 2, 0); }
+        if (no(o, get, give) != null) return false; Shop s = o.shop(); Bag b = g().player.bag; int v = balance(o, get, give); if (v > 0) { if (!g().creative) b.take(Items.PESO, v); s.purse += v; } else if (v < 0) { s.purse += v; Items.Stack q = new Items.Stack(Items.PESO, -v); q.n = b.add(q); if (q.n > 0) g().drop(q, g().player.a.m.x(), g().player.a.m.y() + 1, g().player.a.m.z(), 0, 2, 0); }
         if (give != null) { k().lose(give); s.deck.add(give); } if (get != null) { s.deck.remove(get); boolean room = k().has(get) || k().slots.size() < k().places(); k().give(get); g().toast(get.title + (room ? " is yours" : " is put aside until you have a free place")); } m.dealt(o, s, true, get != null && get.rarity.ordinal() > 3); return true;
     }
     void trade(Mob o, float x, float y, float w, float h) {

@@ -33,7 +33,7 @@ public final class Lore {
     /** What a herbalist or an enchanter would teach next, or null. */
     Object lesson(Mob m) {
         ArrayList<Object> l = new ArrayList<>(); if (m.job() == Job.HERBALIST) { for (Brew b : Brew.ALL) if (!knows(b)) l.add(b); } else { for (Power p : Power.values()) if (p != Power.NONE && !knows(p)) l.add(p); for (Wear.Boon b : Wear.Boon.values()) if (b != Wear.Boon.NONE && !knows(b)) l.add(b); }
-        return l.isEmpty() ? null : l.get((int) Math.floorMod(m.npcKey * 31 + 7, (long) l.size()));
+        return l.isEmpty() ? null : l.get((int) Math.floorMod(m.npcKey() * 31 + 7, (long) l.size()));
     }
 
     // ------------------------------------------------------------ potions at work
@@ -46,15 +46,15 @@ public final class Lore {
     public void rest() { rested = REST; g.player.limits(); }
     public void drink(Brew b) {
         Player p = g.player; Actor a = p.a; if (b == Brew.HEALING) { mend += 14; g.later(1.2, () -> g.voices.remark("heal")); } if (b == Brew.STARWATER) p.mana = Math.min(p.maxMana(), p.mana + 45); if (b == Brew.GRAVEMIST) p.perks.vanish(b.lasts); if (b.lasts > 0) left[b.ordinal()] = b.lasts;
-        for (int i = 0; i < 26; i++) g.fx.add(Fx.STAR, a.m.x + g.rnd.nextGaussian() * .3, a.m.y + .3 + g.rnd.nextDouble() * 1.4, a.m.z + g.rnd.nextGaussian() * .3, 0, 1 + g.rnd.nextDouble(), 0, .13, 1, 0xff000000 | b.color, 5, -.5, .8);
+        for (int i = 0; i < 26; i++) g.fx.add(Fx.STAR, a.m.x() + g.rnd.nextGaussian() * .3, a.m.y() + .3 + g.rnd.nextDouble() * 1.4, a.m.z() + g.rnd.nextGaussian() * .3, 0, 1 + g.rnd.nextDouble(), 0, .13, 1, 0xff000000 | b.color, 5, -.5, .8);
         g.sound.ui("spell_soft", .5, 1.5); g.toast(b.title + ": " + b.about.substring(0, 1).toLowerCase() + b.about.substring(1)); p.limits();
     }
     void update(double dt) {
-        Actor a = g.player.a; if (a.dead) { Arrays.fill(left, 0); mend = 0; return; }
-        if (rested > 0) { a.hp = Math.min(a.max, a.hp + dt * .25); if ((rested -= dt) <= 0) { rested = 0; g.toast("You are no longer well rested. A night in a bed helps"); g.player.limits(); } }
-        if (mend > 0) { double v = Math.min(mend, dt * 4); mend -= v; a.hp = Math.min(a.max, a.hp + v); }
+        Actor a = g.player.a; if (a.dead()) { Arrays.fill(left, 0); mend = 0; return; }
+        if (rested > 0) { a.hp(Math.min(a.max(), a.hp() + dt * .25)); if ((rested -= dt) <= 0) { rested = 0; g.toast("You are no longer well rested. A night in a bed helps"); g.player.limits(); } }
+        if (mend > 0) { double v = Math.min(mend, dt * 4); mend -= v; a.hp(Math.min(a.max(), a.hp() + v)); }
         for (Brew b : Brew.ALL) { int i = b.ordinal(); if (left[i] <= 0) continue; if (b == Brew.GRAVEMIST && !g.player.perks.hidden()) left[i] = 0; if ((left[i] -= dt) <= 0) { left[i] = 0; g.toast(b.title + " wears off"); g.player.limits(); } }
-        if (on(Brew.OWL) && (g.sky.day < .3 || g.world.light(a.m.x, a.m.y + 1, a.m.z)[0] < .35)) g.light(a.m.x, a.m.y + 1.9, a.m.z, .62, .74, .56, 16);
+        if (on(Brew.OWL) && (g.sky.day < .3 || g.world.light(a.m.x(), a.m.y() + 1, a.m.z())[0] < .35)) g.light(a.m.x(), a.m.y() + 1.9, a.m.z(), .62, .74, .56, 16);
     }
     /** For tests and new worlds. */ public void forget() { brews.clear(); brews.add(Brew.HEALING); powers.clear(); boons.clear(); books.clear(); Arrays.fill(left, 0); mend = 0; fresh = 0; rested = 0; }
 

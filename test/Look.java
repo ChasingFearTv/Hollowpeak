@@ -8,6 +8,6 @@ public class Look {
     /** The animal finds nothing for a long while. */
     public static void idle(Pet p) { p.job = 1e6; }
     /** Has lost courage and runs. */
-    public static boolean routed(Mob m) { return m.routed; }
+    public static boolean routed(Mob m) { return m.routed(); }
     public static int guard(String name) { for (int i = 0; i < Materials.GUARDS.length; i++) if (Materials.GUARDS[i].name().equals(name)) return i; return -1; }
 }

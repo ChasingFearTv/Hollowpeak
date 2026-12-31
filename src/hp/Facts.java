@@ -146,7 +146,7 @@ public final class Facts {
     }
     /** One line about an animal, for the sign that names what is in sight. */
     static String mood(Mob m, boolean crouch) {
-        if (m.kin != null && m.target == null) return m.kin.about(); if (m.fed > 0) return "Has eaten. Leaves you alone";
+        if (m.kin != null && m.target() == null) return m.kin.about(); if (m.fed() > 0) return "Has eaten. Leaves you alone";
         return switch (m.kind) {
             case PAL -> m.kin == null ? "Peaceful" : m.kin.about();
             case DEER, RABBIT -> crouch ? "Has not noticed you" : "Shy: crouch to get close";

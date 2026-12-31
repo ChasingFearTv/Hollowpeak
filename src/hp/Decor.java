@@ -48,7 +48,7 @@ public final class Decor {
     void toggle() { Items.Stack h = g.player.held(); if (!on && h == null) { g.toast("Hold what you want to place"); return; } on = !on; ghost = null; last = null; g.sound.ui("open", .5, on ? 1.1 : .9); }
     /** Input while something is being placed; true when the hands have nothing else to do. */
     boolean control(boolean active) {
-        if (!on) return false; Window w = g.win; Items.Stack h = g.player.held(); if (h == null || g.player.a.dead || g.build.on || g.player.boat != null) { on = false; ghost = null; return false; }
+        if (!on) return false; Window w = g.win; Items.Stack h = g.player.held(); if (h == null || g.player.a.dead() || g.build.on || g.player.boat != null) { on = false; ghost = null; return false; }
         if (h != last) { if (last == null || last.id != h.id || h.tool != null || h.wear != null) { pose = h.tool != null || h.wear != null && h.wear.slot == Wear.Slot.SHIELD ? FLAT : UPRIGHT; yaw = 0; size = 2; } last = h; }
         if (active) { int wh = Key.ZOOM.held(w) ? 0 : (int) Math.signum(Key.turn(w)); if (wh != 0) { if (Key.EXTRA.held(w)) size = Math.max(0, Math.min(SIZES.length - 1, size + wh)); else yaw = Actor.wrap(yaw + wh * Math.PI / 12); g.sound.ui("click", .25, 1.2); } if (Key.SHAPE.hit(w)) { pose = (pose + 1) % 3; g.sound.ui("click", .4, 1.1); } }
         aim(h); g.player.prompt = ghost == null ? "Look at a floor, a wall or a table" : "[Attack]: put it here   [Wheel]: turn   [Extra] + [wheel]: size " + (int) (SIZES[size] * 100) + "%   [Shape]: " + POSES[pose] + "   [Lineup]: line up   [Decor]: done";

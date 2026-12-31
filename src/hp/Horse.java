@@ -10,7 +10,7 @@ final class Horse {
     boolean busy;
 
     Horse(Mob m) {
-        adultScale = m.scale;
+        adultScale = m.scale();
         roll(m.rnd);
     }
 
@@ -21,24 +21,24 @@ final class Horse {
 
     boolean young() { return childhood > 0; }
     boolean ready(Mob m) {
-        return !busy && !young() && rest <= 0 && m.tame != null && !m.dead &&
-            m.m.ground && !m.m.water && !m.m.lava && m.stun <= 0 && m.slumber <= 0;
+        return !busy && !young() && rest <= 0 && m.tame != null && !m.dead() &&
+            m.m.ground() && !m.m.water() && !m.m.lava() && m.stun() <= 0 && m.slumber() <= 0;
     }
 
     private void resize(Mob m, double scale) {
-        m.scale = scale;
-        m.m.w = m.kind.w * scale;
-        m.m.h = m.kind.h * scale;
+        m.scale(scale);
+        m.m.w(m.kind.w * scale);
+        m.m.h(m.kind.h * scale);
     }
 
     void tick(Mob m, double dt) {
         rest = Math.max(0, rest - dt);
-        if (!young() || m.dead) return;
+        if (!young() || m.dead()) return;
         if (childhood > dt) { childhood -= dt; return; }
         // Wait for space if the foal was left in a low stall.
-        double small = m.scale;
+        double small = m.scale();
         resize(m, adultScale);
-        if (!m.m.ground || !m.m.free(m.x(), m.y() + .02, m.z())) {
+        if (!m.m.ground() || !m.m.free(m.x(), m.y() + .02, m.z())) {
             resize(m, small);
             return;
         }
@@ -50,8 +50,8 @@ final class Horse {
     static Mob foal(Mob a, Mob b) {
         Mob m = new Mob(a.g, Actor.Kind.HORSE, a.x(), a.y(), a.z());
         Horse h = m.horse;
-        h.adultScale = (a.scale + b.scale) * .5;
-        h.resize(m, .39 * Math.min(a.scale, b.scale));
+        h.adultScale = (a.scale() + b.scale()) * .5;
+        h.resize(m, .39 * Math.min(a.scale(), b.scale()));
         h.childhood = DAY;
         m.tintA = m.rnd.nextBoolean() ? a.tintA : b.tintA;
         m.tintB = m.rnd.nextBoolean() ? a.tintB : b.tintB;
@@ -79,13 +79,13 @@ final class Horse {
         for (Mob m : pets) if (m.horse != null) {
             Horse h = m.horse;
             if (legacy) {
-                h.roll(new Random(Objects.hash(m.name, m.tintA, m.tintB, m.scale)));
-                h.adultScale = m.scale;
+                h.roll(new Random(Objects.hash(m.name, m.tintA, m.tintB, m.scale())));
+                h.adultScale = m.scale();
             } else {
                 h.speed = in.readDouble(); h.jump = in.readDouble(); h.adultScale = in.readDouble();
                 h.childhood = in.readDouble(); h.rest = in.readDouble();
             }
-            h.resize(m, m.scale);
+            h.resize(m, m.scale());
         }
     }
 }

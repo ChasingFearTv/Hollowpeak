@@ -408,7 +408,7 @@ pub struct Hit {
     pub n: V3,
 }
 
-/// An upright box that walks. Its place is at the feet. In the order in which Mover.java hands it over.
+/// An upright box that walks. Its place is at the feet. The first part of a creature, see creature.rs.
 #[repr(C)]
 pub struct Mover {
     p: V3,
@@ -419,7 +419,7 @@ pub struct Mover {
     tall: f64,
     drift: f64,
     wet: f64,
-    marks: f64,
+    marks: i64,
     wall_at: [f64; 2],
     fell: f64,
     slope: f64,
@@ -441,7 +441,6 @@ struct Walk<'a, 'b> {
 thread_local!(static BOXES: RefCell<Vec<[f64; 6]>> = const { RefCell::new(Vec::new()) });
 
 impl Mover {
-    pub const NUMBERS: usize = size_of::<Mover>() / 8;
     pub fn go(&mut self, land: &Land, dt: f64, gravity: f64, terminal: f64) {
         if !land.ready(self.p[0], self.p[2]) {
             return;
@@ -449,7 +448,7 @@ impl Mover {
         let marks = self.marks as i32;
         let mut w = Walk { land, m: self, b: BOXES.take(), marks };
         w.go(dt, gravity, terminal);
-        w.m.marks = w.marks as f64;
+        w.m.marks = w.marks as i64;
         BOXES.set(w.b);
     }
 }

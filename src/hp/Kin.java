@@ -56,7 +56,7 @@ public final class Kin {
     static String voice(One o, boolean pain) { return switch (o.name) { case "Hearth Corgi" -> pain ? "yelp" : "bark"; case "Truffle Pig" -> "pig"; case "Woolly Lamb" -> "sheep"; case "Pond Duck", "Bookmark Owl" -> "hen"; case "Loaf Cat" -> pain ? "yelp" : "sniff"; case "Kettle Sprite", "Teacup Wyrm" -> "clink"; case "Honey Puff", "Quilt Moth" -> "flap"; case "Rain Peeper" -> "croak"; case "Dew Gecko" -> "blob"; case "Stitch Beetle" -> "chitter"; default -> pain ? "squeak" : "sniff"; }; }
     /** How a small moth moves. */
     static void flutter(Actor a, double dt) {
-        Pose p = a.pose; p.clear(); double v = Math.min(1, Math.hypot(a.m.vx, a.m.vz) / 3), nap = a instanceof Mob m ? m.sunk() : 0, t = a.age, beat = 1 - nap, w = Math.sin(t * 13) * beat; p.root[1] = (.16 + Math.sin(t * 2.1) * .05 - w * .03) * beat; p.set("hips", .35 + v * .4, 0, Math.sin(t * 1.3) * .06); p.set("head", -.3 - v * .2, 0, 0);
+        Pose p = a.pose; p.clear(); double v = Math.min(1, Math.hypot(a.m.vx(), a.m.vz()) / 3), nap = a instanceof Mob m ? m.sunk() : 0, t = a.age(), beat = 1 - nap, w = Math.sin(t * 13) * beat; p.root[1] = (.16 + Math.sin(t * 2.1) * .05 - w * .03) * beat; p.set("hips", .35 + v * .4, 0, Math.sin(t * 1.3) * .06); p.set("head", -.3 - v * .2, 0, 0);
         for (int i = 1; i >= -1; i -= 2) { String n = i > 0 ? "L" : "R"; p.set("flap" + n, 0, i * (-.2 - .75 * w * beat - .9 * nap), 0); p.set("low" + n, 0, i * (-.1 - .5 * Math.sin(t * 13 - .6) * beat - .7 * nap), 0); }
     }
     /** The body, made at start-up. */

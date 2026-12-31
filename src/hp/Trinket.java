@@ -27,7 +27,7 @@ public enum Trinket {
     public String gifts() { StringBuilder b = new StringBuilder(); for (int i = 0; i < gifts.length; i += 2) { double v = ((Number) gifts[i + 1]).doubleValue(); int p = (int) Math.round(v * 100); b.append(i > 0 ? ", " : "").append(switch ((Bonus) gifts[i]) { case HEALTH -> "+" + (int) (v / 2) + " hearts"; case MANA -> "+" + (int) v + " mana"; case FINDS -> p + "% more from discoveries"; case MELEE -> "+" + p + "% melee damage"; case SPELL -> "+" + p + "% spell power"; case ORE -> p + "% chance of double ore"; case PLANT -> p + "% chance of double plants"; case REACH -> "longer pull on things"; case LUCK -> "more luck"; case CLIMB -> p + "% easier climbing"; case FALL -> p + "% softer falls"; case REGEN -> p + "% faster healing"; default -> "+" + p + "%"; }); } return b.toString(); }
     public static Trinket of(int item) { return item >= Items.TRINKET && item < Items.TRINKET + ALL.length ? ALL[item - Items.TRINKET] : null; }
     /** What a great one leaves behind besides everything else. Its masters in their lairs always have it. */
-    static Trinket left(Actor a) { if (a instanceof Mob m && (m.kin != null || m.called)) return null; for (Trinket t : ALL) if (t.of == a.kind) return a instanceof Mob m && m.lord || a.rnd.nextInt(100) < 25 ? t : null; return null; }
+    static Trinket left(Actor a) { if (a instanceof Mob m && (m.kin != null || m.called())) return null; for (Trinket t : ALL) if (t.of == a.kind) return a instanceof Mob m && m.lord() || a.rnd.nextInt(100) < 25 ? t : null; return null; }
     static Trinket any(Random r, Rarity q) { ArrayList<Trinket> l = new ArrayList<>(); for (Trinket t : ALL) if (t.rarity == q) l.add(t); return l.isEmpty() ? null : l.get(r.nextInt(l.size())); }
 
     /** The three places of the hero, and what the things in them do. */
@@ -44,22 +44,22 @@ public enum Trinket {
             Items.Stack q = b.s[i]; Trinket t = q == null ? null : Trinket.of(q.id); if (t == null) return false; if (has(t)) { p.g.toast("You wear one already"); return false; } int k = 0; while (k < WORN && s[k] != null) k++; Items.Stack old = null; if (k == WORN) { k = 0; old = s[0]; }
             s[k] = q; b.s[i] = old; b.changes++; put(t); return true;
         }
-        void put(Trinket t) { changed(); p.a.feel(engine.anim.Face.Feel.PROUD, 2); p.g.sound.ui("goal", .45, 1.4); p.g.toast(t.title + ": " + t.text); p.g.goal("trinket"); for (int i = 0; i < 26; i++) { double q = i * .7; p.g.fx.add(Fx.STAR, p.a.m.x + Math.cos(q) * .5, p.a.m.y + .3 + i * .06, p.a.m.z + Math.sin(q) * .5, 0, .6, 0, .13, .9, t.rarity.argb(), 4, 0, .3); } }
+        void put(Trinket t) { changed(); p.a.feel(engine.anim.Face.Feel.PROUD, 2); p.g.sound.ui("goal", .45, 1.4); p.g.toast(t.title + ": " + t.text); p.g.goal("trinket"); for (int i = 0; i < 26; i++) { double q = i * .7; p.g.fx.add(Fx.STAR, p.a.m.x() + Math.cos(q) * .5, p.a.m.y() + .3 + i * .06, p.a.m.z() + Math.sin(q) * .5, 0, .6, 0, .13, .9, t.rarity.argb(), 4, 0, .3); } }
         /** The hero would die now. */
         boolean saves() {
-            if (!has(VOW_RING) || vow > 0) return false; Game g = p.g; Actor a = p.a; vow = 300; told = false; a.hp = 1; a.poison = a.burning = a.bleeding = a.frozen = 0; a.hurtBy = 0; g.later(0, () -> { p.perks.shock(a.m.x, a.m.y + 1, a.m.z, 4.5, 4, 9, 3, null, 0xffffe0a0); for (int i = 0; i < 60; i++) g.fx.add(Fx.STAR, a.m.x, a.m.y + 1, a.m.z, a.rnd.nextGaussian() * 3, a.rnd.nextGaussian() * 3, a.rnd.nextGaussian() * 3, .16, 1, 0xffffe6b0, 6, 0, 1); });
+            if (!has(VOW_RING) || vow > 0) return false; Game g = p.g; Actor a = p.a; vow = 300; told = false; a.hp(1); a.poison(a.burning(a.bleeding(a.frozen(0)))); a.hurtBy(0); g.later(0, () -> { p.perks.shock(a.m.x(), a.m.y() + 1, a.m.z(), 4.5, 4, 9, 3, null, 0xffffe0a0); for (int i = 0; i < 60; i++) g.fx.add(Fx.STAR, a.m.x(), a.m.y() + 1, a.m.z(), a.rnd.nextGaussian() * 3, a.rnd.nextGaussian() * 3, a.rnd.nextGaussian() * 3, .16, 1, 0xffffe6b0, 6, 0, 1); });
             g.sound.ui("bell", .8, 1.6); g.slow(.35, .9); g.hud.banner("The vow holds", "The ring rests for five minutes"); return true;
         }
         /** The hero hit somebody. */
-        void hit(Mob o, boolean melee) { if (!melee || !has(CHALICE) || ++blows % 4 != 0) return; o.burning = Math.max(o.burning, 4); Game g = p.g; double[] e = o.mid(); g.fx.burst(Fx.SPARK, 26, e[0], e[1], e[2], .3, 3.5, .13, .8, 0xffff8a38, 6, 3); g.sound.at("spell_fire", e[0], e[1], e[2], .5, 1.4); }
+        void hit(Mob o, boolean melee) { if (!melee || !has(CHALICE) || ++blows % 4 != 0) return; o.burning(Math.max(o.burning(), 4)); Game g = p.g; double[] e = o.mid(); g.fx.burst(Fx.SPARK, 26, e[0], e[1], e[2], .3, 3.5, .13, .8, 0xffff8a38, 6, 3); g.sound.at("spell_fire", e[0], e[1], e[2], .5, 1.4); }
         /** Share of the harm of fire that is felt. */ double fire() { return has(CHALICE) ? .3 : 1; }
-        /** The dead bow. */ boolean king(Actor o) { return has(HOLLOW_CROWN) && dead(o.kind) && !(o instanceof Mob m && (m.last == p.a || m.role == Dungeon.BOSS)); }
+        /** The dead bow. */ boolean king(Actor o) { return has(HOLLOW_CROWN) && dead(o.kind) && !(o instanceof Mob m && (m.last() == p.a || m.role() == Dungeon.BOSS)); }
         static boolean dead(Actor.Kind k) { return switch (k) { case BONELING, WRAITH, LICH, SEXTON, SALT -> true; default -> false; }; }
         void update(double dt) {
             Actor a = p.a; Game g = p.g; vow -= dt; if (vow <= 0 && !told) { told = true; if (vow > -1 && has(VOW_RING)) g.toast("The vow ring is awake again"); }
-            if (has(DRAUGHT)) { a.poison = 0; a.webbed = 0; }
-            if (has(GRIMOIRE) && !a.dead) { boolean night = g.sky.day < .3; double dark = night ? 1 : 1 - g.world.light(a.m.x, a.m.y + 1.5, a.m.z)[0]; sum[Bonus.SPELL.ordinal()] = night ? .25 : .10; if (dark > .4) { g.light(a.m.x, a.m.y + 2.3, a.m.z, .55 * dark, .62 * dark, 1.0 * dark, 11); if (a.rnd.nextDouble() < dt * 2) g.fx.add(Fx.STAR, a.m.x + a.rnd.nextGaussian() * .6, a.m.y + 1 + a.rnd.nextDouble() * 1.4, a.m.z + a.rnd.nextGaussian() * .6, 0, .2, 0, .09, 2, 0xffb8c4ff, 3, 0, .3); } }
-            if (has(COMPASS) && (seek -= dt) < 0) { seek = 2; lair = g.lairNear(a.m.x, a.m.z); }
+            if (has(DRAUGHT)) { a.poison(0); a.webbed(0); }
+            if (has(GRIMOIRE) && !a.dead()) { boolean night = g.sky.day < .3; double dark = night ? 1 : 1 - g.world.light(a.m.x(), a.m.y() + 1.5, a.m.z())[0]; sum[Bonus.SPELL.ordinal()] = night ? .25 : .10; if (dark > .4) { g.light(a.m.x(), a.m.y() + 2.3, a.m.z(), .55 * dark, .62 * dark, 1.0 * dark, 11); if (a.rnd.nextDouble() < dt * 2) g.fx.add(Fx.STAR, a.m.x() + a.rnd.nextGaussian() * .6, a.m.y() + 1 + a.rnd.nextDouble() * 1.4, a.m.z() + a.rnd.nextGaussian() * .6, 0, .2, 0, .09, 2, 0xffb8c4ff, 3, 0, .3); } }
+            if (has(COMPASS) && (seek -= dt) < 0) { seek = 2; lair = g.lairNear(a.m.x(), a.m.z()); }
         }
         /** Where the compass points: x, z, or null. */ public double[] points() { return has(COMPASS) ? lair : null; }
         void write(DataOutput o) throws IOException { for (Items.Stack q : s) Bag.write(o, q); o.writeDouble(Math.max(0, vow)); }

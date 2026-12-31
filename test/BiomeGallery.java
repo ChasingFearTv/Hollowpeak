@@ -75,7 +75,7 @@ public class BiomeGallery extends Play {
                 Blocks.look(false);
                 open(1337,i);
                 var a=g.player.a;
-                double x=a.m.x,y=a.m.y,z=a.m.z;
+                double x=a.m.x(),y=a.m.y(),z=a.m.z();
                 g.time=.39; step(32);
                 view(x,y+50,z,x+60,y,z+74,"style"+i);
             }

@@ -39,7 +39,7 @@ public final class StoryCheck {
     public static boolean choose(Game g,Mob m,boolean woman) {
         m.years=32;
         for(int k=1;k<=100;k++){
-            m.npcKey=k;
+            m.npcKey(k);
             if((woman?"w3":"m3").equals(g.voices.of(m)))return true;
         }
         return false;

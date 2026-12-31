@@ -55,10 +55,10 @@ public final class Harvest {
         while (!q.isEmpty() && trunk.size() < 700) { int[] c = q.poll(); trunk.add(c); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int d = -1; d <= 1; d++) { int X = c[0] + a, Y = c[1] + b, Z = c[2] + d; if (Y < y || Math.hypot(X - x, Z - z) > 9) continue; int v = w.get(X, Y, Z); if ((v & 255) == id && (v & PLACED) == 0 && seen.add(Game.key(X, Y, Z))) q.add(new int[]{X, Y, Z}); } }
         ArrayDeque<int[]> l = new ArrayDeque<>(); for (int[] c : trunk) l.add(new int[]{c[0], c[1], c[2], 0}); ArrayList<int[]> leaves = new ArrayList<>();
         while (!l.isEmpty() && leaves.size() < 5000) { int[] c = l.poll(); if (c[3] >= 6) continue; for (int k = 0; k < 6; k++) { int X = c[0] + (k == 0 ? 1 : k == 1 ? -1 : 0), Y = c[1] + (k == 2 ? 1 : k == 3 ? -1 : 0), Z = c[2] + (k == 4 ? 1 : k == 5 ? -1 : 0), i = w.id(X, Y, Z); if (KIND[i] != K_LEAF && i != GLOWFRUIT && i != PALMTOP || !seen.add(Game.key(X, Y, Z))) continue; leaves.add(new int[]{X, Y, Z, i}); l.add(new int[]{X, Y, Z, c[3] + 1}); } }
-        for (int[] c : trunk) { w.set(c[0], c[1], c[2], AIR, 0); if (g.rnd.nextInt(3) == 0) chips(c[0], c[1], c[2], id, 3); } double a = g.player.a.yaw, dx = Math.sin(a), dz = Math.cos(a);
+        for (int[] c : trunk) { w.set(c[0], c[1], c[2], AIR, 0); if (g.rnd.nextInt(3) == 0) chips(c[0], c[1], c[2], id, 3); } double a = g.player.a.yaw(), dx = Math.sin(a), dz = Math.cos(a);
         for (int[] c : leaves) { w.set(c[0], c[1], c[2], AIR, 0); if (g.rnd.nextInt(1 + leaves.size() / 260) == 0) { double h = (c[1] - y) * .28; int col = shade(KIND[c[3]] == K_LEAF ? color(c[3]) : 0xff6aa040); for (int k = 0; k < 2; k++) g.fx.add(Fx.LEAF, c[0] + g.rnd.nextDouble(), c[1] + g.rnd.nextDouble(), c[2] + g.rnd.nextDouble(), dx * h + g.rnd.nextGaussian(), -.4 + g.rnd.nextGaussian() * .6, dz * h + g.rnd.nextGaussian(), .2, 1.8 + g.rnd.nextDouble() * 1.6, col, 0, 2.4, .8); } if (c[3] == GLOWFRUIT) g.drop(new Items.Stack(GLOWFRUIT, 1), c[0] + .5, c[1] + .5, c[2] + .5, 0, 0, 0); }
         if (!g.creative) { int item = Items.drops(id, g.rnd, 0)[0][0]; int logs = trunk.size() + (luck > 0 ? trunk.size() / 3 : 0); for (int i = 0; logs > 0; i++) { int n = Math.min(logs, 4); logs -= n; int[] c = trunk.get(Math.min(trunk.size() - 1, i * 4)); g.drop(new Items.Stack(item, n), c[0] + .5, c[1] + .5, c[2] + .5, dx * (1 + i * .6) + g.rnd.nextGaussian() * .4, 1, dz * (1 + i * .6) + g.rnd.nextGaussian() * .4); } if (!leaves.isEmpty()) { int fruit = leaves.get(0)[3]; if (fruit == L_OAK || fruit == L_CHERRY) g.drop(new Items.Stack(Items.APPLE, 1 + g.rnd.nextInt(3)), x + .5, y + 2, z + .5, g.rnd.nextGaussian(), 3, g.rnd.nextGaussian()); g.drop(new Items.Stack(SAPLING, 1 + g.rnd.nextInt(2)), x + .5, y + 1, z + .5, g.rnd.nextGaussian(), 3, g.rnd.nextGaussian()); g.drop(new Items.Stack(Items.STICK, 1 + g.rnd.nextInt(4)), x + .5, y + 1.5, z + .5, g.rnd.nextGaussian(), 3, g.rnd.nextGaussian()); } }
-        if (trunk.size() > 2) { for (Mob m : g.mobs) if (m instanceof Fiend old && Math.hypot(m.m.x - x, m.m.z - z) < 30) old.felled(); g.sound.at("tree", x, y + 2, z, 1, .9 + g.rnd.nextDouble() * .2); g.later(.7, () -> g.sound.at("fall", x + dx * 3, y, z + dz * 3, 1, .9 + g.rnd.nextDouble() * .2)); g.goal("tree"); g.player.growth.gain(Growth.TREE); }
+        if (trunk.size() > 2) { for (Mob m : g.mobs) if (m instanceof Fiend old && Math.hypot(m.m.x() - x, m.m.z() - z) < 30) old.felled(); g.sound.at("tree", x, y + 2, z, 1, .9 + g.rnd.nextDouble() * .2); g.later(.7, () -> g.sound.at("fall", x + dx * 3, y, z + dz * 3, 1, .9 + g.rnd.nextDouble() * .2)); g.goal("tree"); g.player.growth.gain(Growth.TREE); }
     }
 
     /** The collision panel changes sides immediately, before the visual swing finishes. */
@@ -91,24 +91,24 @@ public final class Harvest {
         for (int i=-1; i<g.mobs.size(); i++) {
             Actor a = i<0 ? g.player.a : g.mobs.get(i);
             var m = a.m;
-            if (a.dead || m.y+m.h<=y || m.y>=y+height || m.x+m.w<=x0 || m.x-m.w>=x1 ||
-                m.z+m.w<=z0 || m.z-m.w>=z1) continue;
-            if (occupant!=null || a.sitting() || a instanceof Mob mob && mob.slumber>0) return false;
+            if (a.dead() || m.y()+m.h()<=y || m.y()>=y+height || m.x()+m.w()<=x0 || m.x()-m.w()>=x1 ||
+                m.z()+m.w()<=z0 || m.z()-m.w()>=z1) continue;
+            if (occupant!=null || a.sitting() || a instanceof Mob mob && mob.slumber()>0) return false;
             occupant = a;
         }
         if (occupant==null) return true;
         var m = occupant.m;
-        double px=m.x, pz=m.z, gap=m.w+.001;
+        double px=m.x(), pz=m.z(), gap=m.w()+.001;
         if (x1-x0 < z1-z0) px = px < (x0+x1)*.5 ? x0-gap : x1+gap;
         else pz = pz < (z0+z1)*.5 ? z0-gap : z1+gap;
-        if (!m.free(px,m.y,pz)) return false;
+        if (!m.free(px,m.y(),pz)) return false;
         for (int i=-1; i<g.mobs.size(); i++) {
             Actor a = i<0 ? g.player.a : g.mobs.get(i);
-            if (a==occupant || a.dead || a.y()+a.m.h<=m.y || a.y()>=m.y+m.h) continue;
-            if (Math.hypot(px-a.x(),pz-a.z()) < m.w+a.m.w) return false;
+            if (a==occupant || a.dead() || a.y()+a.m.h()<=m.y() || a.y()>=m.y()+m.h()) continue;
+            if (Math.hypot(px-a.x(),pz-a.z()) < m.w()+a.m.w()) return false;
         }
-        m.x=px;
-        m.z=pz;
+        m.x(px);
+        m.z(pz);
         return true;
     }
     /** Places one voxel; the ground right below is levelled so nothing floats or sinks in. Returns false when the spot is taken. */
@@ -123,7 +123,7 @@ public final class Harvest {
         for (var e : Settle.heights(w, foot, y, Settle.Reach.BLOCK).entrySet()) Settle.column(w, (int) (e.getKey() >> 32), e.getKey().intValue(), y, e.getValue(), l);
         for (int[] c : l) w.set(c[0], c[1], c[2], c[3], c[4]);
     }
-    boolean blocked(int x, int y, int z, int v) { for (float[] b : smooth(v) ? FULLB : boxes(v)) { double x0 = x + b[0], y0 = y + b[1], z0 = z + b[2], x1 = x + b[3], y1 = y + b[4], z1 = z + b[5]; for (int i = -1; i < g.mobs.size(); i++) { Actor a = i < 0 ? g.player.a : g.mobs.get(i); if (a.dead) continue; if (a.m.x + a.m.w > x0 && a.m.x - a.m.w < x1 && a.m.y + a.m.h > y0 + .02 && a.m.y < y1 - .05 && a.m.z + a.m.w > z0 && a.m.z - a.m.w < z1) return true; } } return false; }
+    boolean blocked(int x, int y, int z, int v) { for (float[] b : smooth(v) ? FULLB : boxes(v)) { double x0 = x + b[0], y0 = y + b[1], z0 = z + b[2], x1 = x + b[3], y1 = y + b[4], z1 = z + b[5]; for (int i = -1; i < g.mobs.size(); i++) { Actor a = i < 0 ? g.player.a : g.mobs.get(i); if (a.dead()) continue; if (a.m.x() + a.m.w() > x0 && a.m.x() - a.m.w() < x1 && a.m.y() + a.m.h() > y0 + .02 && a.m.y() < y1 - .05 && a.m.z() + a.m.w() > z0 && a.m.z() - a.m.w() < z1) return true; } } return false; }
     private static final float[][] FULLB = {{0, 0, 0, 1, 1, 1}};
 
     void update(double dt) {

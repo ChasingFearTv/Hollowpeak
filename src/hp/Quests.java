@@ -25,18 +25,18 @@ public final class Quests {
     // ------------------------------------------------------------ who needs what
     /** What this person would like to ask, or null. */
     public Quest offer(Mob m) {
-        if (m.life == null || m.town() == null || m.trust < 0 || open.size() >= MOST || g.renown(m.town().site) <= Game.OUTLAW) return null; for (Quest q : open) if (q.who == m.npcKey) return null;
-        if (offersFor != g.day) { offersFor = g.day; offers.clear(); } if (offers.containsKey(m.npcKey)) return offers.get(m.npcKey); Quest q = think(m); offers.put(m.npcKey, q); return q;
+        if (m.life == null || m.town() == null || m.trust() < 0 || open.size() >= MOST || g.renown(m.town().site) <= Game.OUTLAW) return null; for (Quest q : open) if (q.who == m.npcKey()) return null;
+        if (offersFor != g.day) { offersFor = g.day; offers.clear(); } if (offers.containsKey(m.npcKey())) return offers.get(m.npcKey()); Quest q = think(m); offers.put(m.npcKey(), q); return q;
     }
     private Quest think(Mob m) {
-        int period = (g.day + (int) Math.floorMod(m.npcKey, 3L)) / 3; if (g.done.contains("asked " + m.npcKey + " " + period)) return null; Job job = m.job() == Job.RULER ? Job.ELDER : m.job(); Random r = new Random(m.npcKey * 0x9E3779B97F4A7C15L + period * 7717L); r.nextInt(); Town t = m.town(); Town.Site s = t.site; Dungeon.Site lair = g.delve.lair(t); boolean calm = lair == null || g.delve.tamed(t);
+        int period = (g.day + (int) Math.floorMod(m.npcKey(), 3L)) / 3; if (g.done.contains("asked " + m.npcKey() + " " + period)) return null; Job job = m.job() == Job.RULER ? Job.ELDER : m.job(); Random r = new Random(m.npcKey() * 0x9E3779B97F4A7C15L + period * 7717L); r.nextInt(); Town t = m.town(); Town.Site s = t.site; Dungeon.Site lair = g.delve.lair(t); boolean calm = lair == null || g.delve.tamed(t);
         if (job != Job.ELDER && r.nextDouble() > (job == Job.CHILD || job == Job.GUARD ? .5 : .45)) return null; ArrayList<Ask> can = new ArrayList<>(); Town.Site other = null;
-        EnumSet<Ask> asked = EnumSet.noneOf(Ask.class); for (Mob o : g.mobs) { Quest q = o == m || o.town() != t ? null : offers.get(o.npcKey); if (q != null) asked.add(q.ask); } for (Quest q : open) if (q.town == Settle.key(s.x, s.z)) asked.add(q.ask);
-        for (Ask a : Ask.ALL) if (a.job == job && !asked.contains(a) && !g.done.contains("quest " + m.npcKey + " " + a.name())) {
+        EnumSet<Ask> asked = EnumSet.noneOf(Ask.class); for (Mob o : g.mobs) { Quest q = o == m || o.town() != t ? null : offers.get(o.npcKey()); if (q != null) asked.add(q.ask); } for (Quest q : open) if (q.town == Settle.key(s.x, s.z)) asked.add(q.ask);
+        for (Ask a : Ask.ALL) if (a.job == job && !asked.contains(a) && !g.done.contains("quest " + m.npcKey() + " " + a.name())) {
             if (a.kind == Ask.Kind.LAIR && calm || a.kind == Ask.Kind.READ && (lair == null || g.delve.deed(lair).is(Delve.READ)) || a.kind == Ask.Kind.CARRY && (other = other != null ? other : near(s)) == null) continue; can.add(a);
         }
         if (can.isEmpty()) return null; Ask a = job == Job.ELDER && !calm ? Ask.THE_TROUBLE : can.get(r.nextInt(can.size())); if (!can.contains(a)) return null;
-        Quest q = new Quest(); q.ask = a; q.who = m.npcKey; q.town = Settle.key(s.x, s.z); q.giver = m.name; q.home = s.name; q.hx = s.x; q.hz = s.z; q.day = g.day; q.seed = r.nextLong(); do q.name = Mob.NAMES[r.nextInt(Mob.NAMES.length)]; while (m.name.startsWith(q.name));
+        Quest q = new Quest(); q.ask = a; q.who = m.npcKey(); q.town = Settle.key(s.x, s.z); q.giver = m.name; q.home = s.name; q.hx = s.x; q.hz = s.z; q.day = g.day; q.seed = r.nextLong(); do q.name = Mob.NAMES[r.nextInt(Mob.NAMES.length)]; while (m.name.startsWith(q.name));
         if (lair != null) { q.lair = lair.name; q.way = Watch.of(t.lair); if (a.kind == Ask.Kind.LAIR || a.kind == Ask.Kind.READ) { q.tx = lair.x; q.tz = lair.z; q.place = true; } } if (other != null) { q.other = other.name; if (a.kind == Ask.Kind.CARRY) { q.tx = other.x; q.tz = other.z; q.place = true; } }
         q.pay = job == Job.CHILD ? 1 : (int) switch (a.kind) { case BRING -> 10 + Shop.value(new Stack(a.what, 1)) * a.n * 1.7; case HUNT -> 12 + Actor.Kind.values()[a.what].hp * a.n * .55; case CARRY -> 25 + Math.hypot(q.tx - s.x, q.tz - s.z) / 22; case LAIR -> 110 + lair.might * 220; case READ -> 60 + lair.might * 60; }; return q;
     }
@@ -59,16 +59,16 @@ public final class Quests {
     /** Where to go next, x and z. */ public double[] to(Quest q) { return ready(q) && q.ask.kind != Ask.Kind.CARRY ? new double[]{q.hx, q.hz} : q.place ? new double[]{q.tx, q.tz} : null; }
     /** Metres around a town that count as "near" when somebody asks to have foes driven off. */ private static final double NEAR = 900;
     void killed(Mob m) {
-        for (Quest q : open) { if (q.ask.kind != Ask.Kind.HUNT || q.ask.what != m.kind.ordinal() || q.have >= q.ask.n || Math.hypot(m.m.x - q.hx, m.m.z - q.hz) > NEAR) continue; q.have++; g.hud.goal(q.ask.title + ": " + (q.have < q.ask.n ? q.have + " of " + q.ask.n : "go back to " + q.giver)); if (q.have == q.ask.n) { g.sound.ui("goal", .35, 1.1); guide(q); } }
+        for (Quest q : open) { if (q.ask.kind != Ask.Kind.HUNT || q.ask.what != m.kind.ordinal() || q.have >= q.ask.n || Math.hypot(m.m.x() - q.hx, m.m.z() - q.hz) > NEAR) continue; q.have++; g.hud.goal(q.ask.title + ": " + (q.have < q.ask.n ? q.have + " of " + q.ask.n : "go back to " + q.giver)); if (q.have == q.ask.n) { g.sound.ui("goal", .35, 1.1); guide(q); } }
     }
     /** Marks the way on the map. */ public void guide(Quest q) { tracked = q; double[] p = to(q); if (p != null) g.mark = p; }
 
-    public void accept(Mob m, Quest q) { offers.remove(m.npcKey); open.add(q); q.day = g.day; g.player.lore.fresh++; g.sound.ui("goal", .35, .95); m.act(engine.anim.Gesture.NOD); m.trust += .5; guide(q); g.goal("quest"); }
-    /** A promise is taken back. It costs a little trust, not more. */ public void drop(Quest q) { open.remove(q); if (tracked == q) tracked = open.isEmpty() ? null : open.get(0); g.done.add("asked " + q.who + " " + (g.day + (int) Math.floorMod(q.who, 3L)) / 3); offers.remove(q.who); for (Mob m : g.mobs) if (m.npcKey == q.who && m.life != null) m.trust -= 1; }
+    public void accept(Mob m, Quest q) { offers.remove(m.npcKey()); open.add(q); q.day = g.day; g.player.lore.fresh++; g.sound.ui("goal", .35, .95); m.act(engine.anim.Gesture.NOD); m.trust(m.trust() + .5); guide(q); g.goal("quest"); }
+    /** A promise is taken back. It costs a little trust, not more. */ public void drop(Quest q) { open.remove(q); if (tracked == q) tracked = open.isEmpty() ? null : open.get(0); g.done.add("asked " + q.who + " " + (g.day + (int) Math.floorMod(q.who, 3L)) / 3); offers.remove(q.who); for (Mob m : g.mobs) if (m.npcKey() == q.who && m.life != null) m.trust(m.trust() - 1); }
     /** The open promise this person is waiting for, or can take a delivery of. */
     public Quest at(Mob m) {
-        if (m.life == null) return null; for (Quest q : open) if (q.ask.kind != Ask.Kind.CARRY && q.who == m.npcKey) return q;
-        if (m.job() == Job.ELDER && m.town() != null) for (Quest q : open) if (q.ask.kind == Ask.Kind.CARRY && Settle.key(q.tx, q.tz) == Settle.key(m.town().site.x, m.town().site.z)) return q; for (Quest q : open) if (q.who == m.npcKey) return q; return null;
+        if (m.life == null) return null; for (Quest q : open) if (q.ask.kind != Ask.Kind.CARRY && q.who == m.npcKey()) return q;
+        if (m.job() == Job.ELDER && m.town() != null) for (Quest q : open) if (q.ask.kind == Ask.Kind.CARRY && Settle.key(q.tx, q.tz) == Settle.key(m.town().site.x, m.town().site.z)) return q; for (Quest q : open) if (q.who == m.npcKey()) return q; return null;
     }
     public boolean here(Mob m, Quest q) { return ready(q) && (q.ask.kind != Ask.Kind.CARRY || m.job() == Job.ELDER && m.town() != null && m.town().site.x == q.tx && m.town().site.z == q.tz); }
 
@@ -78,10 +78,10 @@ public final class Quests {
         if (!here(m, q)) return null; Ask a = q.ask; Player p = g.player; if (a.kind == Ask.Kind.BRING && !p.bag.take(a.what, a.n)) return null;
         open.remove(q); if (tracked == q) tracked = open.isEmpty() ? null : open.get(0); double[] goal = g.mark; if (goal != null && Math.hypot(goal[0] - (q.place ? q.tx : q.hx), goal[1] - (q.place ? q.tz : q.hz)) < 5) g.mark = null; String say = q.fill(a.thanks);
         put(new Stack(Items.PESO, q.pay)); g.done.add("quest " + q.who + " " + a.name()); g.done.add("asked " + q.who + " " + (g.day + (int) Math.floorMod(q.who, 3L)) / 3); offers.remove(q.who); past.add(new Past(a.title, q.giver, q.home, say, g.day)); later.put(q.who, q.fill(a.later));
-        for (Mob o : g.mobs) if (o.life != null && (o.npcKey == q.who || o == m)) o.trust = Math.min(20, o.trust + 4); Town.Site home = g.world.gen().site(Math.floorDiv(q.hx, g.world.main.spacing()), Math.floorDiv(q.hz, g.world.main.spacing())); if (home != null) g.renown(home, 2); if (a.kind == Ask.Kind.CARRY && m.town() != null) g.renown(m.town().site, 2);
+        for (Mob o : g.mobs) if (o.life != null && (o.npcKey() == q.who || o == m)) o.trust(Math.min(20, o.trust() + 4)); Town.Site home = g.world.gen().site(Math.floorDiv(q.hx, g.world.main.spacing()), Math.floorDiv(q.hz, g.world.main.spacing())); if (home != null) g.renown(home, 2); if (a.kind == Ask.Kind.CARRY && m.town() != null) g.renown(m.town().site, 2);
         gift(m, a.kind == Ask.Kind.CARRY ? a.job : m.job(), new Random(q.seed)); p.growth.gain(30 + Math.min(120, q.pay * .3)); g.sound.ui("goal", .6, 1); g.hud.goal(a.title + " is done"); m.act(m.job() == Job.CHILD ? engine.anim.Gesture.GIGGLE : engine.anim.Gesture.CLAP); m.say(2.5); p.a.feel(engine.anim.Face.Feel.JOY, 3); g.goal("kept"); return say;
     }
-    private void put(Stack s) { Actor a = g.player.a; Stack k = s.copy(s.n); g.hud.got(s); k.n = g.player.bag.add(k); if (k.n > 0) g.drop(k, a.m.x, a.m.y + 1, a.m.z, 0, 2, 0); }
+    private void put(Stack s) { Actor a = g.player.a; Stack k = s.copy(s.n); g.hud.got(s); k.n = g.player.bag.add(k); if (k.n > 0) g.drop(k, a.m.x(), a.m.y() + 1, a.m.z(), 0, 2, 0); }
     /** What somebody gives who has more than money: knowledge from the learned, good work from the craftsmen. */
     private void gift(Mob m, Job job, Random r) {
         Lore l = g.player.lore; double luck = g.luck() + 2; switch (job) {
@@ -91,7 +91,7 @@ public final class Quests {
             case TAILOR, HUNTER -> put(new Stack(Loot.wear(r, Rarity.roll(r, luck), 1.6))); case SCRIBE, BARD -> { for (int i = 0; i < 40; i++) { Book b = Book.ALL[r.nextInt(Book.ALL.length)]; if (!l.books.contains(b)) { g.later(1.2, () -> l.read(b)); return; } } } case CHILD -> { } default -> { if (r.nextInt(3) > 0) put(new Stack(Items.TONIC, 2)); }
         }
     }
-    /** Something this person still says about what the hero did, or null. */ String memory(Mob m) { return later.get(m.npcKey); }
+    /** Something this person still says about what the hero did, or null. */ String memory(Mob m) { return later.get(m.npcKey()); }
 
     void clear() { open.clear(); past.clear(); later.clear(); offers.clear(); tracked = null; offersFor = -1; }
     void write(DataOutput o) throws IOException {

@@ -27,10 +27,10 @@ final class Riding {
     }
 
     String offer(Mob m, int id) {
-        if (m.horse == null || m.slumber > 0 || m.dead || m instanceof Pet || id == Items.DROWSE) return null;
+        if (m.horse == null || m.slumber() > 0 || m.dead() || m instanceof Pet || id == Items.DROWSE) return null;
         if (m.horse.busy) return "Give the horses a moment";
         if (m.tame == null) return Tame.can(m) ? "[Use] Ride and balance through three bucks" : null;
-        if (food(m, id) && m.hp < m.max) return "[Use] Feed " + m.name;
+        if (food(m, id) && m.hp() < m.max()) return "[Use] Feed " + m.name;
         if (p.crouch) return "[Use] Pat " + m.name;
         if (m.horse.young()) return "[Use] Pat " + m.name + "   (foal)";
         if (p.lock == m) return "[Use] Horse options" + (mate(m) == null ? "" : "   /   Breed");
@@ -41,7 +41,7 @@ final class Riding {
     void use(Mob m, int id) {
         if (m.horse.busy) return;
         if (m.tame == null) { ride(m); return; }
-        if (p.crouch || m.horse.young() || food(m, id) && m.hp < m.max) {
+        if (p.crouch || m.horse.young() || food(m, id) && m.hp() < m.max()) {
             Tame.act(m, id);
             g.goal("pet");
         } else if (p.lock == m) options(m);
@@ -77,8 +77,8 @@ final class Riding {
 
     private void takeReins(Mob m) {
         m.horse.busy = true;
-        m.target = null;
-        m.m.vx = m.m.vz = 0;
+        m.target(null);
+        m.m.vx(m.m.vz(0));
         m.q.act = 0;
         m.q.graze = m.q.rest = m.q.look = m.q.turn = 0;
         m.asleepNow(false);
@@ -88,20 +88,20 @@ final class Riding {
         m.horse.busy = false;
         m.q.buck = m.q.lean = m.q.bound = m.q.look = m.q.turn = 0;
         if (m.tame != null && m.tame.stay) {
-            m.hx = m.x(); m.hy = m.y(); m.hz = m.z();
+            m.hx(m.x()); m.hy(m.y()); m.hz(m.z());
         }
     }
 
     private double seat(Mob m) {
         double pelvis = p.a.model.rig.get(p.a.model.rig.id("hips")).y;
-        return 1.32 * m.model.scale * m.scale - (pelvis - .15) * p.a.model.scale * p.a.scale;
+        return 1.32 * m.model.scale * m.scale() - (pelvis - .15) * p.a.model.scale * p.a.scale();
     }
 
     private void ride(Mob m) {
-        if (mount != null || m.dead || !g.mobs.contains(m) || m.horse.busy || m.horse.young() ||
-            m.dist(p.a) > 4.2 || p.a.dead || m.slumber > 0 || m.tame == null && !Tame.can(m)) return;
-        if (left != null || (!p.a.m.ground && Math.abs(p.a.m.vy) > .3) || m.stun > 0 || p.a.f.attack != null || p.a.f.dodge >= 0 || !m.m.ground ||
-            m.m.water || m.m.lava || g.fly || p.climbing || p.gliding || p.a.sitting()) {
+        if (mount != null || m.dead() || !g.mobs.contains(m) || m.horse.busy || m.horse.young() ||
+            m.dist(p.a) > 4.2 || p.a.dead() || m.slumber() > 0 || m.tame == null && !Tame.can(m)) return;
+        if (left != null || (!p.a.m.ground() && Math.abs(p.a.m.vy()) > .3) || m.stun() > 0 || p.a.f.attack != null || p.a.f.dodge >= 0 || !m.m.ground() ||
+            m.m.water() || m.m.lava() || g.fly || p.climbing || p.gliding || p.a.sitting()) {
             g.toast("Wait until you and the horse are settled on land");
             return;
         }
@@ -116,7 +116,7 @@ final class Riding {
         p.a.f.stopPlay();
         p.a.f.guard = p.a.f.aiming = p.a.f.travel.swim = p.a.f.travel.glide = p.a.f.travel.climb = false;
         p.sprinting = p.crouch = false;
-        p.yaw = Actor.wrap(Math.PI - m.yaw);
+        p.yaw = Actor.wrap(Math.PI - m.yaw());
         p.pitch = -.21;
         wins = 0;
         pause = .4;
@@ -127,11 +127,11 @@ final class Riding {
 
     private void sit() {
         Mover h = mount.m, a = p.a.m;
-        a.x = h.x; a.y = h.y + seat(mount); a.z = h.z;
-        a.vx = h.vx; a.vy = h.vy; a.vz = h.vz;
-        a.ground = h.ground; a.fell = 0;
-        a.water = a.wall = a.lava = a.ladder = false; a.wet = 0;
-        p.a.yaw = mount.yaw;
+        a.x(h.x()); a.y(h.y() + seat(mount)); a.z(h.z());
+        a.vx(h.vx()); a.vy(h.vy()); a.vz(h.vz());
+        a.ground(h.ground()); a.fell(0);
+        a.water(a.wall(a.lava(a.ladder(false)))); a.wet(0);
+        p.a.yaw(mount.yaw());
     }
 
     private void dismount(boolean beside) {
@@ -141,9 +141,9 @@ final class Riding {
         p.progress = 0;
         p.prompt = null;
         p.sprinting = false;
-        if (beside && !p.a.dead && (h.m.ground || Math.abs(h.m.vy) < .1)) {
-            place(p.a, h, h.yaw + Math.PI / 2, h.m.w + p.a.m.w + .45);
-            p.a.m.vx = p.a.m.vz = 0;
+        if (beside && !p.a.dead() && (h.m.ground() || Math.abs(h.m.vy()) < .1)) {
+            place(p.a, h, h.yaw() + Math.PI / 2, h.m.w() + p.a.m.w() + .45);
+            p.a.m.vx(p.a.m.vz(0));
         }
     }
 
@@ -154,14 +154,14 @@ final class Riding {
             double x = h.x() + Math.sin(angle) * radius, z = h.z() + Math.cos(angle) * radius;
             double y = g.world.floor(x, h.y() + 1.1, z) + .04;
             if (Math.abs(y - h.y()) > 1.1 || !a.m.free(x, y, z) || g.space.medium(x, y + .12, z) != 0) continue;
-            if (a != p.a && Math.hypot(x - p.a.x(), z - p.a.z()) < a.m.w + p.a.m.w + .2) continue;
+            if (a != p.a && Math.hypot(x - p.a.x(), z - p.a.z()) < a.m.w() + p.a.m.w() + .2) continue;
             boolean blocked = false;
-            for (Mob o : g.mobs) if (!o.dead && Math.hypot(x - o.x(), z - o.z()) < a.m.w + o.m.w + .2) {
+            for (Mob o : g.mobs) if (!o.dead() && Math.hypot(x - o.x(), z - o.z()) < a.m.w() + o.m.w() + .2) {
                 blocked = true; break;
             }
             if (blocked) continue;
-            a.m.x = x; a.m.y = y; a.m.z = z;
-            a.m.ground = false;
+            a.m.x(x); a.m.y(y); a.m.z(z);
+            a.m.ground(false);
             return true;
         }
         return false;
@@ -195,46 +195,46 @@ final class Riding {
 
     void update(double dt, boolean active) {
         Mob h = mount;
-        if (h.dead || p.a.dead || !g.mobs.contains(h) || h.dist(p.a) > 4 || h.m.water || h.m.lava || h.stun > 0) {
+        if (h.dead() || p.a.dead() || !g.mobs.contains(h) || h.dist(p.a) > 4 || h.m.water() || h.m.lava() || h.stun() > 0) {
             dismount(false); return;
         }
-        if (active && CROUCH.hit(g.win) && h.m.ground) { dismount(true); return; }
+        if (active && CROUCH.hit(g.win) && h.m.ground()) { dismount(true); return; }
         if (h.tame == null) {
             if (active) buck(dt);
             if (mount == null) return;
         } else {
             int id = p.held() == null ? 0 : p.held().id;
-            boolean feed = food(h, id) && h.hp < h.max;
+            boolean feed = food(h, id) && h.hp() < h.max();
             p.prompt = (feed ? "[Use] Feed    " : "") + "[Sprint] Gallop    [Jump] Jump    [Crouch] Dismount";
             if (active && feed && USE.hit(g.win)) Tame.act(h, id);
             double forward = active ? axis(FORWARD, BACK) : 0, side = active ? axis(RIGHT, LEFT) : 0;
             boolean moving = forward != 0 || side != 0;
             p.sprinting = moving && SPRINT.held(g.win);
             double speed = moving ? h.horse.speed * (p.sprinting ? 1 : .55) : 0;
-            if (h.webbed > 0 || h.frozen > 0) speed *= .35;
+            if (h.webbed() > 0 || h.frozen() > 0) speed *= .35;
             if (moving) {
                 double angle = Math.PI - p.yaw - Math.atan2(side, forward);
-                h.turnTo(angle, dt * (h.m.ground ? 5 : 1.6));
-                h.q.turn = Math.clamp(Actor.wrap(angle - h.yaw), -1, 1);
-                speed *= Math.max(0, Math.cos(angle - h.yaw));
+                h.turnTo(angle, dt * (h.m.ground() ? 5 : 1.6));
+                h.q.turn = Math.clamp(Actor.wrap(angle - h.yaw()), -1, 1);
+                speed *= Math.max(0, Math.cos(angle - h.yaw()));
             } else h.q.turn = 0;
-            h.steer(Math.sin(h.yaw) * speed, Math.cos(h.yaw) * speed, h.m.ground ? 6 : .85, dt);
-            if (active && JUMP.hit(g.win) && h.m.ground) {
-                h.m.vy = h.horse.jump;
-                h.m.ground = false;
+            h.steer(Math.sin(h.yaw()) * speed, Math.cos(h.yaw()) * speed, h.m.ground() ? 6 : .85, dt);
+            if (active && JUMP.hit(g.win) && h.m.ground()) {
+                h.m.vy(h.horse.jump);
+                h.m.ground(false);
             }
         }
-        double height = h.m.h;
-        h.m.h = Math.max(height, seat(h) + p.a.m.h + .12);
+        double height = h.m.h();
+        h.m.h(Math.max(height, seat(h) + p.a.m.h() + .12));
         h.physics(dt, 22);
-        h.m.h = height;
+        h.m.h(height);
         double phase = h.q.phase;
-        if (h.m.ground && h.q.speed > .8 && (phase < lastStride || lastStride < .5 && phase >= .5)) {
-            g.sound.at(Harvest.stepSound(h.under(), h.m.wet > .02), h.x(), h.y(), h.z(),
+        if (h.m.ground() && h.q.speed > .8 && (phase < lastStride || lastStride < .5 && phase >= .5)) {
+            g.sound.at(Harvest.stepSound(h.under(), h.m.wet() > .02), h.x(), h.y(), h.z(),
                 p.sprinting ? .55 : .35, phase < .5 ? .78 : .91);
         }
         lastStride = phase;
-        h.q.bound = h.m.ground ? 0 : Math.clamp(h.m.vy / 10, -1, 1);
+        h.q.bound = h.m.ground() ? 0 : Math.clamp(h.m.vy() / 10, -1, 1);
         sit();
     }
 
@@ -247,12 +247,12 @@ final class Riding {
         double sway = Math.sin(q.phase * Math.PI * 2) * stride;
         double[] back = Q.rot(mount.pose.q[mount.model.rig.id("hips")], 0, .24, mount.model.quad.len * .5);
         double lift = mount.pose.root[1] + back[1] - .24;
-        c[HY] = -.04 + Math.clamp(lift, -.13, .25) * mount.scale;
+        c[HY] = -.04 + Math.clamp(lift, -.13, .25) * mount.scale();
         c[HPIT] = .06 + .10 * stride + .16 * q.buck;
         c[CPIT] = .06 + .08 * q.bound;
         c[NPIT] = -.13 - .07 * stride;
         c[HROL] = .025 * sway + .18 * q.lean;
-        double spread = Math.clamp(.36 * mount.scale / (p.a.scale * p.a.model.scale), .32, .48);
+        double spread = Math.clamp(.36 * mount.scale() / (p.a.scale() * p.a.model.scale), .32, .48);
         c[FLX] = spread; c[FRX] = -spread;
         c[FLY] = c[FRY] = .24 + c[HY];
         c[FLZ] = c[FRZ] = .12;
@@ -271,7 +271,7 @@ final class Riding {
         takeReins(a); takeReins(b);
         pairTime = together = 0;
         heading = Math.atan2(b.z() - a.z(), a.x() - b.x());
-        if (Math.abs(Actor.wrap(a.yaw - heading)) > Math.PI / 2) {
+        if (Math.abs(Actor.wrap(a.yaw() - heading)) > Math.PI / 2) {
             heading = Actor.wrap(heading + Math.PI);
             left = b; right = a;
         }
@@ -279,7 +279,7 @@ final class Riding {
 
     private void approach(Mob m, double x, double z, double side, double dt) {
         m.turnTo(heading, dt * 4.5);
-        double offset = side * (.35 - .05 * Math.sin(together * 7)) * m.scale;
+        double offset = side * (.35 - .05 * Math.sin(together * 7)) * m.scale();
         double dx = x + Math.cos(heading) * offset - m.x(), dz = z - Math.sin(heading) * offset - m.z();
         double k = Math.min(4, 1.5 / Math.max(.01, Math.hypot(dx, dz)));
         m.steer(dx * k, dz * k, 12, dt);
@@ -289,14 +289,14 @@ final class Riding {
     }
 
     private boolean interrupted(Mob m) {
-        return m.dead || !g.mobs.contains(m) || m.m.water || m.m.lava || m.stun > 0 ||
-            m.hurtBy < pairTime || m.dist(p.a) > 10;
+        return m.dead() || !g.mobs.contains(m) || m.m.water() || m.m.lava() || m.stun() > 0 ||
+            m.hurtBy() < pairTime || m.dist(p.a) > 10;
     }
 
     void companions(double dt) {
-        if (p.a.dead && mounted()) dismount(false);
+        if (p.a.dead() && mounted()) dismount(false);
         if (left == null) return;
-        if (p.a.dead || interrupted(left) || interrupted(right) || pairTime > 6) {
+        if (p.a.dead() || interrupted(left) || interrupted(right) || pairTime > 6) {
             endPair();
             g.toast("The horses need a quiet, open spot");
             return;
@@ -306,18 +306,18 @@ final class Riding {
         approach(left, x, z, 1, dt);
         approach(right, x, z, -1, dt);
         // Rendering subframes can leave the mover a fraction above its contact plane.
-        if (left.dist(right) > 1.04 || Math.abs(left.m.vy) > .1 || Math.abs(right.m.vy) > .1 ||
-            Math.abs(Actor.wrap(left.yaw - heading)) > .1 || Math.abs(Actor.wrap(right.yaw - heading)) > .1) {
+        if (left.dist(right) > 1.04 || Math.abs(left.m.vy()) > .1 || Math.abs(right.m.vy()) > .1 ||
+            Math.abs(Actor.wrap(left.yaw() - heading)) > .1 || Math.abs(Actor.wrap(right.yaw() - heading)) > .1) {
             together = 0;
             return;
         }
         if (together == 0) { Tame.hearts(left); Tame.hearts(right); }
         together += dt;
-        if (together < 1.85 || !left.m.ground || !right.m.ground) return;
+        if (together < 1.85 || !left.m.ground() || !right.m.ground()) return;
         Mob foal = Horse.foal(left, right);
         if (place(foal, left, heading + Math.PI * .5, 1.12)) {
-            foal.hx = foal.x(); foal.hy = foal.y(); foal.hz = foal.z();
-            foal.yaw = heading;
+            foal.hx(foal.x()); foal.hy(foal.y()); foal.hz(foal.z());
+            foal.yaw(heading);
             Horse.beginRest(left, right);
             g.mobs.add(foal);
             g.pets.win(foal);

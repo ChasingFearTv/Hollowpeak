@@ -154,7 +154,7 @@ final class Maker {
     }
     private void dress() { Actor a = g().player.a; if (clothes != null) System.arraycopy(clothes, 0, a.worn, 0, clothes.length); }
     /** Gives the hero of the world that was just opened these looks and skills. */
-    private void born() { Player p = g().player; p.a.looks(who); dye(p.a.worn); System.arraycopy(skills, 0, p.born, 0, skills.length); p.limits(); p.a.hp = p.a.max; p.mana = p.maxMana(); who = null; before = null; }
+    private void born() { Player p = g().player; p.a.looks(who); dye(p.a.worn); System.arraycopy(skills, 0, p.born, 0, skills.length); p.limits(); p.a.hp(p.a.max()); p.mana = p.maxMana(); who = null; before = null; }
 
     private double part(String label, double v, String low, String high, float x, float y, float w) {
         float track = w < 500 ? w - 36 : w; // Leave room for the value beside half-width sliders.
@@ -302,7 +302,7 @@ final class Maker {
                 u.panel(cx, cy, cw, ch, 16, on ? 0xf0243c42 : o ? 0xe0222e35 : 0xc0161e24, on ? TEAL : o ? TINTS[i] : 0x50d9b468, on || o ? 2.6f : 1.3f);
                 u.gradient(cx + 3, cy + 3, cw - 6, 170, 14, 0x00000000 | TINTS[i] & 0xffffff | (o ? 0x50000000 : 0x30000000), 0x00000000 | TINTS[i] & 0xffffff);
                 picture(i, cx + cw / 2, cy + 96, o ? 1.08f : 1);
-                double now = i == 0 ? p.a.max : i == 1 ? p.a.f.maxStamina : p.maxMana(); u.text(GAUGES[i], cx + cw / 2, cy + 214, 27, CREAM, .5f, 1);
+                double now = i == 0 ? p.a.max() : i == 1 ? p.a.f.maxStamina : p.maxMana(); u.text(GAUGES[i], cx + cw / 2, cy + 214, 27, CREAM, .5f, 1);
                 String s = String.format(Locale.ROOT, "%.0f \u2192 %.0f", now, now + (i==0?1:10)); u.text(s, cx + cw / 2, cy + 250, 24, TINTS[i], .5f, 0);
                 u.wrap(USES[i], cx + 24, cy + 296, cw - 48, 17, DIM, 0); u.text(String.valueOf(i + 1), cx + cw / 2, cy + ch - 18, 16, GOLD, .5f, 0);
                 if (m.pressed(GAUGES[i], cx, cy, cw, ch) || g().win.pressed(GLFW_KEY_1 + i)) { if(g().creative){q.choose(i); m.typed(); m.open(Menu.SHEET,false); return;}

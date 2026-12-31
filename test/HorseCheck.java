@@ -22,7 +22,7 @@ public final class HorseCheck {
             speed >= 9.4 && !old.horse.young();
     }
     public static boolean inherited(Mob a, Mob b, Mob f) {
-        return f.scale <= .4 * Math.min(a.scale,b.scale) && f.m.h == f.scale * f.kind.h
+        return f.scale() <= .4 * Math.min(a.scale(),b.scale()) && f.m.h() == f.scale() * f.kind.h
             && (f.tintA == a.tintA || f.tintA == b.tintA) && (f.tintB == a.tintB || f.tintB == b.tintB)
             && f.horse.speed >= 9.4 && f.horse.speed <= 14.4 && f.horse.jump >= 7.3 && f.horse.jump <= 11.6;
     }
@@ -31,13 +31,13 @@ public final class HorseCheck {
     }
     public static String traits(Game g) {
         StringBuilder s = new StringBuilder();
-        for (Mob m : g.pets.list) s.append(m.name + "/" + m.scale + "/" + m.horse.speed + "/" + m.horse.jump +
+        for (Mob m : g.pets.list) s.append(m.name + "/" + m.scale() + "/" + m.horse.speed + "/" + m.horse.jump +
             "/" + m.tintA + "/" + m.tintB + "/" + m.horse.young() + "/" + (m.horse.rest > 0));
         return s.toString();
     }
     public static boolean grow(Game g) {
         Mob child = g.pets.list.get(2);
         for (Mob m : g.pets.list) m.horse.tick(m, 1201);
-        return child.scale == child.horse.adultScale && !child.horse.young() && g.pets.list.get(0).horse.rest == 0;
+        return child.scale() == child.horse.adultScale && !child.horse.young() && g.pets.list.get(0).horse.rest == 0;
     }
 }

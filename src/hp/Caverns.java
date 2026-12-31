@@ -25,8 +25,8 @@ public final class Caverns {
 
     // ------------------------------------------------------------ taking notes
     void update(double dt) {
-        t -= dt; if (t > 0) return; t = .4; Actor a = g.player.a; if (!g.world.ready(a.m.x, a.m.z)) return; Gen.Col c = col; g.world.main.column(a.m.x, a.m.z, c); deep = a.m.y < c.h - 5 && g.world.light(a.m.x, a.m.y + 1, a.m.z)[0] < .85 || g.delve.holds(a.m.x, a.m.y + 1, a.m.z);
-        if (!deep || Math.abs(a.m.x - lastX) + Math.abs(a.m.y - lastY) + Math.abs(a.m.z - lastZ) < 2.5) return; lastX = a.m.x; lastY = a.m.y; lastZ = a.m.z; walk((int) Math.floor(a.m.x), (int) Math.floor(a.m.y + .3), (int) Math.floor(a.m.z));
+        t -= dt; if (t > 0) return; t = .4; Actor a = g.player.a; if (!g.world.ready(a.m.x(), a.m.z())) return; Gen.Col c = col; g.world.main.column(a.m.x(), a.m.z(), c); deep = a.m.y() < c.h - 5 && g.world.light(a.m.x(), a.m.y() + 1, a.m.z())[0] < .85 || g.delve.holds(a.m.x(), a.m.y() + 1, a.m.z());
+        if (!deep || Math.abs(a.m.x() - lastX) + Math.abs(a.m.y() - lastY) + Math.abs(a.m.z() - lastZ) < 2.5) return; lastX = a.m.x(); lastY = a.m.y(); lastZ = a.m.z(); walk((int) Math.floor(a.m.x()), (int) Math.floor(a.m.y() + .3), (int) Math.floor(a.m.z()));
     }
     private final Gen.Col col = new Gen.Col(); private final int side = REACH * 2 + 1; private final int[] queue = new int[side * side], at = new int[side * side];
     private boolean air(int X, int Y, int Z) { int id = g.world.id(X, Y, Z); return !SOLID[id] && id != WATER && id != LAVA; }

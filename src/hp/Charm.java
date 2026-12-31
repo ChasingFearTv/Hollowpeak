@@ -70,7 +70,7 @@ public enum Charm {
     private static boolean beast(Actor.Kind k) { return switch (k) { case SHEEP, BOAR, HEN, WOLF, DEER, COW, PIG, RABBIT, GATOR, HORSE, DONKEY, CAMEL, BEAR, CAT, WEAVER, SKITTER, QUEEN -> true; default -> false; }; }
     /** What a hit leaves behind. */
     static void mark(Tool t, Actor to, Random r) {
-        if (r.nextDouble() < FLAME.part(t.charm(FLAME)) && to.m.wet <= .3) to.burning = Math.max(to.burning, 1.5 + t.charm(FLAME)); if (r.nextDouble() < FROST.part(t.charm(FROST))) to.frozen = Math.max(to.frozen, 1.5 + t.charm(FROST));
-        if (r.nextDouble() < VENOM.part(t.charm(VENOM)) && to.kind != Actor.Kind.GOLEM && to.kind != Actor.Kind.BONELING && to.kind != Actor.Kind.GARGOYLE) to.poison = Math.max(to.poison, 2 + 2 * t.charm(VENOM));
+        if (r.nextDouble() < FLAME.part(t.charm(FLAME)) && to.m.wet() <= .3) to.burning(Math.max(to.burning(), 1.5 + t.charm(FLAME))); if (r.nextDouble() < FROST.part(t.charm(FROST))) to.frozen(Math.max(to.frozen(), 1.5 + t.charm(FROST)));
+        if (r.nextDouble() < VENOM.part(t.charm(VENOM)) && to.kind != Actor.Kind.GOLEM && to.kind != Actor.Kind.BONELING && to.kind != Actor.Kind.GARGOYLE) to.poison(Math.max(to.poison(), 2 + 2 * t.charm(VENOM)));
     }
 }

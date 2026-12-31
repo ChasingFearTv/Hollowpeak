@@ -44,7 +44,7 @@ final class Gossip {
     }
     /** What this person tells the hero about the town; the same words for the same k all day long. */
     String told(Mob m, int k) {
-        Town t = m.town(); if (t == null) return null; List<String> l = new ArrayList<>(); news(t, l); int n = l.size(); for (int i : new int[]{1, 2, 7, 8, 0}) l.addAll(day(m).get(i)); l.removeIf(s -> s.contains(m.name)); if (l.isEmpty()) return null; return Math.floorMod(k, 2) == 0 && n > 0 && n <= l.size() ? l.get(Math.floorMod(k / 2, n)) : l.get(Math.floorMod(k * 7 + (int) (m.npcKey % 97), l.size()));
+        Town t = m.town(); if (t == null) return null; List<String> l = new ArrayList<>(); news(t, l); int n = l.size(); for (int i : new int[]{1, 2, 7, 8, 0}) l.addAll(day(m).get(i)); l.removeIf(s -> s.contains(m.name)); if (l.isEmpty()) return null; return Math.floorMod(k, 2) == 0 && n > 0 && n <= l.size() ? l.get(Math.floorMod(k / 2, n)) : l.get(Math.floorMod(k * 7 + (int) (m.npcKey() % 97), l.size()));
     }
     /** What has really happened: who was hurt, what the hero did, what the ruler and the lizard folk are up to. */
     private void news(Town t, List<String> l) {
@@ -55,7 +55,7 @@ final class Gossip {
     }
     /** The rumours of this place today, sorted: 0 to 6 by topic, 7 about the land and the ruler, 8 about living together. */
     private List<List<String>> day(Mob m) {
-        Town t = m.life.town; Place p = m.life.place; long key = (t != null ? Settle.key(t.site.x, t.site.z) : Settle.key(p.site.x, p.site.z) ^ 77) * 1000003L + g.day; boolean scaled = m.lizard >= 0; if (key * 2 + (scaled ? 1 : 0) == dayKey) return today;
+        Town t = m.life.town; Place p = m.life.place; long key = (t != null ? Settle.key(t.site.x, t.site.z) : Settle.key(p.site.x, p.site.z) ^ 77) * 1000003L + g.day; boolean scaled = m.lizard() >= 0; if (key * 2 + (scaled ? 1 : 0) == dayKey) return today;
         Random q = new Random(key * 0x9E3779B97F4A7C15L); q.nextInt(); List<List<String>> l = new ArrayList<>(); for (int i = 0; i < 9; i++) l.add(new ArrayList<>()); List<String[]> who = people(m, false), lizards = people(m, true); if (who.isEmpty()) return l;
         for (int i = 0; i < 7; i++) for (String s : some(PEOPLE[i], 3, q)) l.get(i).add(fill(s, t, who, lizards, q));
         if (p != null) { for (String s : some(DEEP, 5, q)) l.get(7).add(fill(s, t, who, lizards, q)); }
@@ -66,7 +66,7 @@ final class Gossip {
     /** Names and trades of those who live in the same place. */
     private List<String[]> people(Mob m, boolean scaled) {
         List<String[]> l = new ArrayList<>(); Town t = m.life.town; if (t != null) { for (int[] n : t.folk()) { Job j = Job.of(n[7]); if (j != Job.RULER && j != Job.CHILD && (!scaled || n[8] >> 20 > 0)) l.add(new String[]{t.name(n, 0), j.title.toLowerCase()}); } return l; }
-        for (Mob o : g.mobs) if (o.life != null && o.life.place == m.life.place && (!scaled || o.lizard >= 0)) l.add(new String[]{o.name, o.job().title.toLowerCase()}); return l;
+        for (Mob o : g.mobs) if (o.life != null && o.life.place == m.life.place && (!scaled || o.lizard() >= 0)) l.add(new String[]{o.name, o.job().title.toLowerCase()}); return l;
     }
     private String fill(String s, Town t, List<String[]> who, List<String[]> lizards, Random q) {
         String[] a = who.get(q.nextInt(who.size())), b = who.get(q.nextInt(who.size())); for (int i = 0; i < 9 && b[0].equals(a[0]); i++) b = who.get(q.nextInt(who.size()));

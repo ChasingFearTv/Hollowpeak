@@ -19,17 +19,17 @@ public class FrontierCheck {
     }
     public static boolean incoming(Game g,Mob m) {
         Actor a=g.player.a;
-        double was=a.hp; double poison=a.poison;
-        m.m.y=a.m.y;
+        double was=a.hp(); double poison=a.poison();
+        m.m.y(a.m.y());
         for(int i=0;i<3;i++){
-            if(i==0)m.vis=0;
-            if(i==1){m.vis=1;m.emerging=.6;}
-            if(i==2){m.emerging=0;g.mobs.remove(m);}
+            if(i==0)m.vis(0);
+            if(i==1){m.vis(1);m.emerging(.6);}
+            if(i==2){m.emerging(0);g.mobs.remove(m);}
             for(int k=0;k<3;k++){
                 Actor.Blow b=new Actor.Blow();
                 b.by=m;b.magic=k==1;b.bullet=k==2;b.damage=4;
                 a.take(b);a.venom(m,6);
-                if(a.hp!=was || a.poison!=poison || g.hostile(m,a))return false;
+                if(a.hp()!=was || a.poison()!=poison || g.hostile(m,a))return false;
             }
         }
         g.mobs.add(m);
@@ -68,8 +68,8 @@ public class FrontierCheck {
         System.out.println("3D inventory models checked "+count);
         return count>100;
     }
-    public static boolean surfaced(Mob m){return m.emerging==0;}
-    public static void undead(Mob m){m.risen();m.emerging=1;}
+    public static boolean surfaced(Mob m){return m.emerging()==0;}
+    public static void undead(Mob m){m.risen();m.emerging(1);}
     public static boolean expandedCatalog(Game g, Runnable frame) {
         int blocks=0;
         for(int id=1;id<256;id++)if(Items.placeable(id)){
@@ -104,8 +104,8 @@ public class FrontierCheck {
         } catch(IOException e){throw new RuntimeException(e);}
     }
     public static boolean health(Player p){
-        p.limits();double max=p.a.max;p.grown[0]++;p.limits();
-        boolean ok=max==20 && p.a.max==21;p.grown[0]--;p.limits();return ok;
+        p.limits();double max=p.a.max();p.grown[0]++;p.limits();
+        boolean ok=max==20 && p.a.max()==21;p.grown[0]--;p.limits();return ok;
     }
     public static void main(String[] args){
         Gen g=new Gen(new Gen.Shared(54321));

@@ -30,7 +30,7 @@ public final class Leaves {
     }
     /** His old hammer is wrapped in the last leaf. */
     private void hammer() {
-        Items.Tool t = new Items.Tool(Items.Type.HAMMER, 5, 3, 0, Rarity.LEGENDARY, Power.GIANT, Power.LASTING); t.name = "The Foreman's Word"; Items.Stack s = new Items.Stack(t); Actor a = g.player.a; g.hud.got(new Items.Stack(t)); if (g.player.bag.add(s) > 0) g.drop(s, a.m.x, a.m.y + 1, a.m.z, 0, 2, 0);
+        Items.Tool t = new Items.Tool(Items.Type.HAMMER, 5, 3, 0, Rarity.LEGENDARY, Power.GIANT, Power.LASTING); t.name = "The Foreman's Word"; Items.Stack s = new Items.Stack(t); Actor a = g.player.a; g.hud.got(new Items.Stack(t)); if (g.player.bag.add(s) > 0) g.drop(s, a.m.x(), a.m.y() + 1, a.m.z(), 0, 2, 0);
     }
     /** An old place was put right without a fight. */
     void peace() {

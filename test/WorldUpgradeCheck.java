@@ -62,12 +62,12 @@ public final class WorldUpgradeCheck {
         long original=LegacyTerrainCheck.checksum(probe);
         boolean creative=g.creative, frontier=g.world.shared.frontier;
         int level=g.player.growth.level, day=g.day;
-        double x=g.player.a.m.x, y=g.player.a.m.y, z=g.player.a.m.z;
+        double x=g.player.a.m.x(), y=g.player.a.m.y(), z=g.player.a.m.z();
         g.save();
         g.open(name,~seed,!creative,false);
         if (Log.errors!=0 || g.seed!=seed || g.lands!=lands || g.creative!=creative ||
                 g.world.shared.generation!=generation || g.world.shared.frontier!=frontier || g.day!=day || g.player.growth.level!=level ||
-                x!=g.player.a.m.x || y!=g.player.a.m.y || z!=g.player.a.m.z ||
+                x!=g.player.a.m.x() || y!=g.player.a.m.y() || z!=g.player.a.m.z() ||
                 !g.done.equals(done) || !g.world.edits().equals(edits) || !Arrays.equals(items,inventory(g)))
             throw new AssertionError("World or character changed on reload");
         probe=new Chunk(-7,3);
@@ -88,7 +88,7 @@ public final class WorldUpgradeCheck {
         boolean wilds=generation==Gen.Generation.WILDS;
         int before=number(folder), marked=wilds ? 0x48505036 : 0x48505037;
         if(before!=(wilds ? 0x48505036 : generation==Gen.Generation.ECOLOGY ? 0x48505035 : 0x48505034)) throw new AssertionError("Marked without cause");
-        int x=(int)Math.floor(g.player.a.m.x), y=(int)Math.floor(g.player.a.m.y)+4, z=(int)Math.floor(g.player.a.m.z), old=g.world.get(x,y,z), v=Blocks.form(Blocks.LIB0+57,Blocks.S_STAIR+3), density=g.world.raw(x,y,z);
+        int x=(int)Math.floor(g.player.a.m.x()), y=(int)Math.floor(g.player.a.m.y())+4, z=(int)Math.floor(g.player.a.m.z()), old=g.world.get(x,y,z), v=Blocks.form(Blocks.LIB0+57,Blocks.S_STAIR+3), density=g.world.raw(x,y,z);
         g.world.set(x,y,z,v,0);
         g.save();
         if(number(folder)!=marked) throw new AssertionError("A library block did not mark the save");

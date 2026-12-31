@@ -10,6 +10,7 @@ mod chasms;
 mod chunk;
 mod cover;
 mod craters;
+mod creature;
 mod cube;
 mod drainage;
 mod ecology;
@@ -57,7 +58,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    13
+    14
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.

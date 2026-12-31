@@ -140,16 +140,16 @@ public final class Isles {
     private double puff;
     /** Shows the rising winds near the hero: leaves and pale streaks that circle upward. */
     void gusts(Game g, double dt) {
-        puff -= dt; if (puff > 0) return; puff = .05; Actor a = g.player.a; for (Isle s : near(a.m.x, a.m.z, 90)) {
-            if (s.ug <= 0 || Math.hypot(a.m.x - s.ux, a.m.z - s.uz) > 90) continue; double q = Math.random() * Math.PI * 2, r = WIND * (.25 + .6 * Math.sqrt(Math.random())), low = Math.max(s.ug, a.m.y - 25), y = low + Math.random() * Math.max(2, Math.min(s.y, a.m.y + 40) - low), x = s.ux + Math.sin(q) * r, z = s.uz + Math.cos(q) * r, tx = Math.cos(q) * 1.6, tz = -Math.sin(q) * 1.6;
+        puff -= dt; if (puff > 0) return; puff = .05; Actor a = g.player.a; for (Isle s : near(a.m.x(), a.m.z(), 90)) {
+            if (s.ug <= 0 || Math.hypot(a.m.x() - s.ux, a.m.z() - s.uz) > 90) continue; double q = Math.random() * Math.PI * 2, r = WIND * (.25 + .6 * Math.sqrt(Math.random())), low = Math.max(s.ug, a.m.y() - 25), y = low + Math.random() * Math.max(2, Math.min(s.y, a.m.y() + 40) - low), x = s.ux + Math.sin(q) * r, z = s.uz + Math.cos(q) * r, tx = Math.cos(q) * 1.6, tz = -Math.sin(q) * 1.6;
             g.fx.add(Fx.PUFF, x, y, z, tx, 7 + Math.random() * 3, tz, .7 + Math.random() * .8, 1.8, 0x58f0faff, .35, 0, 0); if (Math.random() < .5) g.fx.add(Fx.SPARK, x, y, z, tx, 9, tz, .10, 1.4, 0xffe8fbff, .8, 0, 0); if (Math.random() < .6) g.fx.add(Fx.LEAF, x, y, z, tx, 6 + Math.random() * 3, tz, .26, 2.4, Math.random() < .5 ? 0xffa8d060 : 0xffe8c860, 0, 0, 0);
-            if (Math.hypot(a.m.x - s.ux, a.m.z - s.uz) < 30 && a.m.y < s.y - 8 && g.done.add("hint:wind")) g.toast("Warm air rises here. Open your glider in it and let it carry you up to the isle");
+            if (Math.hypot(a.m.x() - s.ux, a.m.z() - s.uz) < 30 && a.m.y() < s.y - 8 && g.done.add("hint:wind")) g.toast("Warm air rises here. Open your glider in it and let it carry you up to the isle");
         }
     }
     /** Pale ribbons that wind upward where the air rises, like the ones a kite would follow. Draw phase. */
     void streaks(Game g) {
-        Actor a = g.player.a; for (Isle s : near(a.m.x, a.m.z, 120)) {
-            double far = Math.hypot(a.m.x - s.ux, a.m.z - s.uz); if (s.ug <= 0 || far > 120) continue; double low = Math.max(s.ug, a.m.y - 30), high = Math.min(s.y + 10, a.m.y + 60); if (high < low + 8) continue;
+        Actor a = g.player.a; for (Isle s : near(a.m.x(), a.m.z(), 120)) {
+            double far = Math.hypot(a.m.x() - s.ux, a.m.z() - s.uz); if (s.ug <= 0 || far > 120) continue; double low = Math.max(s.ug, a.m.y() - 30), high = Math.min(s.y + 10, a.m.y() + 60); if (high < low + 8) continue;
             for (int k = 0; k < 7; k++) { double t = g.clock * .16 + k / 7.0, life = t - Math.floor(t), y0 = low + life * (high - low - 7), turn = k * 2.4 + Math.floor(t) * 1.7, r = WIND * (.35 + .5 * ((k * 5 % 7) / 7.0)); int al = (int) (150 * Math.min(1, Math.min(life, 1 - life) * 6) * Math.min(1, (120 - far) / 30)); if (al < 4) continue; List<double[]> pts = new ArrayList<>(); for (int i = 0; i <= 12; i++) { double v = i / 12.0, y = y0 + v * 7, q = turn + y * .32, w = .07 * Math.sin(v * Math.PI) + .005, x = s.ux + Math.sin(q) * r, z = s.uz + Math.cos(q) * r, n = Math.cos(q), m = -Math.sin(q); pts.add(new double[]{x - n * w, y - w, z - m * w, x + n * w, y + w, z + m * w, .5}); } g.fx.ribbon(pts, al << 24 | 0xf0fbff, .9); }
         }
     }

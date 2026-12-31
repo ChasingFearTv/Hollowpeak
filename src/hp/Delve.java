@@ -31,22 +31,22 @@ public final class Delve {
     // ------------------------------------------------------------ every moment
     void update(double dt) {
         spikes(dt); t -= dt; if (t > 0) return; t = .35; Actor a = g.player.a; inside = near = null; double best = 1e9;
-        for (Dungeon.Site s : g.world.gen().deepNear(a.m.x, a.m.z, 105)) {
-            if (!g.world.ready(s.x, s.z)) continue; Dungeon d = g.world.gen().dungeon(s); if (d == null) continue; Deed q = deed(s); double far = Math.hypot(a.m.x - s.x, a.m.z - s.z); if (far < best) { best = far; near = d; } boolean in = d.holds(a.m.x, a.m.y + .5, a.m.z); if (in) inside = d;
-            if (!q.is(SEEN) && (in || Math.hypot(a.m.x - d.door[0], a.m.z - d.door[2]) < 15 && Math.abs(a.m.y - d.door[1]) < 12)) { q.flags |= SEEN; g.hud.banner(s.name, s.about()); g.sound.ui("goal", .35, .7); g.goal("dungeon"); g.player.growth.find(Growth.PLACE); }
-            if (s.deep && !q.is(SEEN) && far < 60 && Math.abs(a.m.y - d.door[1]) < 40 && a.m.y < g.world.gen().groundY(a.m.x, a.m.z) - 8 && g.rnd.nextInt(26) == 0) g.sound.at(s.type == Dungeon.Type.HIVE ? "chitter" : "cave", d.door[0], d.door[1] + 1, d.door[2], 1.6, .7);
+        for (Dungeon.Site s : g.world.gen().deepNear(a.m.x(), a.m.z(), 105)) {
+            if (!g.world.ready(s.x, s.z)) continue; Dungeon d = g.world.gen().dungeon(s); if (d == null) continue; Deed q = deed(s); double far = Math.hypot(a.m.x() - s.x, a.m.z() - s.z); if (far < best) { best = far; near = d; } boolean in = d.holds(a.m.x(), a.m.y() + .5, a.m.z()); if (in) inside = d;
+            if (!q.is(SEEN) && (in || Math.hypot(a.m.x() - d.door[0], a.m.z() - d.door[2]) < 15 && Math.abs(a.m.y() - d.door[1]) < 12)) { q.flags |= SEEN; g.hud.banner(s.name, s.about()); g.sound.ui("goal", .35, .7); g.goal("dungeon"); g.player.growth.find(Growth.PLACE); }
+            if (s.deep && !q.is(SEEN) && far < 60 && Math.abs(a.m.y() - d.door[1]) < 40 && a.m.y() < g.world.gen().groundY(a.m.x(), a.m.z()) - 8 && g.rnd.nextInt(26) == 0) g.sound.at(s.type == Dungeon.Type.HIVE ? "chitter" : "cave", d.door[0], d.door[1] + 1, d.door[2], 1.6, .7);
             wake(d, q); gates(d, q);
         }
     }
     /** Dwellers appear while the hero is still some rooms away. */
     private void wake(Dungeon d, Deed q) {
         if (g.peaceful) return; Actor a = g.player.a; next: for (Dungeon.Dweller w : d.dwellers) {
-            if ((q.fallen >> w.id & 1) != 0) continue; double dx = w.x - a.m.x, dz = w.z - a.m.z, dy = w.y - a.m.y; if (dx * dx + dz * dz > 46 * 46 || Math.abs(dy) > 24 || !g.world.ready(w.x, w.z)) continue;
-            for (Mob m : g.mobs) if (m.den!=null && m.den.site.key==d.site.key && m.spot == w.id && !m.dead) { if(m.role==Dungeon.BOSS) Places.recall(m); continue next; }
+            if ((q.fallen >> w.id & 1) != 0) continue; double dx = w.x - a.m.x(), dz = w.z - a.m.z(), dy = w.y - a.m.y(); if (dx * dx + dz * dz > 46 * 46 || Math.abs(dy) > 24 || !g.world.ready(w.x, w.z)) continue;
+            for (Mob m : g.mobs) if (m.den!=null && m.den.site.key==d.site.key && m.spot == w.id && !m.dead()) { if(m.role()==Dungeon.BOSS) Places.recall(m); continue next; }
             if(!g.canRise(w.kind)){g.nightWatch(d.site.key,Math.hypot(dx,dz));continue;}
             Mob m = Mob.of(g, w.kind, w.x, w.y + .05, w.z); m.settle(d, w);
-            if(w.kind==Actor.Kind.BONELING)m.emerging=1;
-            if (w.role == Dungeon.PLAIN && !w.out && w.id % 5 < 3) { Kin.One o = Kin.pick(w.kind, new Random(w.id * 7919L + (long) w.x)); if (o != null) { m.kin(o); m.max = m.hp = m.max * (1 + w.might * .6); } } g.mobs.add(m); }
+            if(w.kind==Actor.Kind.BONELING)m.emerging(1);
+            if (w.role == Dungeon.PLAIN && !w.out && w.id % 5 < 3) { Kin.One o = Kin.pick(w.kind, new Random(w.id * 7919L + (long) w.x)); if (o != null) { m.kin(o); m.max(m.hp(m.max() * (1 + w.might * .6))); } } g.mobs.add(m); }
     }
     private void gates(Dungeon d, Deed q) {
         for (Dungeon.Lock o : d.locks) { if ((q.fallen & o.need) != o.need && !q.is(PEACE)) continue; World w = g.world; int[] b = o.bars.get(0); if (!w.ready(b[0], b[2])) continue; boolean shut = false; for (int[] p : o.bars) shut |= (w.get(p[0], p[1], p[2]) & 255) == Props.BARS; if (!shut) continue;
@@ -54,19 +54,19 @@ public final class Delve {
     }
     /** Spikes hurt everyone who does not walk with care. */
     private void spikes(double dt) {
-        if ((beastT -= dt) < 0) { beastT = .9; if (inside == null) for (Mob m : g.mobs) if (!m.dead && m.life == null && g.hostile(m, g.player.a) && m.m.ground && g.world.id((int) Math.floor(m.m.x), (int) Math.floor(m.m.y + .1), (int) Math.floor(m.m.z)) == Props.SPIKES) { Actor.Blow b = new Actor.Blow(); b.why = "SPIKES"; b.damage = 3; b.lift = 3; b.dx = Math.sin(m.yaw); b.dz = Math.cos(m.yaw); b.push = 2; m.take(b); } }
-        spikeT -= dt; Actor a = g.player.a; if (a.dead || spikeT > 0 || g.creative || g.player.crouch || g.world.id((int) Math.floor(a.m.x), (int) Math.floor(a.m.y + .1), (int) Math.floor(a.m.z)) != Props.SPIKES) return;
-        spikeT = .9; Actor.Blow b = new Actor.Blow(); b.why = "SPIKES"; b.damage = 3; b.lift = 4; b.dx = -Math.sin(a.yaw); b.dz = -Math.cos(a.yaw); b.push = 2; a.take(b); if (g.hints > 0) g.toast("Crouch to step between spikes");
+        if ((beastT -= dt) < 0) { beastT = .9; if (inside == null) for (Mob m : g.mobs) if (!m.dead() && m.life == null && g.hostile(m, g.player.a) && m.m.ground() && g.world.id((int) Math.floor(m.m.x()), (int) Math.floor(m.m.y() + .1), (int) Math.floor(m.m.z())) == Props.SPIKES) { Actor.Blow b = new Actor.Blow(); b.why = "SPIKES"; b.damage = 3; b.lift = 3; b.dx = Math.sin(m.yaw()); b.dz = Math.cos(m.yaw()); b.push = 2; m.take(b); } }
+        spikeT -= dt; Actor a = g.player.a; if (a.dead() || spikeT > 0 || g.creative || g.player.crouch || g.world.id((int) Math.floor(a.m.x()), (int) Math.floor(a.m.y() + .1), (int) Math.floor(a.m.z())) != Props.SPIKES) return;
+        spikeT = .9; Actor.Blow b = new Actor.Blow(); b.why = "SPIKES"; b.damage = 3; b.lift = 4; b.dx = -Math.sin(a.yaw()); b.dz = -Math.cos(a.yaw()); b.push = 2; a.take(b); if (g.hints > 0) g.toast("Crouch to step between spikes");
     }
 
     // ------------------------------------------------------------ those who fall
     /** Somebody of a dungeon was killed. */
     void fallen(Mob m, Actor by) {
         Dungeon d = m.den; Deed q = deed(d.site); q.fallen |= 1L << m.spot;
-        if (q.is(PEACE) && by == g.player.a) { q.flags &= ~PEACE; g.toast("The peace with " + d.site.name + " is broken"); for (Mob o : g.mobs) if (o.den == d && !o.dead) o.target = by; if (d.site.town != null) g.renown(d.site.town, -4); }
-        if (m.role == Dungeon.WARDEN && d.gift == Items.RELIC && !q.is(RELIC | PEACE)) { q.flags |= RELIC; g.player.bag.add(new Items.Stack(Items.RELIC, 1)); g.hud.got(new Items.Stack(Items.RELIC, 1)); g.toast("The warden carried " + d.giftWord + ". Something in here misses it"); }
-        if (m.role != Dungeon.BOSS || q.is(WON)) return; q.flags |= WON; q.day = g.day; Random r = new Random(d.site.seed); g.pay((int) (10 + d.site.might * 30), m.m.x, m.m.y + 1, m.m.z); g.drop(Loot.prize(r, Loot.treasure(r,d.site.might), 1.6 + d.site.might * 2.6), m.m.x, m.m.y + 1, m.m.z, 0, 4, 0);
-        for (Mob o : g.mobs) if (o.den == d && o != m && !o.dead) { o.target = null; o.routed = true; double dx = o.m.x - m.m.x, dz = o.m.z - m.m.z, l = Math.hypot(dx, dz) + .1; o.march = new double[]{o.m.x + dx / l * 12, o.m.z + dz / l * 12}; }
+        if (q.is(PEACE) && by == g.player.a) { q.flags &= ~PEACE; g.toast("The peace with " + d.site.name + " is broken"); for (Mob o : g.mobs) if (o.den == d && !o.dead()) o.target(by); if (d.site.town != null) g.renown(d.site.town, -4); }
+        if (m.role() == Dungeon.WARDEN && d.gift == Items.RELIC && !q.is(RELIC | PEACE)) { q.flags |= RELIC; g.player.bag.add(new Items.Stack(Items.RELIC, 1)); g.hud.got(new Items.Stack(Items.RELIC, 1)); g.toast("The warden carried " + d.giftWord + ". Something in here misses it"); }
+        if (m.role() != Dungeon.BOSS || q.is(WON)) return; q.flags |= WON; q.day = g.day; Random r = new Random(d.site.seed); g.pay((int) (10 + d.site.might * 30), m.m.x(), m.m.y() + 1, m.m.z()); g.drop(Loot.prize(r, Loot.treasure(r,d.site.might), 1.6 + d.site.might * 2.6), m.m.x(), m.m.y() + 1, m.m.z(), 0, 4, 0);
+        for (Mob o : g.mobs) if (o.den == d && o != m && !o.dead()) { o.target(null); o.routed(true); double dx = o.m.x() - m.m.x(), dz = o.m.z() - m.m.z(), l = Math.hypot(dx, dz) + .1; o.march = new double[]{o.m.x() + dx / l * 12, o.m.z() + dz / l * 12}; }
         ended(d, q, m.name + " has fallen");
     }
     private void ended(Dungeon d, Deed q, String how) {
@@ -84,7 +84,7 @@ public final class Delve {
         if (use(x, y, z) == null) return false; Dungeon d = near; Deed q = deed(d.site); if (same(d.book, x, y, z)) { if (!q.is(READ)) { g.player.growth.find(Growth.PAGES); g.leaves.leaf(); } q.flags |= READ; String s = String.join("\n", d.pages); note(d.site.name, s); g.menu.read(d.site.name, s); g.goal("read"); return true; }
         if (q.is(PEACE)) { g.toast("All is quiet"); return true; } if (!q.is(READ) && !q.is(RELIC)) { g.toast("It waits for something. Perhaps somebody wrote down what"); return true; } boolean relic = d.gift == Items.RELIC;
         if (relic && !q.is(RELIC)) { g.toast("The warden of this place carries " + d.giftWord); return true; } if (g.player.bag.count(d.gift) < d.gifts) { g.toast("You need " + d.giftWord); return true; }
-        g.player.bag.take(d.gift, d.gifts); q.flags |= PEACE; q.day = g.day; for (Mob o : g.mobs) if (o.den == d) { o.target = null; o.last = null; } for (int i = 0; i < 40; i++) g.fx.add(Fx.STAR, x + .5 + g.rnd.nextGaussian() * .5, y + 1 + g.rnd.nextDouble(), z + .5 + g.rnd.nextGaussian() * .5, g.rnd.nextGaussian() * .6, 1.4 + g.rnd.nextDouble(), g.rnd.nextGaussian() * .6, .16, 1.6, 0xffffe8a0, 5, -.3, .6); g.sound.at("spell_soft", x, y, z, 1, .8);
+        g.player.bag.take(d.gift, d.gifts); q.flags |= PEACE; q.day = g.day; for (Mob o : g.mobs) if (o.den == d) { o.target(null); o.last(null); } for (int i = 0; i < 40; i++) g.fx.add(Fx.STAR, x + .5 + g.rnd.nextGaussian() * .5, y + 1 + g.rnd.nextDouble(), z + .5 + g.rnd.nextGaussian() * .5, g.rnd.nextGaussian() * .6, 1.4 + g.rnd.nextDouble(), g.rnd.nextGaussian() * .6, .16, 1.6, 0xffffe8a0, 5, -.3, .6); g.sound.at("spell_soft", x, y, z, 1, .8);
         ended(d, q, switch (d.site.foe) { case WOLF -> "The pack eats. " + d.keeper() + " looks at you and lies down"; case GRUK -> d.keeper() + " takes the toll and gives a word"; case SKITTER -> "The workers carry the honey down. " + d.keeper() + " lowers her head, and the hive hums"; case GLOB -> "The light runs into the water and the slime runs clear"; default -> "The " + d.relic + " is back, and the dead lie down"; }); return true;
     }
 

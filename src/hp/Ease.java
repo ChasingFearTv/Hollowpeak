@@ -13,7 +13,7 @@ final class Ease {
     // ------------------------------------------------------------ chests nearby
     /** The hero's own chests within reach: placed by hand, or already looked into. */
     List<Bag> chests() {
-        ArrayList<Bag> l = new ArrayList<>(); engine.phys.Mover m = g.player.a.m; for (var e : g.chests.entrySet()) { int[] p = at(e.getKey()); if (Math.abs(p[0] + .5 - m.x) > REACH || Math.abs(p[2] + .5 - m.z) > REACH || Math.abs(p[1] - m.y) > 5) continue; int v = g.world.get(p[0], p[1], p[2]); if ((v & 255) == Blocks.CHEST && (v & Blocks.PLACED) != 0) l.add(e.getValue()); } return l;
+        ArrayList<Bag> l = new ArrayList<>(); engine.phys.Mover m = g.player.a.m; for (var e : g.chests.entrySet()) { int[] p = at(e.getKey()); if (Math.abs(p[0] + .5 - m.x()) > REACH || Math.abs(p[2] + .5 - m.z()) > REACH || Math.abs(p[1] - m.y()) > 5) continue; int v = g.world.get(p[0], p[1], p[2]); if ((v & 255) == Blocks.CHEST && (v & Blocks.PLACED) != 0) l.add(e.getValue()); } return l;
     }
     /** The place behind a key of Game.key. */ private int[] at(long k) { return Game.at(k); }
     /** Puts everything from the bag (not the bar) into the chests that already hold the same. Returns how many things went. */
@@ -37,12 +37,12 @@ final class Ease {
         Player p = g.player; if (!g.opt.rightTool || g.creative || g.decor.on) return; double best = Player.time(p.tool(), id) * .72; int at = -1; for (int i = 0; i < 9; i++) { Items.Stack q = p.bag.s[i]; if (q == null || q.tool == null || !q.tool.type.digs()) continue; double t = Player.time(q.tool, id); if (!Player.yields(q.tool, id)) t *= 4; if (t < best) { best = t; at = i; } }
         if (at < 0 || at == p.slot) return; if (lent < 0) lent = p.slot; p.slot = chosen = at; slot = -1; idle = 0;
     }
-    /** Running on by itself. */ boolean on; /** Is it walking by itself now? */ boolean onward(boolean active) { Window w = g.win; if (active && Key.ONWARD.hit(w)) { on = !on; g.toast(on ? "Walking on by itself" : "Stopped"); } if (on && (g.player.a.dead || Key.BACK.held(w) || Key.FORWARD.hit(w) || g.player.a.seat != null)) on = false; return on && active; }
+    /** Running on by itself. */ boolean on; /** Is it walking by itself now? */ boolean onward(boolean active) { Window w = g.win; if (active && Key.ONWARD.hit(w)) { on = !on; g.toast(on ? "Walking on by itself" : "Stopped"); } if (on && (g.player.a.dead() || Key.BACK.held(w) || Key.FORWARD.hit(w) || g.player.a.seat != null)) on = false; return on && active; }
 
     // ------------------------------------------------------------ quiet
     private double calm; private int slotSeen = -1; private float hpSeen; /** How clearly hearts and bars are shown, 0 to 1. */ float shown = 1;
     void quiet(double dt) {
-        Player p = g.player; engine.combat.Fighter f = p.a.f; boolean busy = !g.opt.quiet || g.creative || g.fighting() || p.a.hp < p.a.max - .5 || f.stamina < f.maxStamina - 1 || p.mana < p.maxMana() - 1 || p.slot != slotSeen || p.lock != null || g.build.on || g.menu.isOpen() || p.breath < 19.5 || p.tool() != null && p.tool().weapon.gun != null; slotSeen = p.slot;
+        Player p = g.player; engine.combat.Fighter f = p.a.f; boolean busy = !g.opt.quiet || g.creative || g.fighting() || p.a.hp() < p.a.max() - .5 || f.stamina < f.maxStamina - 1 || p.mana < p.maxMana() - 1 || p.slot != slotSeen || p.lock != null || g.build.on || g.menu.isOpen() || p.breath < 19.5 || p.tool() != null && p.tool().weapon.gun != null; slotSeen = p.slot;
         calm = busy ? 0 : calm + dt; float want = calm > 5 ? 0 : 1; shown += (want - shown) * (float) Math.min(1, dt * (want > shown ? 10 : 2.2)); if (Math.abs(want - shown) < .01) shown = want;
     }
 }
