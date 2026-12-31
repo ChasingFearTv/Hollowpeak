@@ -12,6 +12,7 @@ import java.util.*;
  */
 public final class Watch {
     private final Game g; private Town t; private double beat, puff, alarm, stay, thanks; private final double[] where = new double[3]; private boolean rung; private final HashMap<Ward.Gate, Double> shut = new HashMap<>(), ajar = new HashMap<>(); private final HashSet<Ward.Gate> broken = new HashSet<>();
+    boolean raids(Mob m) { return !raid.isEmpty() && raid.contains(m); }
     /** Do these two raid a town together? */ boolean together(Mob a, Mob b) { return raid.contains(a) && raid.contains(b); }
     /** The attackers of tonight, and how many the hero has brought down. */ private final ArrayList<Mob> raid = new ArrayList<>(); private int raiders, felled; private boolean fled; private double[] aim; Ward.Gate at; private long raidDay = -1; private String side = "";
     Watch(Game g) { this.g = g; }

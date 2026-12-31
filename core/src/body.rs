@@ -411,17 +411,17 @@ pub struct Hit {
 /// An upright box that walks. Its place is at the feet. The first part of a creature, see creature.rs.
 #[repr(C)]
 pub struct Mover {
-    p: V3,
-    v: V3,
-    w: f64,
-    h: f64,
+    pub p: V3,
+    pub v: V3,
+    pub w: f64,
+    pub h: f64,
     step: f64,
     tall: f64,
     drift: f64,
-    wet: f64,
+    pub wet: f64,
     marks: i64,
     wall_at: [f64; 2],
-    fell: f64,
+    pub fell: f64,
     slope: f64,
     under: V3,
 }
@@ -441,6 +441,19 @@ struct Walk<'a, 'b> {
 thread_local!(static BOXES: RefCell<Vec<[f64; 6]>> = const { RefCell::new(Vec::new()) });
 
 impl Mover {
+    pub fn ground(&self) -> bool {
+        self.marks & GROUND as i64 != 0
+    }
+    pub fn wall(&self) -> bool {
+        self.marks & WALL as i64 != 0
+    }
+    pub fn lava(&self) -> bool {
+        self.marks & IN_LAVA as i64 != 0
+    }
+    /// Leaves the ground.
+    pub fn lift(&mut self) {
+        self.marks &= !(GROUND as i64);
+    }
     pub fn go(&mut self, land: &Land, dt: f64, gravity: f64, terminal: f64) {
         if !land.ready(self.p[0], self.p[2]) {
             return;

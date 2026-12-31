@@ -4,7 +4,7 @@ import engine.anim.*; import engine.combat.*; import engine.gfx.Fx; import engin
 /** Computer-controlled creatures: villagers with a daily routine, animals, and enemies that circle, attack and block. */
 public class Mob extends Actor {
     Horse horse;
-    private Actor targetIs; public final Actor target() { return targetIs; } public final Actor target(Actor v) { Body.whole(rec, 50, v == null ? 0 : v.rec); return targetIs = v; }
+    private Actor targetIs; public final Actor target() { long r = Body.whole(rec, 50); if (r == 0) return targetIs = null; if (targetIs == null || targetIs.rec != r) { /* Rust chose somebody else */ targetIs = g.minds.who(r); if (targetIs == null) Body.whole(rec, 50, 0); } return targetIs; } public final Actor target(Actor v) { Body.whole(rec, 50, v == null ? 0 : v.rec); return targetIs = v; }
     public final double hx() { return Body.number(rec, 51); } public final double hx(double v) { return Body.number(rec, 51, v); }
     public final double hy() { return Body.number(rec, 52); } public final double hy(double v) { return Body.number(rec, 52, v); }
     public final double hz() { return Body.number(rec, 53); } public final double hz(double v) { return Body.number(rec, 53, v); }
@@ -27,7 +27,7 @@ public class Mob extends Actor {
     /** Seconds of plain fear: somebody blew a horn. */ final double scared() { return Body.number(rec, 67); } final double scared(double v) { return Body.number(rec, 67, v); }
     /** Job, home and daily round of a villager. */ public Folk life; private Shop shop; public String name; public final boolean thrower() { return Body.is(rec, 68); } public final boolean thrower(boolean v) { return Body.is(rec, 68, v); }
     public boolean home;
-    /** Where a raider is heading, x and z, or null. */ double[] march; /** Who hurt them last. */ private Actor lastIs; final Actor last() { return lastIs; } final Actor last(Actor v) { Body.whole(rec, 69, v == null ? 0 : v.rec); return lastIs = v; }
+    /** Where a raider is heading, x and z, or null. */ double[] march; /** Who hurt them last. */ private Actor lastIs; final Actor last() { long r = Body.whole(rec, 69); if (r == 0) return lastIs = null; if (lastIs == null || lastIs.rec != r) { /* Rust chose somebody else */ lastIs = g.minds.who(r); if (lastIs == null) Body.whole(rec, 69, 0); } return lastIs; } final Actor last(Actor v) { Body.whole(rec, 69, v == null ? 0 : v.rec); return lastIs = v; }
     /** Has lost heart and only wants to get away. */ final boolean routed() { return Body.is(rec, 70); } final boolean routed(boolean v) { return Body.is(rec, 70, v); }
     int lost; private double hopT() { return Body.number(rec, 71); } private double hopT(double v) { return Body.number(rec, 71, v); }
     public final double flee() { return Body.number(rec, 72); } public final double flee(double v) { return Body.number(rec, 72, v); }
@@ -43,6 +43,7 @@ public class Mob extends Actor {
     public Dungeon.Breed breed = Dungeon.Breed.PLAIN; Spell[] book = {}; private double castT() { return Body.number(rec, 79); } private double castT(double v) { return Body.number(rec, 79, v); }
     { castT(2); }
     private boolean furious() { return Body.is(rec, 80); } private boolean furious(boolean v) { return Body.is(rec, 80, v); }
+    /** Whom this one knows by that record, see Minds.who. */ Actor known(long r) { return targetIs != null && targetIs.rec == r ? targetIs : lastIs != null && lastIs.rec == r ? lastIs : null; }
     /** Any creature: the great monsters have minds of their own. */
     public static Mob of(Game g, Kind k, double x, double y, double z) { return Fiend.is(k) ? new Fiend(g, k, x, y, z) : new Mob(g, k, x, y, z); }
     /** Takes the place of one of a dungeon's people. */
@@ -105,7 +106,7 @@ public class Mob extends Actor {
     }
     /** Lies down and sleeps, or gets up again. */
     private void doze(double dt) {
-        if (slumber() > 0) { slumber(slumber() - dt); if (slumber() <= 0) { fedBy(0); if (!foe()) flee(3); else target(null); g.sound.at(voice(false), m.x(), m.y() + m.h() * .8, m.z(), .7, 1); } if (rnd.nextDouble() < dt * 1.3) g.fx.add(Fx.STAR, m.x() + Math.sin(yaw()) * m.w(), m.y() + m.h() * .6, m.z() + Math.cos(yaw()) * m.w(), .15, .5, .1, .14, 1.6, 0xffb8c8ff, 1, -.1, .5); }
+        if (slumber() > 0) { slumber(slumber() - dt); if (slumber() <= 0) { fedBy(0); if (!foe()) flee(3); else target(null); g.sound.at(voice(false), m.x(), m.y() + m.h() * .8, m.z(), .7, 1); } if (rnd.nextDouble() < dt * 1.3) g.fx.add(Fx.STAR, m.x() + StrictMath.sin(yaw()) * m.w(), m.y() + m.h() * .6, m.z() + StrictMath.cos(yaw()) * m.w(), .15, .5, .1, .14, 1.6, 0xffb8c8ff, 1, -.1, .5); }
         nap(nap() + ((slumber() > 0 ? 1 : 0) - nap()) * Math.min(1, dt * 2.2)); if (nap() < .004) { if (nap() > 0) { nap(0); if (f != null && seat == null) f.travel.seat = 0; } return; }
         if (f != null && seat == null) { f.travel.seat = nap(); f.travel.seatY = .10; f.travel.doze = true; } else if (q != null) q.rest = Math.max(q.rest, nap()); if (face != null) face.mood(Face.Feel.ASLEEP);
     }
@@ -148,7 +149,7 @@ public class Mob extends Actor {
     /** A word of welcome that fits the hour. */ void greet(double loud) { if (g.voices.of(this) != null) { boolean early = g.time > .2 && g.time < .42, late = g.time > .72 || g.time < .2; int r = rnd.nextInt(5); cry(early && r < 2 ? "morning" : late && r < 2 ? "evening" : "hello", loud); if (r == 4 && (late || g.player.a.hp() < g.player.a.max() * .5)) tell("warn", null, loud); return; } boolean timed = person != null && person.female && rnd.nextInt(5) < 2; cry(!timed ? "hello" : g.time < .23 || g.time > .72 ? "evening" : g.time < .5 ? "morning" : "day", loud); } boolean chatting() { return chat() > 0; }
 
     public void provoked(Actor by) { if (by == null) return; if (horse != null) { target(null); slumber(0); if (!horse.busy) bolt(by.x(),by.z(),false); return; } if (tame != null) { last(by); if (by instanceof Mob o && o.fair()) target(by); return; } if (slumber() > 0) { slumber(0); fedBy(0); } calmed(0); last(by); if (life != null && life.place != null) { g.places.wrath(this, by); return; } if (road != null) g.road.hurt(this, by); if (road != null && road.part.crook()) return; if (kind == Kind.FOLK) { g.watch.violence(by); if (by == g.player.a && town() != null) g.renown(town().site, -1); } if (kind.proud() || foe()) { target(by); warned(0); for (Mob o : g.mobs) if (o != this && o.kind == kind && foe() && o.foe() && o.target() == null && o.dist(this) < 14) o.target(by); } else { bolt(by.m.x(), by.m.z(), prey()); flee(6); if (kind == Kind.FOLK) { act(dist(by) < 4 ? Gesture.RECOIL : Gesture.GASP); if (job() != Job.GUARD) tell(hp() < max() * .5 && rnd.nextBoolean() ? "help" : "fear", null, 1); feel(Face.Feel.FEAR, 4); trust(trust() - 1); for (Mob o : g.mobs) if (o.life != null && o.job() == Job.GUARD && !o.dead() && o.dist(this) < 24) { o.target(by); o.trust(Math.min(o.trust(), -1)); } if (job() == Job.GUARD) { target(by); flee(0); } } } }
-    boolean sees(Actor o, double r) { double d = dist(o); if (d > r || o.dead()) return false; if (d < 4) return true; double[] a = {m.x(), m.y() + m.h() * .85, m.z()}, b = o.mid(); double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); for (double t = .6; t < l - .4; t += .6) if (g.world.solidAt(a[0] + dx / l * t, a[1] + dy / l * t, a[2] + dz / l * t)) return false; return true; }
+    boolean sees(Actor o, double r) { int k = g.minds.sees(this, o, r); if (k >= 0) return k == 1; double d = dist(o); if (d > r || o.dead()) return false; if (d < 4) return true; double[] a = {m.x(), m.y() + m.h() * .85, m.z()}, b = o.mid(); double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); for (double t = .6; t < l - .4; t += .6) if (g.world.solidAt(a[0] + dx / l * t, a[1] + dy / l * t, a[2] + dz / l * t)) return false; return true; }
 
     /** Is fighting the hero, a companion or the people of a town right now. */ boolean engaged() { return fair() && !civil() && (target() == g.player.a || foe() && (target() != null && !(target() instanceof Mob o && o.foe()) || last() == g.player.a)); }
     /** Fair game for the hero's helpers: whoever attacks the hero, and every foe that has not made peace. */
@@ -173,19 +174,20 @@ public class Mob extends Actor {
             bolt(o.m.x(), o.m.z(), true); return;
         }
         if (!g.player.crouch && dist(p) < Wilds.wary(kind, Math.hypot(p.m.vx(), p.m.vz()))) { bolt(p.m.x(), p.m.z(), true); return; }
-        if (kind == Kind.PIG && q.graze > .5 && dist(p) < 26 && rnd.nextInt(420) == 0) { g.drop(new Items.Stack(Items.SHROOM, 1), m.x() + Math.sin(yaw()) * .7, m.y() + .2, m.z() + Math.cos(yaw()) * .7, 0, 2, 0); g.sound.at("pig", m.x(), m.y() + .5, m.z(), .8, 1.15); }
+        if (kind == Kind.PIG && q.graze > .5 && dist(p) < 26 && rnd.nextInt(420) == 0) truffle();
     }
+    void truffle() { g.drop(new Items.Stack(Items.SHROOM, 1), m.x() + Math.sin(yaw()) * .7, m.y() + .2, m.z() + Math.cos(yaw()) * .7, 0, 2, 0); g.sound.at("pig", m.x(), m.y() + .5, m.z(), .8, 1.15); }
     /** Does it eat this? Bears take almost everything. */
-    private boolean tasty(int id) { return Meat.raw(id) || Meat.roasted(id) || kind == Kind.BEAR && (id == Items.FISH || id == Items.GRILLED_FISH || id == Items.HONEY || id == Items.BERRIES); }
+    private boolean tasty(int id) { return (smells(id) & (kind == Kind.BEAR ? 3 : 1)) != 0; } /** 1 for all hunters, 2 for bears. */ static int smells(int id) { return Meat.raw(id) || Meat.roasted(id) ? 1 : id == Items.FISH || id == Items.GRILLED_FISH || id == Items.HONEY || id == Items.BERRIES ? 2 : 0; }
     /** Predators look for food that lies around first, then for prey of their size. */
     private void hunt(Actor p) {
         if (routed() || march != null) return;
         if (fed() > 0) { if (last() == null) target(null); return; }
-        if (cat()) { double dx = m.x() - p.m.x(), dz = m.z() - p.m.z(), d = Math.hypot(dx, dz) + 1e-6; watched((dx * Math.sin(g.player.yaw) - dz * Math.cos(g.player.yaw)) / d > .72); if (hp() < max() * .3 && last() != null) { target(null); last(null); fed(60); bolt(p.m.x(), p.m.z(), false); flee(8); return; } }
+        if (cat()) { double dx = m.x() - p.m.x(), dz = m.z() - p.m.z(), d = Math.hypot(dx, dz) + 1e-6; watched((dx * StrictMath.sin(g.player.yaw) - dz * StrictMath.cos(g.player.yaw)) / d > .72); if (hp() < max() * .3 && last() != null) { target(null); last(null); fed(60); bolt(p.m.x(), p.m.z(), false); flee(8); return; } }
         if (last() != null) return;
         Game.Drop meal = null; double best = 14;
-        for (Game.Drop d : g.drops) if (tasty(d.s.id)) { double q = Math.hypot(d.x - m.x(), d.z - m.z()) + Math.abs(d.y - m.y()) * 2; if (q < best) { best = q; meal = d; } }
-        if (meal != null) { goal(best); pause(0); tx(meal.x); tz(meal.z); if (best < 1.2 + m.w()) { if (--meal.s.n <= 0) g.drops.remove(meal); eat(); } else lured(.7); target(null); warned(0); return; }
+        for (Game.Drop d : g.drops) if (tasty(d.s.id)) { double q = Math.hypot(d.x() - m.x(), d.z() - m.z()) + Math.abs(d.y() - m.y()) * 2; if (q < best) { best = q; meal = d; } }
+        if (meal != null) { goal(best); pause(0); tx(meal.x()); tz(meal.z()); if (best < 1.2 + m.w()) { if (--meal.s.n <= 0) g.drops.remove(meal); eat(); } else lured(.7); target(null); warned(0); return; }
         if (target() != null) return;
         Mob o = null; best = kind == Kind.GATOR ? 7 : kind == Kind.BEAR ? 9 : 26;
         for (Mob q : g.mobs) if (q.prey() && !q.dead() && (kind != Kind.WOLF || !q.kind.large()) && dist(q) < best && sees(q, 26)) { best = dist(q); o = q; }
@@ -234,13 +236,13 @@ public class Mob extends Actor {
         return (horse == null ? kind.run : horse.speed) * (haste() > 0 ? 1.22 : 1) * (frozen() > 0 ? .5 : 1) * (webbed() > 0 ? .4 : 1);
     }
     /** Those who fight side by side, whatever else happens. */
-    private static int side(Kind k) { return switch (k) { case GRUK, OGRE, GUTTER -> 1; case BONELING, WRAITH, HOUND, TOLLKEEPER, LICH, BARROW, SEXTON, WAX, SALT -> 2; case GOLEM, GARGOYLE -> 3; case SKITTER, QUEEN -> 4; default -> 10 + k.ordinal(); }; }
+    static int side(Kind k) { return switch (k) { case GRUK, OGRE, GUTTER -> 1; case BONELING, WRAITH, HOUND, TOLLKEEPER, LICH, BARROW, SEXTON, WAX, SALT -> 2; case GOLEM, GARGOYLE -> 3; case SKITTER, QUEEN -> 4; default -> 10 + k.ordinal(); }; }
     /** Monsters of different peoples cannot stand each other: raiders and undead, golems and hives. Those who hold the same dungeon, building or raid keep the peace, and nobody picks a fight with a dragon. */
     boolean rivals(Mob o) { return o != this && foe() && o.foe() && !(Tame.own(this)) && !(Tame.own(o)) && side(kind) != side(o.kind) && (den == null || den != o.den) && (place == null || place != o.place) && !(march != null && o.march != null) && !g.watch.together(this, o); }
     private Mob rival(double r) { if (rooted() || march != null || kind == Kind.MIMIC || kind.hunter() && (kind == Kind.GATOR || fed() > 0)) return null; Mob best = null; for (Mob o : g.mobs) { if (o.dead() || o.kind == Kind.DRAGON || o.kind == Kind.MIMIC || !rivals(o) || o instanceof Fiend z && (z.stone || z.asleep)) continue; double d = dist(o); if (d < r && sees(o, r)) { r = d; best = o; } } return best; }
     /** Whom to attack and whom to run from. */
     void mind() {
-        Actor p = g.player.a; if (kind.beast()) nature(p);
+        if (g.minds.mind(this)) return; /* mind.rs does the same: change both */ Actor p = g.player.a; if (kind.beast()) nature(p);
         /* whoever holds a place does not leave it for a quarrel with the wildlife */ if (place != null && target() instanceof Mob && target() != last() && Math.hypot(m.x() - hx(), m.z() - hz()) > 20) target(null);
         if (routed() || scared() > 0 || kind == Kind.GUTTER && flee() > 0 || den != null && last() == null && g.delve.peaceful(den) || (fed() > 0 || lured() > 0) && last() == null) target(null);
         else if (road != null && road.leaving) target(null);
@@ -261,29 +263,38 @@ public class Mob extends Actor {
             if (target() == null) { for (Mob o : g.mobs) if (!o.dead() && o.foe() && o.dist(this) < 20 && sees(o, 20)) { target(o); cry("shout", 1); break; } } else if (target().dead() || dist(target()) > 26) target(null);
         } else if (lizard() >= 0 && civil() && target() != null) { if (target().dead() || dist(target()) > 44) { target(null); hold(null); }
         } else if (civil() && flee() < 0) {
-            for (Mob o : g.mobs) if (!o.dead() && o.foe() && o.dist(this) < 11) { /* the lizard folk do not run from monsters */ if (lizard() >= 0) { var t = trust(); rise(o); trust(t); cry("shout", 1); break; } flee(3); tx(m.x() * 2 - o.m.x()); tz(m.z() * 2 - o.m.z()); if (!face.feels(Face.Feel.FEAR)) { act(Gesture.RECOIL); tell(hp() < max() * .5 && rnd.nextBoolean() ? "help" : "fear", "gasp", .9); } feel(Face.Feel.FEAR, 3); break; }
+            for (Mob o : g.mobs) if (!o.dead() && o.foe() && o.dist(this) < 11) { /* the lizard folk do not run from monsters */ if (lizard() >= 0) { rises(o); break; } flee(3); tx(m.x() * 2 - o.m.x()); tz(m.z() * 2 - o.m.z()); frightened(); break; }
         }
         if (kind == Kind.DEER && flee() < 0 && !g.player.crouch && dist(p) < 9 && Math.hypot(p.m.vx(), p.m.vz()) > 2) { flee(4); tx(m.x() * 2 - p.m.x()); tz(m.z() * 2 - p.m.z()); }
         if (kind.proud() && target() != null && (target().dead() || dist(target()) > 24)) target(null);
         if (g.peaceful && foe()) target(null);
     }
+    /** Takes up arms against a monster, which changes nothing between this one and the hero. */ void rises(Actor o) { var t = trust(); rise(o); trust(t); cry("shout", 1); }
+    void frightened() { if (!face.feels(Face.Feel.FEAR)) { act(Gesture.RECOIL); tell(hp() < max() * .5 && rnd.nextBoolean() ? "help" : "fear", "gasp", .9); } feel(Face.Feel.FEAR, 3); }
     /** A bear does not start a fight. It stands up and roars at whoever comes close, and only then loses its temper. */
     private void warn(Actor p) {
         double d = dist(p); boolean near = !g.peaceful && !p.dead() && !g.player.perks.hidden() && d < (g.player.crouch ? 6 : 12) && sees(p, 12);
         if (!near) { warned(Math.max(0, warned() - .1)); return; }
-        if (warned() == 0) { q.kind = 2; q.attack = 0; bit(true); g.sound.at("bear", m.x(), m.y() + 1.2, m.z(), 1, .85); g.shake(.12); if (g.done.add("bear")) g.toast("The bear is warning you. Walk away, or drop it something to eat"); }
+        if (warned() == 0) { q.kind = 2; q.attack = 0; bit(true); warns(); }
         warned(warned() + .35); pause(Math.max(pause(), 1)); q.look = Math.max(-1, Math.min(1, wrap(yawTo(p.m.x(), p.m.z()) - yaw())));
         if (d < 4.5 || warned() > 5) { target(p); warned(0); g.noticed(this); }
     }
+    void warns() { g.sound.at("bear", m.x(), m.y() + 1.2, m.z(), 1, .85); g.shake(.12); if (g.done.add("bear")) g.toast("The bear is warning you. Walk away, or drop it something to eat"); }
     /** Where to go now: a speed along x and z, and where to look (NaN for straight ahead). */
     double[] intent(double dt, double run) {
         if (horse != null) target(null);
         if (target() != null) return fight(dt, run);
+        if (flee() > 0) return roam(dt, run);
+        return life != null ? life.step(dt) : kind == Kind.FOLK && (chatting() || g.talking == this) ? visit(dt) : road != null ? g.road.step(this, dt, run) : roam(dt, run);
+    }
+    /** Runs away, marches or wanders about. */
+    private double[] roam(double dt, double run) {
+        double[] r = g.minds.roam(this, dt, run); if (r != null) return r; // mind.rs does the same: change both
         if (flee() > 0) {
-            if (Math.hypot(tx() - m.x(), tz() - m.z()) < 1.5) { tx(m.x() + Math.sin(yaw()) * 9); tz(m.z() + Math.cos(yaw()) * 9); } double a = Math.atan2(tx() - m.x(), tz() - m.z()) + (kind == Kind.RABBIT ? Math.sin(age() * 5 + hx()) * .95 : Math.sin(age() * 1.3 + hx()) * .5); if (stuck() > .5) { tx(m.x() + rnd.nextGaussian() * 9); tz(m.z() + rnd.nextGaussian() * 9); stuck(0); }
-            return new double[]{Math.sin(a) * run, Math.cos(a) * run, Double.NaN};
+            if (Math.hypot(tx() - m.x(), tz() - m.z()) < 1.5) { tx(m.x() + StrictMath.sin(yaw()) * 9); tz(m.z() + StrictMath.cos(yaw()) * 9); } double a = Math.atan2(tx() - m.x(), tz() - m.z()) + (kind == Kind.RABBIT ? StrictMath.sin(age() * 5 + hx()) * .95 : StrictMath.sin(age() * 1.3 + hx()) * .5); if (stuck() > .5) { tx(m.x() + rnd.nextGaussian() * 9); tz(m.z() + rnd.nextGaussian() * 9); stuck(0); }
+            return new double[]{StrictMath.sin(a) * run, StrictMath.cos(a) * run, Double.NaN};
         }
-        return life != null ? life.step(dt) : kind == Kind.FOLK && (chatting() || g.talking == this) ? visit(dt) : road != null ? g.road.step(this, dt, run) : march != null ? march() : wander(dt);
+        return march != null ? march() : wander(dt);
     }
     /** How far to turn from the wanted way to get past something in it, and for how long that still holds. */
     private double bend() { return Body.number(rec, 94); } private double bend(double v) { return Body.number(rec, 94, v); }
@@ -303,7 +314,7 @@ public class Mob extends Actor {
         bendT(bendT() - dt); if (bendT() > 0) return bend();
         if (target() != null && dist(target()) < 1.6 || !shut(wx / sp, wz / sp)) { bendT(bend() == 0 ? .12 : .35); bend(0); return 0; }
         for (int i = 1; i < 6; i++) for (int k = 0; k < 2; k++) {
-            double a = i * .5 * side() * (k == 0 ? 1 : -1), c = Math.cos(a), s = Math.sin(a), dx = (wx * c - wz * s) / sp, dz = (wx * s + wz * c) / sp;
+            double a = i * .5 * side() * (k == 0 ? 1 : -1), c = StrictMath.cos(a), s = StrictMath.sin(a), dx = (wx * c - wz * s) / sp, dz = (wx * s + wz * c) / sp;
             if (shut(dx, dz)) continue;
             if (k == 1) side(-side());
             bendT(.5); bend(a); return a;
@@ -313,15 +324,16 @@ public class Mob extends Actor {
     public boolean running() { return flee() > 0; } /** In the water, see Swim. */ final Swim swim = new Swim(this); /** Is on the way to the far shore. */ final boolean crossing() { return Body.is(rec, 96); } final boolean crossing(boolean v) { return Body.is(rec, 96, v); }
     /** Walks, hops or climbs that way, keeping out of trouble: walls, water, long drops, each other. */
     void go(double dt, double wx, double wz, double face) {
+        if (g.minds.go(this, dt, wx, wz, face)) return; // life.rs does the same: change both
         if (swim.step(dt, wx, wz, face)) { stuck(0); return; }
-        double sp = Math.hypot(wx, wz); if (sp > .1 && m.ground() && !guided()) { double a = detour(dt, wx, wz, sp); if (a != 0) { double c = Math.cos(a), s = Math.sin(a), x = wx * c - wz * s; wz = wx * s + wz * c; wx = x; } } if (sp > .1 && m.ground()) { double ax = m.x() + wx / sp * (.7 + m.w()), az = m.z() + wz / sp * (.7 + m.w()); int md = g.space.medium(ax, m.y() - .3, az); boolean drop = !g.world.solidAt(ax, m.y() + .35, az) && !g.world.solidAt(ax, m.y() - .1, az) && !g.world.solidAt(ax, m.y() - .6, az) && !g.world.solidAt(ax, m.y() - 1.6, az) && !g.world.solidAt(ax, m.y() - 2.6, az) && !g.world.solidAt(ax, m.y() - 3.4, az); boolean pool = md == 1 || drop && swim.depth(ax, az) > 0, brave = target() != null || flee() >= 0 || crossing() || kind == Kind.GATOR || Tame.own(this); if (md == 2 || pool && (swim.feared(ax, az) || !brave && m.wet() < .2) || !pool && drop && (target() == null || rnd.nextInt(3) > 0)) { goal(Double.NaN); crossing(false); wx = wz = 0; pause(.6); } } for (Mob o : g.mobs) if (o != this && !o.dead()) { double dx = m.x() - o.m.x(), dz = m.z() - o.m.z(), r = m.w() + o.m.w() + .12, d = dx * dx + dz * dz; if (d < r * r && d > 1e-6 && Math.abs(m.y() - o.m.y()) < 1.4) { d = Math.sqrt(d); m.vx(m.vx() + dx / d * (r - d) * 9 * dt * 8); m.vz(m.vz() + dz / d * (r - d) * 9 * dt * 8); } }
-        if (kind == Kind.GLOB || kind == Kind.MIMIC) { hopping(dt, wx, wz, sp); } else { double drive = f == null ? 0 : f.drive() * size() * .8; if (drive > 0) { wx = Math.sin(yaw()) * drive; wz = Math.cos(yaw()) * drive; } else if (f != null && f.attack != null) { wx *= .25; wz *= .25; } if (stun() > 0) { wx = wz = 0; } steer(wx, wz, m.ground() ? 8 : 1.2, dt); if (sp > .15 || !Double.isNaN(face)) turnTo(Double.isNaN(face) ? Math.atan2(wx, wz) : face, dt * (f != null && f.attack != null ? 2.2 : kind == Kind.GOLEM || kind == Kind.DRAGON ? 2.4 : kind == Kind.OGRE || kind == Kind.QUEEN ? 3.4 : 7)); }
-        if (sp > .5 && kind != Kind.GLOB && kind != Kind.MIMIC) { double mv = Math.hypot(m.x() - lastX(), m.z() - lastZ()); stuck(mv < sp * dt * .3 ? stuck() + dt : Math.max(0, stuck() - dt * 2)); if (m.wall() && m.ground() && jumpCd() < 0 && stuck() > .12 && kind != Kind.GOLEM && kind != Kind.DRAGON) { m.vy(horse == null ? 7.6 : horse.jump); /* over one block, also when frames are long */ m.ground(false); jumpCd(.8); } if (stuck() > 1.6) { goal(Double.NaN); stuck(0); side(-side()); } } lastX(m.x()); lastZ(m.z()); if (q != null) { q.turn = 0; q.alert += ((target() != null ? 1 : 0) - q.alert) * Math.min(1, dt * 4); q.graze += ((pause() > .4 && target() == null && flee() < 0 && prey() && Math.sin(age() * .37 + hz()) > -.2 ? 1 : 0) - q.graze) * Math.min(1, dt * 2.4); if (target() != null) { double a = wrap(yawTo(target().m.x(), target().m.z()) - yaw()); q.look += (Math.max(-1, Math.min(1, a)) - q.look) * Math.min(1, dt * 6); } else q.look *= 1 - Math.min(1, dt * 2); }
+        double sp = Math.hypot(wx, wz); if (sp > .1 && m.ground() && !guided()) { double a = detour(dt, wx, wz, sp); if (a != 0) { double c = StrictMath.cos(a), s = StrictMath.sin(a), x = wx * c - wz * s; wz = wx * s + wz * c; wx = x; } } if (sp > .1 && m.ground()) { double ax = m.x() + wx / sp * (.7 + m.w()), az = m.z() + wz / sp * (.7 + m.w()); int md = g.space.medium(ax, m.y() - .3, az); boolean drop = !g.world.solidAt(ax, m.y() + .35, az) && !g.world.solidAt(ax, m.y() - .1, az) && !g.world.solidAt(ax, m.y() - .6, az) && !g.world.solidAt(ax, m.y() - 1.6, az) && !g.world.solidAt(ax, m.y() - 2.6, az) && !g.world.solidAt(ax, m.y() - 3.4, az); boolean pool = md == 1 || drop && swim.depth(ax, az) > 0, brave = target() != null || flee() >= 0 || crossing() || kind == Kind.GATOR || Tame.own(this); if (md == 2 || pool && (swim.feared(ax, az) || !brave && m.wet() < .2) || !pool && drop && (target() == null || rnd.nextInt(3) > 0)) { goal(Double.NaN); crossing(false); wx = wz = 0; pause(.6); } } for (Mob o : g.mobs) if (o != this && !o.dead()) { double dx = m.x() - o.m.x(), dz = m.z() - o.m.z(), r = m.w() + o.m.w() + .12, d = dx * dx + dz * dz; if (d < r * r && d > 1e-6 && Math.abs(m.y() - o.m.y()) < 1.4) { d = Math.sqrt(d); m.vx(m.vx() + dx / d * (r - d) * 9 * dt * 8); m.vz(m.vz() + dz / d * (r - d) * 9 * dt * 8); } }
+        if (kind == Kind.GLOB || kind == Kind.MIMIC) { hopping(dt, wx, wz, sp); } else { double drive = f == null ? 0 : f.drive() * size() * .8; if (drive > 0) { wx = StrictMath.sin(yaw()) * drive; wz = StrictMath.cos(yaw()) * drive; } else if (f != null && f.attack != null) { wx *= .25; wz *= .25; } if (stun() > 0) { wx = wz = 0; } steer(wx, wz, m.ground() ? 8 : 1.2, dt); if (sp > .15 || !Double.isNaN(face)) turnTo(Double.isNaN(face) ? Math.atan2(wx, wz) : face, dt * (f != null && f.attack != null ? 2.2 : kind == Kind.GOLEM || kind == Kind.DRAGON ? 2.4 : kind == Kind.OGRE || kind == Kind.QUEEN ? 3.4 : 7)); }
+        if (sp > .5 && kind != Kind.GLOB && kind != Kind.MIMIC) { double mv = Math.hypot(m.x() - lastX(), m.z() - lastZ()); stuck(mv < sp * dt * .3 ? stuck() + dt : Math.max(0, stuck() - dt * 2)); if (m.wall() && m.ground() && jumpCd() < 0 && stuck() > .12 && kind != Kind.GOLEM && kind != Kind.DRAGON) { m.vy(horse == null ? 7.6 : horse.jump); /* over one block, also when frames are long */ m.ground(false); jumpCd(.8); } if (stuck() > 1.6) { goal(Double.NaN); stuck(0); side(-side()); } } lastX(m.x()); lastZ(m.z()); if (q != null) { q.turn = 0; q.alert += ((target() != null ? 1 : 0) - q.alert) * Math.min(1, dt * 4); q.graze += ((pause() > .4 && target() == null && flee() < 0 && prey() && StrictMath.sin(age() * .37 + hz()) > -.2 ? 1 : 0) - q.graze) * Math.min(1, dt * 2.4); if (target() != null) { double a = wrap(yawTo(target().m.x(), target().m.z()) - yaw()); q.look += (Math.max(-1, Math.min(1, a)) - q.look) * Math.min(1, dt * 6); } else q.look *= 1 - Math.min(1, dt * 2); }
         physics(dt, 22);
     }
     /** Somebody without a home or a trade still talks and looks at people. */ private double[] visit(double dt) { double[] still = {0, 0, Double.NaN}; if (g.talking == this) { still[2] = yawTo(g.player.a.m.x(), g.player.a.m.z()); return still; } return chatter(dt, still); }
     private double[] march() { double dx = march[0] - m.x(), dz = march[1] - m.z(), d = Math.hypot(dx, dz); if (d < 1.4) return new double[]{0, 0, Double.NaN}; double s = routed() ? kind.run : d > 9 ? kind.run * .72 : kind.walk * 1.5; return new double[]{dx / d * s, dz / d * s, Double.NaN}; }
-    private double[] wander(double dt) { if (rooted() || pause() > 0) return new double[]{0, 0, Double.NaN}; if (Double.isNaN(goal())) { double a = rnd.nextDouble() * 6.283, r = 3 + rnd.nextDouble() * 9; tx(m.x() + Math.sin(a) * r); tz(m.z() + Math.cos(a) * r); if (Math.hypot(tx() - hx(), tz() - hz()) > (den != null ? 5 : place != null ? 11 : kind == Kind.GATOR ? 9 : 40)) { tx(hx()); tz(hz()); } goal(r); crossing(false); if (den == null && kind != Kind.GATOR && kind != Kind.WRAITH && rnd.nextInt(4) == 0 && swim.able()) { double[] far = swim.across(Math.sin(a), Math.cos(a), 30); if (far != null) { tx(far[0]); tz(far[1]); crossing(true); } } if (!crossing() && (prey() || kind == Kind.WOLF && den == null)) company(); } double d = Math.hypot(tx() - m.x(), tz() - m.z()); if (d < .8) { goal(Double.NaN); crossing(false); pause((2 + rnd.nextDouble() * 7) * (kind == Kind.GATOR ? 3 : 1)); return new double[]{0, 0, Double.NaN}; } double s = kind.walk; return new double[]{(tx() - m.x()) / d * s, (tz() - m.z()) / d * s, Double.NaN}; }
+    private double[] wander(double dt) { if (rooted() || pause() > 0) return new double[]{0, 0, Double.NaN}; if (Double.isNaN(goal())) { double a = rnd.nextDouble() * 6.283, r = 3 + rnd.nextDouble() * 9; tx(m.x() + StrictMath.sin(a) * r); tz(m.z() + StrictMath.cos(a) * r); if (Math.hypot(tx() - hx(), tz() - hz()) > (den != null ? 5 : place != null ? 11 : kind == Kind.GATOR ? 9 : 40)) { tx(hx()); tz(hz()); } goal(r); crossing(false); if (den == null && kind != Kind.GATOR && kind != Kind.WRAITH && rnd.nextInt(4) == 0 && swim.able()) { double[] far = swim.across(StrictMath.sin(a), StrictMath.cos(a), 30); if (far != null) { tx(far[0]); tz(far[1]); crossing(true); } } if (!crossing() && (prey() || kind == Kind.WOLF && den == null)) company(); } double d = Math.hypot(tx() - m.x(), tz() - m.z()); if (d < .8) { goal(Double.NaN); crossing(false); pause((2 + rnd.nextDouble() * 7) * (kind == Kind.GATOR ? 3 : 1)); return new double[]{0, 0, Double.NaN}; } double s = kind.walk; return new double[]{(tx() - m.x()) / d * s, (tz() - m.z()) / d * s, Double.NaN}; }
     /** A conversation with the mate: taking turns, laughing, parting. */
     double[] chatter(double dt, double[] still) {
         if (mate() == null || mate().dead()) { chat(0); mate(null); return still; } chat(chat() - dt); still[2] = yawTo(mate().m.x(), mate().m.z()); turnT(turnT() - dt); if (f.act() == null && turnT() < 0) { boolean end = chat() < 2.6; turnT(end ? 9 : .5 + rnd.nextDouble() * 1.1); boolean says = teller; if (!Moods.chat(this, says, topic, end) && rnd.nextInt(3) == 0) teller = !teller; } if (chat() <= 0) mate(null); return still;
@@ -331,19 +343,27 @@ public class Mob extends Actor {
     void hello() { act(trust() < 0 ? Gesture.SHAKE : nature == Face.Feel.FOND ? Gesture.SHY : nature == Face.Feel.PROUD ? Gesture.NOD : new Gesture[]{Gesture.WAVE, Gesture.GREET, Gesture.BOW}[rnd.nextInt(3)]); if (trust() < 0) feel(Face.Feel.ANGRY, 2.5); else greet(.7); }
     /** Approach, circle at the edge of reach, strike, step back. */
     double[] fight(double dt, double run) {
-        Actor o = target(); if (o == null) return new double[]{0, 0, Double.NaN}; double dx = o.m.x() - m.x(), dz = o.m.z() - m.z(), d = Math.hypot(dx, dz) + 1e-6, ux = dx / d, uz = dz / d, face = Math.atan2(dx, dz); double[] r = {0, 0, face}; double gap = d - o.m.w() - m.w(); if (role() == Dungeon.BOSS && !furious() && hp() < max() * .45) { furious(true); if (f != null) f.tempo *= 1.22; g.hud.word(name + " is furious"); g.sound.at(voice(false), m.x(), m.y() + m.h(), m.z(), 1, .6); for (int i = 0; i < 24; i++) g.fx.add(Fx.SPARK, m.x() + rnd.nextGaussian() * .5, m.y() + rnd.nextDouble() * m.h(), m.z() + rnd.nextGaussian() * .5, 0, 2, 0, .12, .8, 0xffff5040, 5, -1, 1); } if (conjure(o, d, dt)) return r; if (role() == Dungeon.SORCERER) { double sp = d < 6 ? -run * .7 : d > 13 ? run * .8 : 0, st = d < 15 ? kind.walk * .8 * side() : 0; if (rnd.nextDouble() < dt * .4) side(-side()); r[0] = ux * sp + uz * st; r[1] = uz * sp - ux * st; if (d > 2.6) return r; } if (kind == Kind.GLOB) { r[0] = ux * run; r[1] = uz * run; if (gap < .35 && Math.abs(o.m.y() - m.y()) < 1.2 && cool() < 0) { cool(1.1); bump(o, ux, uz, 5); } return r; }
+        Actor o = target(); if (o == null) return new double[]{0, 0, Double.NaN}; double dx = o.m.x() - m.x(), dz = o.m.z() - m.z(), d = Math.hypot(dx, dz) + 1e-6, ux = dx / d, uz = dz / d, face = Math.atan2(dx, dz); double[] r = {0, 0, face}; double gap = d - o.m.w() - m.w(); if (role() == Dungeon.BOSS && !furious() && hp() < max() * .45) { furious(true); if (f != null) f.tempo *= 1.22; g.hud.word(name + " is furious"); g.sound.at(voice(false), m.x(), m.y() + m.h(), m.z(), 1, .6); for (int i = 0; i < 24; i++) g.fx.add(Fx.SPARK, m.x() + rnd.nextGaussian() * .5, m.y() + rnd.nextDouble() * m.h(), m.z() + rnd.nextGaussian() * .5, 0, 2, 0, .12, .8, 0xffff5040, 5, -1, 1); } if (conjure(o, d, dt)) return r; if (role() == Dungeon.SORCERER) { double sp = d < 6 ? -run * .7 : d > 13 ? run * .8 : 0, st = d < 15 ? kind.walk * .8 * side() : 0; if (rnd.nextDouble() < dt * .4) side(-side()); r[0] = ux * sp + uz * st; r[1] = uz * sp - ux * st; if (d > 2.6) return r; } if (f != null && q == null && kind != Kind.GLOB) { f.ready = 2; f.stamina = 1000; } double[] w = g.minds.duel(this, dt, run); return w != null ? w : duel(r, o, dt, run, d, ux, uz, face, gap);
+    }
+    /** How far the weapon reaches. */ double reach() { return (f.weapon.kind == Weapon.Kind.FISTS ? .75 : f.weapon.kind.to * .92 + .35) * size(); }
+    /** In the middle of a blow of its own. */ boolean busy() { return f.act() != null && (f.playing("rake") || f.playing("butt") || f.playing("lunge") || f.playing("stamp") || f.playing("buffet") || f.playing("whip") || f.playing("roar")); }
+    void throwing() { f.play("throw", THROW, Motion.UPPER, 1); }
+    void throwsAt(Actor o, double d, double ux, double uz) { double[] h = hand(0, model.scale * scale()); double vy = (o.m.y() + 1 - h[1]) / (d / 15) + 9.8 * d / 30; g.rock(this, h[0], h[1], h[2], ux * 15 + rnd.nextGaussian() * .5, vy, uz * 15 + rnd.nextGaussian() * .5); }
+    /** What everybody does in a fight. mind.rs does the same: change both. */
+    private double[] duel(double[] r, Actor o, double dt, double run, double d, double ux, double uz, double face, double gap) {
+        if (kind == Kind.GLOB) { r[0] = ux * run; r[1] = uz * run; if (gap < .35 && Math.abs(o.m.y() - m.y()) < 1.2 && cool() < 0) { cool(1.1); bump(o, ux, uz, 5); } return r; }
         if (q != null) return maul(r, o, run, ux, uz, face, gap);
-        double reach = (f.weapon.kind == Weapon.Kind.FISTS ? .75 : f.weapon.kind.to * .92 + .35) * size(); f.ready = 2; f.stamina = 1000; if (thrower()) { if (d < 5) { r[0] = -ux * run * .7; r[1] = -uz * run * .7; } else if (d > 14) { r[0] = ux * run; r[1] = uz * run; } else if (cool() < 0 && sees(o, 20)) { cool(2.4 + rnd.nextDouble()); f.play("throw", THROW, Motion.UPPER, 1); throwT(.30); } if (throwT() > 0) { throwT(throwT() - dt); if (throwT() <= 0) { double[] h = hand(0, model.scale * scale()); double dist = d, vy = (o.m.y() + 1 - h[1]) / (dist / 15) + 9.8 * dist / 30; g.rock(this, h[0], h[1], h[2], ux * 15 + rnd.nextGaussian() * .5, vy, uz * 15 + rnd.nextGaussian() * .5); } } return r; }
-        if (f.attack != null) { if (f.time > f.attack.cancel && combo() > 0 && gap < reach * 1.25) { combo(combo() - 1); f.press(1); } return r; } if (f.act() != null && (f.playing("rake") || f.playing("butt") || f.playing("lunge") || f.playing("stamp") || f.playing("buffet") || f.playing("whip") || f.playing("roar"))) { r[0] = r[1] = 0; return r; } if (cool() < .3 && Wild.feat(this, o, gap, ux, uz)) return r; if (cool() < 0 && gap < reach) { combo(rnd.nextInt(kind == Kind.GOLEM ? 2 : 3)); f.press(rnd.nextInt(5) == 0 ? 2 : 1); cool((kind == Kind.GOLEM ? 1.5 : 1.0) + rnd.nextDouble() * 1.5 + combo() * .5); g.sound.at(voice(false), m.x(), m.y() + m.h() * .8, m.z(), .8, 1.05); return r; }
-        if (o.f != null && o.f.attack != null && d < 3.4 && kind == Kind.BONELING && Math.sin(age() * 1.7 + hx()) > .1 && (mask() >> 5 & 1) != 0) { f.guard = true; return r; } double want = cool() < .25 ? reach * .7 : reach + 1.6, sp = gap > want + (cool() < .25 ? .12 : .5) ? (gap > 5 ? run : run * .62) : gap < want - .8 ? -kind.walk * 1.3 : 0; if (rnd.nextDouble() < dt * .5) side(-side()); double st = gap < want + 1.6 ? kind.walk * .9 * side() : 0; if (kind == Kind.GOLEM) st *= .3; r[0] = ux * sp + uz * st; r[1] = uz * sp - ux * st; return r;
+        double reach = reach(); if (thrower()) { if (d < 5) { r[0] = -ux * run * .7; r[1] = -uz * run * .7; } else if (d > 14) { r[0] = ux * run; r[1] = uz * run; } else if (cool() < 0 && sees(o, 20)) { cool(2.4 + rnd.nextDouble()); throwing(); throwT(.30); } if (throwT() > 0) { throwT(throwT() - dt); if (throwT() <= 0) throwsAt(o, d, ux, uz); } return r; }
+        if (f.attack != null) { if (f.time > f.attack.cancel && combo() > 0 && gap < reach * 1.25) { combo(combo() - 1); f.press(1); } return r; } if (busy()) { r[0] = r[1] = 0; return r; } if (cool() < .3 && Wild.feat(this, o, gap, ux, uz)) return r; if (cool() < 0 && gap < reach) { combo(rnd.nextInt(kind == Kind.GOLEM ? 2 : 3)); f.press(rnd.nextInt(5) == 0 ? 2 : 1); cool((kind == Kind.GOLEM ? 1.5 : 1.0) + rnd.nextDouble() * 1.5 + combo() * .5); g.sound.at(voice(false), m.x(), m.y() + m.h() * .8, m.z(), .8, 1.05); return r; }
+        if (o.f != null && o.f.attack != null && d < 3.4 && kind == Kind.BONELING && StrictMath.sin(age() * 1.7 + hx()) > .1 && (mask() >> 5 & 1) != 0) { f.guard = true; return r; } double want = cool() < .25 ? reach * .7 : reach + 1.6, sp = gap > want + (cool() < .25 ? .12 : .5) ? (gap > 5 ? run : run * .62) : gap < want - .8 ? -kind.walk * 1.3 : 0; if (rnd.nextDouble() < dt * .5) side(-side()); double st = gap < want + 1.6 ? kind.walk * .9 * side() : 0; if (kind == Kind.GOLEM) st *= .3; r[0] = ux * sp + uz * st; r[1] = uz * sp - ux * st; return r;
     }
     /** How an animal fights: boars ram, donkeys and camels kick, bears strike with both paws, the others bite. */
     private double[] maul(double[] r, Actor o, double run, double ux, double uz, double face, double gap) {
         boolean ram = kind == Kind.BOAR || kind == Kind.BARROW, kick = kind == Kind.DONKEY || kind == Kind.CAMEL || kind == Kind.BEAR; double reach = ram ? 1.1 : cat() ? 1.4 : 1.3, at = Wild.lands(q.kind); boolean tail = q.kind == Wild.TAIL; if (tail) reach += .7;
         if (q.attack >= 0) {
             if (q.kind == Wild.SHAKE && hits() < 3) { int n = q.attack < .43 ? 0 : q.attack < .59 ? 1 : 2; if (n > hits()) { hits(n); bit(false); } at += .16 * n; }
-            if (q.attack > at && q.attack < at + .12 && !bit() && gap < reach && (tail || Math.cos(wrap(face - yaw())) > .5)) { bit(true); double part = q.kind == Wild.SHAKE ? .5 : q.kind == Wild.CLAW ? .85 : 1; bump(o, ux, uz, q.kind == Wild.SHAKE ? 1 : tail ? 8 : kind == Kind.BARROW ? 9 : ram ? 8 : kick ? 7 : leap() ? 6.5 : 4, part); Wild.struck(this, o, q.kind, ux, uz); if (kind == Kind.LYNX && (o.f == null || o.f.safe <= 0)) o.frozen(Math.max(o.frozen(), 1.4)); }
-            double k = q.attack > .16 && q.attack < .42 ? run * (leap() ? 1.5 : 1.15) : 0; r[0] = Math.sin(yaw()) * k; r[1] = Math.cos(yaw()) * k; if (q.attack > .5) leap(false); return r;
+            if (q.attack > at && q.attack < at + .12 && !bit() && gap < reach && (tail || StrictMath.cos(wrap(face - yaw())) > .5)) { bit(true); double part = q.kind == Wild.SHAKE ? .5 : q.kind == Wild.CLAW ? .85 : 1; strikes(o, ux, uz, q.kind == Wild.SHAKE ? 1 : tail ? 8 : kind == Kind.BARROW ? 9 : ram ? 8 : kick ? 7 : leap() ? 6.5 : 4, part); }
+            double k = q.attack > .16 && q.attack < .42 ? run * (leap() ? 1.5 : 1.15) : 0; r[0] = StrictMath.sin(yaw()) * k; r[1] = StrictMath.cos(yaw()) * k; if (q.attack > .5) leap(false); return r;
         }
         if (Wild.power(this, o, gap, ux, uz)) return r; if (kind.proud() && gap > 3) { r[0] = ux * run; r[1] = uz * run; if (g.dist(o) > 24) target(null); return r; }
         if (cat() && o == g.player.a && last() == null && gap > 4.6) { /* creeps closer while nobody looks, and waits when somebody does */
@@ -355,6 +375,7 @@ public class Mob extends Actor {
         double want = cool() < .3 ? 0 : kind == Kind.BEAR ? 1.6 : 3.2, sp = gap > want + 1 ? run : gap < want - .6 ? -kind.walk * 1.6 : 0, st = cool() > .3 && gap < 6 && kind != Kind.GATOR ? kind.walk * 1.9 * side() : 0;
         r[0] = ux * sp + uz * st; r[1] = uz * sp - ux * st; if (Math.abs(st) > .1 && sp <= 0) r[2] = Double.NaN; return r;
     }
+    /** The blow of an animal lands. */ void strikes(Actor o, double ux, double uz, double push, double part) { bump(o, ux, uz, push, part); Wild.struck(this, o, q.kind, ux, uz); if (kind == Kind.LYNX && (o.f == null || o.f.safe <= 0)) o.frozen(Math.max(o.frozen(), 1.4)); }
     /** Those who stalk and leap. */ private boolean cat() { return kind == Kind.CAT || kind == Kind.LYNX; }
     /** Called out of the ground by somebody: carries nothing. */ public final boolean called() { return Body.is(rec, 97); } public final boolean called(boolean v) { return Body.is(rec, 97, v); }
     /** The master of a lair. */ public final boolean lord() { return Body.is(rec, 98); } public final boolean lord(boolean v) { return Body.is(rec, 98, v); }
@@ -373,11 +394,12 @@ public class Mob extends Actor {
     void bump(Actor o, double ux, double uz, double push, double part) { if(!o.reachableFrom(this)) return; if (o.f != null && o.f.safe > 0) { g.dodged(o, this); return; } Blow b = new Blow(); b.by = this; b.dx = ux; b.dz = uz; b.dy = .2; b.push = push; b.lift = push > 6 ? 3 : 0; b.damage = kind.dmg * force() * part; o.take(b); if (o.kind == Kind.HERO) g.shake(.35); }
     /** Moves by leaps. Whether it is stuck shows from one leap to the next, since it rests in between. */
     private void hopping(double dt, double wx, double wz, double sp) {
-        if (!m.ground()) return; m.vx(m.vx() * Math.exp(-dt * 9)); m.vz(m.vz() * Math.exp(-dt * 9)); if (sp <= .1 || stun() > 0) { hopT(0); wantHop(0); leapX(Double.NaN); return; }
+        if (!m.ground()) return; m.vx(m.vx() * StrictMath.exp(-dt * 9)); m.vz(m.vz() * StrictMath.exp(-dt * 9)); if (sp <= .1 || stun() > 0) { hopT(0); wantHop(0); leapX(Double.NaN); return; }
         boolean fast = target() != null || Tame.own(this); turnTo(Math.atan2(wx, wz), dt * 6); hopT(hopT() + dt * (fast ? 2.1 : 1.1)); wantHop(Math.max(0, hopT() - .45) / .55); if (hopT() <= 1) return;
         if (!Double.isNaN(leapX())) { stuck(Math.hypot(m.x() - leapX(), m.z() - leapZ()) < .3 ? stuck() + .3 : 0); if (stuck() > 1.6) { goal(Double.NaN); stuck(0); side(-side()); } } leapX(m.x()); leapZ(m.z());
-        hopT(0); wantHop(0); m.vy(fast || stuck() > 0 ? 6.4 : 4.6); m.ground(false); double k = fast ? 1.45 : 1.1; m.vx(wx * k); m.vz(wz * k); if (dist(g.player.a) < 24) g.sound.at("hop", m.x(), m.y(), m.z(), .5, 1.3 - scale() * .3);
+        hopT(0); wantHop(0); m.vy(fast || stuck() > 0 ? 6.4 : 4.6); m.ground(false); double k = fast ? 1.45 : 1.1; m.vx(wx * k); m.vz(wz * k); hopped();
     }
+    void hopped() { if (dist(g.player.a) < 24) g.sound.at("hop", m.x(), m.y(), m.z(), .5, 1.3 - scale() * .3); }
     /** Where the last leap began. */ private double leapX() { return Body.number(rec, 107); } private double leapX(double v) { return Body.number(rec, 107, v); }
     private double leapZ() { return Body.number(rec, 108); } private double leapZ(double v) { return Body.number(rec, 108, v); }
     { leapX(Double.NaN); }

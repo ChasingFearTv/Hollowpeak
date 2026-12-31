@@ -47,9 +47,9 @@ public final class Tame {
     /** Loaves on the ground tempt everybody who is awake. True while somebody is on the way to one. */
     static boolean tempted(Mob m) {
         if (!can(m) || m.slumber() > 0 || m.g.drops.isEmpty()) return false; Game.Drop best = null; double b = m.target() != null ? 7 : 11;
-        for (Game.Drop d : m.g.drops) if (d.s.id == Items.DROWSE) { double q = Math.hypot(d.x - m.m.x(), d.z - m.m.z()) + Math.abs(d.y - m.m.y()) * .5; if (q < b) { b = q; best = d; } }
-        if (best == null) return false; if (b < 1.5 + m.m.w() || Math.hypot(best.x - m.m.x(), best.z - m.m.z()) < 1 + m.m.w() && m instanceof Fiend f && f.aloft) { if (--best.s.n <= 0) m.g.drops.remove(best); dose(m.g, m); return true; }
-        m.target(null); m.goal(b); m.pause(0); m.tx(best.x); m.tz(best.z); return true;
+        for (Game.Drop d : m.g.drops) if (d.s.id == Items.DROWSE) { double q = Math.hypot(d.x() - m.m.x(), d.z() - m.m.z()) + Math.abs(d.y() - m.m.y()) * .5; if (q < b) { b = q; best = d; } }
+        if (best == null) return false; if (b < 1.5 + m.m.w() || Math.hypot(best.x() - m.m.x(), best.z() - m.m.z()) < 1 + m.m.w() && m instanceof Fiend f && f.aloft) { if (--best.s.n <= 0) m.g.drops.remove(best); dose(m.g, m); return true; }
+        m.target(null); m.goal(b); m.pause(0); m.tx(best.x()); m.tz(best.z()); return true;
     }
     /** What [use] does with this creature now, or null. */
     static String offer(Mob m, int held) {

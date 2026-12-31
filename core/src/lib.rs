@@ -23,12 +23,17 @@ mod grove;
 mod gzip;
 mod isles;
 mod java_random;
+mod harm;
+mod items;
 mod land;
+mod life;
+mod life_api;
 mod light;
 mod mesh_detail;
 mod mesh_finish;
 mod mesh_stage;
 mod mesher;
+mod mind;
 mod noise;
 mod rivers;
 mod route;
@@ -58,7 +63,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    14
+    15
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.

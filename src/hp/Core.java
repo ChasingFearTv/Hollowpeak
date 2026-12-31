@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 14; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 15; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -36,9 +36,19 @@ final class Core {
     }
     /** From here on Rust hands out the records of creatures. */
     private static void records(SymbolLookup lib, Linker l) throws Throwable {
-        MemorySegment n = (MemorySegment) l.downcallHandle(lib.find("hp_creature_slots").orElseThrow(), FunctionDescriptor.of(ADDRESS)).invokeExact(); String s = n.reinterpret(1 << 16).getString(0), j = engine.phys.Body.SLOTS; if (!s.equals(j)) throw new IllegalStateException("Rust and Java do not agree on what a creature is: " + s);
-        var make = l.downcallHandle(lib.find("hp_creature").orElseThrow(), FunctionDescriptor.of(JAVA_LONG)); var gone = l.downcallHandle(lib.find("hp_creature_gone").orElseThrow(), FunctionDescriptor.ofVoid(JAVA_LONG));
-        engine.phys.Body.maker = new engine.phys.Body.Maker() { public long make() { try { return (long) make.invokeExact(); } catch (Throwable t) { throw bad(t); } } public void give(long at) { try { gone.invokeExact(at); } catch (Throwable t) { throw bad(t); } } };
+        same(lib, l, "hp_creature_slots", engine.phys.Body.SLOTS); same(lib, l, "hp_thing_slots", engine.phys.Body.THING); engine.phys.Body.maker = maker(lib, l, "hp_creature"); engine.phys.Body.things = maker(lib, l, "hp_thing");
+        Actor.Kind[] all = Actor.Kind.values(); byte[] names = String.join(" ", java.util.Arrays.stream(all).map(Enum::name).toList()).getBytes(java.nio.charset.StandardCharsets.UTF_8); double[] d = new double[9 * all.length]; int i = 0;
+        for (Actor.Kind k : all) for (double v : new double[]{k.walk, k.run, Wilds.reach(k), Wilds.chase(k), Wilds.wary(k, 6), Wilds.wary(k, 3), Wilds.wary(k, 0), Mob.side(k), (k.hunter() ? 1 : 0) + (k.prey() ? 2 : 0) + (k.proud() ? 4 : 0) + (k.large() ? 8 : 0)}) d[i++] = v;
+        if ((int) l.downcallHandle(lib.find("hp_kinds").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT), Linker.Option.critical(true)).invokeExact(MemorySegment.ofArray(names), names.length, of(d), all.length) != 1) throw new IllegalStateException("Rust knows other kinds of creatures");
+        if ((int) l.downcallHandle(lib.find("hp_scene_size").orElseThrow(), FunctionDescriptor.of(JAVA_INT)).invokeExact() != Minds.SIZE * 100 + Minds.BLOW) throw new IllegalStateException("Rust and Java do not agree on what a scene is");
+        String[] f = {"hp_go", "hp_swum", "hp_mind", "hp_roam", "hp_duel", "hp_wound", "hp_strike", "hp_ails"}; MethodHandle[] think = new MethodHandle[f.length]; for (int k = 0; k < f.length; k++) think[k] = l.downcallHandle(lib.find(f[k]).orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG)); go = think[GO]; swum = think[SWUM]; mind = think[MIND]; roam = think[ROAM]; duel = think[DUEL]; wound = think[WOUND]; hit = think[HIT]; ails = think[AILS];
+        sees = l.downcallHandle(lib.find("hp_sees").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_DOUBLE)); items = l.downcallHandle(lib.find("hp_items").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_DOUBLE)); thinks = true;
+    }
+    /** What Rust can do for one creature, see Minds. */ static final int GO = 0, SWUM = 1, MIND = 2, ROAM = 3, DUEL = 4, WOUND = 5, HIT = 6, AILS = 7; private static MethodHandle go, swum, mind, roam, duel, wound, hit, ails, sees, items; private static boolean thinks; static boolean thinks() { return thinks; }
+    private static void same(SymbolLookup lib, Linker l, String name, String java) throws Throwable { MemorySegment n = (MemorySegment) l.downcallHandle(lib.find(name).orElseThrow(), FunctionDescriptor.of(ADDRESS)).invokeExact(); String s = n.reinterpret(1 << 16).getString(0); if (!s.equals(java)) throw new IllegalStateException("Rust and Java do not agree on their records: " + s); }
+    private static engine.phys.Body.Maker maker(SymbolLookup lib, Linker l, String name) {
+        var make = l.downcallHandle(lib.find(name).orElseThrow(), FunctionDescriptor.of(JAVA_LONG)); var gone = l.downcallHandle(lib.find(name + "_gone").orElseThrow(), FunctionDescriptor.ofVoid(JAVA_LONG));
+        return new engine.phys.Body.Maker() { public long make() { try { return (long) make.invokeExact(); } catch (Throwable t) { throw bad(t); } } public void give(long at) { try { gone.invokeExact(at); } catch (Throwable t) { throw bad(t); } } };
     }
     /** Runs this when nobody holds the owner any more. */ static void give(Object owner, Runnable r) { DONE.register(owner, r); }
     static RuntimeException bad(Throwable t) { return t instanceof RuntimeException r ? r : new RuntimeException(t); }
@@ -202,6 +212,10 @@ final class Core {
         // any thread; what blocks look like has to be known, see ready
         /** Moves a body, see creature.rs. */ boolean move(long m, double dt, double gravity, double terminal) { try { return (int) move.invokeExact(at, m, dt, gravity, terminal) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         boolean limp(double[] joints, double[] rods, int steps, double[] out) { try { return (int) limp.invokeExact(at, MemorySegment.ofArray(joints), joints.length / 7, MemorySegment.ofArray(rods), rods.length / 4, steps, MemorySegment.ofArray(out)) == 1; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        /** One of the things Rust does for a creature, see Minds: 0 when Java has to do it. */
+        int think(int what, long who, long scene) { try { return switch (what) { case GO -> (int) go.invokeExact(at, who, scene); case SWUM -> (int) swum.invokeExact(at, who, scene); case MIND -> (int) mind.invokeExact(at, who, scene); case ROAM -> (int) roam.invokeExact(at, who, scene); case DUEL -> (int) duel.invokeExact(at, who, scene); case WOUND -> (int) wound.invokeExact(at, who, scene); case HIT -> (int) hit.invokeExact(at, who, scene); default -> (int) ails.invokeExact(at, who, scene); }; } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        int sees(long who, long whom, double r) { try { return (int) sees.invokeExact(at, who, whom, r); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
+        /** See items.rs. */ int items(long scene, int from, int phase, double reach) { try { return (int) items.invokeExact(at, scene, from, phase, reach); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** 1 when it hits, 0 when not, -1 when Java has to look. */ int ray(double ox, double oy, double oz, double dx, double dy, double dz, double max, boolean plants, double[] out) { try { return (int) ray.invokeExact(at, ox, oy, oz, dx, dy, dz, max, plants ? 1 : 0, MemorySegment.ofArray(out)); } catch (Throwable t) { throw bad(t); } finally { hold(); } }
         /** x y z of each cell of a way; empty when there is none, null when Java has to look. */
         double[] route(double[] ends, int[] gates) { double[] o = new double[3 * 16384]; try { int n = (int) route.invokeExact(at, MemorySegment.ofArray(ends), of(gates), gates.length / 3, MemorySegment.ofArray(o), o.length / 3); return n < 0 ? null : java.util.Arrays.copyOf(o, n * 3); } catch (Throwable t) { throw bad(t); } finally { hold(); } }

@@ -477,3 +477,37 @@ pub fn pow(x: f64, y: f64) -> f64 {
     let z = 1. - (r - z);
     f64::from_bits(z.to_bits().wrapping_add((n as i64 as u64) << 52))
 }
+
+/// StrictMath.log for ordinary numbers above zero.
+pub fn ln(x: f64) -> f64 {
+    const L: [f64; 7] = [6.666666666666735130e-01, 3.999999999940941908e-01, 2.857142874366239149e-01, 2.222219843214978396e-01, 1.818357216161805012e-01, 1.531383769920937332e-01, 1.479819860511658591e-01];
+    let mut h = high(x);
+    let mut k = (h >> 20) - 1023;
+    h &= 0xf_ffff;
+    let i = (h + 0x9_5f64) & 0x10_0000;
+    let x = f64::from_bits(((h | (i ^ 0x3ff0_0000)) as u64) << 32 | x.to_bits() & 0xffff_ffff);
+    k += i >> 20;
+    let f = x - 1.;
+    let dk = k as f64;
+    if 0xf_ffff & (2 + h) < 3 {
+        if f == 0. {
+            return if k == 0 { 0. } else { dk * LN2_HI + dk * LN2_LO };
+        }
+        let r = f * f * (0.5 - 0.33333333333333333 * f);
+        return if k == 0 { f - r } else { dk * LN2_HI - ((r - dk * LN2_LO) - f) };
+    }
+    let s = f / (2. + f);
+    let z = s * s;
+    let w = z * z;
+    let t1 = w * (L[1] + w * (L[3] + w * L[5]));
+    let t2 = z * (L[0] + w * (L[2] + w * (L[4] + w * L[6])));
+    let r = t2 + t1;
+    if (h - 0x6_147a) | (0x6_b851 - h) > 0 {
+        let q = 0.5 * f * f;
+        if k == 0 { f - (q - s * (q + r)) } else { dk * LN2_HI - ((q - (s * (q + r) + dk * LN2_LO)) - f) }
+    } else if k == 0 {
+        f - s * (f - r)
+    } else {
+        dk * LN2_HI - ((s * (f - r) - dk * LN2_LO) - f)
+    }
+}

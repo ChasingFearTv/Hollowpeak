@@ -11,6 +11,7 @@ import java.util.*;
  * side rooms with stores and the heart, where the story can be ended without a fight.
  */
 public final class Dungeon {
+    /** Tells it from all others, see Minds. */ final long number = Minds.number();
     public enum Type {
         DEN("den", true, STONE, DIRT, 0), CRYPT("crypt", false, BR_MOSSY, COBBLE, MARBLE), FORT("ruined fort", false, BR_STONE, COBBLE, LOG_OAK), MINE("lost mine", true, STONE, DIRT, LOG_PINE),
         TEMPLE("sunken temple", false, BR_SAND, MARBLE, RUNESTONE), CRYSTAL("crystal cave", true, SLATE, SLATE, 0), ICE("ice vault", true, Blocks.ICE, SNOW, 0), FORGE("fire forge", false, BR_SLATE, COBBLE, M_COPPER),

@@ -13,6 +13,7 @@ import java.util.*;
  * and its front looks to +z until it is turned to where the land is open.
  */
 public final class Place {
+    /** Tells it from all others, see Minds. */ final long number = Minds.number();
     static final int CELL = 620;
     public enum Type {
         CASTLE("Castle", 30, 5), FALLEN("Fallen castle", 30, 5), WATCH("Watchtower", 7, 4), LIGHT("Lighthouse", 7, 5), FARM("Mill and fields", 19, 2.4), INN("Wayside inn", 14, 2.4), SHROOM("Mushroom house", 10, 2.6), VILLA("Tea house", 16, 2.6), SHRINE("Stepped shrine", 14, 4),

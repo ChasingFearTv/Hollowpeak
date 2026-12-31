@@ -1,6 +1,7 @@
 //! Creatures: one record for each, which Rust owns and Java reads and writes through engine/phys/Body.java. Every number
 //! has eight bytes; whole numbers and yes or no are i64. Body.java names the same slots in the same order: change both.
 use crate::body::Mover;
+use crate::items;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -112,52 +113,75 @@ creature! {
     leap_x: f64 = "leapX",
     leap_z: f64 = "leapZ",
     swim_in: i64 = "swim_in",
-    swim_under: f64 = "swim_under",
-    swim_bite: f64 = "swim_bite",
-    swim_look: f64 = "swim_look",
-    swim_shore_x: f64 = "swim_shoreX",
-    swim_shore_z: f64 = "swim_shoreZ",
-    swim_splash: f64 = "swim_splash",
+    under: f64 = "swim_under",
+    bite: f64 = "swim_bite",
+    look: f64 = "swim_look",
+    shore_x: f64 = "swim_shoreX",
+    shore_z: f64 = "swim_shoreZ",
+    splash: f64 = "swim_splash",
+    facts: i64 = "facts",
+    den: i64 = "den",
+    place: i64 = "place",
+    march_x: f64 = "marchX",
+    march_z: f64 = "marchZ",
 }
 const _: () = assert!(size_of::<Creature>() <= NUMBERS * 8 && size_of::<Mover>() == 20 * 8);
 
-type Record = [u64; NUMBERS];
-#[derive(Default)]
-struct Records {
+/// Records of one size.
+struct Records<const N: usize> {
     /// Addresses of places nobody has had yet, and of those that were given back, the oldest first.
     new: Vec<usize>,
     free: VecDeque<usize>,
 }
-static ALL: Mutex<Records> = Mutex::new(Records { new: Vec::new(), free: VecDeque::new() });
-impl Records {
+static CREATURES: Mutex<Records<NUMBERS>> = Mutex::new(Records::new());
+static THINGS: Mutex<Records<{ items::NUMBERS }>> = Mutex::new(Records::new());
+impl<const N: usize> Records<N> {
+    const fn new() -> Self {
+        Records { new: Vec::new(), free: VecDeque::new() }
+    }
     /// An empty record. Pages stay until the end.
     fn make(&mut self) -> usize {
         if self.free.len() > REST {
             if let Some(at) = self.free.pop_front() {
                 // SAFETY: it came from a page below and nobody has it.
-                unsafe { (at as *mut Record).write([0; NUMBERS]) };
+                unsafe { (at as *mut [u64; N]).write([0; N]) };
                 return at;
             }
         }
         if self.new.is_empty() {
-            let page = Box::leak(vec![[0u64; NUMBERS]; PAGE].into_boxed_slice());
-            self.new.extend(page.iter_mut().rev().map(|r| r as *mut Record as usize));
+            let page = Box::leak(vec![[0u64; N]; PAGE].into_boxed_slice());
+            self.new.extend(page.iter_mut().rev().map(|r| r as *mut [u64; N] as usize));
         }
         self.new.pop().unwrap_or(0)
     }
 }
+fn lock<T>(m: &'static Mutex<T>) -> std::sync::MutexGuard<'static, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_creature() -> usize {
-    ALL.lock().unwrap_or_else(|e| e.into_inner()).make()
+    lock(&CREATURES).make()
 }
 /// Nobody needs this record any more.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_creature_gone(at: usize) {
-    ALL.lock().unwrap_or_else(|e| e.into_inner()).free.push_back(at);
+    lock(&CREATURES).free.push_back(at);
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_creature_slots() -> *const u8 {
     SLOTS.as_ptr()
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn hp_thing() -> usize {
+    lock(&THINGS).make()
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn hp_thing_gone(at: usize) {
+    lock(&THINGS).free.push_back(at);
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn hp_thing_slots() -> *const u8 {
+    items::SLOTS.as_ptr()
 }
 
 #[cfg(test)]
@@ -165,15 +189,15 @@ mod tests {
     use super::*;
     #[test]
     fn a_place_rests_before_it_is_used_again() {
-        let mut r = Records::default();
+        let mut r = Records::<8>::new();
         let first = r.make();
         // SAFETY: just made.
-        unsafe { (*(first as *mut Record))[3] = 7 };
+        unsafe { (*(first as *mut [u64; 8]))[3] = 7 };
         r.free.push_back(first);
         let others: Vec<usize> = (0..REST).map(|_| r.make()).collect();
         assert!(!others.contains(&first));
         r.free.extend(others);
         assert_eq!(r.make(), first);
-        assert_eq!(unsafe { (*(first as *const Record))[3] }, 0);
+        assert_eq!(unsafe { (*(first as *const [u64; 8]))[3] }, 0);
     }
 }
