@@ -211,6 +211,31 @@ pub fn unpack(data: &[u8]) -> Read<Vec<u8>> {
     }
 }
 
+/// Unpacks zlib data: the same, with a head of two bytes and another sum at the end.
+pub fn unzlib(data: &[u8]) -> Read<Vec<u8>> {
+    if data.len() < 6 || data[0] & 15 != 8 || !(data[0] as u32 * 256 + data[1] as u32).is_multiple_of(31) || data[1] & 32 != 0 {
+        return Err("not zlib data");
+    }
+    let mut out = Vec::new();
+    let mut b = Bits { data, at: 2, held: 0, n: 0 };
+    inflate(&mut b, &mut out)?;
+    b.align();
+    let end = data.get(b.at..b.at + 4).ok_or(SHORT)?;
+    let (mut x, mut y) = (1u32, 0u32);
+    for part in out.chunks(5000) {
+        for &v in part {
+            x += v as u32;
+            y += x;
+        }
+        x %= 65521;
+        y %= 65521;
+    }
+    if u32::from_be_bytes(end.try_into().unwrap()) != y << 16 | x {
+        return Err("the data is damaged");
+    }
+    Ok(out)
+}
+
 // ------------------------------------------------------------ writing
 struct Writer {
     out: Vec<u8>,

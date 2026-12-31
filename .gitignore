@@ -34,3 +34,4 @@ Thumbs.db
 *.tmp
 *.bak
 /core/target/
+/game/**/target/

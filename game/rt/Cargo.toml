@@ -1,0 +1,12 @@
+[package]
+name = "rt"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# What the translated game stands on: shared objects, lists and tables, numbers, text, files.
+[dependencies]
+hollowpeak-core = { path = "../../core" }
+
+[profile.release]
+debug = 1
