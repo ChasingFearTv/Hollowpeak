@@ -36,6 +36,7 @@ pub mod world_upgrade_check;
 pub mod ecology_check;
 pub mod ecology_bench;
 pub mod startup_check;
+pub mod save_copy;
 /// Runs one of them by its name.
 pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
     match name {
@@ -65,6 +66,7 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "EcologyCheck" => ecology_check::EcologyCheck::main(args),
         "EcologyBench" => ecology_bench::EcologyBench::main(args),
         "StartupCheck" => startup_check::StartupCheck::main(args),
+        "SaveCopy" => save_copy::SaveCopy::main(args),
         _ => panic!("no check is called {name}"),
     }
 }
