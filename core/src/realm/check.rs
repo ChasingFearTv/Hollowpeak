@@ -300,6 +300,7 @@ fn houses() {
             }
         }
         println!("folk {folk}: {n} buildings, {bad} bad");
+        assert_eq!(bad, 0);
         view(&p, &f, &c, &format!("houses{folk}.ppm"), [100, 100], 100, [17, 50], 8, env("TURN", 0), true);
     }
 }
@@ -308,6 +309,69 @@ impl Piece {
         let c = self.c.entry((x >> 5, z >> 5)).or_insert_with(|| Chunk::new());
         c.t[(y + H * ((x & 31) + 32 * (z & 31))) as usize] = v as u16;
     }
+}
+
+/// Air from outside must not get to a bed while doors are shut: where it does, a roof or a wall has a hole.
+#[test]
+fn tight() {
+    if dump().is_none() {
+        return;
+    }
+    use super::civic::Civic::*;
+    let f = Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap());
+    let (mut all, mut open) = (0, 0);
+    // barns, watchtowers, domes and cloisters are open on purpose
+    let meant = ["Farmer", "Stargazer", "public 6 ", "public 11 ", "public 12 "];
+    let mut look = |h: crate::build::houses::House, name: String| {
+        if h.beds.is_empty() || env("EVERY", 0) == 0 && meant.iter().any(|q| name.contains(q)) {
+            return;
+        }
+        all += 1;
+        let shut: std::collections::HashSet<[i32; 3]> = h.b.cells.iter().filter(|q| q[3] != AIR && !f.prop(q[3]) && !matches!(f.k(q[3]), K_AIR | K_PLANT) && q[3] & 255 != LADDER).map(|q| [q[0], q[1], q[2]]).collect();
+        let lo: Vec<i32> = (0..3).map(|i| h.b.cells.iter().map(|q| q[i]).min().unwrap() - 1).collect();
+        let hi: Vec<i32> = (0..3).map(|i| h.b.cells.iter().map(|q| q[i]).max().unwrap() + 1).collect();
+        let (mut seen, mut next) = (std::collections::HashMap::new(), vec![[lo[0], hi[1], lo[2]]]);
+        seen.insert(next[0], next[0]);
+        while let Some(c) = next.pop() {
+            for [x, y, z] in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] {
+                let q = [c[0] + x, c[1] + y, c[2] + z];
+                if (0..3).all(|i| q[i] >= lo[i].max(if i == 1 { 0 } else { -999 }) && q[i] <= hi[i]) && !shut.contains(&q) && !seen.contains_key(&q) {
+                    seen.insert(q, c);
+                    next.push(q);
+                }
+            }
+        }
+        if let Some(b) = h.beds.iter().find(|b| seen.contains_key(&[b[0], b[1] + 1, b[2]])) {
+            open += 1;
+            if open <= env("LIST", 8) {
+                // the way out, until nothing is overhead
+                let roof = |c: &[i32; 3]| (c[1] + 1..=hi[1]).any(|y| shut.contains(&[c[0], y, c[2]]));
+                let mut way = vec![[b[0], b[1] + 1, b[2]]];
+                while let Some(&c) = way.last().filter(|c| roof(c) && way.len() < 200) {
+                    way.push(seen[&c]);
+                }
+                println!("{name}: bed {b:?} has air from outside by {:?}", &way[way.len().max(5) - 5..]);
+            }
+        }
+    };
+    for folk in 0..6 {
+        let a = super::arch::Arch { f: &f, folk, dye: [2 + folk, 8] };
+        for i in 0..env("PER", 200) {
+            look(a.home(100 + i as i64 * 7, i as usize), format!("folk {folk} home {i}"));
+        }
+        for n in 0..env("PER", 200) / 20 {
+            for (i, j) in Job::ALL.into_iter().enumerate() {
+                if !matches!(j, Job::Elder | Job::Guard | Job::Innkeeper | Job::Villager | Job::Ruler) {
+                    look(a.shop(500 + i as i64 * 13 + n as i64 * 1000, j, i + n as usize), format!("folk {folk} {j:?} {n}"));
+                }
+            }
+            for k in [Great, Second, Guild, Hall, Manor, Inn, Watch, Shrine, Exchange, Granary, Archive, Baths, Infirmary] {
+                look(a.civic(40 + n as i64 * 77, k), format!("folk {folk} public {} number {n}", k as i32));
+            }
+        }
+    }
+    println!("{open} of {all} buildings with beds are open to the sky");
+    assert_eq!(open, 0);
 }
 
 /// The same for public buildings and landmarks.
@@ -328,6 +392,7 @@ fn landmarks() {
             let h = a.civic(40 + n as i64, kind);
             let (x, z) = (if n < 5 { n * 42 + 24 } else { (n - 5) % 7 * 30 + 16 }, if n < 5 { 46 } else { 82 + (n - 5) / 7 * 34 });
             let top = h.b.cells.iter().map(|q| q[1]).max().unwrap();
+            assert!(h.sound, "folk {folk} {kind:?}: not everything can be reached");
             println!("folk {folk} {kind:?}: {} beds {} work {} rooms {} height {top} area {}x{}", if h.sound { "sound" } else { "BAD" }, h.beds.len(), h.work.is_some(), h.rooms, h.x1 - h.x0 + 1, h.z1 - h.z0 + 1);
             for q in &h.b.cells {
                 p.put(x + q[0], 20 + q[1], z + q[2], q[3]);
@@ -362,7 +427,7 @@ fn towns() {
                 let bad: Vec<String> = o.lots.iter().filter(|l| l.p.rooms > 0 && !l.p.sound).map(|l| format!("{:?}", l.p.job)).collect();
                 let idle = p.folk.iter().filter(|f| f[4] < 0 && f[7] != Job::Child as i32 && f[7] != Job::Guard as i32).count();
                 let ok = r.buildings as usize >= lo && r.buildings as usize <= hi;
-                lines.lock().unwrap().push((s.size, format!("{} size {} folk {} at {} {}: {} buildings, {} rooms, {} people, {idle} idle, {} streets, gates {}, unsound {bad:?}, {ms} ms, {} cells{}", SEEDS[i], s.size, s.folk, s.x, s.z, r.buildings, r.rooms, p.folk.len(), 0, o.ward.as_ref().map_or(-1, |w| w.gates.len() as i32), p.cells.len(), if ok { "" } else { " WRONG" })));
+                lines.lock().unwrap().push((s.size, format!("{} size {} folk {} at {} {}: {} buildings, {} rooms, {} people, {idle} idle, {} stalls, gates {}, unsound {bad:?}, {ms} ms, {} cells{}", SEEDS[i], s.size, s.folk, s.x, s.z, r.buildings, r.rooms, p.folk.len(), o.lots.iter().filter(|l| l.p.rooms == 0 && l.p.work.is_some()).count(), o.ward.as_ref().map_or(-1, |w| w.gates.len() as i32), p.cells.len(), if ok { "" } else { " WRONG" })));
             }
         }
     });
@@ -372,7 +437,9 @@ fn towns() {
         let all = l.iter().filter(|q| q.0 == t).count();
         println!("size {t}: {all}, wrong {}", l.iter().filter(|q| q.0 == t && q.1.ends_with("WRONG")).count());
     }
-    l.iter().filter(|q| env("ALL", 0) != 0 || q.1.ends_with("WRONG") || q.0 == 3).for_each(|q| println!("{}", q.1));
+    l.iter().filter(|q| env("ALL", 0) != 0 || q.1.ends_with("WRONG") || !q.1.contains("unsound []") || q.0 == 3).for_each(|q| println!("{}", q.1));
+    let bad = l.iter().filter(|q| q.1.ends_with("WRONG") || !q.1.contains("unsound []")).count();
+    println!("{bad} of {} settlements have too few buildings or one that is not whole", l.len());
 }
 
 /// Pictures of a settlement: SEED, TX, TZ (a place in it), HALF, LEAVES.

@@ -235,6 +235,30 @@ impl<'a> Kit<'a> {
             }
         }
         self.roofs();
+        self.close();
+    }
+    /// Where a wing meets a higher one, its roof cuts into the wall or the gable behind: closes whatever is open to the outside. Doors and
+    /// windows come later. A tower without a roof of its own gets one later too: what is in it counts as inside.
+    fn close(&mut self) {
+        let mut cover = std::collections::BTreeMap::new();
+        for q in &self.parts {
+            for x in q.x[0]..=q.x[1] {
+                for z in q.z[0]..=q.front() {
+                    let bare = matches!(q.top, Top::None);
+                    if let Some(h) = if bare { Some(q.floors * self.s - 1) } else { self.rise(q, x, z) } {
+                        let c = cover.entry((x, z)).or_insert((h, bare));
+                        *c = (h, bare).max(*c);
+                    }
+                }
+            }
+        }
+        for (&(x, z), &(top, bare)) in &cover {
+            for y in 0..=top {
+                if self.empty(x, y, z) && (y == top && !bare || SIDE.iter().any(|d| cover.get(&(x + d[0], z + d[1])).is_none_or(|&(c, _)| y > c) && self.empty(x + d[0], y, z + d[1]))) {
+                    self.set(x, y, z, if y == top { self.p.roof } else { self.p.upper });
+                }
+            }
+        }
     }
     /// Height of the roof of a part over a column.
     fn rise(&self, q: &Part, x: i32, z: i32) -> Option<i32> {

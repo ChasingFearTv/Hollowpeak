@@ -113,7 +113,7 @@ impl Gen<'_> {
         old.size = VILLAGE;
         let w = self.w;
         let end = w.lost(self.m, k).and_then(|l| (!l.line.points.is_empty()).then(|| l.line.points.iter().rev().take(26).map(|p| [p[0], p[1]]).collect()));
-        let mut l = self.lay_out(old.clone(), 0.);
+        let mut l = self.lay_out(old.clone(), 0., 0);
         l.ends = end.into_iter().collect();
         l.once(if event == BRIAR { 1 } else { i32::from(w.n.hash(s.x, s.z, 1753) < 0.6) });
         let sound = |l: &Lot| l.p.rooms > 0 && l.p.sound;

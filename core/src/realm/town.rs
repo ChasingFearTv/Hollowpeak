@@ -86,15 +86,27 @@ impl<'a> Gen<'a> {
         let den = self.w.den(self.m, 0, k);
         let lair = den.map_or(s.lair, |d| atan2((d.z - s.z) as f64, (d.x - s.x) as f64));
         let ends = self.w.arrivals(self.m, k);
-        let mut l = self.lay_out(s, lair);
-        l.ends = ends;
-        l.make();
-        let Draft { mut p, t, .. } = l.d;
+        // on difficult ground a few houses find no place: then the streets are drawn anew, and the fullest plan stays
+        let least = [4, 12, 32, 80][s.size as usize];
+        let mut best: Option<(i32, Plan, Town)> = None;
+        for go in 0..4 {
+            let mut l = self.lay_out(s.clone(), lair, go);
+            l.ends = ends.clone();
+            l.make();
+            let n = l.d.t.realm.as_ref().map_or(0, |r| r.buildings);
+            if best.as_ref().is_none_or(|b| b.0 < n) {
+                best = Some((n, l.d.p, l.d.t));
+            }
+            if n >= least {
+                break;
+            }
+        }
+        let (_, mut p, t) = best?;
         p.about = About::Town(t);
         Some(p)
     }
-    /// An empty settlement, before anything is planned.
-    pub(super) fn lay_out(&mut self, s: Site, lair: f64) -> Lay<'a, '_> {
+    /// An empty settlement, before anything is planned. go: which try it is.
+    pub(super) fn lay_out(&mut self, s: Site, lair: f64, go: i64) -> Lay<'a, '_> {
         let w = self.w;
         let d = Draft {
             draw: Houses::new(&w.facts, s.style, Random::new(s.seed as i64), s.colors[0], s.colors[1]),
@@ -112,7 +124,7 @@ impl<'a> Gen<'a> {
             g: self,
         };
         let a = Arch { f: &w.facts, folk: s.folk, dye: [dye(s.colors[0]), dye(s.colors[1])] };
-        Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![], ends: vec![], outer: vec![], tracks: vec![] }
+        Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5 + go * 7919), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![], ends: vec![], outer: vec![], tracks: vec![] }
     }
 }
 
@@ -203,7 +215,7 @@ impl<'a> Lay<'a, '_> {
         self.trim();
         self.farms();
         self.grade();
-        if self.tier > HAMLET {
+        if self.tier > VILLAGE {
             self.market();
         }
         if level >= 0 {
@@ -1130,20 +1142,24 @@ impl<'a> Lay<'a, '_> {
             }
         }
     }
-    /// Stalls around the market, with their backs to the houses.
+    /// Stalls around the market, with their backs to the houses. The green of a village has no room for them beside its middle.
     fn market(&mut self) {
         let (x, z, open) = (self.q[0].x, self.q[0].z, self.q[0].open);
-        let n = [0, 2, 4, 7][self.tier as usize];
+        let n = [0, 0, 4, 7][self.tier as usize];
         let mut made = 0;
         let jobs = [Job::Merchant, Job::Farmer, Job::Farmer, Job::Fisher, Job::Florist, Job::Farmer, Job::Baker, Job::Farmer];
         let a0 = self.r.next() * 6.28;
-        for i in 0..40 {
+        // around the edge first, then further in where the edge is steep or taken by roads
+        for i in 0..200 {
             if made >= n {
                 break;
             }
             let a = a0 + i as f64 * 2.4;
             let (nx, nz) = (cos(a), sin(a));
-            let d = open - 6.5;
+            let d = open - [5., 6., 7., 9., 11.][i / 40];
+            if d < 6. {
+                break;
+            }
             let seed = self.seed();
             let p = self.a.stall(seed, jobs[made % 8]).turned(&self.d.g.w.facts, facing(nx, nz));
             let (px, pz) = (floor(x + nx * d), floor(z + nz * d));
@@ -1151,8 +1167,8 @@ impl<'a> Lay<'a, '_> {
             if self.d.t.lots.iter().any(|l| area[0] <= l.area[2] && area[2] >= l.area[0] && area[1] <= l.area[3] && area[3] >= l.area[1]) || self.uneven(area) > 2. {
                 continue;
             }
-            // the roads into the market stay open
-            if self.d.streets.iter().zip(&self.kind).any(|(s, k)| s.iter().any(|q| within(&area, q[0], q[1], k.1 - 0.6) && hypot(q[0] - x, q[1] - z) > 6.)) {
+            // on the square people walk around a stall, but where roads come in it would be in the way
+            if self.d.streets.iter().any(|s| s.iter().any(|q| within(&area, q[0], q[1], 1.) && hypot(q[0] - x, q[1] - z) > open - 1.)) {
                 continue;
             }
             let y = self.d.floor(px as f64, pz as f64);
