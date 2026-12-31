@@ -6,9 +6,9 @@ For whoever continues the Rust and Vulkan work, with any assistant. Read this, t
 
 | | |
 | --- | --- |
-| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `a894a122` |
+| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `8e6802e4` |
 | Shared? | No. The branch and the `archive/*` tags exist only on this PC. Nothing is pushed, merged or published |
-| Playable copy | `dist/Hollowpeak-Rust-Test`, not in Git, with its own worlds. Built from `c1d9bb70`. The owner has not tried it yet |
+| Playable copy | `dist/Hollowpeak-1.0.6-Test`, not in Git: the real release package from `8e6802e4` and its ZIP. `Play the test.cmd` gives it worlds and settings of its own. Starting `Hollowpeak.exe` directly uses the player's real ones. The owner has not tried it yet |
 | Other checkouts | `C:\Users\marti\hollowpeak` holds the owner's uncommitted documents and pictures. `hollowpeak-native` and `hollowpeak-textures` are other work. None of it was changed |
 
 Done in Rust: world generation, distant land, chunk meshes, chunk storage, streaming, saves, collision, movement, path-finding, skeletons, fighting moves, soft bodies, hit tests, creatures with their minds and fights, damage, things on the ground. Vulkan draws the whole game. The packaged game starts with it and falls back to OpenGL.
@@ -25,9 +25,9 @@ Loose ends:
 
 - `the phoenix rises once` failed one time out of 17 and is not explained. The check prints the hero's state now.
 - The slowest 1% of frames on open land went from about 11 to 13 ms.
-- The full set of scenes last ran on `0513f7ab`, before the crash fix in `c1d9bb70`. `save`, `siege`, `glass` and the old worlds passed after it.
+- The full set of scenes last ran on `a894a122`. After it only the choice of renderer and one test changed.
 - Rays, hit tests and the fighter are slightly slower in Rust than in Java, because each call copies its numbers.
-- Not tested: play by hand, sound by ear, AMD and Intel cards, a packaged build, long sessions.
+- Not tested: play by hand, sound by ear, AMD and Intel cards, long sessions, an update from 1.0.5, the release step on GitHub.
 
 ## What the owner has set
 
