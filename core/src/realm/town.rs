@@ -8,7 +8,7 @@ use crate::build::houses::{House, Houses, dye};
 use crate::build::ids::*;
 use crate::build::plan::{About, Gen, Plan};
 use crate::build::town::{Draft, Lot, Realm, Town, facing, nearest, within};
-use crate::build::sites::LARGE;
+use crate::build::sites::{LARGE, Site};
 use crate::build::ward::Ward;
 use crate::exact::{atan2, cos, hypot, sin};
 use crate::java_random::Random;
@@ -40,24 +40,24 @@ pub enum Want {
 }
 use Want::*;
 
-struct Quarter {
+pub(super) struct Quarter {
     name: i32,
     x: f64,
     z: f64,
     /// How far its streets reach, and the size of the open place in its middle.
     reach: f64,
-    open: f64,
+    pub(super) open: f64,
     /// The way out of town.
     out: f64,
 }
 
 /// A town while it is laid out.
-struct Lay<'a, 'g> {
-    d: Draft<'a, 'g>,
+pub(super) struct Lay<'a, 'g> {
+    pub(super) d: Draft<'a, 'g>,
     a: Arch<'a>,
     tier: i32,
     r: Random,
-    q: Vec<Quarter>,
+    pub(super) q: Vec<Quarter>,
     /// By street of the draft: its quarter (-1 a road for all) and half its width.
     kind: Vec<(i32, f64)>,
     /// Ends of the roads that leave, as streets.
@@ -75,12 +75,20 @@ struct Lay<'a, 'g> {
     steps: Vec<[[f64; 3]; 2]>,
 }
 
-impl Gen<'_> {
+impl<'a> Gen<'a> {
     /// Kind 0 of realm/.
     pub fn settlement(&mut self, k: Cell) -> Option<Plan> {
         let s = (*self.w.site(self.m, k)?).clone();
         let den = self.w.den(self.m, 0, k);
         let lair = den.map_or(s.lair, |d| atan2((d.z - s.z) as f64, (d.x - s.x) as f64));
+        let mut l = self.lay_out(s, lair);
+        l.make();
+        let Draft { mut p, t, .. } = l.d;
+        p.about = About::Town(t);
+        Some(p)
+    }
+    /// An empty settlement, before anything is planned.
+    pub(super) fn lay_out(&mut self, s: Site, lair: f64) -> Lay<'a, '_> {
         let w = self.w;
         let d = Draft {
             draw: Houses::new(&w.facts, s.style, Random::new(s.seed as i64), s.colors[0], s.colors[1]),
@@ -98,11 +106,7 @@ impl Gen<'_> {
             g: self,
         };
         let a = Arch { f: &w.facts, folk: s.folk, dye: [dye(s.colors[0]), dye(s.colors[1])] };
-        let mut l = Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![] };
-        l.make();
-        let Draft { mut p, t, .. } = l.d;
-        p.about = About::Town(t);
-        Some(p)
+        Lay { d, a, tier: s.size, r: Random::new(s.seed as i64 * 7 + 5), q: vec![], kind: vec![], gates: vec![], homes: s.seed as usize % 5, seeds: s.seed as i64 * 1000, sights: vec![], bridges: vec![], high: vec![], level: HashMap::new(), steps: vec![] }
     }
 }
 
@@ -163,6 +167,24 @@ fn wants(tier: i32, folk: i32, r: &mut Random) -> Vec<(i32, Want)> {
 
 impl<'a> Lay<'a, '_> {
     fn make(&mut self) {
+        let level = match self.tier {
+            HAMLET => -1,
+            VILLAGE => i32::from(self.d.g.w.n.hash(self.d.t.site.x, self.d.t.site.z, 1792) < 0.5),
+            _ => 2,
+        };
+        self.raise(level);
+        self.residents();
+        self.d.clear();
+        self.count();
+    }
+    /// The same for a settlement nobody lives in any more: the buildings, but no people.
+    pub(super) fn once(&mut self, level: i32) {
+        self.raise(level);
+        self.d.clear();
+        self.count();
+    }
+    /// level: what stands around it. -1 nothing, 0 a fence, 1 palisades, 2 a wall of stone.
+    fn raise(&mut self, level: i32) {
         let s = self.d.t.site.clone();
         self.quarters();
         // the middle of every quarter first: its open place, and what belongs beside it
@@ -178,14 +200,13 @@ impl<'a> Lay<'a, '_> {
         if self.tier > HAMLET {
             self.market();
         }
-        self.wall(&s);
+        if level >= 0 {
+            self.wall(&s, level);
+        }
         self.d.lamps();
         self.paint();
         self.stamp();
         self.shape();
-        self.residents();
-        self.d.clear();
-        self.count();
     }
 
     // ------------------------------------------------------------ quarters
@@ -1078,12 +1099,7 @@ impl<'a> Lay<'a, '_> {
             made += 1;
         }
     }
-    fn wall(&mut self, s: &crate::build::sites::Site) {
-        let level = match self.tier {
-            HAMLET => return,
-            VILLAGE => i32::from(self.d.g.w.n.hash(s.x, s.z, 1792) < 0.5),
-            _ => 2,
-        };
+    fn wall(&mut self, s: &Site, level: i32) {
         let ways: Vec<[f64; 2]> = self.d.t.lots.iter().map(|l| [l.at[0] as f64 + 0.5, l.at[2] as f64 + 0.5]).collect();
         // the wall asks the first streets where they leave
         let mut o: Vec<usize> = self.gates.clone();

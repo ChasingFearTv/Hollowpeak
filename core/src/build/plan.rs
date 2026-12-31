@@ -96,6 +96,8 @@ pub struct Plan {
     pub about: About,
     /// Columns of realm/ that are brought to a height: what it was, what it will be.
     pub level: HashMap<Spot, [f32; 2]>,
+    /// Columns that lie under water now, although the sea was not there before.
+    pub flood: HashSet<Spot>,
     /// Numbers of the cells by chunk, in their order; made when the first chunk asks.
     pub index: OnceLock<HashMap<Spot, Vec<u32>>>,
 }
@@ -116,6 +118,7 @@ impl Plan {
             look,
             about: About::Landmark,
             level: HashMap::new(),
+            flood: HashSet::new(),
             index: OnceLock::new(),
         }
     }
@@ -145,7 +148,7 @@ impl Plan {
             About::Town(t) => t.numbers(&mut o),
             About::Place(t) => t.numbers(&mut o),
             About::Dungeon(t) => t.numbers(&mut o),
-            About::Ruin(_) => (),
+            About::Ruin(t) => t.numbers(&mut o),
             About::Vault(t) => t.numbers(&mut o),
         }
         o
@@ -163,7 +166,7 @@ impl Plan {
     }
     /// About how many bytes it takes.
     pub fn weight(&self) -> usize {
-        let maps = self.soil.len() * 18 + self.foot.len() * 9 + self.paint.len() * 26 + self.busy.len() * 9 + self.level.len() * 18;
+        let maps = self.soil.len() * 18 + self.foot.len() * 9 + self.paint.len() * 26 + self.busy.len() * 9 + (self.level.len() + self.flood.len() / 2) * 18;
         1000 + self.cells.len() * 24 + self.folk.len() * 36 + maps + self.vol.as_ref().map_or(0, |v| v.v.len() * 3)
     }
     pub fn grow(&mut self, x: i32, z: i32) {

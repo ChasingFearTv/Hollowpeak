@@ -9,6 +9,10 @@ public final class RealmTest {
         for (double r = 900; r < 9000; r *= 1.6) { Dungeon.Site b = null; double best = r; for (Dungeon.Site s : g.world.gen().deepNear(x, z, r)) if (s.type.ordinal() == type && Math.hypot(s.x - x, s.z - z) < best) { b = s; best = Math.hypot(s.x - x, s.z - z); } if (b != null) return g.world.gen().dungeon(b); }
         return null;
     }
+    public static String home(Mob m) { return m.life == null ? "without a home" : (m.life.town != null ? "of " + m.life.town.site.name : m.life.place != null ? "of " + m.life.place.site.name : "of nowhere") + ", " + m.life.job; }
+    public static String place(Game g) { return g.places.ruin == null ? "nothing" : g.places.ruin.name; }
+    public static boolean charted(Game g, Ruin u) { for (Object[] p : g.places.ruins()) if ((int) p[0] == u.x && (int) p[1] == u.z) return true; return false; }
+    public static boolean reading(Game g) { return g.menu.screen == Menu.READ; }
     public static int[] answer(Dungeon d) { return d.answer; } public static List<int[]> stairs(Dungeon d) { return d.stairs; }
     public static byte[] state(Game g, Dungeon d) { return g.delve.deed(d.site).state.clone(); }
     public static boolean solved(Game g, Dungeon d) { return g.delve.deed(d.site).is(Delve.SOLVED); }

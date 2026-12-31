@@ -35,6 +35,8 @@ pub const RUIN: i32 = 13;
 /// Size of the cells that hold one dungeon, one bunker and one ruin.
 pub const VAULTS: [i32; 2] = [820, 1180];
 pub const RUINS: i32 = 1060;
+/// How people built where a ruin is now, by what happened to it.
+pub const FALLEN: [i32; 3] = [BLACKHARBOR, ASHENVEIL, THORNWATCH];
 /// How far the rooms of a deep place may reach from its entrance.
 pub const DEPTH: f64 = 118.;
 
@@ -61,7 +63,7 @@ pub fn folk(bio: i32, y: f64, mm: f64, sea: f64) -> i32 {
     }
 }
 /// The older style whose names, clothes and gates go with it.
-fn dress(folk: i32) -> houses::Style {
+pub(super) fn dress(folk: i32) -> houses::Style {
     [houses::VALE, houses::COURT, houses::GROVE, houses::HILL, houses::FEN, houses::PINE][folk as usize]
 }
 
@@ -242,8 +244,8 @@ impl Gen<'_> {
         let sea = SEA as f64;
         let mut r = Rng::of((w.n.hash(gx, gz, 1750) * 4e9) as i64 as i32);
         let radius = 76.;
-        let mut best = None;
-        let mut score = 9.;
+        let (mut best, mut shore) = (None, None);
+        let (mut score, mut low) = (9., 9.);
         for _ in 0..40 {
             let x = ((gx as f64 + 0.1 + 0.8 * r.next()) * RUINS as f64).floor();
             let z = ((gz as f64 + 0.1 + 0.8 * r.next()) * RUINS as f64).floor();
@@ -262,17 +264,32 @@ impl Gen<'_> {
                 }
             }
             let s = sum * 0.8 + (wet as f64 - 4.).max(0.) * 0.7;
-            if wet > 9 || s >= score || w.chasms_near(self.m, x, z, 170.).iter().any(|q| hypot(q[0] - x, q[1] - z) < q[2] + radius) {
+            // a town can only sink where it lies low
+            let sinks = wet > 0 && c.h < sea + 11.;
+            if wet > 9 || s >= score && !(sinks && s < low) || w.chasms_near(self.m, x, z, 170.).iter().any(|q| hypot(q[0] - x, q[1] - z) < q[2] + radius) {
                 continue;
             }
-            score = s;
-            best = Some((x as i32, z as i32, c, wet));
+            // nobody should have to swim there
+            let sea_around = (0..16).filter(|&i| { let a = i as f64 * 0.3927; let o = *self.column(x + cos(a) * 125., z + sin(a) * 125.); o.h < sea + 0.5 || o.edge <= 0. }).count();
+            if sea_around > 9 {
+                continue;
+            }
+            if sinks && s < low {
+                low = s;
+                shore = Some((x as i32, z as i32, c));
+            }
+            if s < score {
+                score = s;
+                best = Some((x as i32, z as i32, c));
+            }
         }
-        let (x, z, c, wet) = best?;
         // which way it ended: water where there is some, the forest where trees stand, else the great bell
         let roll = w.n.hash(gx, gz, 1751);
-        let event = if wet > 0 && roll < 0.85 { 0 } else if c.tree > 0.25 || matches!(c.bio, 1 | 2 | 6 | 8 | ELDER | MARSH | GLADE) { if roll < 0.8 { 2 } else { 1 } } else if roll < 0.12 { 0 } else if roll < 0.68 { 1 } else { 2 };
-        let folk = [BLACKHARBOR, ASHENVEIL, THORNWATCH][event as usize];
+        let sunk = shore.filter(|_| roll < 0.72);
+        let (x, z, c) = sunk.or(best)?;
+        let roll = if shore.is_some() && sunk.is_none() { (roll - 0.72) / 0.28 } else { roll };
+        let event = if sunk.is_some() { 0 } else if c.tree > 0.25 || matches!(c.bio, 1 | 2 | 6 | 8 | ELDER | MARSH | GLADE) { if roll < 0.75 { 2 } else { 1 } } else if roll < 0.68 { 1 } else { 2 };
+        let folk = FALLEN[event as usize];
         let s = Site { x, y: floor(c.h - 0.5), z, size: event, bio: c.bio, radius, seed: (r.next() * 2e9) as i32, style: dress(folk), colors: state(&w.n, x as f64, z as f64), foe: Kind::Boneling, lair: 0., folk };
         Some(s)
     }

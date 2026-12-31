@@ -516,6 +516,16 @@ impl Chunk {
             let b = c * H;
             Soil { f, t: &mut self.t[b..b + H], d: &mut self.d[b..b + H] }.bring((from as i32).max(to as i32 - 6), to as f64);
         }
+        for &(x, z) in &p.flood {
+            let Some(c) = self.own(x, z) else { continue };
+            let b = c * H;
+            let mut y = SEA as usize - 1;
+            while y > 2 && self.t[b + y] == AIR {
+                self.t[b + y] = WATER;
+                self.d[b + y] = self.d[b + y].min(-1);
+                y -= 1;
+            }
+        }
         for ((x, z), &[at, ground, v, up]) in here(&p.paint, x0, z0) {
             let Some(c) = self.own(x, z) else { continue };
             let t = &mut self.t[c * H..(c + 1) * H];

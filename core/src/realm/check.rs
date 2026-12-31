@@ -933,3 +933,89 @@ fn vault_pictures() {
         }
     });
 }
+
+/// Ruins around the start of each seed, on finished chunks: what still stands, and does the game's own navigation reach the prize?
+/// SEEDS, FAR, EVENT (one kind only), PER (how many of each are walked).
+#[test]
+fn ruins() {
+    if dump().is_none() {
+        return;
+    }
+    let far = env("FAR", 3000) as f64;
+    let found = Mutex::new(vec![]);
+    each(env("SEEDS", 20) as usize, |i| {
+        let w = world(SEEDS[i]);
+        let [x, z] = start(&w);
+        let c = super::region::RUINS;
+        for a in ((x - far) as i32).div_euclid(c)..=((x + far) as i32).div_euclid(c) {
+            for b in ((z - far) as i32).div_euclid(c)..=((z + far) as i32).div_euclid(c) {
+                let Some(s) = w.walk(|m| w.ruin(m, (a, b))) else { continue };
+                let t = std::time::Instant::now();
+                if env("EVENT", -1) >= 0 && env("EVENT", -1) != s.size {
+                    continue;
+                }
+                let p = plan_of(&w, super::region::RUIN, (a, b));
+                let ms = t.elapsed().as_millis();
+                // a plan that could not follow the land became another kind of ruin
+                let now = p.as_ref().map_or(-1, |p| if let crate::build::plan::About::Ruin(o) = &p.about { o.site.size } else { -1 });
+                found.lock().unwrap().push((s.size, i, (a, b), ms, now == s.size, crate::exact::hypot(s.x as f64 - x, s.z as f64 - z)));
+            }
+        }
+    });
+    let mut l = found.into_inner().unwrap();
+    l.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
+    for t in 0..3 {
+        let n: Vec<_> = l.iter().filter(|q| q.0 == t).collect();
+        let near = (0..20).filter(|&i| l.iter().any(|q| q.1 == i && q.4 && q.5 < 1500.)).count();
+        println!("{}: {} sites, {} became another kind, slowest plan {} ms; seeds with any ruin in reach: {near}", super::ruin::EVENTS[t as usize], n.len(), n.iter().filter(|q| !q.4).count(), n.iter().map(|q| q.3).max().unwrap_or(0));
+    }
+    let (per, only) = (env("PER", 4) as usize, env("EVENT", -1));
+    for t in 0..3 {
+        if only >= 0 && only != t {
+            continue;
+        }
+        let n: Vec<_> = l.iter().filter(|q| q.0 == t && q.4).collect();
+        for q in (0..per.min(n.len())).map(|k| n[k * n.len() / per.min(n.len())]) {
+            let w = Arc::new(world(SEEDS[q.1]));
+            let r = Arc::new(rules());
+            let p = plan_of(&w, super::region::RUIN, q.2).unwrap();
+            let crate::build::plan::About::Ruin(o) = &p.about else { panic!() };
+            let (x, z, rad) = (o.site.x, o.site.z, 150);
+            let mut s = crate::stream::Stream::new(1);
+            s.open(w.clone());
+            s.look(r.clone(), false);
+            let piece = Piece::of(&w, &r, x - rad, z - rad, x + rad, z + rad, false);
+            let chest = piece.get(o.prize[0], o.prize[1], o.prize[2]) & 255 == CHEST;
+            let pages = piece.get(o.book[0], o.book[1], o.book[2]) & 255 == prop::LECTERN;
+            for mut c in piece.c.into_values() {
+                s.s.put(&mut c);
+            }
+            let mut why = String::new();
+            {
+                let l = crate::body::Land::new(&s.s).unwrap();
+                let beside = |c: [i32; 3]| [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|d| [(c[0] + d[0]) as f64 + 0.5, c[1] as f64, (c[2] + d[1]) as f64 + 0.5]);
+                let way = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l, a, b, &[]).filter(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
+                // the search has a limit. A way without a step over one block can be walked in both directions
+                let go = |a: [f64; 3], b: [f64; 3]| way(a, b).is_some() || way(b, a).is_some_and(|w| w.windows(2).all(|q| (q[0][1] - q[1][1]).abs() < 1.05));
+                let from = [o.start[0] as f64 + 0.5, o.start[1] as f64, o.start[2] as f64 + 0.5];
+                if !beside(o.prize).iter().any(|b| go(from, *b)) { why += " start-prize"; }
+                if !beside(o.prize).iter().any(|b| go(*b, from)) { why += " prize-start"; }
+                if !beside(o.book).iter().any(|b| go(from, *b)) { why += " start-pages"; }
+                // from outside, along what is left of the roads
+                let open = (0..24).filter(|i| {
+                    let a = *i as f64 * 0.2618;
+                    let (ox, oz) = (x + (crate::exact::cos(a) * 128.) as i32, z + (crate::exact::sin(a) * 128.) as i32);
+                    let y = ground(&l, ox, oz);
+                    y > SEA as f64 && go([ox as f64 + 0.5, y, oz as f64 + 0.5], from)
+                }).count();
+                why = format!("{open} of 24 ways in{}{why}", if open < 3 { " BAD" } else { "" });
+            }
+            s.close();
+            if !why.contains("ways in") || why.contains("BAD") || why.contains("start") { println!("  from {:?} pages {:?}", o.start, o.book); }
+            if why.contains("BAD") || why.contains("start") {
+                println!("  from {:?} pages {:?}", o.start, o.book);
+            }
+            println!("{} seed {} at {x} {} {z}: {} of {} buildings stand, {} rooms, prize {:?}{}{}, {why}", super::ruin::EVENTS[t as usize], SEEDS[q.1], o.site.y, o.buildings, o.planned, o.rooms, o.prize, if chest { "" } else { " NO CHEST" }, if pages { "" } else { " NO PAGES" });
+        }
+    }
+}
