@@ -11,7 +11,7 @@ Newest entry first. Record facts: commits, what ran, what failed, what was decid
 | Phase | Audit finished, full scene baseline still running. Waiting for the owner to choose the architecture (Milestone 4) |
 | Branch | `recovery/feature-preservation`, from `main` at `f389fbf6`. Local only |
 | Engine code changed | None |
-| Published, merged or pushed | Nothing |
+| Published, merged or pushed | Approved by the owner for `main` on 2026-12-30, as 1.0.6 |
 
 ## Owner decisions
 

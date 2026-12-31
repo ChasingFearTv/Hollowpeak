@@ -8,7 +8,7 @@ Start here to continue the work. Taking over from somebody else? Read [HANDOFF.m
 
 | | |
 | --- | --- |
-| Branch | `recovery/feature-preservation`, worktree `hollowpeak-recovery`. Local only: nothing pushed, merged or published |
+| Branch | `recovery/feature-preservation`, worktree `hollowpeak-recovery`. The owner approved it for `main` on 2026-12-30 |
 | Base | `f389fbf6` = release 1.0.5, the last complete game. Contains PR 11, checked with Git |
 | Renderer in use | The packaged game starts with Vulkan and falls back to OpenGL, see `hp.Backend`. A game started from classes uses OpenGL unless it gets `-Dengine.backend=vulkan` |
 | Rust in use | `vulkan/` (renderer, `hpvulkan.dll`) and `core/` (game systems, `hpcore.dll`, `-Dhp.core=<file>`, `off` plays with Java) |
@@ -132,7 +132,7 @@ A push to `main` that touches the game builds and publishes a release by itself 
 2. Done: **Options > Graphics > Renderer** offers Automatic, Vulkan and OpenGL. Automatic means Vulkan. If Vulkan does not start, or the game dies before the title, OpenGL is used until the next version or until the player chooses again. The owner has to agree to Vulkan as the default.
 3. The download was 1.75 GiB for 1.0.5 and grows by about 0.24. GitHub allows 2 GiB. The release tool leaves out prepared pictures when space runs out, which makes the first start slower.
 4. A game inside a folder called `dist` reads the pictures of the project next to it (`Pictures.find`). The owner's own copy does, so that project has to be brought up to date as well, or the new materials are missing there.
-5. Changelog, the agreement of ItzAngel90, and the owner's test and approval.
+5. Done on 2026-12-30: the owner's test and approval. The changelog is still open.
 
 ## Generators and saves
 

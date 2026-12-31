@@ -6,9 +6,9 @@ For whoever continues the Rust and Vulkan work, with any assistant. Read this, t
 
 | | |
 | --- | --- |
-| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `8e6802e4` |
-| Shared? | No. The branch and the `archive/*` tags exist only on this PC. Nothing is pushed, merged or published |
-| Playable copy | `dist/Hollowpeak-1.0.6-Test`, not in Git: the real release package from `8e6802e4` and its ZIP. `Play the test.cmd` gives it worlds and settings of its own. Starting `Hollowpeak.exe` directly uses the player's real ones. The owner has not tried it yet |
+| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `909c75f5` |
+| Shared? | The owner played the test copy on 2026-12-30 and asked for it on `main`, as 1.0.6. The `archive/*` tags exist only on this PC |
+| Playable copy | `dist/Hollowpeak-1.0.6-Test`, not in Git: the real release package from `8e6802e4` and its ZIP. `Play the test.cmd` gives it worlds and settings of its own. Starting `Hollowpeak.exe` directly uses the player's real ones. The owner played it: it plays well, but some villagers were loud and distorted. Repaired in `909c75f5`, which this copy does not have |
 | Other checkouts | `C:\Users\marti\hollowpeak` holds the owner's uncommitted documents and pictures. `hollowpeak-native` and `hollowpeak-textures` are other work. None of it was changed |
 
 Done in Rust: world generation, distant land, chunk meshes, chunk storage, streaming, saves, collision, movement, path-finding, skeletons, fighting moves, soft bodies, hit tests, creatures with their minds and fights, damage, things on the ground. Vulkan draws the whole game. The packaged game starts with it and falls back to OpenGL.
@@ -17,9 +17,8 @@ Steps 1 to 5 are finished. What stays Java for now is in [the progress file](HOL
 
 ## What is open
 
-1. **The owner plays the test copy** and says whether it may go out, and whether Vulkan may be the default.
-2. **Then the release**, see [Before this can be released](HOLLOWPEAK_RECOVERY_PROGRESS.md#before-this-can-be-released). Open the pull request as a draft: a ready one merges and publishes by itself.
-3. After Rust: bigger cities, the other bunker kinds and more puzzles, in Rust only.
+1. **Watch the release of 1.0.6**: the build on GitHub, the ZIP with its checksum, and an update from 1.0.5.
+2. After Rust: bigger cities, the other bunker kinds and more puzzles, in Rust only.
 
 Loose ends:
 
@@ -27,7 +26,7 @@ Loose ends:
 - The slowest 1% of frames on open land went from about 11 to 13 ms.
 - The full set of scenes last ran on `a894a122`. After it only the choice of renderer and one test changed.
 - Rays, hit tests and the fighter are slightly slower in Rust than in Java, because each call copies its numbers.
-- Not tested: play by hand, sound by ear, AMD and Intel cards, long sessions, an update from 1.0.5, the release step on GitHub.
+- Not tested: the repaired voices by ear, AMD and Intel cards, long sessions, an update from 1.0.5, the release step on GitHub.
 
 ## What the owner has set
 
@@ -37,7 +36,7 @@ Loose ends:
 - Old worlds may stop working, but their files are never damaged.
 - Do not import Material Library V2. `asset_import/` is not committed.
 
-ItzAngel90's code is reused in `core/`, with credit. They have not been asked yet.
+ItzAngel90's code is reused in `core/`, with credit. The owner decided on 2026-12-30 that the release does not wait for them.
 
 ## Build and test
 
