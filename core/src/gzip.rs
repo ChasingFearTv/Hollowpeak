@@ -211,6 +211,12 @@ pub fn unpack(data: &[u8]) -> Read<Vec<u8>> {
     }
 }
 
+/// Unpacks data without any head or sum, as files in a ZIP are kept.
+pub fn plain(data: &[u8]) -> Read<Vec<u8>> {
+    let mut out = Vec::new();
+    inflate(&mut Bits { data, at: 0, held: 0, n: 0 }, &mut out)?;
+    Ok(out)
+}
 /// Unpacks zlib data: the same, with a head of two bytes and another sum at the end.
 pub fn unzlib(data: &[u8]) -> Read<Vec<u8>> {
     if data.len() < 6 || data[0] & 15 != 8 || !(data[0] as u32 * 256 + data[1] as u32).is_multiple_of(31) || data[1] & 32 != 0 {

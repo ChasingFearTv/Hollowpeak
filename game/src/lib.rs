@@ -20,3 +20,4 @@ pub mod prof;
 #[cfg(feature = "tests")]
 pub mod test;
 pub mod vorbis;
+pub mod web;

@@ -32,3 +32,8 @@ debug = 1
 [profile.release]
 overflow-checks = false
 debug = 1
+
+# As fast as the finished game but for a few percent, and built again in seconds: for trying things out.
+[profile.quick]
+inherits = "release"
+incremental = true

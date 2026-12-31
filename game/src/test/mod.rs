@@ -19,6 +19,8 @@ pub mod summit_test;
 pub mod leg_test;
 pub mod arm_test;
 pub mod arm_body;
+pub mod installer_check;
+pub mod launcher_check;
 /// Runs one of them by its name.
 pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
     match name {
@@ -32,6 +34,8 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "SummitTest" => summit_test::SummitTest::main(args),
         "LegTest" => leg_test::LegTest::main(args),
         "ArmTest" => arm_test::ArmTest::main(args),
+        "InstallerCheck" => installer_check::InstallerCheck::main(args),
+        "LauncherCheck" => launcher_check::LauncherCheck::main(args),
         _ => panic!("no check is called {name}"),
     }
 }
