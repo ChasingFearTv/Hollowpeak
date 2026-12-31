@@ -11,8 +11,10 @@ use super::town::Town;
 use crate::exact::hypot;
 use crate::grove::round;
 use crate::land::clamp;
+use crate::realm::ruin::Ruin;
 use crate::world::{Col, Walker, World};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 pub type Spot = (i32, i32);
 /// Numbers for one inhabitant.
@@ -69,6 +71,7 @@ pub enum About {
     Town(Town),
     Place(Place),
     Dungeon(Dungeon),
+    Ruin(Ruin),
 }
 
 pub struct Plan {
@@ -90,6 +93,10 @@ pub struct Plan {
     pub vol: Option<Vol>,
     pub look: Look,
     pub about: About,
+    /// Columns of realm/ that are brought to a height: what it was, what it will be.
+    pub level: HashMap<Spot, [f32; 2]>,
+    /// Numbers of the cells by chunk, in their order; made when the first chunk asks.
+    pub index: OnceLock<HashMap<Spot, Vec<u32>>>,
 }
 
 impl Plan {
@@ -107,6 +114,8 @@ impl Plan {
             vol: None,
             look,
             about: About::Landmark,
+            level: HashMap::new(),
+            index: OnceLock::new(),
         }
     }
     /// In the order in which Gen.Feature reads them.
@@ -117,12 +126,15 @@ impl Plan {
             o.extend(l.map(f64::from));
         };
         put(0, &mut self.reach.into_iter());
-        put(self.cells.len(), &mut self.cells.as_flattened().iter().copied());
+        // Java never fills chunks with the plans of realm/, which are many times larger
+        let all = self.look != "realm";
+        let few = |n: usize| if all { n } else { 0 };
+        put(few(self.cells.len()), &mut self.cells.as_flattened().iter().copied().take(few(usize::MAX)));
         put(self.folk.len(), &mut self.folk.as_flattened().iter().copied());
-        put(self.soil.len(), &mut self.soil.iter().flat_map(|(k, v)| [k.0, k.1, v[0], v[1]]));
-        put(self.foot.len(), &mut self.foot.iter().flat_map(|k| [k.0, k.1]));
-        put(self.paint.len(), &mut self.paint.iter().flat_map(|(k, v)| [k.0, v[0], k.1, v[1], v[2], v[3]]));
-        put(self.busy.len(), &mut self.busy.iter().flat_map(|k| [k.0, k.1]));
+        put(few(self.soil.len()), &mut self.soil.iter().flat_map(|(k, v)| [k.0, k.1, v[0], v[1]]).take(few(usize::MAX)));
+        put(few(self.foot.len()), &mut self.foot.iter().flat_map(|k| [k.0, k.1]).take(few(usize::MAX)));
+        put(few(self.paint.len()), &mut self.paint.iter().flat_map(|(k, v)| [k.0, v[0], k.1, v[1], v[2], v[3]]).take(few(usize::MAX)));
+        put(few(self.busy.len()), &mut self.busy.iter().flat_map(|k| [k.0, k.1]).take(few(usize::MAX)));
         let v = self.vol.as_ref();
         put(v.map_or(0, |_| 1), &mut v.map_or([0; 6], |v| [v.x0, v.y0, v.z0, v.w, v.h, v.d]).into_iter());
         o[3] = self.clear;
@@ -132,13 +144,25 @@ impl Plan {
             About::Town(t) => t.numbers(&mut o),
             About::Place(t) => t.numbers(&mut o),
             About::Dungeon(t) => t.numbers(&mut o),
+            About::Ruin(_) => (),
         }
         o
     }
+    /// The cells of a chunk, in the order in which they were added.
+    pub fn cells_of(&self, cx: i32, cz: i32) -> impl Iterator<Item = &[i32; 5]> {
+        let index = self.index.get_or_init(|| {
+            let mut o: HashMap<Spot, Vec<u32>> = HashMap::new();
+            for (i, c) in self.cells.iter().enumerate() {
+                o.entry((c[0] >> 5, c[2] >> 5)).or_default().push(i as u32);
+            }
+            o
+        });
+        index.get(&(cx, cz)).into_iter().flatten().map(|&i| &self.cells[i as usize])
+    }
     /// About how many bytes it takes.
     pub fn weight(&self) -> usize {
-        let maps = self.soil.len() * 18 + self.foot.len() * 9 + self.paint.len() * 26 + self.busy.len() * 9;
-        1000 + self.cells.len() * 20 + self.folk.len() * 36 + maps + self.vol.as_ref().map_or(0, |v| v.v.len() * 3)
+        let maps = self.soil.len() * 18 + self.foot.len() * 9 + self.paint.len() * 26 + self.busy.len() * 9 + self.level.len() * 18;
+        1000 + self.cells.len() * 24 + self.folk.len() * 36 + maps + self.vol.as_ref().map_or(0, |v| v.v.len() * 3)
     }
     pub fn grow(&mut self, x: i32, z: i32) {
         let r = &mut self.reach;

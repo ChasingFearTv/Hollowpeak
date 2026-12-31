@@ -184,11 +184,14 @@ pub struct House {
     pub x1: i32,
     pub z0: i32,
     pub z1: i32,
+    /// For realm/: furnished rooms, and whether everybody can get everywhere.
+    pub rooms: i32,
+    pub sound: bool,
 }
 
 impl House {
     pub fn new(job: Job) -> House {
-        House { b: Blueprint::default(), job, work: None, beds: vec![], folk: vec![], posts: vec![], smoke: vec![], bars: vec![], x0: 0, x1: 0, z0: 0, z1: 1 }
+        House { b: Blueprint::default(), job, work: None, beds: vec![], folk: vec![], posts: vec![], smoke: vec![], bars: vec![], x0: 0, x1: 0, z0: 0, z1: 1, rooms: 0, sound: true }
     }
     pub fn turned(&self, f: &Facts, turns: i32) -> House {
         let all = |l: &[[i32; 4]]| l.iter().map(|&q| turn(q, turns)).collect::<Vec<_>>();
@@ -210,6 +213,8 @@ impl House {
             x1: a.0.max(c.0),
             z0: a.1.min(c.1),
             z1: a.1.max(c.1),
+            rooms: self.rooms,
+            sound: self.sound,
         }
     }
 }

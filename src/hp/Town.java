@@ -11,7 +11,7 @@ import java.util.*;
  */
 public final class Town {
     /** Where a village lies and what it is called. Cheap to work out, so the map and the start search can ask for many. */
-    public static final class Site {
+    public static final class Site { /** Who built it, by Town.FOLK; -1 in worlds of older versions. */ public int folk = -1;
         public int x, y, z, size, bio; public double radius; public String name; public Planet.State state; Houses.Style style; int seed; /** Who troubles the town, and the way to where they live, as an angle from east over south. */ public Actor.Kind foe; double lair;
         /** For example "Market town of the Duchy of Hallmere". */ public String about() { String s = size == 0 ? "small " + style.town() : size == LARGE ? "great " + style.town() : style.town(); return Character.toUpperCase(s.charAt(0)) + s.substring(1) + " of the " + state.full(); }
     }
@@ -54,13 +54,13 @@ public final class Town {
         if (best == null) return null; double k = g.N.hash(gx, gz, 703); best.size = score > 5.5 ? 0 : k < .12 ? 0 : k < .52 ? 1 : 2; best.radius = 64 + best.size * 18; best.seed = (int) (g.N.hash(gx, gz, 704) * 2e9); best.style = Houses.style(best.bio, best.y > SEA + 62); if(g.S.frontier) { if(k<.19) {best.style=Houses.CAMP; best.size=0; best.radius=64;} else if(k>.80 || bioCourt(best.bio)) best.style=Houses.COURT; } settled(g, best); return best;
     }
     /** The same place as Rust found it: Site.numbers in build/sites.rs. */
-    static Site read(Gen g, Core.Numbers n) { Site s = new Site(); s.x = n.i(); s.y = n.i(); s.z = n.i(); s.size = n.i(); s.bio = n.i(); s.radius = n.d(); s.seed = n.i(); s.style = Houses.ALL[n.i()]; s.foe = Actor.Kind.values()[n.i()]; s.lair = n.d(); s.state = g.S.planet.state(s.x, s.z, null); s.name = name(s.seed); return s; }
+    static Site read(Gen g, Core.Numbers n) { Site s = new Site(); s.x = n.i(); s.y = n.i(); s.z = n.i(); s.size = n.i(); s.bio = n.i(); s.radius = n.d(); s.seed = n.i(); s.style = Houses.ALL[n.i()]; s.foe = Actor.Kind.values()[n.i()]; s.lair = n.d(); s.folk = n.i(); s.state = g.S.planet.state(s.x, s.z, null); s.name = name(s.seed); return s; }
     /** Its state, its name and who troubles it. */
     private static void settled(Gen g, Site best) {
         best.state = g.S.planet.state(best.x, best.z, null); best.name = name(best.seed); double danger = g.N.hash(best.x, best.z, 709); best.foe = switch (best.bio) { case 7, 8, 9 -> danger < .6 ? Actor.Kind.WOLF : Actor.Kind.BONELING; case 4, Gen.BADLANDS -> danger < .5 ? Actor.Kind.BONELING : Actor.Kind.GRUK; case Gen.MARSH, Gen.ELDER, 1, 6 -> danger < .5 ? Actor.Kind.GLOB : Actor.Kind.BONELING; default -> danger < .7 ? Actor.Kind.GRUK : Actor.Kind.BONELING; }; best.lair = g.N.hash(best.x, best.z, 710) * Math.PI * 2;
     }
     static final String[] FIRST = {"Amber", "Alder", "Ash", "Bell", "Bramble", "Briar", "Clay", "Cloud", "Copper", "Crow", "Dawn", "Dove", "Elm", "Ember", "Fern", "Fox", "Frost", "Gold", "Hazel", "Heron", "Honey", "Lark", "Lantern", "Maple", "Mill", "Moon", "Moss", "Oak", "Otter", "Pearl", "Plum", "Raven", "Reed", "Rose", "Rowan", "Silver", "Star", "Stone", "Swan", "Thistle", "Willow", "Winter", "Wren", "Yarrow"}, LAST = {"bury", "brook", "bridge", "cross", "dell", "fall", "field", "ford", "gate", "glen", "haven", "hollow", "holm", "march", "mere", "mill", "mouth", "rest", "stead", "ton", "vale", "watch", "well", "wick"};
-    private static String name(int s) { Random r = new Random(s); r.nextInt(); return FIRST[r.nextInt(FIRST.length)] + LAST[r.nextInt(LAST.length)]; }
+    static String name(int s) { Random r = new Random(s); r.nextInt(); return FIRST[r.nextInt(FIRST.length)] + LAST[r.nextInt(LAST.length)]; }
 
     // ------------------------------------------------------------ the full plan
     /** One building where it stands. x and z are the ground in front of its door, y is the floor level. */
@@ -91,12 +91,17 @@ public final class Town {
 
     /** A town that build/town.rs has planned, from what Town.numbers says there. */
     Town(Gen g, Site s, Gen.Feature f, Core.Numbers n) {
-        this.g = g; site = s; this.f = f; r = null; draw = null; plaza = 10 + s.size; f.town = this; foe = s.foe; s.y = n.i(); lair = n.d(); mixed = n.i() != 0;
+        this.g = g; site = s; this.f = f; r = null; draw = null; plaza = g.S.realms ? new int[]{8, 11, 13, 17}[s.size] : 10 + s.size; f.town = this; foe = s.foe; s.y = n.i(); lair = n.d(); mixed = n.i() != 0;
         for (int k = n.i(); k > 0; k--) { Lot l = new Lot(); l.p = new Houses.Plan(); l.p.job = Job.of(n.i()); l.scaly = n.i(); l.x = n.i(); l.y = n.i(); l.z = n.i(); l.x0 = n.i(); l.z0 = n.i(); l.x1 = n.i(); l.z1 = n.i(); for (int i = n.i(); i > 0; i--) l.p.beds.add(n.i(4)); lots.add(l); }
-        for (int k = n.i(); k > 0; k--) spots.add(n.d(3)); for (int k = n.i(); k > 0; k--) smoke.add(n.d(3)); int level = n.i(); ward = level < 0 ? null : new Ward(this, level, n);
+        for (int k = n.i(); k > 0; k--) spots.add(n.d(3)); for (int k = n.i(); k > 0; k--) smoke.add(n.d(3)); int level = n.i(); ward = level < 0 ? null : new Ward(this, level, n); realm = g.S.realms ? new Realm(n.i(), n.i(), rows(n, 3), rows(n, 4)) : null;
     }
+    private static List<int[]> rows(Core.Numbers n, int wide) { ArrayList<int[]> l = new ArrayList<>(); for (int k = n.i(); k > 0; k--) l.add(n.i(wide)); return l; }
+    /** What only the settlements of realms have (core/src/realm/town.rs): finished buildings and their rooms, quarters (name, x, z) and sights (kind, x, y, z). */
+    public record Realm(int buildings, int rooms, List<int[]> quarters, List<int[]> sights) { }
+    /** Null in worlds of older versions. */ public final Realm realm; static final String[] FOLK = {"Greenwake", "Starfall", "Thornwatch", "Ashenveil", "Blackharbor", "Frostbell"}, QUARTERS = {"Market", "Upper Ward", "Temple Rise", "Foundry", "Farm Belt", "Green", "Fields", "Craft Row"}, TIERS = {"Hamlet", "Village", "Town", "Large town"};
     /** build/town.rs does the same: change both. */
     Town(Gen g, Site s, Gen.Feature f) {
+        realm = null;
         this.g = g; site = s; this.f = f; r = new Random(s.seed); draw = new Houses(s.style, r, s.state.a, s.state.b); plaza = 10 + s.size; f.x = s.x; f.y = s.y; f.z = s.z; f.town = this;
         double danger = g.N.hash(s.x, s.z, 709); foe = s.foe; Dungeon.Site den = g.deep(0, Math.floorDiv(s.x, g.spacing()), Math.floorDiv(s.z, g.spacing())); lair = den == null ? s.lair : Math.atan2(den.z - s.z, den.x - s.x); int level = Math.max(0, Math.min(2, s.size + (danger * 7 % 1 < (s.bio == 7 || s.bio == 8 || s.bio == Gen.BADLANDS || s.bio == Gen.MARSH ? .6 : .4) ? 1 : danger * 7 % 1 > .85 && s.size == 1 ? -1 : 0))); Houses.Plan mid = draw.centre(s.style == Houses.BLOSSOM ? r.nextInt(3) + 2 : r.nextInt(5)); double hall = square(mid); int n = s.size == LARGE ? 6 : 3 + (s.size > 0 ? 1 : 0) + (s.size > 1 && r.nextBoolean() ? 1 : 0); for (int i = 0; i < n; i++) street(s.x + .5, s.z + .5, hall + 6.2832 * (i + 1) / (n + 1) + (r.nextDouble() - .5) * .35, plaza - 1, s.size == LARGE ? 122 + r.nextInt(12) : 36 + s.size * 17 + r.nextInt(8)); if (s.size == LARGE) { ring(56); ring(102); for (int i = 0; i < 12; i++) branch(); } else if (s.size > 0) for (int i = 0; i < s.size * 2 + 1; i++) branch();
         stalls(); for (Job j : people()) settle(j); staff(); for (Lot l : new ArrayList<>(lots)) if (l.p.job == Job.FARMER && !l.p.beds.isEmpty()) farm(l, 2 + r.nextInt(2)); if (s.size >= 2) manor(); share();

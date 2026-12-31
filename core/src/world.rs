@@ -1,7 +1,7 @@
 //! A world as Rust keeps it: its noise, its kind, and what has been worked out about its waters. Shared by all threads.
 use crate::build::facts::Facts;
 use crate::build::plan::{Gen, Plan};
-use crate::build::sites::{Den, Site};
+use crate::build::sites::{Den, Site, den_kind};
 use crate::craters::Crater;
 use crate::drainage;
 use crate::ecology;
@@ -9,6 +9,7 @@ use crate::grove::Tree;
 use crate::isles::Isle;
 use crate::land::{Around, Style};
 use crate::noise::Noise;
+use crate::realm::region;
 use crate::rivers::{Edge, Seg};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -143,6 +144,10 @@ pub struct World {
     pub candidates: Table<Arc<[Tree]>>,
     pub trees: Table<Arc<[Tree]>>,
     pub sites: Table<Option<Arc<Site>>>,
+    /// For realm/region.rs: settlements before they gave way to larger ones, cells of the large towns by block, and ruins.
+    pub drafts: Table<Option<Arc<Site>>>,
+    pub seats: Table<Option<Cell>>,
+    pub fallen: Table<Option<Arc<Site>>>,
     /// Dungeons by kind and cell, see World::den.
     pub dens: Table<Option<Arc<Den>>>,
     /// By kind and cell. Whoever asks first works it out, the others wait for it.
@@ -181,6 +186,9 @@ impl World {
             candidates: Table::new(),
             trees: Table::new(),
             sites: Table::new(),
+            drafts: Table::new(),
+            seats: Table::new(),
+            fallen: Table::new(),
             dens: Table::new(),
             plans: Plans { table: Table::new(), recent: Mutex::default() },
             facts,
@@ -204,13 +212,16 @@ impl World {
     /// What stands in a cell, by the numbers of Gen.FC: Gen.feature.
     pub fn plan(&self, m: &mut Walker, t: i32, k: Cell) -> Option<Arc<Plan>> {
         let key = (k.0 * 16 + t, k.1);
-        let den = if let 4..=6 = t { self.den(m, t - 4, k) } else { None };
+        let den = den_kind(t).and_then(|kind| self.den(m, kind, k));
         let mut make = || {
             let mut g = Gen::new(self, m);
             match t {
                 1..=3 => g.landmark(t, k),
+                0 if self.style.realms => g.settlement(k),
                 0 => g.town(k),
                 4..=6 => den.clone().map(|s| g.dungeon(s)),
+                11 | 12 => den.clone().and_then(|s| g.vault(s)),
+                region::RUIN => g.ruined(k),
                 7 => g.summit(k),
                 8 => g.place(k),
                 9 => g.lair_place(k),

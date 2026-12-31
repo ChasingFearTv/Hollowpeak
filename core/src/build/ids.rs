@@ -650,11 +650,17 @@ pub enum Den {
     Tower,
     Hive,
     Bunker,
+    Catacomb,
+    Abbey,
+    Mint,
+    Refuge,
+    Ember,
+    Signal,
 }
 impl Den {
-    pub const LOOK: [&str; 12] = ["DEN", "CRYPT", "FORT", "MINE", "TEMPLE", "CRYSTAL", "ICE", "FORGE", "ROOTS", "TOWER", "HIVE", "BUNKER"];
+    pub const LOOK: [&str; 18] = ["DEN", "CRYPT", "FORT", "MINE", "TEMPLE", "CRYSTAL", "ICE", "FORGE", "ROOTS", "TOWER", "HIVE", "BUNKER", "CATACOMB", "ABBEY", "MINT", "REFUGE", "EMBER", "SIGNAL"];
     /// Grown or dug, then the blocks of walls, floors and trim.
-    pub const MADE: [(bool, [i32; 3]); 12] = [(true, [3, 2, 0]), (false, [93, 118, 95]), (false, [90, 118, 85]), (true, [3, 2, 87]), (false, [92, 95, 96]), (true, [8, 8, 0]), (true, [10, 5, 0]), (false, [94, 118, 117]), (true, [9, 2, 0]), (false, [95, 81, 94]), (true, [29, 2, 0]), (false, [94, 90, 114])];
+    pub const MADE: [(bool, [i32; 3]); 18] = [(true, [3, 2, 0]), (false, [93, 118, 95]), (false, [90, 118, 85]), (true, [3, 2, 87]), (false, [92, 95, 96]), (true, [8, 8, 0]), (true, [10, 5, 0]), (false, [94, 118, 117]), (true, [9, 2, 0]), (false, [95, 81, 94]), (true, [29, 2, 0]), (false, [94, 90, 114]), (false, [94, 118, 95]), (false, [93, 118, 86]), (false, [90, 118, 117]), (false, [94, 90, 114]), (false, [94, 118, 117]), (false, [94, 90, 114])];
 }
 
 /// Furniture of the lizard folk: Den.java

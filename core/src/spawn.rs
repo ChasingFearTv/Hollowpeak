@@ -13,8 +13,9 @@ impl World {
         self.column(m, 0., 0., &mut o);
         let mut best = [0., 0., o.h, 0.];
         let mut bs = -1e9;
+        let mut lack = 0.;
         for r in (0..2200).step_by(60) {
-            if bs > 5.2 && r > 300 {
+            if bs > 5.2 && r > 300 && (lack == 0. || r > 1500) {
                 break;
             }
             let n = (r / 40).max(1);
@@ -70,9 +71,12 @@ impl World {
                         sc += 1.3 * (1. - d / 420.).max(0.);
                     }
                 }
+                let less = if self.style.realms && sc > bs { self.missing(m, x, z) } else { 0. };
+                sc -= less * 2.;
                 let taken = !self.chasms_near(m, x, z, 30.).is_empty() || self.door(m, x, z, 30.) || self.plans_near(m, x, z, 8., false).iter().any(|p| p.clear > 0. || matches!(p.about, About::Town(_)));
                 if !taken && sc > bs {
                     bs = sc;
+                    lack = less;
                     best = [x, z, h, by];
                 }
             }

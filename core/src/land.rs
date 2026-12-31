@@ -38,6 +38,8 @@ pub struct Style {
     pub frontier: bool,
     pub wilds: bool,
     pub ecology: bool,
+    /// Settlements, ruins and deep places come from realm/.
+    pub realms: bool,
     t: [f64; 2],
     h: [f64; 2],
     v: [f64; 2],
@@ -73,11 +75,12 @@ impl Style {
         let (shape, rest) = rest.split_at(rows * 5);
         let (id, rest) = rest.split_at(rows);
         let (woods, rest) = rest.split_at(31 * 4);
-        assert!(rest.len() == 6 && rows >= 25);
+        assert!(rest.len() == 7 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
             ecology: n[2] != 0.,
+            realms: rest[6] != 0.,
             t: [n[3], n[4]],
             h: [n[5], n[6]],
             v: [n[7], n[8]],

@@ -6,7 +6,7 @@ import static java.lang.foreign.ValueLayout.*;
  * and is used whenever the library cannot be. -Dhp.core names the library, -Dhp.core=off plays without it. */
 final class Core {
     private Core() { }
-    private static final int VERSION = 15; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
+    private static final int VERSION = 16; private static MethodHandle plan, planTake, planFree, chunk, chunkFree, fill, blocks, rest, far, world, worldFree, before, site, spawn, columns, falls, noise, free, lattice, column, rules, rulesFree, mesher, mesherFree, cover, tile, start, mesh, sizes, take;
     /** Tests turn this off to compare with Java. */ static volatile boolean on; static final boolean THERE = load();
     private static final java.lang.ref.Cleaner DONE = java.lang.ref.Cleaner.create();
     private static boolean load() {
@@ -78,9 +78,9 @@ final class Core {
     /** A list of numbers from Rust, read from the front. */
     static final class Numbers { static final Numbers NONE = new Numbers(new double[0]); private final double[] a; private int at; Numbers(double[] a) { this.a = a; } double d() { return a[at++]; } int i() { return (int) a[at++]; } int[] i(int n) { int[] o = new int[n]; for (int k = 0; k < n; k++) o[k] = i(); return o; } double[] d(int n) { at += n; return java.util.Arrays.copyOfRange(a, at - n, at); } /** A place and the side it looks to, or null. */ int[] mark() { boolean there = i() != 0; int[] p = i(4); return there ? p : null; } double[] seat() { boolean there = i() != 0; double[] p = d(4); return there ? p : null; } /** A place, or null. */ int[] place() { boolean there = i() != 0; int[] p = i(3); return there ? p : null; } boolean done() { return at == a.length; } }
     /** What a plan is made from: its numbers and its box of voxels. */ record Plan(Numbers n, short[] v, byte[] r) { static final Plan NONE = new Plan(null, null, null); }
-    /** Where a dungeon lies, by the kinds of Gen.deep, or a town for kind 3. Numbers.NONE when there is none, null when Java has to work it out. */
+    /** Where a dungeon lies, by the kinds 0 to 2 of Gen.deep, a town for 3, a ruined one for 4, and the deep places of realms, kinds 3 and 4, for 5 and 6. Numbers.NONE when there is none, null when Java has to work it out. */
     static Numbers site(Gen.Shared s, int kind, int gx, int gz) {
-        try (Arena a = Arena.ofConfined()) { var o = a.allocate(JAVA_DOUBLE, 10); int n = (int) site.invokeExact(s.core(), kind, gx, gz, o); if (n < 0) { engine.core.Log.info("site " + kind + " " + gx + " " + gz + " is found with Java"); return null; } return n == 0 ? Numbers.NONE : new Numbers(o.toArray(JAVA_DOUBLE)); } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(s); }
+        try (Arena a = Arena.ofConfined()) { var o = a.allocate(JAVA_DOUBLE, 11); int n = (int) site.invokeExact(s.core(), kind, gx, gz, o); if (n < 0) { engine.core.Log.info("site " + kind + " " + gx + " " + gz + " is found with Java"); return null; } return n == 0 ? Numbers.NONE : new Numbers(o.toArray(JAVA_DOUBLE)); } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(s); }
     }
     /** Gen.findSpawn, or null when Java has to look. */
     static double[] spawn(Gen.Shared s) { try (Arena a = Arena.ofConfined()) { var o = a.allocate(JAVA_DOUBLE, 4); if ((int) spawn.invokeExact(s.core(), s.style == Lands.NORTH ? 1 : 0, o) != 1) { engine.core.Log.info("the start is found with Java"); return null; } return o.toArray(JAVA_DOUBLE); } catch (Throwable t) { throw bad(t); } finally { java.lang.ref.Reference.reachabilityFence(s); } }

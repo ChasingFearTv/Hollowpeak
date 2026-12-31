@@ -35,6 +35,7 @@ mod mesh_stage;
 mod mesher;
 mod mind;
 mod noise;
+mod realm;
 mod rivers;
 mod route;
 mod rules;
@@ -63,7 +64,7 @@ use terrain::{Column, LAT, Lattice};
 /// Raised whenever a function here changes its meaning. Core.java refuses any other.
 #[unsafe(no_mangle)]
 pub extern "C" fn hp_version() -> i32 {
-    15
+    16
 }
 
 /// The tables of a world's noise. Lives until hp_noise_free.
@@ -223,11 +224,18 @@ pub unsafe extern "C" fn hp_world_before(w: *const World, chunks: *const i32, ol
 /// Where a dungeon lies, by its kind (see World::den), or a town for kind 3: ten numbers. 0 when there is none, -1 when it cannot be done.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hp_site(w: *const World, kind: i32, gx: i32, gz: i32, out: *mut f64) -> i32 {
-    let (w, out) = unsafe { (&*w, from_raw_parts_mut(out, 10)) };
-    let work = || w.walk(|m| if kind == 3 { w.site(m, (gx, gz)).map(|s| s.numbers()) } else { w.den(m, kind, (gx, gz)).map(|s| s.numbers()) });
+    let (w, out) = unsafe { (&*w, from_raw_parts_mut(out, 11)) };
+    let work = || {
+        w.walk(|m| match kind {
+            3 => w.site(m, (gx, gz)).map(|s| s.numbers()),
+            4 => w.ruin(m, (gx, gz)).map(|s| s.numbers()),
+            0..=2 => w.den(m, kind, (gx, gz)).map(|s| s.numbers()),
+            _ => w.den(m, kind - 2, (gx, gz)).map(|s| s.numbers()),
+        })
+    };
     match catch_unwind(AssertUnwindSafe(work)) {
         Ok(Some(n)) => {
-            out.copy_from_slice(&n);
+            out[..n.len()].copy_from_slice(&n);
             1
         }
         Ok(None) => 0,

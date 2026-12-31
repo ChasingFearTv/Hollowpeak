@@ -353,6 +353,11 @@ impl Shared {
     pub fn plot(&self, k: Cell) -> Option<Arc<Plot>> {
         self.plots.read().unwrap_or_else(PoisonError::into_inner).get(&k).cloned()
     }
+    /// A chunk that a check made.
+    #[cfg(test)]
+    pub fn put(&self, c: &mut Chunk) {
+        self.plots.write().unwrap().insert((c.cx, c.cz), Arc::new(Plot::new(c)));
+    }
     /// What blocks look like, and whether the ground is made of them.
     pub fn shown(&self) -> Option<(Arc<Rules>, bool)> {
         self.look.read().unwrap_or_else(PoisonError::into_inner).as_ref().map(|l| (l.rules.clone(), l.cubic))

@@ -1,0 +1,618 @@
+//! Tests that make whole pieces of new worlds without the game. They need the folder that test/RealmDump.java writes, named by the
+//! variable REALM_DUMP; without it they do nothing. Pictures and tables go to REALM_OUT.
+use crate::build::facts::Facts;
+use crate::build::ids::*;
+use crate::build::plan::Plan;
+use crate::chunk::Chunk;
+use crate::land::Style;
+use crate::noise::Noise;
+use crate::rules::Rules;
+use crate::world::{Col, World};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+pub const SEEDS: [i32; 20] = [1, 42, 731, 2026, 7777, 12001, 24567, 45678, 68191, 100003, 111117, 135790, 180021, 214365, 271828, 314159, 400009, 555551, 700001, 999983];
+
+pub fn dump() -> Option<PathBuf> {
+    std::env::var_os("REALM_DUMP").map(PathBuf::from)
+}
+pub fn out(name: &str) -> PathBuf {
+    let p = PathBuf::from(std::env::var_os("REALM_OUT").unwrap_or_else(|| "target/realm".into()));
+    std::fs::create_dir_all(&p).unwrap();
+    p.join(name)
+}
+/// A number from the surroundings, for tests that show one thing.
+pub fn env(name: &str, or: i32) -> i32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or)
+}
+fn doubles(b: &[u8]) -> Vec<f64> {
+    b.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect()
+}
+fn ints(b: &[u8]) -> Vec<i32> {
+    b.chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect()
+}
+pub fn world_of(name: &str) -> World {
+    let d = dump().unwrap();
+    let b = std::fs::read(d.join(format!("{name}.bin"))).unwrap();
+    let (p, b) = b.split_at(2048);
+    let (gx, b) = b.split_at(2048);
+    let (gy, b) = b.split_at(2048);
+    let (g3, b) = b.split_at(3072);
+    let (mix, style) = b.split_at(8);
+    let n = Noise::new(&ints(p), &doubles(gx), &doubles(gy), &ints(g3), ints(mix)[0]);
+    World::new(n, Style::read(&doubles(style)), Facts::read(&std::fs::read(d.join("facts.bin")).unwrap()))
+}
+pub fn world(seed: i32) -> World {
+    world_of(&seed.to_string())
+}
+pub fn rules() -> Rules {
+    let b = std::fs::read(dump().unwrap().join("rules.bin")).unwrap();
+    let (v, n) = b.split_at(4 * 65536);
+    Rules::read(v, &doubles(n))
+}
+/// Runs a piece of work for each number on several threads.
+pub fn each(n: usize, work: impl Fn(usize) + Sync) {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..env("THREADS", 10) {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= n {
+                        break;
+                    }
+                    work(i);
+                }
+            });
+        }
+    });
+}
+
+/// Finished chunks.
+pub struct Piece {
+    pub c: HashMap<(i32, i32), Chunk>,
+}
+impl Piece {
+    pub fn make(w: &World, r: &Rules, x0: i32, z0: i32, x1: i32, z1: i32) -> Piece {
+        Piece::of(w, r, x0, z0, x1, z1, true)
+    }
+    pub fn of(w: &World, r: &Rules, x0: i32, z0: i32, x1: i32, z1: i32, cubic: bool) -> Piece {
+        let l: Vec<(i32, i32)> = (x0 >> 5..=x1 >> 5).flat_map(|i| (z0 >> 5..=z1 >> 5).map(move |j| (i, j))).collect();
+        let done = Mutex::new(HashMap::new());
+        each(l.len(), |i| {
+            let mut c = Chunk::new();
+            w.walk(|m| {
+                c.ground(w, m, r, l[i].0, l[i].1, cubic);
+                c.build(w, m);
+                c.grow(w, m);
+            });
+            done.lock().unwrap().insert(l[i], c);
+        });
+        Piece { c: done.into_inner().unwrap() }
+    }
+    pub fn get(&self, x: i32, y: i32, z: i32) -> i32 {
+        if !(0..H).contains(&y) {
+            return AIR;
+        }
+        self.c.get(&(x >> 5, z >> 5)).map_or(AIR, |c| c.t[(y + H * ((x & 31) + 32 * (z & 31))) as usize] as i32)
+    }
+}
+
+pub struct Colors(Vec<[f64; 3]>);
+impl Colors {
+    pub fn read() -> Colors {
+        let s = std::fs::read_to_string(dump().unwrap().join("colors.txt")).unwrap();
+        Colors(s.lines().map(|l| { let v: Vec<f64> = l.split(' ').skip(1).map(|v| v.parse().unwrap()).collect(); [v[0], v[1], v[2]] }).collect())
+    }
+    pub fn of(&self, v: i32) -> [f64; 3] {
+        let id = crate::build::facts::what(v);
+        match id {
+            GRASS => [104., 150., 66.],
+            WATER => [60., 110., 180.],
+            GLASS => [150., 205., 225.],
+            LANTERN | TORCH | LAMP => [255., 225., 120.],
+            DOOR => [150., 60., 30.],
+            BED => [210., 40., 70.],
+            L_OAK..=L_ELDER => [70., 120., 50.],
+            _ => self.0.get(id as usize).copied().unwrap_or([200., 0., 200.]),
+        }
+    }
+}
+pub fn picture(name: &str, w: usize, h: usize, p: &[[u8; 3]]) {
+    let mut o = format!("P6 {w} {h} 255\n").into_bytes();
+    o.extend_from_slice(p.as_flattened());
+    std::fs::write(out(name), o).unwrap();
+}
+
+/// A view from the south, slightly from above; turns looks from another side. Leaves can be left out, and everything above a height.
+pub fn view(p: &Piece, f: &Facts, c: &Colors, name: &str, [cx, cz]: [i32; 2], half: i32, [y0, y1]: [i32; 2], s: i32, turns: i32, leaves: bool) {
+    let (w, h) = ((2 * half + 1) * s, (2 * half + 1) * s / 2 + (y1 - y0 + 2) * s);
+    let mut o = vec![[190u8, 210, 235]; (w * h) as usize];
+    let at = |u: i32, v: i32| match turns & 3 { 0 => (cx + u, cz + v), 1 => (cx + v, cz - u), 2 => (cx - u, cz - v), _ => (cx - v, cz + u) };
+    for v in -half..=half {
+        for u in -half..=half {
+            let (x, z) = at(u, v);
+            for y in y0..=y1 {
+                let q = p.get(x, y, z);
+                if f.is(q, K_AIR) || !leaves && (f.is(q, K_LEAF) || f.is(q, K_TRUNK)) {
+                    continue;
+                }
+                let up = p.get(x, y + 1, z);
+                let mut k = c.of(q);
+                let shade = 1. - 0.06 * ((x * 7 + y * 13 + z * 5) & 1) as f64;
+                k = k.map(|v| v * shade);
+                let small = f.prop(q) || f.is(q, K_PLANT) || (f.shape(q) != 0 && !(S_STAIR..S_PILLAR).contains(&f.shape(q)) && !(S_CORNER..S_SLOPE_TOP).contains(&f.shape(q)));
+                let (px, py) = ((u + half) * s, h - 1 - ((half - v) * s / 2 + (y - y0) * s));
+                let (a, b) = if small { (s / 4, s - s / 4) } else { (0, s) };
+                let mut dot = |x: i32, y: i32, m: f64| {
+                    if x >= 0 && y >= 0 && x < w && y < h {
+                        o[(x + y * w) as usize] = k.map(|v| (v * m).min(255.) as u8);
+                    }
+                };
+                for i in a..b {
+                    for j in 0..s {
+                        dot(px + i, py - j, 0.72);
+                    }
+                    if f.is(up, K_AIR) || !f.full(up) {
+                        for j in 0..s / 2 {
+                            dot(px + i, py - s - j, 1.05);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    picture(name, w as usize, h as usize, &o);
+}
+/// The plan seen from above. With a height everything over it is cut away.
+pub fn above(p: &Piece, f: &Facts, c: &Colors, name: &str, [cx, cz]: [i32; 2], half: i32, cut: Option<i32>, s: i32, leaves: bool) {
+    let w = (2 * half + 1) * s;
+    let mut o = vec![[0u8; 3]; (w * w) as usize];
+    let top = |x: i32, z: i32| {
+        let mut y = cut.unwrap_or(H - 1);
+        while y > 1 {
+            let q = p.get(x, y, z);
+            if !(f.is(q, K_AIR) || !leaves && (f.is(q, K_LEAF) || f.is(q, K_TRUNK))) {
+                break;
+            }
+            y -= 1;
+        }
+        y
+    };
+    for v in -half..=half {
+        for u in -half..=half {
+            let y = top(cx + u, cz + v);
+            let q = p.get(cx + u, y, cz + v);
+            let mut m = 1. + 0.07 * (y - top(cx + u - 1, cz + v - 1)).clamp(-5, 5) as f64;
+            if let Some(cut) = cut {
+                m = if y == cut { 0.35 } else { (1. - (cut - y) as f64 * 0.05).max(0.3) };
+            }
+            let k = c.of(q).map(|v| (v * m).clamp(0., 255.) as u8);
+            for i in 0..s {
+                for j in 0..s {
+                    o[(((u + half) * s + i) + ((v + half) * s + j) * w) as usize] = k;
+                }
+            }
+        }
+    }
+    picture(name, w as usize, w as usize, &o);
+}
+
+/// Where the hero starts: x and z.
+pub fn start(w: &World) -> [f64; 2] {
+    let s = w.walk(|m| w.spawn(m, false));
+    [s[0], s[1]]
+}
+
+/// Nearest of everything in twenty worlds.
+#[test]
+fn survey() {
+    if dump().is_none() {
+        return;
+    }
+    let lines = Mutex::new(vec![]);
+    each(SEEDS.len(), |i| {
+        let t = std::time::Instant::now();
+        let w = world(SEEDS[i]);
+        let [x, z] = start(&w);
+        let spawned = t.elapsed().as_millis();
+        let mut best = [9e9f64; 7];
+        let (mut n, mut folk, mut kinds) = ([0; 4], [0; 6], [0; 6]);
+        w.walk(|m| {
+            let mut o = Col::DRY;
+            w.column(m, x, z, &mut o);
+            let far = |k: &mut f64, a: i32, b: i32| {
+                let d = ((a as f64 - x).powi(2) + (b as f64 - z).powi(2)).sqrt();
+                *k = k.min(d);
+                d < 2800.
+            };
+            let c = w.spacing();
+            for a in ((x - 3000.) as i32).div_euclid(c)..=((x + 3000.) as i32).div_euclid(c) {
+                for b in ((z - 3000.) as i32).div_euclid(c)..=((z + 3000.) as i32).div_euclid(c) {
+                    if let Some(s) = w.site(m, (a, b)) {
+                        if far(&mut best[s.size as usize], s.x, s.z) {
+                            n[s.size as usize] += 1;
+                            folk[s.folk as usize] += 1;
+                        }
+                    }
+                }
+            }
+            for (slot, size) in [(4, super::region::RUINS), (5, super::region::VAULTS[0]), (6, super::region::VAULTS[1])] {
+                for a in ((x - 3000.) as i32).div_euclid(size)..=((x + 3000.) as i32).div_euclid(size) {
+                    for b in ((z - 3000.) as i32).div_euclid(size)..=((z + 3000.) as i32).div_euclid(size) {
+                        if slot == 4 {
+                            if let Some(s) = w.ruin(m, (a, b)) {
+                                far(&mut best[4], s.x, s.z);
+                            }
+                        } else if let Some(d) = w.den(m, slot - 2, (a, b)) {
+                            if far(&mut best[slot as usize], d.x, d.z) {
+                                kinds[d.kind as usize - Den::Catacomb as usize] += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        lines.lock().unwrap().push((i, format!("{:>7} start {x:>5} {z:>5} {spawned:>5} ms, all {:>5} ms | nearest hamlet {:.0} village {:.0} town {:.0} large {:.0} ruin {:.0} dungeon {:.0} bunker {:.0} | sizes {n:?} folk {folk:?} deep {kinds:?}", SEEDS[i], t.elapsed().as_millis(), best[0], best[1], best[2], best[3], best[4], best[5], best[6])));
+    });
+    let mut l = lines.into_inner().unwrap();
+    l.sort();
+    let goals = [(1, 600.), (2, 1400.), (3, 2800.), (4, 1500.), (5, 1200.), (6, 2200.)];
+    let _ = goals;
+    l.iter().for_each(|q| println!("{}", q.1));
+}
+#[allow(dead_code)]
+pub fn plan_of(w: &World, t: i32, k: (i32, i32)) -> Option<Arc<Plan>> {
+    w.walk(|m| w.plan(m, t, k))
+}
+
+/// A field of buildings on flat ground, for looking at them: every people from top to bottom.
+#[test]
+fn houses() {
+    if dump().is_none() {
+        return;
+    }
+    let f = Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap());
+    let c = Colors::read();
+    for folk in 0..6 {
+        let mut p = Piece { c: HashMap::new() };
+        let a = super::arch::Arch { f: &f, folk, dye: [2 + folk, 8] };
+        let mut n = 0;
+        let mut bad = 0;
+        let mut show = |h: crate::build::houses::House, name: &str| {
+            let (x, z) = ((n % 7) * 28 + 20, (n / 7) * 28 + 26);
+            n += 1;
+            if !h.sound || h.beds.is_empty() {
+                bad += 1;
+                println!("folk {folk} {name}: sound {} beds {} work {:?} rooms {}", h.sound, h.beds.len(), h.work, h.rooms);
+            }
+            for q in &h.b.cells {
+                p.put(x + q[0], 20 + q[1], z + q[2], q[3]);
+            }
+        };
+        for i in 0..10 {
+            show(a.home(100 + i as i64 * 7, i), &format!("home {i}"));
+        }
+        for (i, j) in Job::ALL.into_iter().enumerate() {
+            if !matches!(j, Job::Elder | Job::Guard | Job::Innkeeper | Job::Villager | Job::Ruler) {
+                show(a.shop(500 + i as i64 * 13, j, i), &format!("{j:?}"));
+            }
+        }
+        println!("folk {folk}: {n} buildings, {bad} bad");
+        view(&p, &f, &c, &format!("houses{folk}.ppm"), [100, 100], 100, [17, 50], 8, env("TURN", 0), true);
+    }
+}
+impl Piece {
+    pub fn put(&mut self, x: i32, y: i32, z: i32, v: i32) {
+        let c = self.c.entry((x >> 5, z >> 5)).or_insert_with(|| Chunk::new());
+        c.t[(y + H * ((x & 31) + 32 * (z & 31))) as usize] = v as u16;
+    }
+}
+
+/// The same for public buildings and landmarks.
+#[test]
+fn landmarks() {
+    if dump().is_none() {
+        return;
+    }
+    use super::civic::Civic::{self, *};
+    let f = Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap());
+    let c = Colors::read();
+    let l: [Civic; 13] = [Great, Second, Guild, Hall, Manor, Inn, Watch, Shrine, Exchange, Granary, Archive, Baths, Infirmary];
+    for folk in 0..6 {
+        let mut p = Piece { c: HashMap::new() };
+        let a = super::arch::Arch { f: &f, folk, dye: [2 + folk, 8] };
+        for (n, &kind) in l.iter().enumerate() {
+            let n = n as i32;
+            let h = a.civic(40 + n as i64, kind);
+            let (x, z) = (if n < 5 { n * 42 + 24 } else { (n - 5) % 7 * 30 + 16 }, if n < 5 { 46 } else { 82 + (n - 5) / 7 * 34 });
+            let top = h.b.cells.iter().map(|q| q[1]).max().unwrap();
+            println!("folk {folk} {kind:?}: {} beds {} work {} rooms {} height {top} area {}x{}", if h.sound { "sound" } else { "BAD" }, h.beds.len(), h.work.is_some(), h.rooms, h.x1 - h.x0 + 1, h.z1 - h.z0 + 1);
+            for q in &h.b.cells {
+                p.put(x + q[0], 20 + q[1], z + q[2], q[3]);
+            }
+        }
+        view(&p, &f, &c, &format!("marks{folk}.ppm"), [105, 75], 105, [17, 66], 7, env("TURN", 0), true);
+    }
+}
+
+/// Plans of the settlements around the start of each seed: how many buildings they really have.
+#[test]
+fn towns() {
+    if dump().is_none() {
+        return;
+    }
+    let n = env("SEEDS", 20) as usize;
+    let far = env("FAR", 1500) as f64;
+    let lines = Mutex::new(vec![]);
+    each(n, |i| {
+        let w = world(SEEDS[i]);
+        let [x, z] = start(&w);
+        let c = w.spacing();
+        for a in ((x - far) as i32).div_euclid(c)..=((x + far) as i32).div_euclid(c) {
+            for b in ((z - far) as i32).div_euclid(c)..=((z + far) as i32).div_euclid(c) {
+                let Some(s) = w.walk(|m| w.site(m, (a, b))) else { continue };
+                let t = std::time::Instant::now();
+                let Some(p) = plan_of(&w, 0, (a, b)) else { continue };
+                let ms = t.elapsed().as_millis();
+                let crate::build::plan::About::Town(o) = &p.about else { continue };
+                let r = o.realm.as_ref().unwrap();
+                let [lo, hi] = super::region::COUNT[s.size as usize];
+                let bad: Vec<String> = o.lots.iter().filter(|l| l.p.rooms > 0 && !l.p.sound).map(|l| format!("{:?}", l.p.job)).collect();
+                let idle = p.folk.iter().filter(|f| f[4] < 0 && f[7] != Job::Child as i32 && f[7] != Job::Guard as i32).count();
+                let ok = r.buildings as usize >= lo && r.buildings as usize <= hi;
+                lines.lock().unwrap().push((s.size, format!("{} size {} folk {} at {} {}: {} buildings, {} rooms, {} people, {idle} idle, {} streets, gates {}, unsound {bad:?}, {ms} ms, {} cells{}", SEEDS[i], s.size, s.folk, s.x, s.z, r.buildings, r.rooms, p.folk.len(), 0, o.ward.as_ref().map_or(-1, |w| w.gates.len() as i32), p.cells.len(), if ok { "" } else { " WRONG" })));
+            }
+        }
+    });
+    let mut l = lines.into_inner().unwrap();
+    l.sort();
+    for t in 0..4 {
+        let all = l.iter().filter(|q| q.0 == t).count();
+        println!("size {t}: {all}, wrong {}", l.iter().filter(|q| q.0 == t && q.1.ends_with("WRONG")).count());
+    }
+    l.iter().filter(|q| env("ALL", 0) != 0 || q.1.ends_with("WRONG") || q.0 == 3).for_each(|q| println!("{}", q.1));
+}
+
+/// Pictures of a settlement: SEED, TX, TZ (a place in it), HALF, LEAVES.
+#[test]
+fn town_picture() {
+    if dump().is_none() {
+        return;
+    }
+    let w = world(env("SEED", 1));
+    let (f, c, r) = (Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap()), Colors::read(), rules());
+    let (tx, tz, half) = (env("TX", 0), env("TZ", 0), env("HALF", 60));
+    let t = std::time::Instant::now();
+    let p = Piece::make(&w, &r, tx - half, tz - half, tx + half, tz + half);
+    println!("{} chunks in {} ms", p.c.len(), t.elapsed().as_millis());
+    let mut y = 0;
+    for k in 0..25 {
+        y += (0..H).rev().find(|&y| f.full(p.get(tx + (k % 5 - 2) * half / 3, y, tz + (k / 5 - 2) * half / 3))).unwrap_or(0) / 25;
+    }
+    let leaves = env("LEAVES", 0) != 0;
+    let name = std::env::var("NAME").unwrap_or("town".into());
+    above(&p, &f, &c, &format!("{name}-top.ppm"), [tx, tz], half, None, env("SCALE", 3), leaves);
+    view(&p, &f, &c, &format!("{name}-side.ppm"), [tx, tz], half, [y - 24, y + 60], env("SCALE", 3) + 1, env("TURN", 0), leaves);
+}
+
+/// Everybody in a settlement goes to work, to the square and home again on the way the game itself would find, over real chunks.
+/// SIZES: which sizes (as digits), PER: how many of each, SEEDS.
+#[test]
+fn walks() {
+    if dump().is_none() {
+        return;
+    }
+    let sizes = std::env::var("SIZES").unwrap_or("0123".into());
+    let mut all: Vec<(i32, usize, (i32, i32))> = vec![];
+    for i in 0..env("SEEDS", 6) as usize {
+        let w = world(SEEDS[i]);
+        let [x, z] = start(&w);
+        let c = w.spacing();
+        for a in ((x - 1500.) as i32).div_euclid(c)..=((x + 1500.) as i32).div_euclid(c) {
+            for b in ((z - 1500.) as i32).div_euclid(c)..=((z + 1500.) as i32).div_euclid(c) {
+                if let Some(s) = w.walk(|m| w.site(m, (a, b))) {
+                    all.push((s.size, i, (a, b)));
+                }
+            }
+        }
+    }
+    let per = env("PER", 4) as usize;
+    let mut pick = vec![];
+    for t in 0..4 {
+        if sizes.contains(&t.to_string()) {
+            let l: Vec<_> = all.iter().filter(|q| q.0 == t).collect();
+            pick.extend((0..per.min(l.len())).map(|k| *l[k * l.len() / per.min(l.len())]));
+        }
+    }
+    let total = Mutex::new([0usize; 4]);
+    for (t, i, k) in pick {
+        let w = std::sync::Arc::new(world(SEEDS[i]));
+        let r = std::sync::Arc::new(rules());
+        let p = plan_of(&w, 0, k).unwrap();
+        let crate::build::plan::About::Town(o) = &p.about else { panic!() };
+        let rad = o.site.radius as i32 + 40;
+        let mut s = crate::stream::Stream::new(1);
+        s.open(w.clone());
+        s.look(r.clone(), false);
+        let q = Piece::of(&w, &r, o.site.x - rad, o.site.z - rad, o.site.x + rad, o.site.z + rad, false);
+        for mut c in q.c.into_values() {
+            s.s.put(&mut c);
+        }
+        let gates: Vec<[i32; 3]> = o.ward.iter().flat_map(|w| &w.gates).flat_map(|g| g.bars.iter().map(|b| [b[0], b[1], b[2]])).collect();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let bad = Mutex::new(vec![]);
+        std::thread::scope(|e| {
+            for _ in 0..env("THREADS", 8) {
+                e.spawn(|| {
+                    let l = crate::body::Land::new(&s.s).unwrap();
+                    let go = |a: [f64; 3], b: [f64; 3]| crate::route::find(&l, a, b, &gates).is_some_and(|w| w.last().is_some_and(|q| (q[0] - b[0]).abs() < 1.6 && (q[2] - b[2]).abs() < 1.6 && (q[1] - b[1]).abs() < 1.8));
+                    loop {
+                        let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(f) = p.folk.get(n) else { break };
+                        let at = |i: usize| [f[i] as f64 + 0.5, f[i + 1] as f64, f[i + 2] as f64 + 0.5];
+                        let bed = at(0);
+                        let far = |q: &[f64; 3]| (q[0] - bed[0]).abs().max((q[2] - bed[2]).abs());
+                        let square = *o.spots.iter().min_by(|a, b| far(a).total_cmp(&far(b))).unwrap();
+                        let mut why = String::new();
+                        if f[4] >= 0 {
+                            why += if go(bed, at(3)) { "" } else { " bed-work" };
+                            why += if go(at(3), bed) { "" } else { " work-bed" };
+                        }
+                        why += if go(bed, square) { "" } else { " bed-square" };
+                        why += if go(square, bed) { "" } else { " square-bed" };
+                        let heart = o.spots[0];
+                        if t < 3 && !go(bed, heart) {
+                            why += " bed-heart";
+                        }
+                        if !why.is_empty() {
+                            bad.lock().unwrap().push(format!("  {:?} bed {:?} work {:?}:{why}", Job::ALL[f[7] as usize], &f[..3], &f[3..6]));
+                        }
+                    }
+                });
+            }
+        });
+        let bad = bad.into_inner().unwrap();
+        let mut n = total.lock().unwrap();
+        n[t as usize] += p.folk.len();
+        println!("seed {} size {t} folk {} at {} {}: {} people, {} with a way that is blocked", SEEDS[i], o.site.folk, o.site.x, o.site.z, p.folk.len(), bad.len());
+        bad.iter().take(env("SHOW", 6) as usize).for_each(|b| println!("{b}"));
+        s.close();
+    }
+}
+/// Where somebody would stand.
+pub fn ground(l: &crate::body::Land, x: i32, z: i32) -> f64 {
+    let mut y = 200.;
+    while y > 2. && !l.solid(x as f64 + 0.5, y, z as f64 + 0.5) {
+        y -= 0.25;
+    }
+    y + 0.25
+}
+
+/// Floors of real chunks as letters: SEED, TX, TY, TZ, HALF.
+#[test]
+fn floor_plan() {
+    if dump().is_none() || std::env::var("TY").is_err() {
+        return;
+    }
+    let w = world(env("SEED", 1));
+    let r = rules();
+    let (x, y, z, h) = (env("TX", 0), env("TY", 0), env("TZ", 0), env("HALF", 12));
+    let q = Piece::of(&w, &r, x - h, z - h, x + h, z + h, false);
+    let names = std::fs::read_to_string(dump().unwrap().join("colors.txt")).unwrap();
+    let mut seen = std::collections::BTreeMap::new();
+    for y in [y - 1, y, y + 1] {
+        println!("y {y}, z {} down to {}", z - h, z + h);
+        for c in z - h..=z + h {
+            let l: Vec<String> = (x - h..=x + h).map(|a| {
+                let v = q.get(a, y, c);
+                let k = &q.c[&(a >> 5, c >> 5)];
+                let d = k.d[(y + H * ((a & 31) + 32 * (c & 31))) as usize];
+                *seen.entry(v & 255).or_insert(0) += 1;
+                if a == x && c == z { format!("[{:02x}]", v & 255) } else if v == 0 && d <= 0 { "  . ".into() } else { format!("{:02x}{} ", v & 255, if v >> 8 != 0 { "'" } else if d > 0 { "+" } else { " " }) }
+            }).collect();
+            println!("{c:6} {}", l.concat());
+        }
+    }
+    for k in seen.keys() {
+        println!("{k:02x} {}", names.lines().nth(*k as usize).unwrap_or(""));
+    }
+}
+
+/// Everything whose parts lie at a place: SEED, TX, TY, TZ.
+#[test]
+fn what_stands() {
+    if dump().is_none() || std::env::var("TY").is_err() {
+        return;
+    }
+    let w = world(env("SEED", 1));
+    let (x, y, z) = (env("TX", 0), env("TY", 0), env("TZ", 0));
+    w.walk(|m| {
+        for t in 0..14 {
+            let c = if t == 0 { w.spacing() } else { crate::build::sites::CELLS[t as usize] };
+            for i in (x - 500).div_euclid(c)..=(x + 500).div_euclid(c) {
+                for j in (z - 500).div_euclid(c)..=(z + 500).div_euclid(c) {
+                    let Some(p) = w.plan(m, t, (i, j)) else { continue };
+                    let n = p.cells.iter().filter(|q| (q[0] - x).abs() < 6 && (q[1] - y).abs() < 6 && (q[2] - z).abs() < 6).count();
+                    let v = p.vol.as_ref().is_some_and(|v| (v.x0..v.x0 + v.w).contains(&x) && (v.z0..v.z0 + v.d).contains(&z) && (v.y0..v.y0 + v.h).contains(&y));
+                    if n > 0 || v {
+                        println!("kind {t} at {:?} look {}: {n} cells, box {v}", p.at, p.look);
+                        println!("  own {:?}", p.cells.iter().filter(|q| q[0] == x && q[2] == z && (q[1] - y).abs() < 4).collect::<Vec<_>>());
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// Heights somebody can stand on, as steps above TY: SEED, TX, TY, TZ, HALF.
+#[test]
+fn heights() {
+    if dump().is_none() || std::env::var("TY").is_err() {
+        return;
+    }
+    let w = std::sync::Arc::new(world(env("SEED", 1)));
+    let r = std::sync::Arc::new(rules());
+    let (x, y, z, h) = (env("TX", 0), env("TY", 0), env("TZ", 0), env("HALF", 12));
+    let mut s = crate::stream::Stream::new(1);
+    s.open(w.clone());
+    s.look(r.clone(), false);
+    for mut c in Piece::of(&w, &r, x - h, z - h, x + h, z + h, false).c.into_values() {
+        s.s.put(&mut c);
+    }
+    {
+        let l = crate::body::Land::new(&s.s).unwrap();
+        for c in z - h..=z + h {
+            let row: Vec<String> = (x - h..=x + h).map(|a| {
+                let mut q = y as f64 + 1.6;
+                while q > y as f64 - 5. && !l.solid(a as f64 + 0.5, q, c as f64 + 0.5) {
+                    q -= 0.05;
+                }
+                if q > y as f64 + 1.55 { "  ## ".into() } else { format!("{}{:4.1}", if a == x && c == z { ">" } else { " " }, q - y as f64) }
+            }).collect();
+            println!("{c:6} {}", row.concat());
+        }
+    }
+    s.close();
+}
+
+/// The way from A to B (x,y,z each), as the game would walk it.
+#[test]
+fn one_way() {
+    let get = |n: &str| std::env::var(n).ok().map(|s| { let v: Vec<f64> = s.split(',').map(|v| v.parse().unwrap()).collect(); [v[0] + 0.5, v[1], v[2] + 0.5] });
+    let (Some(a), Some(b), true) = (get("A"), get("B"), dump().is_some()) else { return };
+    let w = std::sync::Arc::new(world(env("SEED", 1)));
+    let r = std::sync::Arc::new(rules());
+    let mut s = crate::stream::Stream::new(1);
+    s.open(w.clone());
+    s.look(r.clone(), false);
+    let f = |v: f64, d: i32| v as i32 + d;
+    for mut c in Piece::of(&w, &r, f(a[0].min(b[0]), -70), f(a[2].min(b[2]), -70), f(a[0].max(b[0]), 70), f(a[2].max(b[2]), 70), false).c.into_values() {
+        s.s.put(&mut c);
+    }
+    {
+        let l = crate::body::Land::new(&s.s).unwrap();
+        println!("{:?}", crate::route::find(&l, a, b, &[]).map(|w| w.iter().map(|q| [q[0].floor(), (q[1] * 10.).round() / 10., q[2].floor()]).collect::<Vec<_>>()));
+    }
+    s.close();
+}
+
+/// Furnishings one can be in but not walk through: kit.rs has to know them.
+#[test]
+fn furnishings() {
+    if dump().is_none() {
+        return;
+    }
+    let (f, r) = (Facts::read(&std::fs::read(dump().unwrap().join("facts.bin")).unwrap()), rules());
+    let mut l = vec![];
+    for id in 1..256 {
+        if f.prop(id) && !f.solid(id) {
+            let b: &[_] = &r.bumps[r.bump[id as usize] as usize];
+            if b.iter().any(|b| (0.05..0.95).contains(&b[1]) && b[4] > 0.21 || b[0] < 0.5 && b[3] > 0.5 && b[2] < 0.5 && b[5] > 0.5 && b[4] > 0.21) {
+                l.push(id);
+            }
+        }
+    }
+    println!("walls for walkers: {l:?}");
+}

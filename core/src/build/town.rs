@@ -39,6 +39,19 @@ pub struct Town {
     pub smoke: Vec<[f64; 3]>,
     pub mixed: bool,
     pub ward: Option<Ward>,
+    /// Only in the worlds of realm/.
+    pub realm: Option<Realm>,
+}
+
+/// What the game knows about a settlement of realm/: finished buildings, its quarters and its sights.
+#[derive(Clone, Default)]
+pub struct Realm {
+    pub buildings: i32,
+    pub rooms: i32,
+    /// Number of its name, x, z.
+    pub quarters: Vec<[i32; 3]>,
+    /// Kind (Civic), x, y, z.
+    pub sights: Vec<[i32; 4]>,
 }
 
 impl Town {
@@ -70,6 +83,11 @@ impl Town {
             }
             places(o, &w.ring);
         }
+        if let Some(r) = &self.realm {
+            o.extend([r.buildings, r.rooms].map(f64::from));
+            list(o, &r.quarters);
+            list(o, &r.sights);
+        }
     }
 }
 
@@ -80,18 +98,18 @@ pub struct Draft<'a, 'g> {
     pub draw: Houses<'a>,
     pub p: Plan,
     pub t: Town,
-    plaza: i32,
+    pub plaza: i32,
     pub road: Vec<Point>,
     /// Along every street: x, z and its direction.
     pub streets: Vec<Vec<[f64; 4]>>,
     pub fields: Vec<[i32; 4]>,
-    land: HashMap<Cell, [f64; 2]>,
-    field_work: Vec<[i32; 4]>,
+    pub land: HashMap<Cell, [f64; 2]>,
+    pub field_work: Vec<[i32; 4]>,
     /// The points of the road by squares of 16 m, for quick questions.
-    road_at: HashMap<Cell, Vec<Point>>,
-    paths: Vec<Point>,
+    pub road_at: HashMap<Cell, Vec<Point>>,
+    pub paths: Vec<Point>,
     /// The roads that lead out through the gates.
-    gateways: Vec<Point>,
+    pub gateways: Vec<Point>,
 }
 
 const CROP: [i32; 6] = [prop::WHEAT, prop::WHEAT, prop::CABBAGE, prop::PUMPKIN, prop::CARROT, prop::GRAPES];
@@ -106,7 +124,7 @@ fn floor(v: f64) -> i32 {
     v.floor() as i32
 }
 /// The quarter turn that lets a door look back along a direction.
-fn facing(nx: f64, nz: f64) -> i32 {
+pub fn facing(nx: f64, nz: f64) -> i32 {
     if nx.abs() > nz.abs() {
         if nx > 0. { 1 } else { 3 }
     } else if nz > 0. {
@@ -132,7 +150,7 @@ impl Gen<'_> {
             draw: Houses::new(&w.facts, s.style, Random::new(s.seed as i64), s.colors[0], s.colors[1]),
             p: Plan::new([s.x, s.y, s.z], look),
             plaza: 10 + s.size,
-            t: Town { y: s.y, site: s, lair, lots: vec![], spots: vec![], smoke: vec![], mixed: false, ward: None },
+            t: Town { y: s.y, site: s, lair, lots: vec![], spots: vec![], smoke: vec![], mixed: false, ward: None, realm: None },
             road: vec![],
             streets: vec![],
             fields: vec![],
@@ -221,7 +239,7 @@ impl Draft<'_, '_> {
         self.clear();
     }
     /// A road from the gate to the nearest street.
-    fn gateway(&mut self, q: [f64; 4]) {
+    pub fn gateway(&mut self, q: [f64; 4]) {
         let s = &self.t.site;
         let len = hypot(q[2] - q[0], q[3] - q[1]);
         let mut d = 0.;
@@ -327,7 +345,7 @@ impl Draft<'_, '_> {
         }
         false
     }
-    fn pave(&mut self, l: Vec<[f64; 4]>) {
+    pub fn pave(&mut self, l: Vec<[f64; 4]>) {
         if l.len() <= 5 {
             return;
         }
@@ -339,7 +357,7 @@ impl Draft<'_, '_> {
         self.streets.push(l);
     }
     /// Puts a building down when the ground allows it: dry, not too uneven, nothing in the way.
-    fn fit(&mut self, p: &House, x: i32, z: i32, relief: f64, street: f64) -> Option<Lot> {
+    pub fn fit(&mut self, p: &House, x: i32, z: i32, relief: f64, street: f64) -> Option<Lot> {
         let [x0, z0, x1, z1] = [x + p.x0 - 1, z + p.z0 - 1, x + p.x1 + 1, z + p.z1 + 1];
         if self.overlaps(x0, z0, x1, z1, street) {
             return None;
@@ -479,7 +497,7 @@ impl Draft<'_, '_> {
         self.street(p[0], p[1], a, 2., len);
     }
     /// A short straight way between two points.
-    fn walk(&mut self, x0: f64, z0: f64, x1: f64, z1: f64) {
+    pub fn walk(&mut self, x0: f64, z0: f64, x1: f64, z1: f64) {
         let d = hypot(x1 - x0, z1 - z0);
         let mut t = 0.;
         while t <= d {
@@ -572,7 +590,7 @@ impl Draft<'_, '_> {
         }
     }
     /// In two towns of five some of the houses belong to lizard folk, first of all where their old trades are needed. Their doors are higher.
-    fn share(&mut self) {
+    pub fn share(&mut self) {
         let s = &self.t.site;
         self.t.mixed = self.g.w.n.hash(s.x, s.z, 711) < 0.42;
         if !self.t.mixed {
@@ -674,7 +692,7 @@ impl Draft<'_, '_> {
         }
     }
     /// Fields around a farmhouse.
-    fn farm(&mut self, l: [i32; 4], n: i32) {
+    pub fn farm(&mut self, l: [i32; 4], n: i32) {
         let s = self.t.site.clone();
         let mut made = 0;
         for k in 0..120 {
@@ -750,7 +768,7 @@ impl Draft<'_, '_> {
     fn walled(&self, x: i32, z: i32) -> bool {
         self.t.ward.as_ref().is_some_and(|w| w.on(x, z))
     }
-    fn lamps(&mut self) {
+    pub fn lamps(&mut self) {
         let s = self.t.site.clone();
         let fine = s.style != houses::PINE && s.style != houses::STEPPE && s.style != houses::FEN && s.size > 0;
         for i in 0..self.streets.len() {
@@ -791,7 +809,7 @@ impl Draft<'_, '_> {
             self.p.paint(x, y, z, 0, v, 0);
         }
     }
-    fn paint(&mut self) {
+    pub fn paint(&mut self) {
         let (sx, sz) = (self.t.site.x, self.t.site.z);
         let q = self.plaza + 2;
         for z in -q..=q {
@@ -812,7 +830,7 @@ impl Draft<'_, '_> {
             }
         }
     }
-    fn around(&mut self, p: &Point, wide: f64) {
+    pub fn around(&mut self, p: &Point, wide: f64) {
         for dz in -3..=3 {
             for dx in -3..=3 {
                 let (x, z) = (floor(p[0]) + dx, floor(p[1]) + dz);
@@ -822,7 +840,7 @@ impl Draft<'_, '_> {
             }
         }
     }
-    fn way(&mut self, x: i32, z: i32) {
+    pub fn way(&mut self, x: i32, z: i32) {
         if self.fields.iter().any(|q| x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]) {
             return;
         }
@@ -895,7 +913,7 @@ impl Draft<'_, '_> {
         self.t.spots.extend(doors);
     }
     /// Trees and boulders stay away from everything built.
-    fn clear(&mut self) {
+    pub fn clear(&mut self) {
         let (x, z, q) = (self.t.site.x, self.t.site.z, self.plaza + 3);
         let areas = self.t.lots.iter().map(|l| (l.area, 4)).chain(self.fields.iter().map(|&a| (a, 3)));
         let square = |p: &Point| [p[0] as i32, p[1] as i32, p[0] as i32, p[1] as i32];
@@ -907,7 +925,7 @@ impl Draft<'_, '_> {
 }
 
 /// The point closest to a place, which lies at the middle of a block when off is .5.
-fn nearest(l: &[Point], x: f64, z: f64, off: f64) -> Option<Point> {
+pub fn nearest(l: &[Point], x: f64, z: f64, off: f64) -> Option<Point> {
     let (mut best, mut to) = (1e9, None);
     for q in l {
         let d = hypot(q[0] - x - off, q[1] - z - off);
@@ -918,6 +936,6 @@ fn nearest(l: &[Point], x: f64, z: f64, off: f64) -> Option<Point> {
     to
 }
 /// Does a point lie inside an area, or closer to it than m?
-fn within(a: &[i32; 4], x: f64, z: f64, m: f64) -> bool {
+pub fn within(a: &[i32; 4], x: f64, z: f64, m: f64) -> bool {
     x > a[0] as f64 - m && x < (a[2] + 1) as f64 + m && z > a[1] as f64 - m && z < (a[3] + 1) as f64 + m
 }

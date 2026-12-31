@@ -132,7 +132,7 @@ public final class WorldUpgradeCheck {
             try {
                 for(int i=1;i<=total;i++) roundTrip(g,win,worlds.resolve("test-"+i));
                 g.open("wilds",-62819,Lands.CRYSTAL,false,false);
-                if(g.world.shared.generation!=Gen.Generation.WILDS) throw new AssertionError("New world version");
+                if(g.world.shared.generation!=Gen.Generation.newest()) throw new AssertionError("New world version");
                 enter(g,win);
                 g.save();
                 roundTrip(g,win,worlds.resolve("wilds"));

@@ -9,6 +9,7 @@ use crate::cover::{BADLANDS, ELDER, GLADE, MARSH};
 use crate::exact::{cos, hypot, sin};
 use crate::gen_rng::Rng;
 use crate::noise::Noise;
+use crate::realm::region;
 use crate::world::{Cell, Col, Walker, World};
 use std::f64::consts::PI;
 use std::ops::RangeInclusive;
@@ -31,6 +32,8 @@ pub struct Site {
     /// Who troubles the town, and the way to where they live, as an angle from east over south.
     pub foe: Kind,
     pub lair: f64,
+    /// Who builds here in the worlds of realm/, see region.rs; -1 elsewhere.
+    pub folk: i32,
 }
 /// The size of a large town: districts inside ring roads, seventy houses and more.
 pub const LARGE: i32 = 3;
@@ -58,7 +61,7 @@ pub struct Den {
 impl Site {
     /// In the order in which Gen.site reads them.
     pub fn numbers(&self) -> Vec<f64> {
-        [self.x, self.y, self.z, self.size, self.bio].map(f64::from).into_iter().chain([self.radius, self.seed as f64, self.style.number() as f64, self.foe as i32 as f64, self.lair]).collect()
+        [self.x, self.y, self.z, self.size, self.bio].map(f64::from).into_iter().chain([self.radius, self.seed as f64, self.style.number() as f64, self.foe as i32 as f64, self.lair, self.folk as f64]).collect()
     }
 }
 impl Den {
@@ -138,25 +141,30 @@ impl World {
             self.sites.put(k, s, usize::MAX)
         })
     }
-    /// The dungeon of a cell: kind 0 is the lair of that cell's town, 1 a place nobody lives near, 2 one that is entered from a cave.
+    /// The dungeon of a cell: kind 0 is the lair of that cell's town, 1 a place nobody lives near, 2 one that is entered from a cave,
+    /// 3 and 4 the dungeons and bunkers of realm/.
     pub fn den(&self, m: &mut Walker, kind: i32, k: Cell) -> Option<Arc<Den>> {
-        let key = (k.0 * 4 + kind, k.1);
+        let key = (k.0 * 8 + kind, k.1);
         self.dens.get(key).unwrap_or_else(|| {
             let town = if kind == 0 { self.site(m, k) } else { None };
             let mut g = Gen::new(self, m);
             let found = match kind {
                 0 => town.and_then(|t| g.lair(t, k)),
                 1 => g.wild(k),
-                _ => g.cave_den(k),
+                2 => g.cave_den(k),
+                _ => g.realm_den(kind - region::DUNGEONS, k),
             };
-            self.dens.put(key, found.map(|d| Arc::new(Den { cell: [4 + kind, k.0, k.1], ..d })), usize::MAX)
+            let found = found.filter(|d| kind > 2 || !self.realm_near(m, d.x as f64, d.z as f64, 175.));
+            // corridors reach far: in realms none of them may come up in the cellar of a house
+            let found = found.filter(|d| !self.style.realms || !(1..3).contains(&kind) || !self.near_site(m, d.x as f64, d.z as f64, 96.));
+            self.dens.put(key, found.map(|d| Arc::new(Den { cell: [den_plan(kind), k.0, k.1], ..d })), usize::MAX)
         })
     }
     /// Dungeons of the first so many kinds whose entrance lies within rad: Gen.deepNear.
     pub fn dens_near(&self, m: &mut Walker, x: f64, z: f64, rad: f64, kinds: i32) -> Vec<Arc<Den>> {
         let mut l = Vec::new();
-        for kind in 0..kinds {
-            let [a, b] = cells(x, z, rad + if kind == 0 { 360. } else { 0. }, [self.spacing(), WILD, CAVES][kind as usize]);
+        for kind in (0..kinds).chain(if self.style.realms { 3..5 } else { 0..0 }) {
+            let [a, b] = cells(x, z, rad + if kind == 0 { 360. } else { 0. }, [self.spacing(), WILD, CAVES, region::VAULTS[0], region::VAULTS[1]][kind as usize]);
             for i in a {
                 for j in b.clone() {
                     l.extend(self.den(m, kind, (i, j)).filter(|s| hypot(s.x as f64 - x, s.z as f64 - z) < rad));
@@ -177,7 +185,18 @@ impl World {
 }
 
 /// Size of a cell by kind of plan: Gen.FC. Towns have their own, see spacing().
-pub const CELLS: [i32; 11] = [900, 170, 210, 240, 900, WILD, CAVES, summit::CELL, place::CELL, lair::CELL, deepwell::CELL];
+pub const CELLS: [i32; 14] = [900, 170, 210, 240, 900, WILD, CAVES, summit::CELL, place::CELL, lair::CELL, deepwell::CELL, region::VAULTS[0], region::VAULTS[1], region::RUINS];
+/// The kind of plan that belongs to a kind of dungeon, and the other way round.
+pub fn den_plan(kind: i32) -> i32 {
+    if kind < 3 { 4 + kind } else { 8 + kind }
+}
+pub fn den_kind(plan: i32) -> Option<i32> {
+    match plan {
+        4..=6 => Some(plan - 4),
+        11 | 12 => Some(plan - 8),
+        _ => None,
+    }
+}
 
 impl World {
     pub fn cell(&self, t: i32) -> i32 {
@@ -200,7 +219,7 @@ impl World {
     }
     /// Is there no town, no dungeon and no other building where a landmark wants to stand?
     pub fn vacant(&self, m: &mut Walker, x: f64, z: f64) -> bool {
-        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.)
+        !self.near_site(m, x, z, 24.) && !self.door(m, x, z, 34.) && !self.stands(m, 8, x, z, 46.) && !self.stands(m, 9, x, z, 46.) && !self.well(m, x, z, 30.) && !self.realm_near(m, x, z, 30.)
     }
     /// Every plan that touches a square of this half width: Gen.featuresNear. deep: dungeons too.
     pub fn plans_near(&self, m: &mut Walker, x: f64, z: f64, rad: f64, deep: bool) -> Vec<Arc<Plan>> {
@@ -219,12 +238,16 @@ impl World {
             }
         };
         if deep {
-            for s in self.dens_near(m, x, z, rad + REACH, 3) {
+            for s in self.dens_near(m, x, z, rad + if self.style.realms { region::DEPTH } else { REACH }, 3) {
                 take(self.plan(m, s.cell[0], (s.cell[1], s.cell[2])));
             }
         }
-        for t in [0, 1, 2, 3, 7, 8, 9, 10] {
+        for t in [0, 1, 2, 3, 7, 8, 9, 10, region::RUIN] {
+            if t == region::RUIN && !self.style.realms {
+                break;
+            }
             let far = match t {
+                region::RUIN => 130,
                 0 => self.town_reach(),
                 1..=3 => 20,
                 7 => 26,
@@ -249,7 +272,7 @@ impl World {
     /// Does a building or town keep a tree of this reach away? Gen.built.
     pub fn built(&self, m: &mut Walker, x: i32, z: i32, r: i32) -> bool {
         self.plans_near(m, x as f64, z as f64, (r + 12) as f64, false).iter().any(|p| match p.about {
-            About::Town(_) => ((x - r) >> 1..=(x + r) >> 1).any(|i| ((z - r) >> 1..=(z + r) >> 1).any(|j| p.busy.contains(&(i, j)))),
+            About::Town(_) | About::Ruin(_) => ((x - r) >> 1..=(x + r) >> 1).any(|i| ((z - r) >> 1..=(z + r) >> 1).any(|j| p.busy.contains(&(i, j)))),
             _ => {
                 let [x0, x1, z0, z1] = p.reach;
                 p.clear > 0. && hypot((x - p.at[0]) as f64, (z - p.at[2]) as f64) < p.clear + r as f64 || x + r >= x0 && x - r <= x1 && z + r >= z0 && z - r <= z1
@@ -259,7 +282,7 @@ impl World {
     /// The same for the first worlds, which only look at the trunk.
     pub fn taken(&self, m: &mut Walker, x: i32, z: i32) -> bool {
         self.plans_near(m, x as f64, z as f64, 26., false).iter().any(|p| match p.about {
-            About::Town(_) => p.busy.contains(&(x >> 1, z >> 1)),
+            About::Town(_) | About::Ruin(_) => p.busy.contains(&(x >> 1, z >> 1)),
             _ => p.clear > 0. && hypot((p.at[0] - x) as f64, (p.at[2] - z) as f64) < p.clear,
         })
     }
@@ -273,6 +296,9 @@ impl Gen<'_> {
     /// Those that would touch a large town next door give way to it: Town.place.
     fn town_site(&mut self, (gx, gz): Cell) -> Option<Site> {
         let w = self.w;
+        if w.style.realms {
+            return self.realm_site((gx, gz));
+        }
         if large_cell(w, (gx, gz))
             && let Some(s) = self.large((gx, gz))
         {
@@ -368,7 +394,7 @@ impl Gen<'_> {
         if style == houses::STEPPE || style == houses::CAMP {
             style = houses::VALE;
         }
-        Some(self.settled(Site { x, y, z, size: LARGE, bio, radius: 170., seed: (w.n.hash(gx, gz, 704) * 2e9) as i32, style, colors: [0; 2], foe: Kind::Gruk, lair: 0. }))
+        Some(self.settled(Site { x, y, z, size: LARGE, bio, radius: 170., seed: (w.n.hash(gx, gz, 704) * 2e9) as i32, style, colors: [0; 2], foe: Kind::Gruk, lair: 0., folk: -1 }))
     }
 
     fn small(&mut self, (gx, gz): Cell) -> Option<Site> {
@@ -448,10 +474,10 @@ impl Gen<'_> {
             }
         }
         let radius = (64 + size * 18) as f64;
-        Some(self.settled(Site { x, y, z, size, bio, radius, seed: (w.n.hash(gx, gz, 704) * 2e9) as i32, style, colors: [0; 2], foe: Kind::Gruk, lair: 0. }))
+        Some(self.settled(Site { x, y, z, size, bio, radius, seed: (w.n.hash(gx, gz, 704) * 2e9) as i32, style, colors: [0; 2], foe: Kind::Gruk, lair: 0., folk: -1 }))
     }
     /// Its state and who troubles it.
-    fn settled(&self, mut s: Site) -> Site {
+    pub fn settled(&self, mut s: Site) -> Site {
         let n = &self.w.n;
         s.colors = state(n, s.x as f64, s.z as f64);
         let danger = n.hash(s.x, s.z, 709);
@@ -542,7 +568,7 @@ impl Gen<'_> {
             };
             let mut kind = l[r.index(l.len())];
             let seed = (r.next() * 2e9) as i32;
-            if w.style.wilds && w.n.hash(x, z, 795) < 0.15 {
+            if w.style.wilds && !w.style.realms && w.n.hash(x, z, 795) < 0.15 {
                 kind = D::Bunker;
             }
             let foe = match kind {

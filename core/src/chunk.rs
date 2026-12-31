@@ -496,7 +496,8 @@ impl Chunk {
         ((0..32).contains(&x) && (0..32).contains(&z)).then(|| (x + z * 32) as usize)
     }
     fn lay(&mut self, f: &Facts, p: &Plan) {
-        for (&(x, z), &[y, far]) in &p.soil {
+        let (x0, z0) = (self.cx * 32, self.cz * 32);
+        for ((x, z), &[y, far]) in here(&p.soil, x0, z0) {
             let Some(c) = self.own(x, z) else { continue };
             if p.foot.contains(&(x, z)) {
                 continue;
@@ -507,7 +508,15 @@ impl Chunk {
                 soil.bring(y, target(h, y as f64, far as f64 / 100.));
             }
         }
-        for (&(x, z), &[at, ground, v, up]) in &p.paint {
+        for ((x, z), &[from, to]) in here(&p.level, x0, z0) {
+            let Some(c) = self.own(x, z) else { continue };
+            if p.foot.contains(&(x, z)) {
+                continue;
+            }
+            let b = c * H;
+            Soil { f, t: &mut self.t[b..b + H], d: &mut self.d[b..b + H] }.bring((from as i32).max(to as i32 - 6), to as f64);
+        }
+        for ((x, z), &[at, ground, v, up]) in here(&p.paint, x0, z0) {
             let Some(c) = self.own(x, z) else { continue };
             let t = &mut self.t[c * H..(c + 1) * H];
             let mut y = (H as i32 - 4).min(at + 5);
@@ -531,7 +540,7 @@ impl Chunk {
                 }
             }
         }
-        for &[x, y, z, v, dens] in &p.cells {
+        for &[x, y, z, v, dens] in p.cells_of(self.cx, self.cz) {
             let Some(c) = self.own(x, z) else { continue };
             let i = c * H + y as usize;
             if dens != 0 {
@@ -902,4 +911,11 @@ fn meadow(w: &World, o: &Col, wx: i32, wz: i32, y: i32, isle: bool) -> u16 {
     } else {
         AIR
     }
+}
+
+/// What a map of columns has for one chunk, without looking at everything when there is a lot.
+fn here<T>(l: &std::collections::HashMap<(i32, i32), T>, x0: i32, z0: i32) -> impl Iterator<Item = ((i32, i32), &T)> {
+    let few = l.len() < COLS;
+    let all = few.then(|| l.iter().map(|(&k, v)| (k, v))).into_iter().flatten();
+    all.chain((0..if few { 0 } else { 32 }).flat_map(move |i| (0..32).filter_map(move |j| l.get(&(x0 + i, z0 + j)).map(|v| ((x0 + i, z0 + j), v)))))
 }
