@@ -9,6 +9,8 @@ on:
       - 'art/**'
       - 'package/**'
       - 'package.sh'
+      - 'core/**'
+      - 'vulkan/**'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -45,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -or $last.tag_name -notmatch '^v\d+\.\d+\.\d+$') { throw 'Check the last release tag' }
           git merge-base --is-ancestor $last.tag_name HEAD
           if ($LASTEXITCODE) { throw 'Release has advanced or is outside this history. Run on current main.' }
-          git diff --quiet $last.tag_name HEAD -- src res art lib package package.sh
+          git diff --quiet $last.tag_name HEAD -- src res art lib package package.sh core vulkan
           $changed = $LASTEXITCODE
           if ($changed -gt 1) { throw 'Cannot compare the release tag' }
           if (!$changed -and $env:DRY_RUN -ne 'true') {

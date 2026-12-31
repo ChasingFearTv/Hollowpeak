@@ -10,7 +10,7 @@ Start here to continue the work. Taking over from somebody else? Read [HANDOFF.m
 | --- | --- |
 | Branch | `recovery/feature-preservation`, worktree `hollowpeak-recovery`. Local only: nothing pushed, merged or published |
 | Base | `f389fbf6` = release 1.0.5, the last complete game. Contains PR 11, checked with Git |
-| Renderer in use | OpenGL stays the default. Vulkan needs `-Dengine.backend=vulkan` |
+| Renderer in use | The packaged game starts with Vulkan and falls back to OpenGL, see `hp.Backend`. A game started from classes uses OpenGL unless it gets `-Dengine.backend=vulkan` |
 | Rust in use | `vulkan/` (renderer, `hpvulkan.dll`) and `core/` (game systems, `hpcore.dll`, `-Dhp.core=<file>`, `off` plays with Java) |
 | Owner's import folder | `asset_import/` is not tracked. Never commit it. Never import Material Library V2 |
 
@@ -52,7 +52,8 @@ Start here to continue the work. Taking over from somebody else? Read [HANDOFF.m
 | Rust | Collision, walking, rays, path-finding, limp bodies | `e8f15b48` | Done |
 | Fix | Arms hang at edges and when crouching | `f2749d05` | Done |
 | Rust | Skeletons, walking, played movements, the fighter, hair, capes, flesh, hit tests | `b3cea957` `3be75ede` `0513f7ab` | Done. `b3cea957` alone crashes at start, the next commit repairs it |
-| Rust | What creatures decide, damage, items | | **Not started, all Java** |
+| Settings | One Graphics page, new options | `b2c3d272` | Done |
+| Rust | Records of creatures, their movement, swimming, minds and fights, damage, things on the ground | `aca7a6fa` `4b5c057f` | Done. Special powers, villagers' days, companions, spells and the bag are still Java |
 | 10 | Integrated testing | | See [REGRESSION_TEST_RESULTS.md](REGRESSION_TEST_RESULTS.md#final-build-2026-12-30) |
 
 ## How the Vulkan renderer works
@@ -80,6 +81,10 @@ Start here to continue the work. Taking over from somebody else? Read [HANDOFF.m
 | Skeletons | `Pose`, `Quad`, `Crawler`, `Fingers`, `Motion.solve` | `anim/` | a body 7.6 to 6.6 us |
 | Walking, clips, fighter | `Motion.travel`, `Motion.Clip`, `Fighter` | `anim/walk.rs`, `channels.rs`, `fighter.rs` | **a fighter 0.68 to 0.81 us, slower** |
 | Hair, capes, tails, flesh | `Strand`, `Soft`, `Flesh` | `anim/soft.rs`, `flesh.rs` | a body 16.1 to 9.2 us |
+| Creatures and things on the ground as records that both sides read | `Body`, `Dice`, accessors of `Mover`, `Actor`, `Mob`, `Swim`, `Game.Drop` | `creature.rs`, `items.rs` | nothing is copied |
+| Movement, swimming, whom to hunt, fear and follow, wandering, fighting | `Mob.go`, `mind`, `roam`, `duel`, `maul`, `Swim` | `life.rs`, `mind.rs`, called through `Minds` | a frame of 30 creatures about the same |
+| Damage, guards, fire, poison, wounds | `Actor.wound`, `hit`, `ails` | `harm.rs` | not measured alone |
+| Things that fall, float, burn, gather and are picked up | `Game.items` | `items.rs` | not measured alone |
 | What a blade or bullet touches | `Hits` | `anim/hits.rs` | **two tests 2.3 to 3.0 us, slower** |
 
 The three slower ones are single short calls whose numbers have to be copied each way. They stop being slower once Rust owns the creatures, because then nothing has to be copied.
@@ -98,9 +103,13 @@ Measure with `MeshTest`, warmed up and on all threads: the averages of `hp.RustC
 
 **The engine may not know the game.** `engine.anim.Solver` is the door between the two. `hp.Bones` fills it when `Core` loads, null means Java.
 
+**How creatures work.** Every creature, the hero and every thing on the ground is a record of eight-byte slots that Rust hands out. Java reads and writes the same memory through `m.x()` and `m.x(value)`. The names of the slots are compared when the library loads, so a slot added on one side only stops Rust from being used. `Minds` fills in a scene (who is there, what the hero does), calls Rust, and then plays the events that come back: sounds, sparks, blows. When a rule needs something only Java knows, Rust stops, says so and goes on after Java's answer: a fall, a special power, room in the bag. `-Dhp.minds=off` lets Java think while the rest stays in Rust.
+
+`MindCheck` records 14 scenes with every kind of creature and compares two builds number by number. Rust and Java have to give the same digits. The scene `folk` alone differs in the tenth decimal between two runs of the same build, from frame 92 on. The reason is not known, and it was so before.
+
 What is left, in order:
 
-1. **Rust owns the creatures and the items**, the way it owns the chunks since `35b5c530`. Do this first. `Actor`, `Mob`, `Fiend`, `Beasts`, `Wild`, `Herd`, `Folk`, `Tame`, `Pet`, `Items`, `Bag`, `Perks`, `Magic` and the rest are about 860 KB of Java in which nearly every line reads the player, sounds, quests, menus and saves. Moving single formulas out of it only makes a second copy of the rules. Give each creature a record in Rust and let Java read it, then move decisions, damage and item rules kind by kind.
+1. The rest of what creatures and people do: the powers of single species (`Fiend`, `Wild.feat`, `Wild.power`), villagers' days (`Folk`, `Road`), companions (`Tame`, `Pet`, `Horse`), spells (`Magic`), the bag, cards and crafting. They read quests, menus, sounds and saves in nearly every line and move best together with those.
 2. Skeleton shapes and clothing (`Sculpt`, `Models`, `Dress`, `Suit`, `Gear`), sound, interface, quests, window and start-up. After that Java is gone.
 3. Then the postponed world content, in Rust only: bigger cities, the other bunker kinds, more puzzles.
 
@@ -117,10 +126,10 @@ By size, about a quarter of the game's Java has a Rust version in use. It stays 
 
 ## Before this can be released
 
-A push to `main` that touches the game builds and publishes a release by itself (`publish.yml`). "Check for updates" then replaces the whole game folder. Worlds and settings live elsewhere and stay. **Today such a release would play in Java and OpenGL**, because nothing packs or switches on the rest:
+A push to `main` that touches the game builds and publishes a release by itself (`publish.yml`). "Check for updates" then replaces the whole game folder. Worlds and settings live elsewhere and stay.
 
-1. `package.sh` and `tools/windows_release.py` have to add `hpcore.dll`, `hpvulkan.dll` and the compiled shaders and name them in the start options. The build machine needs a step that builds them.
-2. Decide whether Vulkan is the default or a setting. Fall back to OpenGL when it does not start.
+1. Done: `tools/native_build.py` builds the Rust libraries and shaders for `package.sh` and `tools/windows_release.py`. They lie in `app/native`, and the start options name them. `NativeCheck` tests them without a graphics card. The step has not run on GitHub's machine yet: use the workflow's dry run first.
+2. Done: **Options > Graphics > Renderer** offers Automatic, Vulkan and OpenGL. Automatic means Vulkan. If Vulkan does not start, or the game dies before the title, OpenGL is used until the next version or until the player chooses again. The owner has to agree to Vulkan as the default.
 3. The download was 1.75 GiB for 1.0.5 and grows by about 0.24. GitHub allows 2 GiB. The release tool leaves out prepared pictures when space runs out, which makes the first start slower.
 4. A game inside a folder called `dist` reads the pictures of the project next to it (`Pictures.find`). The owner's own copy does, so that project has to be brought up to date as well, or the new materials are missing there.
 5. Changelog, the agreement of ItzAngel90, and the owner's test and approval.

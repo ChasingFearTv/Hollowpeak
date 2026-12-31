@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import zipfile
 
+from native_build import native
+
 LIMIT = 2**31  # GitHub requires release assets smaller than 2 GiB.
 EXCLUDE = {"art/CHATGPT LIST.txt", "art/EFFECTS LIST.txt", "art/music/MUSIC LIST.txt",
            "res/sounds/tune_town.2.qoa"}  # retired track
@@ -89,7 +91,8 @@ def archive(folder, dest):
     with zipfile.ZipFile(dest) as z:
         if z.testzip() is not None:
             raise ValueError("ZIP integrity check failed")
-        for name in ["Hollowpeak.exe", "app/hollowpeak.jar", "runtime/bin/server/jvm.dll", "app/res/version.txt"]:
+        for name in ["Hollowpeak.exe", "app/hollowpeak.jar", "runtime/bin/server/jvm.dll", "app/res/version.txt",
+                     "app/native/hpcore.dll", "app/native/hpvulkan.dll", "app/native/spirv/programs.txt"]:
             if not z.getinfo("Hollowpeak/"+name).file_size:
                 raise ValueError("Empty file: " + name)
     print(dest, dest.stat().st_size, digest(dest), flush=True)
@@ -116,7 +119,9 @@ def build(out, version, previous):
            "--icon", "package/hollowpeak.ico", "--app-version", version, "--description", "Hollowpeak",
            "--add-modules", "java.base,java.desktop,java.management,jdk.unsupported,jdk.crypto.ec"]
     for opt in ["-Xmx8g", "-XX:+UseZGC", "--enable-native-access=ALL-UNNAMED",
-                "-Dengine.res=$APPDIR/res", "-Dengine.art=$APPDIR/art", "-Dengine.made=$APPDIR/made"]:
+                "-Dengine.res=$APPDIR/res", "-Dengine.art=$APPDIR/art", "-Dengine.made=$APPDIR/made",
+                "-Dhp.core=$APPDIR/native/hpcore.dll", "-Dengine.vulkan=$APPDIR/native/hpvulkan.dll",
+                "-Dengine.spirv=$APPDIR/native/spirv"]:
         cmd += ["--java-options", opt]
     run(*cmd)
     game = out / "Hollowpeak"
@@ -126,6 +131,8 @@ def build(out, version, previous):
         shutil.copyfile(name, app/name)
     (app/"res/version.txt").write_text(version+"\n", encoding="ascii")
     cache.rename(app/"made")
+    native(app/"native")
+    run(java/"java.exe", "--enable-native-access=ALL-UNNAMED", "-cp", f"{app}/*;{tests}", "NativeCheck", app/"native")
     for name in ("package/Hollowpeak Safe Mode.cmd", "docs/UPDATE.md"):
         shutil.copyfile(name, game/Path(name).name)
     (game/"CREDITS.txt").write_bytes(Path("package/CREDITS.txt").read_bytes() + b"\n" +

@@ -27,7 +27,7 @@ Newest entry first. Record facts: commits, what ran, what failed, what was decid
 
 - `12774f2f` to `0513f7ab`: rivers, distant land, all of world generation, chunk storage, saves, streaming, collision, path-finding, skeletons, fighting moves, soft bodies and hit tests.
 - `f2749d05` lets arms hang naturally. `c1d9bb70` repairs a crash of the Vulkan renderer.
-- Still Java: what creatures decide, damage and items. They need creatures and items that Rust owns first.
+- Creatures, their minds and fights, damage and things on the ground are Rust since `4b5c057f`. Still Java: powers of single species, villagers' days, companions, spells, the bag and crafting.
 
 ## 2026-12-30: chunk mesher and land in Rust
 

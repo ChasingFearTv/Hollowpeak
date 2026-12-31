@@ -2,6 +2,7 @@ package hp;
 import java.util.*;
 /** Looks into parts of the game that are not open to the outside. A line starts with + when it holds. */
 public final class Tested {
+    /** The Rust core is there and fits. */ public static boolean rust() { return Core.THERE; }
     /** Where the hands and elbows are meant to be and what the bones make of it, for finding out why arms stand out. */ public static String chan(Actor a) { double[] c = a.lastChan; var t = a.f.travel; var r = a.model.rig; engine.anim.Pose p = new engine.anim.Pose(r); engine.anim.Motion.solve(p, c, 0, null, null); p.solve(0, 0, 0, engine.anim.Q.id(), 1); StringBuilder b = new StringBuilder(String.format("r %.2f %.2f %.2f b %.2f %.2f %.2f er %.2f nyaw %.2f cyaw %.2f hyaw %.2f", c[11], c[12], c[13], c[14], c[15], c[16], c[29], c[9], c[6], c[3])); for (String n : new String[]{"armR", "foreR", "handR", "armL", "foreL", "handL"}) { int i = r.id(n); double[] h = a.pose.wp[r.id("hips")], w = a.pose.wp[i]; double x = w[0] - h[0], z = w[2] - h[2], fx = Math.sin(a.yaw()), fz = Math.cos(a.yaw()); b.append(String.format(" %s fresh %.2f %.2f %.2f drawn %.2f %.2f %.2f;", n, p.wp[i][0], p.wp[i][1], p.wp[i][2], x * fz - z * fx, w[1] - a.m.y(), x * fx + z * fz)); } return b.toString(); }
     /** Of the right and left arm: how far the upper arm is lifted sideways and how far the elbow is bent, in degrees, and how high the hand is above the hips. */
     public static double[] arms(Actor a) {

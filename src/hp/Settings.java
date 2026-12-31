@@ -55,6 +55,7 @@ final class Settings {
     private float display(float b, float r, float cw) {
         Game g = m.game(); Quality q = q(); r = title("Display", b, r); boolean fs = m.toggle("Full screen", q.fullscreen, b, r, cw); if (fs != q.fullscreen) { q.fullscreen = fs; g.win.fullscreen(fs); } r += ROW;
         int size = -1; for (int i = 0; i < SIZES.length; i++) if (!q.fullscreen && g.win.w == SIZES[i][0] && g.win.h == SIZES[i][1]) size = i; int s = m.list("Window resolution", SIZE, size, q.fullscreen ? "Full screen" : g.win.w + " x " + g.win.h, b, r, cw); if (s != size) { /* choosing a size means a window */ q.windowWidth = SIZES[s][0]; q.windowHeight = SIZES[s][1]; g.win.size(q.windowWidth, q.windowHeight); if (q.fullscreen) { q.fullscreen = false; g.win.fullscreen(false); } } r += ROW;
+        int by = m.list("Renderer", Backend.NAMES, q.renderer, "", b, r, cw); if (by != q.renderer) { q.renderer = by; Backend.forget(g.home); g.toast("The renderer changes when you start the game again"); } r += ROW;
         q.fov = m.slider("Field of view", q.fov, 50, 110, "%.0f", b, r, cw); r += ROW; q.brightness = m.slider("Brightness", q.brightness, .7f, 1.5f, "%.2f", b, r, cw); r += ROW; q.saturation = m.slider("Colour", q.saturation, .4f, 1.6f, "%.2f", b, r, cw); r += ROW; q.sharpen = m.slider("Sharpness", q.sharpen, 0, 1, "%.2f", b, r, cw); r += ROW;
         q.outlines = m.toggle("Drawn outlines", q.outlines, b, r, cw); r += ROW; g.opt.shake = m.toggle("Camera shake", g.opt.shake, b, r, cw); r += ROW; m.interfaceSize("Interface size", b, r, cw); return r + ROW;
     }

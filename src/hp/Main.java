@@ -28,6 +28,7 @@ public final class Main {
         Path home=hidden ? Path.of(args[1]) : home();
         Path settings=home.resolve("graphics.txt"), log=home.resolve("log.txt");
         Log.open(log);
+        Backend.choose(home,settings,safe);
         Window w=null;
         int result=0;
         try {
@@ -73,9 +74,11 @@ public final class Main {
                     w.poll();
                     g.frame(1.0/60); w.swap();
                     Log.info("Menu ready after "+age()+" ms");
+                    Backend.started();
                     if(preview) g.R.screenshot(home.resolve("title.png"));
                 }
             }
+            Backend.started();
             if(check) result=check(g,w,home);
             else if(preview) result=Log.errors==0?0:1;
             else play(g,w);
@@ -89,6 +92,7 @@ public final class Main {
             Log.error("the game stopped",t);
             result=1;
             try { if(w!=null) w.destroy(); } catch(Throwable ignored) {}
+            if(!hidden && Backend.again(args,settings)) System.exit(0);
             if(!hidden) javax.swing.JOptionPane.showMessageDialog(null,
                 "Hollowpeak had to stop.\n"+t+"\n\n"+
                 (safe ? "" : "Try Hollowpeak Safe Mode in the game folder.\n")+

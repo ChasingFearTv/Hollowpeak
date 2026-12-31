@@ -1,5 +1,15 @@
 # Hollowpeak update
 
+## A new engine under the same game
+
+* Hollowpeak now draws with **Vulkan**, and much of its work is done in Rust: building the land, movement, creatures, fights and items. The game, its world and how far you can see stay as they were.
+* If Vulkan cannot start on your PC, the game goes back to OpenGL by itself. You can also choose with **Options > Graphics > Renderer**. The change counts from the next start. Safe Mode always uses OpenGL.
+
+## One page for graphics
+
+* Everything that changes the picture is on one page, **Options > Graphics**. **See the land** moves it to the side, so that you can watch what each option does.
+* New options: frame pacing, render distance, window resolution, sun shadows, anisotropic filtering and water quality.
+
 ## Glass, crystal and ice
 
 * Glass now lets you see through it. There are clear, smoke, rose, amber, leaf, sky and violet glass, frosted glass and stained glass, as blocks, slabs and panes. Panes in front of each other mix their colors.

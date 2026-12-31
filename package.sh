@@ -6,9 +6,11 @@ if [ "$1" = swap ]; then if tasklist | grep -qi "^Hollowpeak.exe"; then echo "Ho
 "$J/jar" --create --file package/in/hollowpeak.jar --main-class hp.Main -C out .
 cp lib/*.jar package/in/; cp -r res package/in/res
 if [ -d art ]; then cp -r art package/in/art; rm -rf package/in/art/reference "package/in/art/CHATGPT LIST.txt" "package/in/art/EFFECTS LIST.txt" "package/in/art/music/MUSIC LIST.txt"; fi
+JAVA_HOME="$(cygpath -m "$J/..")" python tools/native_build.py package/in/native
 "$J/jpackage" --type app-image --name Hollowpeak --dest dist/next --input package/in --main-jar hollowpeak.jar --main-class hp.Main --icon package/hollowpeak.ico \
   --app-version "$(tr -d '\r\n' < res/version.txt)" --description "Hollowpeak" --add-modules java.base,java.desktop,java.management,jdk.unsupported,jdk.crypto.ec \
-  --java-options "-Xmx8g" --java-options "-XX:+UseZGC" --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dengine.res=\$APPDIR/res" --java-options "-Dengine.art=\$APPDIR/art" --java-options "-Dengine.made=\$APPDIR/made"
+  --java-options "-Xmx8g" --java-options "-XX:+UseZGC" --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dengine.res=\$APPDIR/res" --java-options "-Dengine.art=\$APPDIR/art" --java-options "-Dengine.made=\$APPDIR/made" \
+  --java-options "-Dhp.core=\$APPDIR/native/hpcore.dll" --java-options "-Dengine.vulkan=\$APPDIR/native/hpvulkan.dll" --java-options "-Dengine.spirv=\$APPDIR/native/spirv"
 cp "package/Hollowpeak Safe Mode.cmd" dist/next/Hollowpeak/
 cp docs/UPDATE.md dist/next/Hollowpeak/
 cp package/CREDITS.txt dist/next/Hollowpeak/CREDITS.txt; tail -n +3 res/sounds/CREDITS.txt >> dist/next/Hollowpeak/CREDITS.txt # who made what, for everybody the game is shared with

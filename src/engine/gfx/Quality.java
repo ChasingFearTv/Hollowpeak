@@ -11,6 +11,7 @@ public final class Quality {
     public int renderScale = 100, targetFps = 90; public boolean dynamic = true, vsync = false, fullscreen = true; public float sharpen = .5f, saturation = 1.1f, brightness = 1f, fov = 68;
     /** Air and light, as multiples of the normal look: distance haze, valley mist, sun rays, cloud amount and height, sun, light in the shade, glow around bright things. */ public float haze = 1, mist = 1, rays = 1, cloudAmount = 1, cloudHeight = 1, sunlight = 1, skylight = 1, glow = 1; public boolean clouds = true, cloudShade = true;
     /** Back to the normal look of air and light. */ public void air() { haze = mist = rays = cloudAmount = cloudHeight = sunlight = skylight = glow = brightness = 1; saturation = 1.1f; clouds = cloudShade = true; }
+    /** What draws from the next start on: 0 whatever works best, 1 Vulkan, 2 OpenGL. See hp.Backend. */ public int renderer;
     /** Most frames in a second, 0 for as many as there can be. */ public int frameCap;
     /** Size of the window when it does not fill the screen; 0 for whatever it was dragged to. */ public int windowWidth, windowHeight;
     /** Without: the sun shines through everything, and nothing is drawn for its shadows. */ public boolean sunShadows = true;
