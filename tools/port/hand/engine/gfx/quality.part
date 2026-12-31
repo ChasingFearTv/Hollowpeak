@@ -1,0 +1,12 @@
+//# engine.gfx.Quality.save
+pub fn save(&self, f: &Path) {
+crate::hand::save(f, &self.fields(), "could not save settings");
+}
+/// Everything that is kept, under the names the files have always had.
+fn fields(&self) -> Vec<(&'static str, &dyn crate::hand::Setting)> {
+vec![("preset", &self.preset), ("rtPreset", &self.rt_preset), ("viewChunks", &self.view_chunks), ("shadowSize", &self.shadow_size), ("cloudSteps", &self.cloud_steps), ("farTiles", &self.far_tiles), ("horizon", &self.horizon), ("shadowDistance", &self.shadow_distance), ("grassDistance", &self.grass_distance), ("foliageDistance", &self.foliage_distance), ("grassDensity", &self.grass_density), ("ao", &self.ao), ("shafts", &self.shafts), ("bloom", &self.bloom), ("outlines", &self.outlines), ("rtLight", &self.rt_light), ("rtShadows", &self.rt_shadows), ("rtReflections", &self.rt_reflections), ("rtRays", &self.rt_rays), ("rtSteps", &self.rt_steps), ("rtFilter", &self.rt_filter), ("rtRange", &self.rt_range), ("rtBounce", &self.rt_bounce), ("renderScale", &self.render_scale), ("targetFps", &self.target_fps), ("dynamic", &self.dynamic), ("vsync", &self.vsync), ("fullscreen", &self.fullscreen), ("sharpen", &self.sharpen), ("saturation", &self.saturation), ("brightness", &self.brightness), ("fov", &self.fov), ("haze", &self.haze), ("mist", &self.mist), ("rays", &self.rays), ("cloudAmount", &self.cloud_amount), ("cloudHeight", &self.cloud_height), ("sunlight", &self.sunlight), ("skylight", &self.skylight), ("glow", &self.glow), ("clouds", &self.clouds), ("cloudShade", &self.cloud_shade), ("renderer", &self.renderer), ("frameCap", &self.frame_cap), ("windowWidth", &self.window_width), ("windowHeight", &self.window_height), ("sunShadows", &self.sun_shadows), ("filtering", &self.filtering), ("water", &self.water), ("materialQuality", &self.material_quality), ("blockTextures", &self.block_textures), ("glassDetail", &self.glass_detail), ("glassMirror", &self.glass_mirror)]
+}
+//# engine.gfx.Quality.load
+pub fn load(&self, f: &Path) {
+crate::hand::load(f, &self.fields(), "could not read settings");
+}

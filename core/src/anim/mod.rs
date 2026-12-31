@@ -1,6 +1,6 @@
 //! Skeletons: how bodies, animals, insects and hands bend, and where that puts every bone. The same as engine/anim in Java, which stays beside it: change both.
 //! Lengths are metres of the rest pose, turns are [x, y, z, w]. Pictures need no more than that, so sines come from the machine and may differ from Java's in the last digit.
-mod api;
+pub mod api;
 mod body;
 mod channels;
 mod crawler;

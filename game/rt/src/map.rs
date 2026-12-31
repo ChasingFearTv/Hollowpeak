@@ -345,6 +345,9 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
     fn pairs(&self) -> Vec<(K, V)> {
         self.with(|t| t.all(|k, v| (k.clone(), v.clone())))
     }
+    pub fn ref_id(&self) -> usize {
+        self.0.ref_id()
+    }
     pub fn keys(&self) -> List<K> {
         List::from_vec(self.with(|t| t.all(|k, _| k.clone())))
     }
@@ -548,8 +551,8 @@ impl<T: Key + 'static> IntoIterator for &Set<T> {
     }
 }
 impl<T: Key + crate::Say + 'static> crate::Say for Set<T> {
-    fn say(&self, to: &mut String) {
-        self.to_list().say(to)
+    fn say_to(&self, to: &mut String) {
+        self.to_list().say_to(to)
     }
 }
 #[cfg(test)]
@@ -667,7 +670,7 @@ impl<T: Key + 'static> Set<T> {
     }
 }
 impl<K: Key + crate::Say + 'static, V: Clone + crate::Say + 'static> crate::Say for Map<K, V> {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         if self.is_null() {
             return to.push_str("null");
         }
@@ -676,9 +679,9 @@ impl<K: Key + crate::Say + 'static, V: Clone + crate::Say + 'static> crate::Say 
             if i > 0 {
                 to.push_str(", ")
             }
-            k.say(to);
+            k.say_to(to);
             to.push('=');
-            v.say(to)
+            v.say_to(to)
         }
         to.push('}')
     }

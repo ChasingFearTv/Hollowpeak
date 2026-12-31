@@ -11,6 +11,7 @@ enum Item {
     Group(Option<usize>, Vec<Vec<Item>>),
     Times(Box<Item>, usize, usize, bool),
 }
+#[derive(Default)]
 pub struct Pattern {
     all: Vec<Vec<Item>>,
     groups: usize,
@@ -271,15 +272,31 @@ impl Pattern {
     /// Every place it is found at, one after the other.
     pub fn matcher(&self, s: &Str) -> Matcher {
         let t: Vec<char> = s.as_str().chars().collect();
-        Matcher { all: self.all(&t), t, i: crate::Var::new(0) }
+        Matcher { all: self.all(&t), t, i: crate::Var::new(0), done: crate::Var::new(0), whole: self.matches(s) }
     }
 }
 pub struct Matcher {
     t: Vec<char>,
     all: Vec<Groups>,
     i: crate::Var<usize>,
+    done: crate::Var<usize>,
+    whole: bool,
 }
 impl Matcher {
+    /// Does it fit from the first letter to the last?
+    pub fn matches(&self) -> bool {
+        self.whole
+    }
+    /// Copies what lies between the last place and this one, and then the new words.
+    pub fn append_replacement(&self, to: &crate::text::Text, by: &Str) {
+        let (a, b) = self.here(0).unwrap();
+        to.append(Str::from(self.t[self.done.get()..a].iter().collect::<String>()));
+        to.append(by);
+        self.done.set(b)
+    }
+    pub fn append_tail(&self, to: &crate::text::Text) -> crate::text::Text {
+        to.append(Str::from(self.t[self.done.get()..].iter().collect::<String>()))
+    }
     pub fn find(&self) -> bool {
         self.i.add(1);
         self.i.get() <= self.all.len()

@@ -1,0 +1,50 @@
+//# hp.Core.load
+pub fn load() -> bool {
+let v = crate::native::hp_version();
+if v != Core::VERSION { Ex::text(ExKind::IllegalState, &cat!("the simulation is version ", v, ", not ", Core::VERSION)).throw(); }
+Core::records(); Solver::st().core.set(Bones::new().up_to::<Solver>().clone()); Core::st().on.set(true); true }
+/// From here on the simulation hands out the records of creatures.
+fn records() {
+Core::same(crate::native::hp_creature_slots(), &crate::engine::phys::body::Body::SLOTS); Core::same(crate::native::hp_thing_slots(), &crate::engine::phys::body::Body::THING);
+crate::engine::phys::body::Body::st().maker.set(Fun::of(std::sync::Arc::new(Pool0(true)))); crate::engine::phys::body::Body::st().things.set(Fun::of(std::sync::Arc::new(Pool0(false))));
+let all = actor::Kind::values(); let names = Str::join(&s!(" "), &List::of_arr(&all).map(|k| k.name())).get_bytes(); let d = Arr::<f64>::new(9 * all.len()); let mut i = 0;
+for k in all.iter() { for v in [k.walk.get(), k.run.get(), Wilds::reach(k), Wilds::chase(k), Wilds::wary(k, 6.), Wilds::wary(k, 3.), Wilds::wary(k, 0.), Mob::side_kind(k) as f64, ((if k.hunter() { 1 } else { 0 }) + (if k.prey() { 2 } else { 0 }) + (if k.proud() { 4 } else { 0 }) + (if k.large() { 8 } else { 0 })) as f64] { d.set(i, v); i += 1; } }
+if unsafe { crate::native::hp_kinds(names.as_ptr() as _, names.len(), d.as_ptr() as _, all.len()) } != 1 { Ex::text(ExKind::IllegalState, &s!("the simulation knows other kinds of creatures")).throw(); }
+if crate::native::hp_scene_size() != Minds::SIZE * 100 + Minds::BLOW { Ex::text(ExKind::IllegalState, &s!("the game and the simulation do not agree on what a scene is")).throw(); }
+Core::st().thinks.set(true);
+}
+fn same(name: *const u8, ours: &Str) { let s = Seg::at(name as usize).text(); if !s.equals(ours) { Ex::text(ExKind::IllegalState, &cat!("the game and the simulation do not agree on their records: ", s)).throw(); } }
+//# hp.Core.numbers
+pub fn numbers() -> Arr<f64> {
+struct All(Vec<f64>);
+impl All { fn p(&mut self, v: &[f64]) { self.0.extend_from_slice(v) } fn one(&mut self, v: f64) { self.0.push(v) } fn yes(&mut self, b: bool) { self.0.push(if b { 1. } else { 0. }) } }
+let mut o = All(Vec::with_capacity(1 << 17)); let ids = Blocks::IDS; let b = Blocks::st();
+for i in 0..ids { let f = &b.FACE[i]; if f.is_null() { o.p(&[0.; 5]) } else { o.p(&[1., f[0] as f64, f[1] as f64, f[2] as f64, f[3] as f64]) } }
+for i in 0..ids { let m = &b.MAT[i]; if m.is_null() { o.p(&[0.; 3]) } else { o.p(&[m[0] as f64, m[1] as f64, m[2] as f64]) } }
+for g in b.GLOW.iter() { o.one(g as f64) }
+for c in b.CRYSTAL.iter() { if c.is_null() { o.p(&[0.; 5]) } else { o.p(&[1., c[0] as f64, c[1] as f64, c[2] as f64, c[3] as f64]) } }
+for a in [&b.ATT, &b.EMW, &b.EMC] { for v in a.iter() { o.one(v as f64) } }
+for c in b.LEAFC.iter() { o.one(c as f64) }
+for v in Furniture::st().OWN.iter() { o.yes(v) }
+for v in Furniture::st().MASS.iter() { o.yes(v) }
+for i in 0..256 { o.yes(Props::hangs(i)) }
+for i in 0..256 { o.one(Props::top(i) as f64) }
+for i in 0..256 { if b.KV[i] == Blocks::K_SMOOTH { let (m, s) = (&b.MAT[i], &b.SURF[i]); o.p(&[m[0] as f64, m[1] as f64, m[2] as f64, s[0] as f64, s[1] as f64, s[2] as f64, s[3] as f64, b.GLOW[i] as f64]) } else { o.p(&[0.; 8]) } }
+for v in Mesher::st().RULES.iter() { o.one(v as f64) }
+for v in b.SEE.iter() { o.one(v as f64) }
+for v in b.BODY.iter() { o.one(v as f64) }
+for v in b.TINT.iter() { o.one(v as f64) }
+for m in 0..Blocks::LIBS { o.yes(m < Library::PICTURED && Library::st().layers.get() > 0) }
+for s in b.SHAPES.iter() { o.one(s.len() as f64); for q in s.iter() { for x in q.iter() { o.one(x as f64) } } }
+for s in Shapes::st().FACES.iter() { o.one(if s.is_null() { 0. } else { s.len() as f64 }); if !s.is_null() { for f in s.iter() { o.p(&[f.side as f64, f.lay as f64, f.p.len() as f64]); for k in 0..f.p.len() { for q in [&f.p[k], &f.n[k], &f.t[k]] { o.p(&q.to_vec()) } } } } }
+for i in 0..256 + 16 { let q = if i < 256 { if i == Props::SIGN { Ref::NULL } else { Props::of(i) } } else { Props::of(Props::SIGN | (i - 256) << 10) }; o.one(if q.is_null() { -1. } else { q.parts.size() as f64 }); if !q.is_null() { for a in q.parts.iter() { o.p(&[a.kind as f64, a.n as f64, a.tex as f64, a.col as f64, a.glow as f64, a.dye as f64, a.p.len() as f64]); for v in a.p.iter() { o.one(v as f64) } } } }
+for c in Props::st().DYE.iter() { o.one(c as f64) }
+let turn = PI * 2.;
+for n in 1..=32 { for i in 0..=n { let a = i as f64 * turn / n as f64; o.p(&[a.cos(), a.sin()]) } }
+for i in 0..5 { let a = (i as f64 + 0.5) * turn / 5.; o.p(&[a.cos(), a.sin()]) }
+for j in 0..=4 { let a = j as f64 * PI / 2. / 4.; o.p(&[a.cos(), a.sin()]) }
+for i in 0..256 { o.yes(Props::is(i)) }
+let mut kinds: std::collections::HashMap<Vec<u32>, usize> = Default::default(); let mut lists: Vec<Vec<f32>> = vec![]; let mut which = vec![0.; 65536];
+for v in 0..65536 { let l: Vec<f32> = Blocks::boxes(v).iter().flat_map(|b| b.to_vec()).collect(); let k = *kinds.entry(l.iter().map(|x| x.to_bits()).collect()).or_insert_with(|| { lists.push(l); lists.len() - 1 }); which[v as usize] = k as f64; }
+o.one(lists.len() as f64); for l in &lists { o.one((l.len() / 6) as f64); for x in l { o.one(*x as f64) } }
+o.p(&which); Arr::from_vec(o.0) }

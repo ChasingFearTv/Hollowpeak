@@ -1,0 +1,12 @@
+//# hp.Options.save
+pub fn save(&self, f: &Path) {
+crate::hand::save(f, &self.fields(), "could not save options");
+}
+/// Everything that is kept, under the names the files have always had.
+fn fields(&self) -> Vec<(&'static str, &dyn crate::hand::Setting)> {
+vec![("sensitivity", &self.sensitivity), ("master", &self.master), ("effects", &self.effects), ("music", &self.music), ("voices", &self.voices), ("uiScale", &self.ui_scale), ("view", &self.view), ("invertY", &self.invert_y), ("autoJump", &self.auto_jump), ("levelUps", &self.level_ups), ("dismember", &self.dismember), ("showFps", &self.show_fps), ("shake", &self.shake), ("remarks", &self.remarks), ("words", &self.words), ("first", &self.first), ("names", &self.names), ("blocks", &self.blocks), ("refill", &self.refill), ("rightTool", &self.right_tool), ("nearby", &self.nearby), ("quiet", &self.quiet), ("difficulty", &self.difficulty), ("keys", &self.keys)]
+}
+//# hp.Options.load
+pub fn load(&self, f: &Path) {
+crate::hand::load(f, &self.fields(), "could not read options");
+}

@@ -232,50 +232,50 @@ impl Eq for Str {}
 
 /// Anything that can become part of a text.
 pub trait Say {
-    fn say(&self, to: &mut String);
+    fn say_to(&self, to: &mut String);
 }
-macro_rules! plain { ($($t:ty),*) => { $(impl Say for $t { fn say(&self, to: &mut String) { let _ = write!(to, "{self}"); } })* }; }
+macro_rules! plain { ($($t:ty),*) => { $(impl Say for $t { fn say_to(&self, to: &mut String) { let _ = write!(to, "{self}"); } })* }; }
 plain!(i8, i16, i32, i64, bool, Str, str, String);
 impl Say for u16 {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push(char::from_u32(*self as u32).unwrap_or('?'))
     }
 }
 impl Say for f64 {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(&double(*self))
     }
 }
 impl Say for f32 {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(&float(*self))
     }
 }
 impl<T: Say> Say for Option<T> {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         match self {
-            Some(v) => v.say(to),
+            Some(v) => v.say_to(to),
             None => to.push_str("null"),
         }
     }
 }
 impl<T> Say for Ref<T> {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(self.to_str().as_str())
     }
 }
 impl Say for crate::Ex {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(self.to_str().as_str())
     }
 }
 impl Say for crate::Path {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(self.to_str().as_str())
     }
 }
 impl<T: Say + Clone + 'static> Say for List<T> {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         if self.is_null() {
             return to.push_str("null");
         }
@@ -284,14 +284,14 @@ impl<T: Say + Clone + 'static> Say for List<T> {
             if i > 0 {
                 to.push_str(", ")
             }
-            v.say(to)
+            v.say_to(to)
         }
         to.push(']')
     }
 }
 impl<T: Say + ?Sized> Say for &T {
-    fn say(&self, to: &mut String) {
-        (**self).say(to)
+    fn say_to(&self, to: &mut String) {
+        (**self).say_to(to)
     }
 }
 /// `cat!(a, " and ", b)`: one text of all of them.
@@ -300,7 +300,7 @@ macro_rules! cat {
     ($($v:expr),* $(,)?) => {{
         #[allow(unused_mut)]
         let mut o = String::new();
-        $( $crate::Say::say(&$v, &mut o); )*
+        $( $crate::Say::say_to(&$v, &mut o); )*
         $crate::Str::from(o)
     }};
 }
@@ -402,7 +402,7 @@ impl Parted for f32 {
         Part::Num(*self as f64)
     }
 }
-macro_rules! text_part { ($($t:ty),*) => { $(impl Parted for $t { fn part(&self) -> Part { let mut o = String::new(); self.say(&mut o); Part::Text(o) } })* }; }
+macro_rules! text_part { ($($t:ty),*) => { $(impl Parted for $t { fn part(&self) -> Part { let mut o = String::new(); self.say_to(&mut o); Part::Text(o) } })* }; }
 text_part!(Str, bool, crate::Ex, crate::Path);
 impl<T: Say + Clone + 'static> Parted for List<T> {
     fn part(&self) -> Part {
@@ -611,7 +611,7 @@ impl Text {
         self.0.is_null()
     }
     pub fn append(&self, v: impl Say) -> Text {
-        unsafe { v.say(&mut *self.0.0.as_ptr()) }
+        unsafe { v.say_to(&mut *self.0.0.as_ptr()) }
         self.clone()
     }
     pub fn append_part(&self, s: &Str, from: i32, to: i32) -> Text {
@@ -632,7 +632,7 @@ impl Text {
     }
 }
 impl Say for Text {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         to.push_str(self.0.0.peek())
     }
 }

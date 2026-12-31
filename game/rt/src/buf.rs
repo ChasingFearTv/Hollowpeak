@@ -36,7 +36,7 @@ macro_rules! typed {
         #[inline]
         pub fn $put(&self, v: $t) -> Buf { self.$put_at(self.p.pos.get(), v); self.p.pos.add(size_of::<$t>() as i32); self.clone() }
         #[inline]
-        pub fn $put_at(&self, i: i32, v: $t) { let p = self.room(i, size_of::<$t>()); let b = if self.m.big.get() { v.to_be_bytes() } else { v.to_le_bytes() }; unsafe { *(p as *mut [u8; size_of::<$t>()]) = b } }
+        pub fn $put_at(&self, i: i32, v: $t) -> &Buf { let p = self.room(i, size_of::<$t>()); let b = if self.m.big.get() { v.to_be_bytes() } else { v.to_le_bytes() }; unsafe { *(p as *mut [u8; size_of::<$t>()]) = b }; self }
     )* };
 }
 impl Buf {
@@ -56,6 +56,10 @@ impl Buf {
         m.v.set(vec![0; (n as usize).div_ceil(8)]);
         m.at.set(m.v.peek().as_ptr() as usize);
         Buf::over(m, 0, n)
+    }
+    /// Whether the first byte of a number is the highest one.
+    pub fn is_big(&self) -> bool {
+        self.m.big.get()
     }
     /// The same with the high byte first, as Java begins.
     pub fn new_big(n: i32) -> Buf {
@@ -125,12 +129,12 @@ impl Buf {
     /// asIntBuffer().put(a), asFloatBuffer().get(a) and so on: whole arrays from here on, without moving.
     pub fn write_ints(&self, i: i32, a: &Arr<i32>) {
         for (k, v) in a.slice().iter().enumerate() {
-            self.put_int_at(i + k as i32 * 4, *v)
+            self.put_int_at(i + k as i32 * 4, *v);
         }
     }
     pub fn write_floats(&self, i: i32, a: &Arr<f32>) {
         for (k, v) in a.slice().iter().enumerate() {
-            self.put_float_at(i + k as i32 * 4, *v)
+            self.put_float_at(i + k as i32 * 4, *v);
         }
     }
     pub fn read_ints(&self, a: &Arr<i32>) {

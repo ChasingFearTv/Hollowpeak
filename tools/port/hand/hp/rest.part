@@ -1,0 +1,107 @@
+//# hp.Bones.kept
+fn kept(s: &Seg, free: fn(usize)) -> Any {
+let k = Kept::new(s); let at = s.address() as usize; rt::shared::when_gone(&k, &fun!(move || free(at))); Any::of(k)
+}
+//# hp.Bones.rig
+pub fn rig_own(&self, table: &Arr<f64>, ids: &Arr<i32>, hand: f64) -> Any {
+let at = unsafe { crate::native::hp_rig(Bones::of_ds(table).ptr() as _, table.len() / Solver::WIDE, Seg::of(ids).ptr() as _, ids.len(), hand) } as usize;
+if at == 0 { Ex::text(ExKind::IllegalState, &s!("the simulation refuses this skeleton")).throw(); }
+Bones::kept(&Seg::at(at), |a| unsafe { crate::native::hp_rig_free(a as _) })
+}
+//# hp.Bones.clip
+pub fn clip_own(&self, t: &Arr<f64>, k: &Arr<f64>) -> Any {
+Bones::kept(&Seg::at(unsafe { crate::native::hp_clip(Bones::of_ds(t).ptr() as _, Bones::of_ds(k).ptr() as _, t.len()) } as usize), |a| unsafe { crate::native::hp_clip_free(a as _) })
+}
+//# hp.Bones.soft/3
+pub fn soft_own(&self, r: &Any, lies: &Arr<i32>, t: f64) -> Any {
+Bones::kept(&Seg::at(unsafe { crate::native::hp_soft(Bones::at(r).ptr() as _, Seg::of(lies).ptr() as _, t) } as usize), |a| unsafe { crate::native::hp_soft_free(a as _) })
+}
+//# hp.Bones.flesh/1
+pub fn flesh_own(&self, r: &Any) -> Any {
+Bones::kept(&Seg::at(unsafe { crate::native::hp_flesh(Bones::at(r).ptr() as _) } as usize), |a| unsafe { crate::native::hp_flesh_free(a as _) })
+}
+//# hp.Core.Stream.save
+pub fn save(&self, f: &Path, seed: i32) -> bool { self.file(crate::native::hp_stream_save, f, seed) != 0 }
+/// Both ways between the world and its file; what went wrong is thrown in the words of the simulation.
+fn file(&self, way: unsafe extern "C" fn(*mut crate::native::Handle, *const u8, i32, i32, *mut i32) -> i32, f: &Path, seed: i32) -> i32 {
+let p = f.to_absolute_path().to_str(); let mut n = 0; let r = unsafe { way(self.at.ptr() as _, p.as_str().as_ptr(), p.as_str().len() as i32, seed, &mut n) };
+if r < 0 { let why: Vec<u8> = self.list(n).iter().map(|b| b as u8).collect(); rt::fail(ExKind::Io, &String::from_utf8_lossy(&why)) }
+r
+}
+//# hp.Core.Stream.load
+pub fn load(&self, f: &Path, seed: i32) { self.file(crate::native::hp_stream_load, f, seed); }
+//# hp.Library.number
+pub fn number(field: &Str) -> i32 {
+Blocks::constant(field).or_else(|| Items::constant(field)).unwrap_or_else(|| Ex::text(ExKind::IllegalArgument, &cat!("no block or item ", field)).throw())
+}
+//# hp.Lore.read(DataInput)
+pub fn read_1(&self, i: &Input) {
+self.forget();
+macro_rules! row { ($t:ty, $to:ident) => { for _ in 0..i.read_int() { let n = i.read_utf(); if let Some(v) = <$t>::values().iter().find(|v| v.name().equals(&n)) { self.$to.add(v); } } } } // others are no longer part of the game
+row!(Brew, brews); row!(Power, powers); row!(wear::Boon, boons); row!(Book, books);
+for k in 0..self.left.len() { self.left.set(k, i.read_double()); }
+self.fresh.set(i.read_int()); self.rested.set(i.read_double());
+}
+//# hp.Music.ogg
+pub fn ogg(p: &Path) -> Arr<i8> {
+let (v, ch, rate) = crate::vorbis::read(Files::read_all_bytes(p).as_u8()).unwrap_or_else(|_| rt::fail(ExKind::Io, "it is not OGG Vorbis (Opus inside an OGG is not known)"));
+let q = ch.min(2); Qoa::pack(&Arr::from_vec(v.chunks_exact(ch).flat_map(|c| c[..q].to_vec()).collect()), q as i32, rate)
+}
+//# engine.gfx.Pictures.load
+pub fn load(f: &Path) -> Ref<Img> {
+match std::fs::read(f.real()).map_err(|e| e.to_string()).and_then(|b| pic::read(&b).map_err(|e| e.into())) {
+Ok(p) => { let q: Vec<i32> = if p.grey { p.px.chunks_exact(4).map(|c| { let v = pic::grey(c[0]); (c[3] as i32) << 24 | v << 16 | v << 8 | v }).collect() } else { p.px.chunks_exact(4).map(|c| (c[3] as i32) << 24 | (c[0] as i32) << 16 | (c[1] as i32) << 8 | c[2] as i32).collect() }; Img::new_3(p.w as i32, p.h as i32, &Arr::from_vec(q)) }
+Err(e) => { Log::error(&cat!("picture ", f, ": ", &*e), &Ex::NULL); Ref::NULL }
+}
+}
+//# engine.gfx.Gpu.Prog.build
+pub fn build(&self, must: bool) {
+if self.id.get() == 0 { self.id.set(Gl::program(&self.defs, &self.files)); }
+if self.id.get() == 0 && must && !Gpu::st().lenient.get() { Ex::text(ExKind::Runtime, &cat!("shader failed: ", Str::join_arr(&s!("+"), &self.files))).throw(); }
+}
+//# engine.core.Store.code
+pub fn code(cs: &Arr<Str>) -> i64 {
+cs.iter().fold(0i64, |h, c| { let v = crate::hand::code_of(c.as_str()); if v == 0 { rt::fail(ExKind::IllegalArgument, &format!("no source {c}")) } (h.rotate_left(5) ^ v) & 0xffffffff }) | 1 << 40
+}
+//# engine.ui.Ui.glyph
+pub fn glyph(&self, face: i32, px: i32, c: u16) -> Ref<G> {
+let k: i64 = (face as i64) << 40 | (px as i64) << 20 | c as i64;
+let g = self.glyphs.get(&k); if !g.is_null() { return g; }
+let (shape, adv) = Ui::font(face).letter(c, px);
+let Some([x0, y0, x1, y1]) = shape.within() else { let g = G::new(0., 0., 0., 0., 0, 0, 0, 0, adv); self.glyphs.put_quiet(k, g.clone()); return g; };
+let (x, y) = (x0.floor() as i32, y0.floor() as i32);
+let (gw, gh) = (x1.ceil() as i32 - x + 2, y1.ceil() as i32 - y + 2);
+if self.ax.get() + gw >= Ui::AS { self.ax.set(1); self.ay.add(self.ah.get() + 1); self.ah.set(0); }
+if self.ay.get() + gh >= Ui::AS { self.glyphs.clear(); self.ax.set(1); self.ay.set(1); self.ah.set(0); }
+let im = Board::new(gw, gh); let q = im.canvas(); q.set_ink(&Ink::rgb(255, 255, 255)); q.translate((1 - x) as f64, (1 - y) as f64); q.fill(&shape);
+let bb = Buf::of_bytes(&im.p.iter().map(|c| (c >> 24) as u8).collect::<Vec<u8>>());
+Gl::gl_pixel_storei(glc::GL_UNPACK_ALIGNMENT, 1);
+Gl::gl_texture_sub_image2_d(self.atlas.get(), 0, self.ax.get(), self.ay.get(), gw, gh, glc::GL_RED, glc::GL_UNSIGNED_BYTE, &bb);
+Gl::gl_pixel_storei(glc::GL_UNPACK_ALIGNMENT, 4);
+let s = Ui::AS as f32; let (ax, ay) = (self.ax.get(), self.ay.get());
+let g = G::new(ax as f32 / s, ay as f32 / s, (ax + gw) as f32 / s, (ay + gh) as f32 / s, gw, gh, x - 1, y - 1, adv);
+self.glyphs.put_quiet(k, g.clone()); self.ax.add(gw + 1); self.ah.set(rt::names::max(self.ah.get(), gh)); g
+}
+/// 0 for most of the text, 1 for titles.
+fn font(face: i32) -> &'static crate::hand::Font {
+static ALL: [std::sync::OnceLock<crate::hand::Font>; 2] = [const { std::sync::OnceLock::new() }; 2];
+ALL[face as usize].get_or_init(|| crate::hand::Font::open(if face == 0 { &["seguisb.ttf", "segoeui.ttf", "arial.ttf"] } else { &["palab.ttf", "constanb.ttf", "georgiab.ttf", "timesbd.ttf"] }))
+}
+//# hp.Main.age
+pub fn age() -> i64 { static T: std::sync::OnceLock<i64> = std::sync::OnceLock::new(); current_time_millis() - *T.get_or_init(current_time_millis) }
+//# hp.Gen.generate
+pub fn generate(&self, ck: &Ref<Chunk>) {
+if self.filler.peek().is_null() { self.filler.set(crate::hp::core::Filler::new()); }
+if !self.filler.get().fill(&self.S, ck) { Ex::text(ExKind::IllegalState, &cat!("no ground for ", ck.cx.get(), " ", ck.cz.get())).throw(); }
+ck.state.set(Chunk::READY);
+}
+//# hp.Gen.inJava/1
+/// Once more, for a piece of land that could not be made at the first try.
+pub fn in_java(&self, ck: &Ref<Chunk>) { self.generate(ck) }
+//# hp.Gen.inJava/2
+//# hp.Marks.get
+fn get<T>(i: &Input, m: &Ref<T>) -> Ref<T> {
+{ let m = m.up_to::<Mark>(); m.name.set(i.read_utf()); m.x.set(i.read_double()); m.y.set(i.read_double()); m.z.set(i.read_double()); m.color.set(i.read_int()); m.exact.set(i.read_boolean()); }
+m.clone()
+}
+//# hp.Lore.one

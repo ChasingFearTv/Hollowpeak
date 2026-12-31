@@ -19,13 +19,13 @@ pub struct Class {
 pub trait Obj: Default + 'static {
     const CLASS: Class;
     /// Equality and hash by value, for records. Others are only equal to themselves.
-    fn same(&self, _o: &Self) -> Option<bool> {
+    fn same_(&self, _o: &Self) -> Option<bool> {
         None
     }
-    fn hash(&self) -> Option<i32> {
+    fn hash_(&self) -> Option<i32> {
         None
     }
-    fn say(&self) -> Option<Str> {
+    fn say_(&self) -> Option<Str> {
         None
     }
 }
@@ -49,9 +49,9 @@ impl<T: Obj> Of<T> {
         },
         at: 16,
         drop: |p| unsafe { std::ptr::drop_in_place(p as *mut T) },
-        same: |a, b| unsafe { (*(a as *const T)).same(&*(b as *const T)) },
-        hash: |a| unsafe { (*(a as *const T)).hash() },
-        say: |a| unsafe { (*(a as *const T)).say() },
+        same: |a, b| unsafe { (*(a as *const T)).same_(&*(b as *const T)) },
+        hash: |a| unsafe { (*(a as *const T)).hash_() },
+        say: |a| unsafe { (*(a as *const T)).say_() },
     };
 }
 #[repr(C)]
@@ -184,9 +184,24 @@ pub fn under<T: Obj, U: Obj>(t: &T) -> Option<&U> {
 type Told = std::sync::Mutex<std::collections::HashMap<usize, Vec<Fun<dyn Fn()>>>>;
 static TOLD: std::sync::LazyLock<Told> = std::sync::LazyLock::new(Default::default);
 /// Runs this once nobody holds the object any more.
-pub fn when_gone<T>(o: &Ref<T>, f: &Fun<dyn Fn()>) {
+pub fn when_gone(o: &impl Held, f: &Fun<dyn Fn()>) {
+    let o = o.held();
     TOLD.lock().unwrap().entry(o.ref_id()).or_default().push(f.clone());
     o.head().told.store(1, Release);
+}
+/// What can be waited for with `when_gone`.
+pub trait Held {
+    fn held(&self) -> Ref<Blank>;
+}
+impl<T> Held for Ref<T> {
+    fn held(&self) -> Ref<Blank> {
+        self.up_to::<Blank>().clone()
+    }
+}
+impl Held for crate::Any {
+    fn held(&self) -> Ref<Blank> {
+        self.object()
+    }
 }
 /// Points to an object without keeping it.
 pub struct WeakIn(std::sync::Mutex<usize>);
@@ -402,7 +417,7 @@ impl<T> Ref<T> {
         if self.is_null() {
             return 0;
         }
-        unsafe { (self.head().info.hash)(self.0 as *const u8) }.unwrap_or(((self.0 as usize) >> 4) as i32)
+        unsafe { (self.head().info.hash)(self.0 as *const u8) }.unwrap_or((((self.0 as usize) >> 4) as u32).wrapping_mul(0x9E3779B1) as i32 >> 7 & 0x1FFFFFF)
     }
     pub fn to_str(&self) -> Str {
         if self.is_null() {
@@ -527,6 +542,44 @@ impl<T> Deref for Fin<T> {
         unsafe { &*self.0.get() }
     }
 }
+
+impl<T: PartialEq> PartialEq<T> for Fin<T> {
+    #[inline]
+    fn eq(&self, o: &T) -> bool {
+        **self == *o
+    }
+}
+impl<T: PartialEq> PartialEq for Fin<T> {
+    #[inline]
+    fn eq(&self, o: &Self) -> bool {
+        **self == **o
+    }
+}
+impl<'a, T> IntoIterator for &'a Fin<T>
+where
+    &'a T: IntoIterator,
+{
+    type Item = <&'a T as IntoIterator>::Item;
+    type IntoIter = <&'a T as IntoIterator>::IntoIter;
+    fn into_iter(self) -> Self::IntoIter {
+        (**self).into_iter()
+    }
+}
+impl<T: crate::text::Parted> crate::text::Parted for Fin<T> {
+    fn part(&self) -> crate::text::Part {
+        (**self).part()
+    }
+}
+impl<T: crate::Say> crate::Say for Fin<T> {
+    fn say_to(&self, to: &mut String) {
+        (**self).say_to(to)
+    }
+}
+macro_rules! same_as_fin { ($([$($g:tt)*] $t:ty),* $(,)?) => { $(impl<$($g)*> PartialEq<Fin<$t>> for $t {
+    #[inline]
+    fn eq(&self, o: &Fin<$t>) -> bool { *self == **o }
+})* } }
+same_as_fin!([T] Ref<T>, [T: 'static] crate::Arr<T>, [] crate::Any, [] Str, [] crate::threads::Thread, [T: ?Sized] Fun<T>, [T] crate::List<T>, [K, V] crate::Map<K, V>);
 
 /// A value that one thread writes while another reads.
 pub struct Vol<T> {
@@ -727,6 +780,7 @@ macro_rules! kinds {
                 }
             }
         }
+        impl PartialEq<$crate::Fin<$n>> for $n { #[inline] fn eq(&self, o: &$crate::Fin<$n>) -> bool { self.0 == (**o).0 } }
         impl Default for $n { #[inline] fn default() -> Self { $n(-1) } }
         impl std::ops::Deref for $n { type Target = $d; #[inline] fn deref(&self) -> &$d { $n::st().all.get(self.0) } }
         impl $crate::Key for $n {
@@ -734,7 +788,7 @@ macro_rules! kinds {
             #[inline] fn same(&self, o: &Self) -> bool { self.0 == o.0 }
             #[inline] fn order(&self, o: &Self) -> i32 { self.ordinal() - o.ordinal() }
         }
-        impl $crate::Say for $n { fn say(&self, to: &mut String) { to.push_str(self.to_str().as_str()) } }
+        impl $crate::Say for $n { fn say_to(&self, to: &mut String) { to.push_str(self.to_str().as_str()) } }
         impl $crate::text::Parted for $n { fn part(&self) -> $crate::text::Part { $crate::text::Part::Text(self.to_str().as_str().into()) } }
         impl $crate::list::Null for $n { type Or = $n; fn some(self) -> $n { self } fn none() -> $n { $n(-1) } }
         impl $crate::any::Thing for $n {

@@ -1,0 +1,14 @@
+//# engine.anim.Sculpt.add
+pub fn add(h: i64, o: &Any) -> i64 {
+use crate::hand::Summed;
+macro_rules! each { ($t:ty: $($f:ident)*) => { if o.holds::<Ref<$t>>() { let o = o.take::<Ref<$t>>(); let mut h = h; $(h = o.$f.sum(h);)* return h; } } }
+each!(crate::engine::anim::rig::Bone: name id parent x y z tx ty tz part r soft mid hang drag flesh reach pitch most tense flex digit knuckle twist);
+each!(crate::engine::anim::rig::Cut: part bone parent_part r);
+each!(crate::engine::anim::sculpt::Ribbon: p bones w wide twist seed shade dense rank zone);
+each!(crate::engine::anim::sculpt::Web: p w bones t zone shade far);
+each!(crate::engine::anim::sculpt::Look: v tint ears k up neck soft);
+each!(crate::engine::anim::sculpt::Patch: p w in_ bones nu nv sheet tint thick);
+each!(crate::engine::anim::sculpt::Group: limit ps less cell mat blend fine sides throat throat_soft hull hull_gap hull_in given thick base share bare like bands);
+each!(crate::engine::anim::sculpt::Prim: type_ bone col mat tint zone a b r0 r1 k cut sx sy sz q glow of);
+Ex::text(ExKind::IllegalState, &s!("cannot sum this up")).throw()
+}

@@ -336,7 +336,7 @@ impl<T: Clone> IntoIterator for &Arr<T> {
     }
 }
 impl<T: crate::Say> crate::Say for Arr<T> {
-    fn say(&self, to: &mut String) {
+    fn say_to(&self, to: &mut String) {
         if self.is_null() {
             return to.push_str("null");
         }
@@ -345,7 +345,7 @@ impl<T: crate::Say> crate::Say for Arr<T> {
             if i > 0 {
                 to.push_str(", ")
             }
-            v.say(to)
+            v.say_to(to)
         }
         to.push(']')
     }
@@ -375,4 +375,12 @@ macro_rules! arr {
 macro_rules! grid {
     ($t:ty; $n:expr) => { $crate::Arr::<$t>::new($n) };
     ($t:ty; $n:expr, $($m:expr),+) => {{ let n = $n; $crate::Arr::make(n, |_| $crate::grid![$t; $($m),+]) }};
+}
+
+impl Arr<i8> {
+    /// The same bytes without a sign.
+    pub fn as_u8(&self) -> &[u8] {
+        let s = self.slice();
+        unsafe { std::slice::from_raw_parts(s.as_ptr() as *const u8, s.len()) }
+    }
 }

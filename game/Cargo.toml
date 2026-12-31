@@ -1,0 +1,30 @@
+[package]
+name = "hollowpeak"
+version = "1.1.0"
+edition = "2024"
+publish = false
+default-run = "hollowpeak"
+
+[lib]
+name = "game"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hollowpeak"
+path = "src/main.rs"
+
+[dependencies]
+rt = { path = "rt" }
+hollowpeak-core = { path = "../core" }
+hollowpeak-vulkan = { path = "../vulkan" }
+ttf-parser = "0.25"
+
+# Whole numbers go round at their ends, as they always did in the game: hashes and seeds are made that way.
+[profile.dev]
+opt-level = 1
+overflow-checks = false
+debug = 1
+
+[profile.release]
+overflow-checks = false
+debug = 1

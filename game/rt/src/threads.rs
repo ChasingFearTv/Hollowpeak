@@ -492,3 +492,13 @@ pub fn lock_of(id: usize) -> &'static Monitor {
     static ALL: std::sync::LazyLock<Vec<Monitor>> = std::sync::LazyLock::new(|| (0..1024).map(|_| Monitor::default()).collect());
     &ALL[(id >> 4).wrapping_mul(0x9E3779B1) >> 7 & 1023]
 }
+
+/// How many things this computer can do at once.
+pub fn cores() -> i32 {
+    std::thread::available_parallelism().map_or(1, |n| n.get() as i32)
+}
+/// Has a thread of its own work this out.
+pub fn begin<T: Clone + 'static>(t: &Task<T>) {
+    let t = t.clone();
+    Thread::new(crate::fun!(move || t.run()), &crate::Str::from("task")).start()
+}

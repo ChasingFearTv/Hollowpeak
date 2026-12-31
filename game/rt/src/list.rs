@@ -308,10 +308,11 @@ impl<T: Clone + 'static> IntoIterator for &List<T> {
 pub struct DequeIn<T> {
     lock: Lock,
     v: Var<VecDeque<T>>,
+    most: Var<i32>,
 }
 impl<T> Default for DequeIn<T> {
     fn default() -> Self {
-        DequeIn { lock: Lock::default(), v: Var::new(VecDeque::new()) }
+        DequeIn { lock: Lock::default(), v: Var::new(VecDeque::new()), most: Var::new(i32::MAX) }
     }
 }
 impl<T: 'static> crate::Obj for DequeIn<T> {
@@ -362,6 +363,16 @@ impl<T: Clone + 'static> Deque<T> {
     fn with<R>(&self, f: impl FnOnce(&mut VecDeque<T>) -> R) -> R {
         let l = &*self.0;
         l.lock.with(|| f(unsafe { &mut *l.v.as_ptr() }))
+    }
+    /// One that is full with this many.
+    pub fn with_most(n: i32) -> Self {
+        let d = Self::new();
+        d.0.most.set(n);
+        d
+    }
+    /// How many more there is room for.
+    pub fn left(&self) -> i32 {
+        self.0.most.get() - self.size()
     }
     pub fn size(&self) -> i32 {
         self.with(|v| v.len() as i32)
@@ -532,6 +543,9 @@ impl<T: Clone + Null + 'static> Heap<T> {
 
 /// What lists are turned into and asked for.
 impl<T: Clone + 'static> List<T> {
+    pub fn to_list(&self) -> List<T> {
+        self.clone()
+    }
     pub fn copy_all(l: impl IntoIterator<Item = T>) -> List<T> {
         List::from_vec(l.into_iter().collect())
     }
