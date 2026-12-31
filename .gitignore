@@ -36,3 +36,4 @@ Thumbs.db
 /core/target/
 /game/**/target/
 /game/draft/
+tools/port/missing.txt

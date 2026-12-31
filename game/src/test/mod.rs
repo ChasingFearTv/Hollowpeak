@@ -21,6 +21,16 @@ pub mod arm_test;
 pub mod arm_body;
 pub mod installer_check;
 pub mod launcher_check;
+pub mod grip_check;
+pub mod stride_test;
+pub mod realm_test;
+pub mod bounds;
+pub mod gen_test;
+pub mod river_test;
+pub mod ore_test;
+pub mod isle_test;
+pub mod model_test;
+pub mod legacy_terrain_check;
 /// Runs one of them by its name.
 pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
     match name {
@@ -36,6 +46,15 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "ArmTest" => arm_test::ArmTest::main(args),
         "InstallerCheck" => installer_check::InstallerCheck::main(args),
         "LauncherCheck" => launcher_check::LauncherCheck::main(args),
+        "GripCheck" => grip_check::GripCheck::main(args),
+        "StrideTest" => stride_test::StrideTest::main(args),
+        "Bounds" => bounds::Bounds::main(args),
+        "GenTest" => gen_test::GenTest::main(args),
+        "RiverTest" => river_test::RiverTest::main(args),
+        "OreTest" => ore_test::OreTest::main(args),
+        "IsleTest" => isle_test::IsleTest::main(args),
+        "ModelTest" => model_test::ModelTest::main(args),
+        "LegacyTerrainCheck" => legacy_terrain_check::LegacyTerrainCheck::main(args),
         _ => panic!("no check is called {name}"),
     }
 }

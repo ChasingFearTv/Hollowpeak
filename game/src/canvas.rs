@@ -28,9 +28,12 @@ impl Board {
     }
     /// Without opacity.
     pub fn save(&self, f: &Path) {
+        rt::files::io(std::fs::write(f.real(), self.png()), f)
+    }
+    /// The same bytes a file would hold.
+    pub fn png(&self) -> Vec<u8> {
         let px: Vec<u8> = self.p.slice().iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect();
-        let b = crate::pic::write_png(self.w as usize, self.h as usize, 3, &px);
-        rt::files::io(std::fs::write(f.real(), b), f)
+        crate::pic::write_png(self.w as usize, self.h as usize, 3, &px)
     }
 }
 

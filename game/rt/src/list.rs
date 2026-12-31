@@ -612,6 +612,10 @@ impl<T: Clone + 'static> List<T> {
     pub fn limit(&self, n: i64) -> List<T> {
         List::from_vec(self.iter().take(n as usize).collect())
     }
+    /// All of them put together, beginning with `first`.
+    pub fn reduce(&self, first: T, f: impl Fn(&T, &T) -> T) -> T {
+        self.iter().fold(first, |a, b| f(&a, &b))
+    }
     /// The same on all processors.
     pub fn parallel(&self) -> Parallel<T> {
         Parallel(self.clone())
