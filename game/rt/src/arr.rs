@@ -54,6 +54,7 @@ impl<T> Arr<T> {
             }
             (p as *mut Head).write(Head { count: AtomicU32::new(1), len: n as i32, kind: const { &Kind { look: look_all::<T>, plain: !std::mem::needs_drop::<T>() } } });
             crate::census::count(std::any::type_name::<Arr<T>>(), 1, l.size());
+            crate::heap::array(l.size(), true);
             p.add(16) as *mut T
         }
     }
@@ -310,6 +311,7 @@ impl<T> Drop for Arr<T> {
             unsafe {
                 let n = self.head().len as usize;
                 crate::census::count(std::any::type_name::<Arr<T>>(), -1, layout::<T>(n).size());
+                crate::heap::array(layout::<T>(n).size(), false);
                 if std::mem::needs_drop::<T>() {
                     std::ptr::drop_in_place(std::ptr::slice_from_raw_parts_mut(self.0, n));
                 }

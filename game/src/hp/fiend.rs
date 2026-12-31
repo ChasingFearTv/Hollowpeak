@@ -71,6 +71,7 @@ pub struct Fiend {
 impl std::ops::Deref for Fiend { type Target = Mob; #[inline] fn deref(&self) -> &Mob { &self.base } }
 impl rt::Obj for Fiend {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 215, name: "hp.Fiend", above: &[319, 126] };
+    const WATCHED: bool = true;
     fn trace_(&self, to: &mut rt::cycles::Trace) {
         rt::Obj::trace_(&self.base, to);
         rt::cycles::see(&self.bed, to);

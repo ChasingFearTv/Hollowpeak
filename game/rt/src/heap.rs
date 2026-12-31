@@ -43,8 +43,21 @@ pub fn taken() -> usize {
     TAKEN.load(Relaxed)
 }
 
-/// Bytes in buffers for the graphics card and files. Java kept those outside of what it counted as its own.
-pub static BUFFERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Bytes in the pieces for small things alone, and in large arrays.
+static SMALL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ARRAYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// What Java counted as its own: the objects and arrays of the game. The large tables of the ground and the renderer, which are libraries in both
+/// versions, and buffers for the graphics card are not in it. All of that is in `taken`.
+pub fn objects() -> usize {
+    SMALL.load(Relaxed) + ARRAYS.load(Relaxed)
+}
+/// An array of so many bytes came or went.
+#[inline]
+pub fn array(bytes: usize, more: bool) {
+    if bytes > LARGEST {
+        if more { ARRAYS.fetch_add(bytes, Relaxed) } else { ARRAYS.fetch_sub(bytes, Relaxed) };
+    }
+}
 
 /// What lies in a free place: the next one, and in the first of a bundle the next bundle.
 struct Free {
@@ -91,6 +104,7 @@ impl Shelf {
                     return null_mut();
                 }
                 TAKEN.fetch_add(PIECE, Relaxed);
+                SMALL.fetch_add(PIECE, Relaxed);
                 (v.1, v.2) = (p, PIECE);
             }
             let first = v.1 as *mut Free;
