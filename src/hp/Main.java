@@ -47,6 +47,7 @@ public final class Main {
                     try { javax.imageio.ImageIO.write(image,"png",home.resolve("loading.png").toFile()); }
                     catch(java.io.IOException e){ throw new java.io.UncheckedIOException(e); }
                 });
+                boolean sized=!safe && q.windowWidth>=640 && q.windowHeight>=360;
                 w=new Window("Hollowpeak",safe?1024:1280,safe?576:720,false,hidden,Boolean.getBoolean("gldebug"),true);
                 boot.graphics(q,fresh,safe);
                 if(hidden)q.fullscreen=false;
@@ -67,6 +68,7 @@ public final class Main {
                         Installer.afterRestart();
                         boot.awaitPlay();
                     }
+                    if(sized)w.size(q.windowWidth,q.windowHeight);
                     w.reveal(q.fullscreen);
                     w.poll();
                     g.frame(1.0/60); w.swap();
@@ -104,7 +106,13 @@ public final class Main {
             last=now;
             g.frame(dt);
             w.swap();
+            pace(now, g.R.q.frameCap);
         }
+    }
+    /** Waits until the next frame may begin: asleep for most of it, awake for the last moment, because sleep ends late. */
+    static void pace(long began, int most) {
+        if (most <= 0) return; long until = began + 1_000_000_000L / most;
+        for (long left; (left = until - System.nanoTime()) > 0; ) if (left > 2_500_000) java.util.concurrent.locks.LockSupport.parkNanos(left - 2_000_000); else Thread.onSpinWait();
     }
 
     /** Opens a world, looks around for a few seconds and takes a picture. */

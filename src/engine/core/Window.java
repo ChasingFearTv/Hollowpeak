@@ -64,6 +64,11 @@ public final class Window {
     }
     /** Borderless full screen on the monitor the window is on. */
     public void fullscreen(boolean on) { if (hidden || on == full) return; full = on; if (on) { int[] x = new int[1], y = new int[1], a = new int[1], b = new int[1]; glfwGetWindowPos(id, x, y); glfwGetWindowSize(id, a, b); saved = new int[]{x[0], y[0], a[0], b[0]}; long m = glfwGetPrimaryMonitor(); GLFWVidMode v = glfwGetVideoMode(m); glfwSetWindowMonitor(id, m, 0, 0, v.width(), v.height(), v.refreshRate()); } else glfwSetWindowMonitor(id, NULL, Math.max(40, saved[0]), Math.max(40, saved[1]), saved[2], saved[3], 0); }
+    /** Size of the window when it does not fill the screen: at once, or when it leaves full screen. It never gets larger than the screen. */
+    public void size(int a, int b) {
+        if (hidden) return; GLFWVidMode v = glfwGetVideoMode(glfwGetPrimaryMonitor()); if (v != null) { a = Math.min(a, v.width()); b = Math.min(b, v.height()); } int x = v == null ? 40 : Math.max(0, (v.width() - a) / 2), y = v == null ? 40 : Math.max(30, (v.height() - b) / 2);
+        if (full) { saved = new int[]{x, y, a, b}; return; } glfwRestoreWindow(id); glfwSetWindowSize(id, a, b); glfwSetWindowPos(id, x, y);
+    }
     public void vsync(boolean on) { if (VULKAN) engine.gfx.Gl.vsync(on); else glfwSwapInterval(on ? 1 : 0); }
     public void poll() { Arrays.fill(hit, false); Arrays.fill(mhit, false); Arrays.fill(mup, false); dx = dy = wheel = 0; typed.setLength(0); glfwPollEvents(); }
     public void swap() { if (VULKAN) engine.gfx.Gl.swap(); else glfwSwapBuffers(id); } public boolean closing() { return glfwWindowShouldClose(id); } public void close() { glfwSetWindowShouldClose(id, true); }

@@ -11,6 +11,11 @@ public final class Quality {
     public int renderScale = 100, targetFps = 90; public boolean dynamic = true, vsync = false, fullscreen = true; public float sharpen = .5f, saturation = 1.1f, brightness = 1f, fov = 68;
     /** Air and light, as multiples of the normal look: distance haze, valley mist, sun rays, cloud amount and height, sun, light in the shade, glow around bright things. */ public float haze = 1, mist = 1, rays = 1, cloudAmount = 1, cloudHeight = 1, sunlight = 1, skylight = 1, glow = 1; public boolean clouds = true, cloudShade = true;
     /** Back to the normal look of air and light. */ public void air() { haze = mist = rays = cloudAmount = cloudHeight = sunlight = skylight = glow = brightness = 1; saturation = 1.1f; clouds = cloudShade = true; }
+    /** Most frames in a second, 0 for as many as there can be. */ public int frameCap;
+    /** Size of the window when it does not fill the screen; 0 for whatever it was dragged to. */ public int windowWidth, windowHeight;
+    /** Without: the sun shines through everything, and nothing is drawn for its shadows. */ public boolean sunShadows = true;
+    /** How sharp ground and walls stay at a flat angle: 0 as each picture needs it, then 1, 2, 4, 8 and 16 samples. */ public int filtering;
+    /** 0 plain, 1 with light on the bed and what is on the screen mirrored, 2 also what is not on the screen. */ public int water = 2;
     public Quality() { preset(2); rt(2); }
     public void preset(int p) {
         preset = p; viewChunks = new int[]{7, 10, 12, 16}[p]; farTiles = new int[]{3, 4, 5, 5}[p]; horizon = new int[]{1, 2, 3, 4}[p]; shadowSize = new int[]{1024, 2048, 2048, 3072}[p]; shadowDistance = new float[]{120, 220, 420, 520}[p]; grassDistance = new float[]{48, 80, 125, 175}[p]; grassDensity = new float[]{.45f, .7f, 1, 1}[p]; foliageDistance = new float[]{.6f, .8f, 1, 1.5f}[p];
