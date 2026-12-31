@@ -8,6 +8,7 @@ New worlds use the ecology generator. To compare the same seed with a previous r
 | HPP2 through HPP4 | frontier.v1 present | Frontier |
 | HPP5 | Version travels with the seed | Ecology |
 | HPP6 | Version travels with the seed | Wilds (unreleased) |
+| HPP8 | Version travels with the seed | Realms (unreleased), see [Settlements, ruins and deep places](SETTLEMENTS.md) |
 
 Player saves are atomically replaced. Both legacy variants continue writing HPP4 with their original marker rules. The terrain file carries a second copy of the seed. An unknown header or mismatched seed must stop loading before the game can autosave over the original. Keep the generator choice immutable for the lifetime of the shared world, including its map and distant tiles. If another change would alter existing seed output, assign another generator version first.
 

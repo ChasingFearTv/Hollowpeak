@@ -126,6 +126,9 @@ fn cells(x: f64, z: f64, q: f64, size: i32) -> [RangeInclusive<i32>; 2] {
     [x, z].map(|v| ((v - q) / c).floor() as i32..=((v + q) / c).floor() as i32)
 }
 
+/// How many blocks the land of a settlement or ruin of realms may lie beyond the radius of its site. The test `reaches` measures it.
+pub const BEYOND: i32 = 60;
+
 impl World {
     pub fn spacing(&self) -> i32 {
         if self.style.frontier { 570 } else { 900 }
@@ -242,6 +245,7 @@ impl World {
                 take(self.plan(m, s.cell[0], (s.cell[1], s.cell[2])));
             }
         }
+        let away = |s: &Site| ((s.x as f64 - x).abs()).max((s.z as f64 - z).abs()) - rad;
         // trails first: whatever a town does to the ground goes over them
         for t in [trail::TRAIL, trail::BROKEN, 0, 1, 2, 3, 7, 8, 9, 10, region::RUIN] {
             if t >= region::RUIN && !self.style.realms {
@@ -261,9 +265,13 @@ impl World {
                 for j in b.clone() {
                     if t == 0 {
                         let side = |v: i32, o: f64| ((v as f64 - o).abs() - rad).max(0.);
-                        if self.site(m, (i, j)).is_none_or(|s| hypot(side(s.x, x), side(s.z, z)) > s.radius + 34.) {
+                        let far = |s: &Site| if self.style.realms { away(s) > s.radius + BEYOND as f64 } else { hypot(side(s.x, x), side(s.z, z)) > s.radius + 34. };
+                        if self.site(m, (i, j)).is_none_or(|s| far(&s)) {
                             continue;
                         }
+                    }
+                    if t == region::RUIN && self.ruin(m, (i, j)).is_none_or(|s| away(&s) > s.radius + BEYOND as f64) {
+                        continue;
                     }
                     // a trail only counts where it runs
                     if t == trail::TRAIL && !(0..2).any(|d| self.trail(m, (i, j), d).is_some_and(|l| l.near(x, z, rad + 6.))) || t == trail::BROKEN && self.lost(m, (i, j)).is_none_or(|l| !l.line.near(x, z, rad + 6.)) {

@@ -1171,6 +1171,42 @@ trait Pipe: Sized {
 }
 impl Pipe for i32 {}
 
+/// No settlement and no ruin reaches further than the distance at which chunks ask for it (plans_near).
+#[test]
+fn reaches() {
+    if dump().is_none() || env("REACHES", 0) == 0 {
+        return;
+    }
+    use crate::build::sites::BEYOND;
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let most = std::sync::Mutex::new([[-999i32; 3]; 2]);
+    std::thread::scope(|e| {
+        for _ in 0..env("THREADS", 12) {
+            e.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(&seed) = SEEDS.get(i).filter(|_| i < env("SEEDS", 20) as usize) else { return };
+                let w = world(seed);
+                for a in -2..=1 {
+                    for b in -2..=1 {
+                        for (n, t) in [(0, super::region::RUIN), (1, 0)] {
+                            let Some(s) = w.walk(|m| if n == 0 { w.ruin(m, (a, b)) } else { w.site(m, (a, b)).map(|s| s.clone()) }) else { continue };
+                            let Some(p) = plan_of(&w, t, (a, b)) else { continue };
+                            let over = [s.x - p.reach[0], p.reach[1] - s.x, s.z - p.reach[2], p.reach[3] - s.z].into_iter().max().unwrap() - s.radius as i32;
+                            let c = w.cell(t);
+                            let past = [a * c - p.reach[0], p.reach[1] - (a + 1) * c, b * c - p.reach[2], p.reach[3] - (b + 1) * c].into_iter().max().unwrap();
+                            let mut q = most.lock().unwrap();
+                            q[n] = [q[n][0].max(over), q[n][1].max(0) + 1, q[n][2].max(past)];
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let q = *most.lock().unwrap();
+    println!("blocks beyond the radius of the site, how many and the furthest beyond the cell: ruins {:?}, settlements {:?}", q[0], q[1]);
+    assert!(q[0][0] <= BEYOND && q[1][0] <= BEYOND && q[0][2] <= 130 && q[1][2] <= 215);
+}
+
 /// Where the time goes when a new hero looks for a place to start.
 #[test]
 fn start_time() {
@@ -1180,6 +1216,10 @@ fn start_time() {
     let w = world(SEEDS[env("FIRST", 0) as usize]);
     let t = std::time::Instant::now();
     let say = |what: &str| println!("{what}: {} ms", t.elapsed().as_millis());
+    if env("ONLY_START", 0) == 1 {
+        println!("{:?}", w.walk(|m| w.spawn(m, false)));
+        return say("the start");
+    }
     w.walk(|m| {
         for k in [(0, 0), (1, 0), (0, 1), (-1, -1)] {
             w.site(m, k);
