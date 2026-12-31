@@ -1623,3 +1623,31 @@ fn regions() {
     let (p, q) = (mean(0, None), mean(1, None));
     println!("all: mean area {:.0} ({}) -> {:.0} ({}) chunks, {:.1} times", p.0, p.1, q.0, q.1, q.0 / p.0);
 }
+
+/// Draws the regions of a world, before beside after, SIDE pixels of STEP blocks each: regions-<seed>.ppm in REALM_OUT.
+#[test]
+fn region_map() {
+    if dump().is_none() || std::env::var("MAP").is_err() {
+        return;
+    }
+    let (seed, step, side) = (env("MAP", 1), env("STEP", 8), env("SIDE", 700));
+    let mut w = world(seed);
+    let mut px = vec![0u8; (side * side * 6) as usize];
+    for (k, vast) in [false, true].into_iter().enumerate() {
+        w.style.vast = vast;
+        w.walk(|m| {
+            let mut o = Col::DRY;
+            for j in 0..side {
+                for i in 0..side {
+                    w.land(m, ((i - side / 2) * step) as f64, ((j - side / 2) * step) as f64, &mut o);
+                    let c: [u8; 3] = if o.h < crate::land::SEA { [40, 70, 120] } else { let h = (o.bio as u32 + 3).wrapping_mul(2654435761); [90 + (h >> 24) as u8 / 2, 90 + (h >> 16) as u8 / 2, 70 + (h >> 8) as u8 / 2] };
+                    let at = ((i + k as i32 * side + j * side * 2) * 3) as usize;
+                    px[at..at + 3].copy_from_slice(&c);
+                }
+            }
+        });
+    }
+    let mut all = format!("P6 {} {side} 255\n", side * 2).into_bytes();
+    all.extend(px);
+    std::fs::write(out(&format!("regions-{seed}.ppm")), all).unwrap();
+}

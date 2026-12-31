@@ -2,7 +2,8 @@
 
 ## A new engine under the same game
 
-* Hollowpeak now draws with **Vulkan**, and much of its work is done in Rust: building the land, movement, creatures, fights and items. The game, its world and how far you can see stay as they were.
+* The whole game now runs as a **Rust** program and draws with **Vulkan**. It no longer contains or needs Java. Gameplay, content, your saves and how far you can see stay as they were.
+* **Check for Update** in an older version brings you here. Your worlds and settings stay in `Saved Games\Hollowpeak`.
 * If Vulkan cannot start on your PC, the game goes back to OpenGL by itself. You can also choose with **Options > Graphics > Renderer**. The change counts from the next start. Safe Mode always uses OpenGL.
 
 ## One page for graphics
@@ -26,6 +27,7 @@
 
 These need a new world. Your existing worlds keep their land.
 
+* **Biomes are much larger.** Each is 2.5 to 4 times as wide as before, so it covers about 6 to 16 times the ground. Hills, rivers and settlements keep their size.
 * Woods have clearings, thickets, young trees and scrub along their edges. Glassroot Basin has pools with crystal rims. Frostveil has level snow benches.
 * People live in hamlets, villages, towns and large towns, from 4 to more than 100 buildings. There are six building styles. Everybody has a bed, and grown people have a place to work. Traders stand at market stalls in towns.
 * Trails lead from where you start to the nearest settlement. Signposts at gates and forks name the next places and point the way.
@@ -73,7 +75,7 @@ The adult bodies use adapted CC0 geometry and shape targets from the [MakeHuman 
 
 ## Frontier Plus
 
-Start a new world for smaller biomes, more settlements and winding travel routes. Existing worlds keep their original layout. Watch for toppled pillars in the Ruins of Caldris and explore Gloam Barrows, Dawnspire Gardens, March of the Keep, Glassroot Basin, Cinder March, Moonlit Sanctuary, Briar Court, Ivory Reach, Frostveil Steps and Saffron Bazaar. Most travelers are peaceful. Their notes point to local destinations.
+Start a new world for more settlements and winding travel routes. Existing worlds keep their original layout. Watch for toppled pillars in the Ruins of Caldris and explore Gloam Barrows, Dawnspire Gardens, March of the Keep, Glassroot Basin, Cinder March, Moonlit Sanctuary, Briar Court, Ivory Reach, Frostveil Steps and Saffron Bazaar. Most travelers are peaceful. Their notes point to local destinations.
 
 * Craft a bow at a bench with 4 sticks and 3 fiber. Make 8 flint arrows with 2 sticks, 1 feather and 1 stone. At the bench, add coals, ice or a venom fang to upgrade arrows. Right-click to switch tips. Hold left-click to draw and release to fire.
 * Try Bowyer for more arrow damage or Thornblood for shorter poison effects. With Polymorph equipped, press X to transform, scroll to change form, left-click to attack and right-click for a special power. Press X again to return early. Forms last up to 24 seconds. Use R for a heavy attack. Each of the 33 forms has its own special power. Switching forms cancels pending impacts and summoned allies. It keeps your current cooldown.

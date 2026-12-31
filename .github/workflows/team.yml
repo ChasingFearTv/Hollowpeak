@@ -19,7 +19,7 @@ jobs:
   check:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     outputs:
       base: ${{ steps.snapshot.outputs.base }}
       head: ${{ steps.snapshot.outputs.head }}
@@ -34,11 +34,7 @@ jobs:
         run: |
           echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD^2)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: Restore test assets and run Windows checks
+      - name: Restore test assets, build the game and run its checks
         shell: pwsh
         run: |
           git lfs install --local
@@ -49,13 +45,14 @@ jobs:
             if ($attempt -eq 3) { exit 1 }
             Start-Sleep -Seconds 5
           }
-          New-Item -ItemType Directory -Path out,out-test | Out-Null
-          javac -encoding UTF-8 -d out -cp 'lib/*' (Get-ChildItem src -Filter *.java -Recurse).FullName
+          python tools/shaders.py
           if ($LASTEXITCODE) { exit 1 }
-          javac -encoding UTF-8 -d out-test -cp 'out;lib/*' (Get-ChildItem test -Filter *.java -Recurse).FullName
+          Push-Location game
+          cargo build --locked --profile quick --features tests
           if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
           foreach ($test in 'StartupCheck','StoryCheck','LauncherCheck','InstallerCheck') {
-            java '-Dengine.res=res' -cp 'out;out-test;lib/*' "hp.$test"
+            game/target/quick/hollowpeak.exe '-Dhp.home=test-home/check' --run $test
             if ($LASTEXITCODE) { exit 1 }
           }
 

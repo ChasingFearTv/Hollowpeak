@@ -59,3 +59,9 @@ WorldUpgradeCheck copies saves into a temporary game home and also creates a new
 - Seed 1337 had 142 rivers and 607 waterfalls. Across 260 sampled chunks, all 84,371 water columns passed the bank checks. The 400-chunk island sample included 678 sky silver blocks. The island test sums independent worker results and counts only natural terrain for density checks.
 - A paired development run across seven scenes, with 36 warmup and 36 measured chunks per scene per generator, recorded median generation of 11.03 ms for Frontier and 11.09 ms for Ecology. Combined p95 was 60.85 and 32.81 ms respectively. Results vary with cache fills and scheduling. The initial comparison before optimization was 10.50 and 10.30 ms median, 21.52 and 24.88 ms p95. These are generation timings, not predicted frame rates.
 - Use the shipping 8 GB Java heap for visual tests. Artificially low limits failed during travel and full gameplay checks. The 700-chunk ore stress test also passed at 2.8 GB after limiting retention of distant structure plans. This does not establish a lower memory requirement for the renderer.
+
+## How large regions are
+
+Since the `VAST` generation (save number `0x48505039`) the climate of a place is looked up on a stretched map: `broad()` in `core/src/land.rs`, and the same in `Gen.landInJava`. The stretch itself changes slowly from place to place, from 2.54 to 3.93 times in the eight worlds measured, 3.1 on average, and the mean area of a region grew 8.4 times. Shares of the regions, hills, rivers and settlements did not change.
+
+Measure it with `REALM_DUMP=<folder of hp.RealmDump> cargo test --release --lib check::regions -- --nocapture` in `core`; `MAP=<seed> ... check::region_map` draws a world before and after.

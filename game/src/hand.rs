@@ -214,7 +214,7 @@ pub fn memory() -> i64 { rt::heap::objects() as i64 }
 pub fn temp_folder(name: &Str) -> Path { own_folder(&Path::of(&Str::from(std::env::temp_dir().to_string_lossy().as_ref())), name) }
 /// A new folder of its own below this one.
 pub fn own_folder(p: &Path, name: &Str) -> Path {
-    let q = p.resolve(&cat!(name, nano_time()));
+    let q = p.resolve(&cat!(name, std::process::id() as i64, "-", nano_time()));
     Files::create_directories(&q);
     q
 }

@@ -1,6 +1,6 @@
 # Settlements, ruins and deep places
 
-New worlds use the `REALMS` generation, save number `0x48505038` (HPP8). It is planned by Rust alone, in `core/src/realm`. Without `hpcore.dll` such a world does not open and stays unharmed. Older worlds keep their own generator.
+New worlds use the `VAST` generation, save number `0x48505039` (HPP9): the settlements described here, in regions 2.5 to 4 times as wide. `REALMS`, `0x48505038` (HPP8), is the same with the smaller regions. It is planned by Rust alone, in `core/src/realm`. Without `hpcore.dll` such a world does not open and stays unharmed. Older worlds keep their own generator.
 
 ## What there is
 

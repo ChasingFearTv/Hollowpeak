@@ -1,4 +1,4 @@
-"""Build the same Windows ZIP locally and in CI. Run from the repository root with JDK 25."""
+"""Build the same Windows ZIP locally and in CI: the Rust game with everything it needs, and no Java. Run from the repository root with Rust."""
 import argparse
 import hashlib
 import os
@@ -8,15 +8,18 @@ import shutil
 import subprocess
 import zipfile
 
-from native_build import native
+import shaders
 
 LIMIT = 2**31  # GitHub requires release assets smaller than 2 GiB.
 EXCLUDE = {"art/CHATGPT LIST.txt", "art/EFFECTS LIST.txt", "art/music/MUSIC LIST.txt",
            "res/sounds/tune_town.2.qoa"}  # retired track
+# Versions up to 1.0.6 ran on Java and refuse an update without these files. They are never used: once the new game has started, it
+# replaces itself without them. Drop them when nobody can have such an old version any more.
+STAND_INS = ("app/hollowpeak.jar", "runtime/bin/server/jvm.dll")
 
 
-def run(*args):
-    subprocess.run(args, check=True)
+def run(*args, **more):
+    subprocess.run([str(a) for a in args], check=True, **more)
 
 
 def git(*args):
@@ -33,7 +36,7 @@ def inputs():
             if name and name not in EXCLUDE and not name.startswith("art/reference/")]
 
 
-def assets(paths, previous, made):
+def assets(paths, previous):
     # Reuse only LFS objects whose bytes match the current commit. Download changed objects.
     wanted = set(paths)
     objects = {line[67:]:line[:64] for line in git("lfs", "ls-files", "--long").splitlines()
@@ -41,14 +44,6 @@ def assets(paths, previous, made):
     missing = []
     if previous:
         with zipfile.ZipFile(previous) as source:
-            for name in source.namelist():
-                # Paint caches contain atlas tiles at the old sizes. Bake them from
-                # this revision during the UV audit instead of shipping stale data.
-                if name.startswith("Hollowpeak/app/made/paint_"):
-                    continue
-                if re.fullmatch(r"Hollowpeak/app/made/[A-Za-z0-9_.-]+\.bin", name):
-                    with source.open(name) as src, (made / Path(name).name).open("wb") as dst:
-                        shutil.copyfileobj(src, dst)
             for name, oid in objects.items():
                 file = Path(name)
                 if digest(file) == oid:
@@ -91,59 +86,75 @@ def archive(folder, dest):
     with zipfile.ZipFile(dest) as z:
         if z.testzip() is not None:
             raise ValueError("ZIP integrity check failed")
-        for name in ["Hollowpeak.exe", "app/hollowpeak.jar", "runtime/bin/server/jvm.dll", "app/res/version.txt",
-                     "app/native/hpcore.dll", "app/native/hpvulkan.dll", "app/native/spirv/programs.txt"]:
+        for name in ["Hollowpeak.exe", "glfw.dll", "OpenAL.dll", "app/res/version.txt", "app/Hollowpeak.cfg",
+                     "app/spirv/programs.txt", "app/spirv/pipelines.txt", *STAND_INS]:
             if not z.getinfo("Hollowpeak/"+name).file_size:
                 raise ValueError("Empty file: " + name)
     print(dest, dest.stat().st_size, digest(dest), flush=True)
 
 
+def cargo(target, *more):
+    """Builds the game and returns the program."""
+    here = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo.exe"
+    if not Path(here).exists():
+        raise SystemExit("Rust is missing. Install it from https://rustup.rs")
+    # a PC that has built this before needs no network
+    far = [] if os.environ.get("CI") else ["--offline"]
+    run(here, "build", "--release", "--locked", *far, "--bin", "hollowpeak", "--target-dir", target, *more, cwd="game")
+    return target / "release/hollowpeak.exe"
+
+
+def libraries(game):
+    """The window and sound libraries out of the archives in lib."""
+    for jar in Path("lib").glob("*natives*.jar"):
+        with zipfile.ZipFile(jar) as z:
+            for name in z.namelist():
+                if name.endswith(("/glfw.dll", "/OpenAL.dll")):
+                    (game / name.split("/")[-1]).write_bytes(z.read(name))
+
+
 def build(out, version, previous):
     if not re.fullmatch(r"\d{1,9}\.\d{1,9}\.\d{1,9}", version):
         raise ValueError("Expected major.minor.patch")
-    java = Path(os.environ["JAVA_HOME"]) / "bin"
-    work = out / "input"
-    classes, tests, cache = out / "classes", out / "tests", out / "made"
-    for d in (work, classes, tests, cache):
-        d.mkdir(parents=True)
-    paths = inputs()
-    assets(paths, previous, cache)
-    for folder, dest, cp in [("src", classes, "lib/*"), ("test", tests, f"{classes};lib/*")]:
-        sources = list(Path(folder).rglob("*.java"))
-        run(java/"javac.exe", "-encoding", "UTF-8", "-d", dest, "-cp", cp, *sources)
-    run(java/"jar.exe", "--create", "--file", work/"hollowpeak.jar", "--main-class", "hp.Main", "-C", classes, ".")
-    for lib in Path("lib").glob("*.jar"):
-        shutil.copyfile(lib, work/lib.name)
-    cmd = [java/"jpackage.exe", "--type", "app-image", "--name", "Hollowpeak", "--dest", out,
-           "--input", work, "--main-jar", "hollowpeak.jar", "--main-class", "hp.Main",
-           "--icon", "package/hollowpeak.ico", "--app-version", version, "--description", "Hollowpeak",
-           "--add-modules", "java.base,java.desktop,java.management,jdk.unsupported,jdk.crypto.ec"]
-    for opt in ["-Xmx8g", "-XX:+UseZGC", "--enable-native-access=ALL-UNNAMED",
-                "-Dengine.res=$APPDIR/res", "-Dengine.art=$APPDIR/art", "-Dengine.made=$APPDIR/made",
-                "-Dhp.core=$APPDIR/native/hpcore.dll", "-Dengine.vulkan=$APPDIR/native/hpvulkan.dll",
-                "-Dengine.spirv=$APPDIR/native/spirv"]:
-        cmd += ["--java-options", opt]
-    run(*cmd)
+    out.mkdir(parents=True)
     game = out / "Hollowpeak"
     app = game / "app"
+    paths = inputs()
+    assets(paths, previous)
+    app.mkdir(parents=True)
+    target = Path("game/target").resolve()
+    tests = out / "checks.exe"
+    stamp = Path("res/version.txt")
+    before = stamp.read_bytes()
+    stamp.write_text(version + "\n", encoding="ascii")  # Windows shows it in the properties of the program
+    try:
+        shutil.copyfile(cargo(target, "--features", "tests"), tests)
+        shutil.copyfile(cargo(target), game / "Hollowpeak.exe")
+    finally:
+        stamp.write_bytes(before)
+    libraries(game)
+    for name in ("glfw.dll", "OpenAL.dll"):
+        shutil.copyfile(game / name, out / name)
     for name in paths:
         (app/name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, app/name)
-    (app/"res/version.txt").write_text(version+"\n", encoding="ascii")
-    cache.rename(app/"made")
-    native(app/"native")
-    run(java/"java.exe", "--enable-native-access=ALL-UNNAMED", "-cp", f"{app}/*;{tests}", "NativeCheck", app/"native")
+    (app/"res/version.txt").write_text(version + "\n", encoding="ascii")
+    (app/"Hollowpeak.cfg").write_text("# Settings of the program, one name=value in each line\n", encoding="ascii")
+    for name in STAND_INS:
+        (game/name).parent.mkdir(parents=True, exist_ok=True)
+        (game/name).write_text("Not used. Hollowpeak runs without Java; older versions look for this file before they update.\n", encoding="ascii")
+    shaders.build(Path("res/shaders").resolve(), app/"spirv", Path("vulkan/shaders/programs.txt").resolve())
     for name in ("package/Hollowpeak Safe Mode.cmd", "docs/UPDATE.md"):
         shutil.copyfile(name, game/Path(name).name)
     (game/"CREDITS.txt").write_bytes(Path("package/CREDITS.txt").read_bytes() + b"\n" +
                                    b"".join(Path("res/sounds/CREDITS.txt").read_bytes().splitlines(True)[2:]))
-    for check in ("StartupCheck", "StoryCheck", "LauncherCheck", "InstallerCheck"):
-        run(java/"java.exe", f"-Dengine.res={app/'res'}", "-cp", f"{app}/*;{tests}", "hp."+check)
-    run(java/"java.exe", "-Xmx6g", "--enable-native-access=ALL-UNNAMED",
-        f"-Dengine.art={app/'art'}", "-cp", f"{app}/*;{tests}", "engine.anim.MaterialCheck", app/"made")
-    run(java/"java.exe", "-Xmx6g", "--enable-native-access=ALL-UNNAMED",
-        f"-Dengine.art={app/'art'}", f"-Dengine.res={app/'res'}",
-        "-cp", f"{app}/*;{tests}", "hp.GripCheck", app/"made")
+    # The checks run on the files of the package. The last two also bake the pictures and models of the gear into it.
+    made = app / "made"
+    made.mkdir()
+    home = out / "home"
+    for check, *args in (["StartupCheck"], ["StoryCheck"], ["LauncherCheck"], ["InstallerCheck"], ["MaterialCheck", made], ["GripCheck", made]):
+        print("Check:", check, flush=True)
+        run(tests, f"-Dengine.res={app/'res'}", f"-Dengine.art={app/'art'}", f"-Dhp.home={home}", "--run", check, *args)
     archive(game, out/f"Hollowpeak-Windows-{version}.zip")
 
 
@@ -151,6 +162,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--version", default=Path("res/version.txt").read_text().strip())
-    parser.add_argument("--previous", type=Path, help="Verified prior release ZIP for cached assets")
+    parser.add_argument("--previous", type=Path, help="Verified prior release ZIP, whose unchanged assets are reused")
     args = parser.parse_args()
     build(args.output.resolve(), args.version, args.previous)

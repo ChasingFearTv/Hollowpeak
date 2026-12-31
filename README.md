@@ -208,7 +208,7 @@ Sometimes the greatest adventure is simply stopping to appreciate the world arou
 
 ## Powered by Its Own Engine
 
-Hollowpeak is built from the ground up using a custom Java game engine powered by LWJGL and OpenGL.
+Hollowpeak is built from the ground up using a custom game engine written in Rust and powered by Vulkan. On a PC where Vulkan cannot start, it falls back to OpenGL.
 
 Rather than relying on an established commercial game engine, Hollowpeak contains its own systems for rendering, animation, physics, combat, audio, procedural generation, and user interfaces.
 
@@ -268,18 +268,19 @@ Hollowpeak is an independently developed game and remains an evolving experience
 
 ### Working from source
 
-Install Git LFS and run `git lfs pull` in your clone before building. The game needs the actual models, sounds, images and animation clips. If you only want to play, use the packaged Windows build. The GitHub source ZIP does not include the Windows launcher or bundled runtime.
+Install Git LFS and run `git lfs pull` in your clone before building. The game needs the actual models, sounds, images and animation clips. If you only want to play, use the packaged Windows build. The GitHub source ZIP does not include the finished Windows game.
 
 See the [update notes](docs/UPDATE.md) for startup troubleshooting, villager dialogue and the achievements journal.
 
 ### Checking older worlds before a release
 
-After building on Windows, run these from Git Bash with JDK 25 configured as described in [AGENTS.md](AGENTS.md).
+After building the checks on Windows as described in [AGENTS.md](AGENTS.md), run these from Git Bash.
 
 ```bash
-bash run-test.sh hp.LauncherCheck
-bash run-test.sh hp.InstallerCheck
-T=900 bash run-test.sh hp.WorldUpgradeCheck "$HOME/Saved Games/Hollowpeak/worlds"
+G="game/target/quick/hollowpeak.exe -Dhp.home=test-home/check -Dengine.spirv=vulkan/spirv --run"
+$G LauncherCheck
+$G InstallerCheck
+$G WorldUpgradeCheck "$(cygpath -m "$HOME/Saved Games/Hollowpeak/worlds")"
 ```
 
 The last command needs a graphics device and at least one existing save. It opens temporary copies, plays a few frames, saves and reopens each world, and checks inventory, chests, progression, position and terrain edits. It leaves the original saves in place. Keep test saves and logs out of Git.
@@ -288,7 +289,7 @@ The last command needs a graphics device and at least one existing save. It open
 
 Players with the launcher can choose **Check for Update**, then **Update**. No GitHub account is required. For a first install or an older build without the button, extract the Windows ZIP from the [latest public release](https://github.com/ChasingFearTv/Hollowpeak/releases/latest) and run `Hollowpeak.exe`.
 
-Ready team PRs merge after Windows checks. Use a draft or the `hold` label to wait for review. Game changes on main trigger [Publish Windows](.github/workflows/publish.yml). It increments the last public patch number or uses a higher version requested in `res/version.txt`. The packaged version is written into the ZIP. The workflow checks the archive and verifies the GitHub upload before publishing. Run it manually on main with **dry_run** to test packaging without releasing. See [team instructions](AGENTS.md#finish-the-update) for recovery.
+Ready team PRs merge after Windows checks. Use a draft or the `hold` label to wait for review. Game changes on main trigger [Publish Windows](.github/workflows/publish.yml). It increments the last public patch number or uses a higher version requested in `res/version.txt`. The packaged version is written into the ZIP. The workflow checks the archive and verifies the GitHub upload before publishing. `python tools/windows_release.py --output build/windows` makes the same ZIP on your PC. Run the workflow manually on main with **dry_run** to test packaging without releasing. See [team instructions](AGENTS.md#finish-the-update) for recovery.
 
 ## Community & Contributions
 
@@ -314,7 +315,7 @@ Whether you wish to improve the engine, refine gameplay, create artwork, report 
 
 **Created by [ChasingFearTv](https://github.com/ChasingFearTv)**
 
-Built using Java, LWJGL, OpenGL, and a custom game engine.
+Built using Rust, Vulkan, OpenGL, and a custom game engine.
 
 Special acknowledgment to the MakeHuman community and the creators of the third-party resources used throughout the project.
 

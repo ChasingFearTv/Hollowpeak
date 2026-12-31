@@ -4,16 +4,17 @@ Read this before editing, whether you are a person or an AI assistant. These are
 
 ## Engine migration: preserve the game
 
-**Hollowpeak is an existing game getting a new engine. It is not being remade.** The Java game on `main` decides how gameplay, content and visuals should be. These rules override older notes, including those in `native/`:
+**Hollowpeak is an existing game that got a new engine. It is not being remade.** Since 1.1.0 the released game is Rust and Vulkan (`game`, `core`, `vulkan`) and needs no Java. The Java source in `src` stays as the reference for how gameplay, content and visuals should be. These rules override older notes:
 
 - Keep every existing feature and asset unless the owner approves its removal. No placeholders or simplified replacements.
 - Keep the original view distance at every preset: 7, 10, 12 or 16 chunks, plus distant land out to 4 to 16 km.
 - Old beta worlds need not load, but must be detected and left unchanged. This never permits dropping gameplay.
 - Code that compiles, or a Rust module with a matching name, is not proof of parity. Verify behavior.
 - Compare speed only with equal scene, quality, resolution and view distance.
-- Do not merge an incomplete migration into `main`.
+- `game/src` is still converted from `src` by `tools/port`. Fix gameplay code in `src`, the converter or `tools/port/hand`, then run `bash tools/port/port.sh`: converting again overwrites edits in `game/src`. Commit both.
+- World generation runs in `core`. A change to the land of new worlds needs a new generation number, so that existing worlds keep theirs.
 
-Before engine or `native/` work, read the [recovery plan](docs/MIGRATION_RECOVERY_PLAN.md) and [current progress](docs/MIGRATION_PROGRESS.md). Update the progress page when you finish.
+Before engine work, read the [parity checklist](docs/RUST_PARITY_CHECKLIST.md). It says what is proven, what is not and how to compare. Update it when you finish.
 
 ## Before editing
 
@@ -65,16 +66,19 @@ Apply these rules when adding or replacing a weapon, tool, handle, skin or pose.
 
 ## Build and test
 
-Game code lives in `src/hp`, the engine in `src/engine`, assets in `res` and `art`, and checks in `test`. Keep changes focused. Preserve existing world saves, stable IDs and settings. Test loading an old save on a copy when changing persistence.
+The game is built from `game`, `core` (world generation, saves, animation) and `vulkan` (renderer). Its Java original lives in `src/hp` and `src/engine`, assets in `res` and `art`, and checks in `test`. Keep changes focused. Preserve existing world saves, stable IDs and settings. Test loading an old save on a copy when changing persistence.
 
-For a Windows development checkout, use JDK 25 and Git Bash. Set `JAVA_HOME` to the JDK directory. For a fresh clone use `git clone -c core.autocrlf=false https://github.com/ChasingFearTv/Hollowpeak.git` to keep the shell scripts on LF line endings. Run the LFS setup above, then use these commands from the root.
+For a Windows development checkout, use [Rust](https://rustup.rs), Python 3 and Git Bash. JDK 25 is needed only to convert changed Java or to run the original for comparison. For a fresh clone use `git clone -c core.autocrlf=false https://github.com/ChasingFearTv/Hollowpeak.git` to keep the shell scripts on LF line endings. Run the LFS setup above, then use these commands from the root.
 
 ```bash
-export JB="$(cygpath -u "$JAVA_HOME")/bin"
-bash build.sh && bash run-test.sh hp.StartupCheck && bash run-test.sh hp.StoryCheck
+python tools/shaders.py
+cd game && cargo build --locked --profile quick --features tests && cd ..
+for c in StartupCheck StoryCheck LauncherCheck InstallerCheck; do game/target/quick/hollowpeak.exe -Dhp.home=test-home/check --run $c; done
 ```
 
-For gameplay, run a relevant hidden-window scene on a Windows PC with OpenGL 4.6, for example `bash run-test.sh Play stories` for achievements and dialogue. See [Play.java](test/Play.java) for scenes. Review generated screenshots locally. For documentation changes, verify links and examples. Report exactly what ran, what failed and what still needs testing.
+Always give `-Dhp.home=<test folder>` to a test build, so that it stays away from your real worlds. For the original, set `JB` to the JDK's `bin` and use `bash build.sh` and `bash run-test.sh hp.StartupCheck`.
+
+For gameplay, run a relevant hidden-window scene on a Windows PC with a graphics card, for example `game/target/quick/hollowpeak.exe -Dhp.home=test-home/check -Dengine.spirv=vulkan/spirv --run Play stories` for achievements and dialogue. See [Play.java](test/Play.java) for scenes. Review generated screenshots locally. For documentation changes, verify links and examples. Report exactly what ran, what failed and what still needs testing.
 
 ## Commit and share
 
