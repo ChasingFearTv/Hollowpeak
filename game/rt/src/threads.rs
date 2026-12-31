@@ -103,6 +103,8 @@ impl<T> Carry<T> {
 struct TaskIn<T> {
     done: Mutex<Option<Result<T, Ex>>>,
     ready: Condvar,
+    f: crate::Fun<dyn Fn() -> T>,
+    begun: AtomicBool,
 }
 /// A result that is still being made: FutureTask and CompletableFuture.
 pub struct Task<T>(Option<Arc<TaskIn<T>>>);
@@ -142,27 +144,35 @@ impl<T: Clone + 'static> Task<T> {
         self.0.is_none()
     }
     /// Begins at once, on a thread of its own.
-    pub fn start(name: &str, f: impl FnOnce() -> T + 'static) -> Task<T> {
-        let t = Task(Some(Arc::new(TaskIn { done: Mutex::new(None), ready: Condvar::new() })));
-        let (q, f) = (t.clone(), Carry(f));
-        spawn(name, move || {
-            let f = f.get();
-            let r = attempt(f);
-            let q = q.0.as_ref().unwrap();
-            *q.done.lock().unwrap() = Some(r);
-            q.ready.notify_all();
-        });
+    pub fn start(name: &str, f: crate::Fun<dyn Fn() -> T>) -> Task<T> {
+        let t = Task::of(f);
+        let q = t.clone();
+        spawn(name, move || q.run());
         t
     }
-    fn of(&self) -> &TaskIn<T> {
+    /// One that waits for `run`.
+    pub fn of(f: crate::Fun<dyn Fn() -> T>) -> Task<T> {
+        Task(Some(Arc::new(TaskIn { done: Mutex::new(None), ready: Condvar::new(), f, begun: AtomicBool::new(false) })))
+    }
+    /// Does it here, unless somebody else has begun already.
+    pub fn run(&self) {
+        let q = self.inside();
+        if q.begun.swap(true, AcqRel) {
+            return;
+        }
+        let r = attempt(|| (q.f)());
+        *q.done.lock().unwrap() = Some(r);
+        q.ready.notify_all();
+    }
+    fn inside(&self) -> &TaskIn<T> {
         self.0.as_ref().map_or_else(|| crate::shared::null(), |t| t)
     }
     pub fn is_done(&self) -> bool {
-        self.of().done.lock().unwrap().is_some()
+        self.inside().done.lock().unwrap().is_some()
     }
     /// Waits for it. What it failed with comes as the cause of another failure.
     pub fn get(&self) -> T {
-        let t = self.of();
+        let t = self.inside();
         let mut d = t.done.lock().unwrap();
         while d.is_none() {
             d = t.ready.wait(d).unwrap();
@@ -176,49 +186,110 @@ impl<T: Clone + 'static> Task<T> {
         if self.is_done() { self.get() } else { or }
     }
 }
-/// A thread that ends with the program.
+/// Begins this on a thread of its own, which ends with the program.
 pub fn spawn(name: &str, f: impl FnOnce() + 'static) -> Thread {
-    let f = Carry(f);
-    let stop = Arc::new(AtomicBool::new(false));
-    let s = stop.clone();
-    let h = std::thread::Builder::new()
-        .name(name.into())
-        .stack_size(16 << 20)
-        .spawn(move || {
-            STOP.with(|q| q.set(Some(s)));
-            let f = f.get();
-            if let Err(e) = attempt(f) {
-                eprintln!("{}: {}", std::thread::current().name().unwrap_or("?"), e.trace())
+    let f = Mutex::new(Some(Carry(f)));
+    let t = Thread::new(
+        crate::fun!(move || {
+            let f = f.lock().unwrap().take();
+            if let Some(f) = f {
+                f.get()()
             }
-        })
-        .unwrap_or_else(|e| crate::fail(Kind::Error, &e.to_string()));
-    Thread(Some(Arc::new(ThreadIn { h: Mutex::new(Some(h)), stop })))
+        }),
+        &crate::Str::from(name),
+    );
+    t.start();
+    t
 }
-thread_local!(static STOP: Var<Option<Arc<AtomicBool>>> = const { Var::new(None) });
 struct ThreadIn {
+    name: crate::Str,
+    f: Mutex<Option<crate::Fun<dyn Fn()>>>,
     h: Mutex<Option<std::thread::JoinHandle<()>>>,
-    stop: Arc<AtomicBool>,
+    who: Mutex<Option<std::thread::Thread>>,
+    stop: AtomicBool,
+    calm: AtomicBool,
 }
+unsafe impl Send for ThreadIn {}
+unsafe impl Sync for ThreadIn {}
+thread_local!(static HERE: Var<Option<Thread>> = const { Var::new(None) });
 #[derive(Clone, Default)]
 pub struct Thread(Option<Arc<ThreadIn>>);
+impl PartialEq for Thread {
+    fn eq(&self, o: &Self) -> bool {
+        match (&self.0, &o.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
 impl Thread {
     pub const NULL: Thread = Thread(None);
     pub fn is_null(&self) -> bool {
         self.0.is_none()
     }
+    /// One that waits for `start`.
+    pub fn new(f: crate::Fun<dyn Fn()>, name: &crate::Str) -> Thread {
+        Thread(Some(Arc::new(ThreadIn { name: name.clone(), f: Mutex::new(Some(f)), h: Mutex::new(None), who: Mutex::new(None), stop: AtomicBool::new(false), calm: AtomicBool::new(false) })))
+    }
+    pub fn start(&self) {
+        let t = self.of();
+        let f = Carry(t.f.lock().unwrap().take().unwrap_or_else(|| crate::fail(Kind::IllegalState, "started twice")));
+        let me = self.clone();
+        let h = std::thread::Builder::new()
+            .name(t.name.as_str().into())
+            .stack_size(16 << 20)
+            .spawn(move || {
+                let f = f.get();
+                if me.of().calm.load(Relaxed) {
+                    lower()
+                }
+                HERE.with(|h| h.set(Some(me)));
+                if let Err(e) = attempt(|| f()) {
+                    eprintln!("{}: {}", std::thread::current().name().unwrap_or("?"), e.trace())
+                }
+            })
+            .unwrap_or_else(|e| crate::fail(Kind::Error, &e.to_string()));
+        *t.who.lock().unwrap() = Some(h.thread().clone());
+        *t.h.lock().unwrap() = Some(h);
+    }
+    /// The thread that asks.
+    pub fn current() -> Thread {
+        HERE.with(|h| {
+            if h.peek().is_none() {
+                let n = std::thread::current();
+                let t = Thread::new(crate::Fun::NULL, &crate::Str::from(n.name().unwrap_or("thread")));
+                *t.of().who.lock().unwrap() = Some(n);
+                h.set(Some(t))
+            }
+            h.peek().clone().unwrap()
+        })
+    }
+    fn of(&self) -> &ThreadIn {
+        self.0.as_ref().map_or_else(|| crate::shared::null(), |t| t)
+    }
+    pub fn get_name(&self) -> crate::Str {
+        self.of().name.clone()
+    }
+    /// Below 5 it only works when others leave time for it.
+    pub fn set_priority(&self, p: i32) {
+        self.of().calm.store(p < 5, Relaxed)
+    }
     /// Asks it to end.
     pub fn interrupt(&self) {
-        if let Some(t) = &self.0 {
-            t.stop.store(true, Relaxed);
-            if let Some(h) = &*t.h.lock().unwrap() {
-                h.thread().unpark()
-            }
+        let t = self.of();
+        t.stop.store(true, Relaxed);
+        if let Some(w) = &*t.who.lock().unwrap() {
+            w.unpark()
         }
     }
-    pub fn is_alive(&self) -> bool {
-        self.0.as_ref().is_some_and(|t| t.h.lock().unwrap().as_ref().is_some_and(|h| !h.is_finished()))
+    pub fn is_interrupted(&self) -> bool {
+        self.of().stop.load(Relaxed)
     }
-    /// Waits for its end, at most this long.
+    pub fn is_alive(&self) -> bool {
+        self.of().h.lock().unwrap().as_ref().is_some_and(|h| !h.is_finished())
+    }
+    /// Waits for its end, at most this long; 0 is for ever.
     pub fn join(&self, ms: i64) {
         let until = Instant::now() + Duration::from_millis(if ms <= 0 { u32::MAX as u64 } else { ms as u64 });
         while self.is_alive() && Instant::now() < until {
@@ -226,15 +297,28 @@ impl Thread {
         }
     }
 }
+#[cfg(windows)]
+fn lower() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> isize;
+        fn SetThreadPriority(h: isize, p: i32) -> i32;
+    }
+    unsafe {
+        SetThreadPriority(GetCurrentThread(), -1);
+    }
+}
+#[cfg(not(windows))]
+fn lower() {}
 pub fn interrupted() -> bool {
-    STOP.with(|s| s.peek().as_ref().is_some_and(|s| s.load(Relaxed)))
+    HERE.with(|h| h.peek().as_ref().is_some_and(|t| t.is_interrupted()))
 }
 /// Fails when somebody asks this thread to end meanwhile.
 pub fn sleep(ms: i64) {
     let until = Instant::now() + Duration::from_millis(ms.max(0) as u64);
     loop {
         if interrupted() {
-            STOP.with(|s| s.peek().as_ref().unwrap().store(false, Relaxed));
+            Thread::current().of().stop.store(false, Relaxed);
             crate::fail(Kind::Interrupted, "sleep interrupted")
         }
         let now = Instant::now();
@@ -277,4 +361,134 @@ impl Latch {
         let n = self.0.0.lock().unwrap();
         *self.0.1.wait_timeout_while(n, Duration::from_millis(ms.max(0) as u64), |n| *n > 0).unwrap().0 <= 0
     }
+}
+
+/// Lets only so many in at a time.
+#[derive(Clone, Default)]
+pub struct Sema(Arc<(Mutex<i32>, Condvar)>);
+impl Sema {
+    pub fn new(n: i32) -> Sema {
+        Sema(Arc::new((Mutex::new(n), Condvar::new())))
+    }
+    pub fn acquire(&self) {
+        let mut n = self.0.0.lock().unwrap();
+        while *n <= 0 {
+            n = self.0.1.wait(n).unwrap()
+        }
+        *n -= 1
+    }
+    pub fn release(&self) {
+        *self.0.0.lock().unwrap() += 1;
+        self.0.1.notify_one()
+    }
+}
+/// A few threads that do what they are given, in order.
+#[derive(Clone, Default)]
+pub struct Pool(Arc<(Mutex<std::collections::VecDeque<crate::Fun<dyn Fn()>>>, Condvar)>);
+impl Pool {
+    pub fn new(n: i32) -> Pool {
+        let p = Pool::default();
+        for i in 0..n {
+            let q = p.clone();
+            let t = Thread::new(
+                crate::fun!(move || {
+                    loop {
+                        let mut l = q.0.0.lock().unwrap();
+                        while l.is_empty() {
+                            l = q.0.1.wait(l).unwrap()
+                        }
+                        let f = l.pop_front().unwrap();
+                        drop(l);
+                        if let Err(e) = attempt(|| f()) {
+                            eprintln!("{}", e.trace())
+                        }
+                    }
+                }),
+                &crate::Str::from(format!("pool-{i}")),
+            );
+            t.set_priority(4);
+            t.start();
+        }
+        p
+    }
+    pub fn execute(&self, f: &crate::Fun<dyn Fn()>) {
+        self.0.0.lock().unwrap().push_back(f.clone());
+        self.0.1.notify_one()
+    }
+}
+/// A number that several threads count with.
+pub struct Count<T>(Arc<AtomicI64>, std::marker::PhantomData<T>);
+unsafe impl<T> Send for Count<T> {}
+unsafe impl<T> Sync for Count<T> {}
+impl<T> Clone for Count<T> {
+    fn clone(&self) -> Self {
+        Count(self.0.clone(), std::marker::PhantomData)
+    }
+}
+impl<T> Default for Count<T> {
+    fn default() -> Self {
+        Count(Default::default(), std::marker::PhantomData)
+    }
+}
+macro_rules! count { ($($t:ty),*) => { $(impl Count<$t> {
+    pub fn new(v: $t) -> Self { Count(Arc::new(AtomicI64::new(v as i64)), std::marker::PhantomData) }
+    pub fn get(&self) -> $t { self.0.load(SeqCst) as $t }
+    pub fn set(&self, v: $t) { self.0.store(v as i64, SeqCst) }
+    /// Adds this and gives what was there before.
+    pub fn step(&self, v: $t) -> $t { self.0.fetch_add(v as i64, SeqCst) as $t }
+    pub fn swap(&self, v: $t) -> $t { self.0.swap(v as i64, SeqCst) as $t }
+    pub fn exchange(&self, was: $t, v: $t) -> bool { self.0.compare_exchange(was as i64, v as i64, SeqCst, SeqCst).is_ok() }
+})* }; }
+count!(i32, i64);
+/// A value each thread has for itself.
+pub struct Local<T>(Option<Arc<crate::Fun<dyn Fn() -> T>>>);
+unsafe impl<T> Send for Local<T> {}
+unsafe impl<T> Sync for Local<T> {}
+impl<T> Clone for Local<T> {
+    fn clone(&self) -> Self {
+        Local(self.0.clone())
+    }
+}
+impl<T> Default for Local<T> {
+    fn default() -> Self {
+        Local(None)
+    }
+}
+thread_local!(static MINE: Var<std::collections::HashMap<usize, Box<dyn std::any::Any>>> = Var::default());
+impl<T: Clone + Default + 'static> Local<T> {
+    pub const NULL: Local<T> = Local(None);
+    pub fn is_null(&self) -> bool {
+        self.0.is_none()
+    }
+    pub fn new() -> Self {
+        Local(Some(Arc::new(crate::fun!(T::default))))
+    }
+    pub fn with(f: crate::Fun<dyn Fn() -> T>) -> Self {
+        Local(Some(Arc::new(f)))
+    }
+    fn id(&self) -> usize {
+        self.0.as_ref().map_or_else(|| crate::shared::null(), |a| Arc::as_ptr(a) as usize)
+    }
+    pub fn get(&self) -> T {
+        let id = self.id();
+        if let Some(v) = MINE.with(|m| m.peek().get(&id).map(|v| v.downcast_ref::<T>().unwrap().clone())) {
+            return v;
+        }
+        let v = (self.0.as_ref().unwrap())();
+        self.set(v.clone());
+        v
+    }
+    pub fn set(&self, v: T) {
+        let old = MINE.with(|m| unsafe { (*m.as_ptr()).insert(self.id(), Box::new(v)) });
+        drop(old)
+    }
+    pub fn remove(&self) {
+        let old = MINE.with(|m| unsafe { (*m.as_ptr()).remove(&self.id()) });
+        drop(old)
+    }
+}
+/// The lock of something that has none of its own, by where it lies.
+pub fn lock_of(id: usize) -> &'static Monitor {
+    static ALL: std::sync::LazyLock<Vec<Monitor>> = std::sync::LazyLock::new(|| (0..1024).map(|_| Monitor::default()).collect());
+    &ALL[(id >> 4).wrapping_mul(0x9E3779B1) >> 7 & 1023]
 }

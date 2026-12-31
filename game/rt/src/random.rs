@@ -27,6 +27,11 @@ impl Random {
         r.set_seed(seed);
         r
     }
+    /// This thread's own.
+    pub fn ours() -> Random {
+        thread_local!(static OURS: Random = Random::fresh());
+        OURS.with(|r| r.clone())
+    }
     /// Another one each time.
     pub fn fresh() -> Random {
         static N: AtomicU64 = AtomicU64::new(8682522807148012);

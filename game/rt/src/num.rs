@@ -136,3 +136,21 @@ pub fn chance() -> f64 {
     thread_local!(static R: crate::Random = crate::Random::fresh());
     R.with(|r| r.next_double())
 }
+#[inline]
+pub fn floor_div_l(a: i64, b: i64) -> i64 {
+    let q = a / b;
+    if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
+}
+/// i++ of a local, where its old value is used
+#[inline]
+pub fn inc<T: Copy + std::ops::Add<Output = T> + One>(v: &mut T) -> T {
+    let o = *v;
+    *v = o + T::ONE;
+    o
+}
+#[inline]
+pub fn dec<T: Copy + std::ops::Sub<Output = T> + One>(v: &mut T) -> T {
+    let o = *v;
+    *v = o - T::ONE;
+    o
+}

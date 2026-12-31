@@ -97,8 +97,7 @@ impl<T> Arr<T> {
     }
     #[inline]
     pub fn set(&self, i: i32, v: T) {
-        let old = unsafe { std::ptr::replace(self.at(i), v) };
-        drop(old);
+        crate::shared::late(unsafe { std::ptr::replace(self.at(i), v) })
     }
     /// Sets it and gives the new value.
     #[inline]
@@ -127,8 +126,21 @@ impl<T> Arr<T> {
         self.head();
         ArrIter { a: self.clone(), i: 0 }
     }
-    pub fn id(&self) -> usize {
+    pub fn ref_id(&self) -> usize {
         self.0 as usize
+    }
+    /// One more or one less that holds it, for memory handed out by address.
+    pub(crate) fn hold(at: usize) {
+        std::mem::forget(std::mem::ManuallyDrop::new(Arr(at as *mut T)).clone())
+    }
+    pub(crate) fn let_go(at: usize) {
+        drop(Arr(at as *mut T))
+    }
+}
+impl<T> Arr<crate::Ref<T>> {
+    /// As an array of a class they all extend.
+    pub fn up_to<U>(&self) -> &Arr<crate::Ref<U>> {
+        unsafe { &*(self as *const Self as *const Arr<crate::Ref<U>>) }
     }
 }
 impl<T: Clone> Arr<T> {
@@ -201,6 +213,23 @@ impl<T: Key> Arr<T> {
     }
     pub fn sort_range(&self, from: i32, to: i32) {
         (unsafe { self.slice_mut() })[from as usize..to as usize].sort_by(|a, b| a.order(b).cmp(&0));
+    }
+    /// Arrays.sort with an order of one's own
+    pub fn sort_by(&self, f: impl Fn(&T, &T) -> i32) {
+        let mut l = self.to_vec();
+        l.sort_by(|a, b| f(a, b).cmp(&0));
+        for (i, v) in l.into_iter().enumerate() {
+            self.set(i as i32, v)
+        }
+    }
+    /// Arrays.equals, where either may be nothing
+    pub fn same_all(a: &Arr<T>, b: &Arr<T>) -> bool {
+        a.equals(b)
+    }
+    /// Arrays.mismatch of two parts
+    pub fn mismatch(&self, from: i32, to: i32, o: &Arr<T>, at: i32, end: i32) -> i32 {
+        let (a, b) = (&self.slice()[from as usize..to as usize], &o.slice()[at as usize..end as usize]);
+        a.iter().zip(b).position(|(a, b)| !a.same(b)).map_or(if a.len() == b.len() { -1 } else { a.len().min(b.len()) as i32 }, |i| i as i32)
     }
     /// Arrays.binarySearch
     pub fn binary_search(&self, v: T) -> i32 {
@@ -281,6 +310,44 @@ impl<T> Default for Arr<T> {
 impl<T> PartialEq for Arr<T> {
     fn eq(&self, o: &Self) -> bool {
         self.0 == o.0
+    }
+}
+/// Arrays.deepHashCode
+pub trait Deep {
+    fn deep(&self) -> i32;
+}
+macro_rules! flat { ($($t:ty),*) => { $(impl Deep for $t { fn deep(&self) -> i32 { Key::hash(self) } })* }; }
+flat!(i8, i16, u16, i32, i64, f32, f64, bool, crate::Str);
+impl<T: Deep> Deep for Arr<T> {
+    fn deep(&self) -> i32 {
+        self.hash_deep()
+    }
+}
+impl<T: Deep> Arr<T> {
+    pub fn hash_deep(&self) -> i32 {
+        if self.is_null() { 0 } else { self.slice().iter().fold(1i32, |h, v| crate::key::mix(h, v.deep())) }
+    }
+}
+impl<T: Clone> IntoIterator for &Arr<T> {
+    type Item = T;
+    type IntoIter = ArrIter<T>;
+    fn into_iter(self) -> ArrIter<T> {
+        self.iter()
+    }
+}
+impl<T: crate::Say> crate::Say for Arr<T> {
+    fn say(&self, to: &mut String) {
+        if self.is_null() {
+            return to.push_str("null");
+        }
+        to.push('[');
+        for (i, v) in self.slice().iter().enumerate() {
+            if i > 0 {
+                to.push_str(", ")
+            }
+            v.say(to)
+        }
+        to.push(']')
     }
 }
 pub struct ArrIter<T> {

@@ -240,23 +240,60 @@ impl<T: Clone + 'static> Iterator for ListIter<T> {
     }
 }
 /// An iterator that can take out what it has just given: java.util.Iterator.
+#[derive(Clone)]
 pub struct Walk<T> {
-    l: List<T>,
+    l: Vec<T>,
     i: Var<i32>,
+    /// How many are gone already.
+    gone: Var<i32>,
+    out: crate::Fun<dyn Fn(i32, &T)>,
+}
+impl<T> Default for Walk<T> {
+    fn default() -> Self {
+        Walk { l: vec![], i: Var::new(0), gone: Var::new(0), out: crate::Fun::NULL }
+    }
 }
 impl<T: Clone + 'static> Walk<T> {
+    fn by(l: Vec<T>, out: impl Fn(i32, &T) + 'static) -> Walk<T> {
+        Walk { l, i: Var::new(0), gone: Var::new(0), out: crate::fun!(out) }
+    }
     pub fn new(l: &List<T>) -> Walk<T> {
-        Walk { l: l.clone(), i: Var::new(0) }
+        let q = l.clone();
+        Walk::by(l.to_vec(), move |i, _| {
+            q.remove_at(i);
+        })
+    }
+    pub fn of_set(l: &crate::Set<T>) -> Walk<T>
+    where
+        T: Key,
+    {
+        let q = l.clone();
+        Walk::by(l.to_vec(), move |_, e| {
+            q.remove(e);
+        })
+    }
+    pub fn of_deque(l: &Deque<T>) -> Walk<T> {
+        let q = l.clone();
+        Walk::by(l.to_vec(), move |i, _| {
+            let old = q.with(|v| v.remove(i as usize));
+            drop(old)
+        })
     }
     pub fn has_next(&self) -> bool {
-        self.i.get() < self.l.size()
+        self.i.get() < self.l.len() as i32
     }
     pub fn next(&self) -> T {
-        self.l.get(self.i.inc())
+        let i = self.i.inc();
+        self.l[i as usize].clone()
     }
     pub fn remove(&self) {
-        self.l.remove_at(self.i.get() - 1);
-        self.i.sub(1);
+        let i = self.i.get() - 1;
+        (self.out)(i - self.gone.inc(), &self.l[i as usize])
+    }
+}
+impl<K: Key + 'static, V: Clone + 'static> Walk<crate::map::Entry<K, V>> {
+    pub fn of_entries(l: &crate::map::Entries<K, V>) -> Self {
+        Walk::by(l.to_vec(), |_, e| e.take_out())
     }
 }
 impl<T: Clone + 'static> IntoIterator for &List<T> {
@@ -305,7 +342,7 @@ pub trait Null {
 macro_rules! boxed { ($($t:ty),*) => { $(impl Null for $t { type Or = Option<$t>; fn some(self) -> Option<$t> { Some(self) } fn none() -> Option<$t> { None } })* }; }
 boxed!(i8, i16, u16, i32, i64, f32, f64, bool);
 macro_rules! nullable { ($([$($g:tt)*] $t:ty),* $(,)?) => { $(impl<$($g)*> Null for $t { type Or = $t; fn some(self) -> $t { self } fn none() -> $t { Default::default() } })* }; }
-nullable!([] crate::Str, [T] Ref<T>, [T] Arr<T>, [T] List<T>, [T] Deque<T>, [T: ?Sized] crate::Fun<T>, [K, V] crate::Map<K, V>, [T] crate::Set<T>, [] crate::Path, [] crate::Ex, [] Random);
+nullable!([] crate::Any, [] crate::text::Text, [T] crate::Weak<T>, [] crate::Str, [T] Ref<T>, [T] Arr<T>, [T] List<T>, [T] Deque<T>, [T: ?Sized] crate::Fun<T>, [K, V] crate::Map<K, V>, [T] crate::Set<T>, [] crate::Path, [] crate::Ex, [] Random);
 
 impl<T> Deque<T> {
     pub const NULL: Deque<T> = Deque(Ref::NULL);
@@ -490,5 +527,159 @@ impl<T: Clone + Null + 'static> Heap<T> {
             q[k] = x;
         }
         first.some()
+    }
+}
+
+/// What lists are turned into and asked for.
+impl<T: Clone + 'static> List<T> {
+    pub fn copy_all(l: impl IntoIterator<Item = T>) -> List<T> {
+        List::from_vec(l.into_iter().collect())
+    }
+    pub fn copies(n: i32, v: T) -> List<T> {
+        List::from_vec(vec![v; n.max(0) as usize])
+    }
+    pub fn insert_all(&self, i: i32, l: impl IntoIterator<Item = T>) -> bool {
+        let l: Vec<T> = l.into_iter().collect();
+        self.with(|v| {
+            v.splice(i as usize..i as usize, l);
+        });
+        true
+    }
+    pub fn swap(&self, a: i32, b: i32) {
+        self.with(|v| v.swap(a as usize, b as usize))
+    }
+    pub fn reversed(&self) -> List<T> {
+        let l = self.copy();
+        l.reverse();
+        l
+    }
+    pub fn replace_all(&self, f: impl Fn(&T) -> T) {
+        for i in 0..self.size() {
+            self.set(i, f(&self.get(i)));
+        }
+    }
+    pub fn map<R: Clone + 'static>(&self, f: impl Fn(&T) -> R) -> List<R> {
+        List::from_vec(self.iter().map(|e| f(&e)).collect())
+    }
+    pub fn flat_map<R: Clone + 'static>(&self, f: impl Fn(&T) -> List<R>) -> List<R> {
+        List::from_vec(self.iter().flat_map(|e| f(&e).to_vec()).collect())
+    }
+    pub fn filter(&self, f: impl Fn(&T) -> bool) -> List<T> {
+        List::from_vec(self.iter().filter(|e| f(e)).collect())
+    }
+    pub fn any_match(&self, f: impl Fn(&T) -> bool) -> bool {
+        self.iter().any(|e| f(&e))
+    }
+    pub fn all_match(&self, f: impl Fn(&T) -> bool) -> bool {
+        self.iter().all(|e| f(&e))
+    }
+    pub fn sorted_by(&self, f: impl Fn(&T, &T) -> i32) -> List<T> {
+        let l = self.copy();
+        l.sort(f);
+        l
+    }
+    pub fn limit(&self, n: i64) -> List<T> {
+        List::from_vec(self.iter().take(n as usize).collect())
+    }
+    /// The same on all processors.
+    pub fn parallel(&self) -> Parallel<T> {
+        Parallel(self.clone())
+    }
+}
+pub struct Parallel<T>(List<T>);
+impl<T: Clone + 'static> Parallel<T> {
+    pub fn for_each(&self, f: impl Fn(&T)) {
+        let l = self.0.to_vec();
+        crate::threads::parallel(l.len() as i32, |i| f(&l[i as usize]))
+    }
+    pub fn map<R: Clone + 'static>(&self, f: impl Fn(&T) -> R) -> List<R> {
+        crate::threads::parallel_map(&self.0, f)
+    }
+    pub fn filter(&self, f: impl Fn(&T) -> bool) -> Parallel<T> {
+        Parallel(self.0.filter(f))
+    }
+}
+impl List<i32> {
+    pub fn range(from: i32, to: i32) -> List<i32> {
+        List::from_vec((from..to).collect())
+    }
+}
+impl<T: Key + 'static> List<T> {
+    pub fn sort_natural(&self) {
+        self.sort(|a, b| a.order(b))
+    }
+    pub fn distinct(&self) -> List<T> {
+        crate::Set::copy_linked(self).to_list()
+    }
+    pub fn remove_all(&self, l: impl IntoIterator<Item = T>) -> bool {
+        let l: Vec<T> = l.into_iter().collect();
+        self.remove_if(|e| l.iter().any(|q| q.same(e)))
+    }
+    pub fn retain_all(&self, l: impl IntoIterator<Item = T>) -> bool {
+        let l: Vec<T> = l.into_iter().collect();
+        self.remove_if(|e| !l.iter().any(|q| q.same(e)))
+    }
+}
+impl List<crate::Str> {
+    /// Collectors.joining
+    pub fn collect(&self, by: crate::Str) -> crate::Str {
+        crate::Str::join(&by, self)
+    }
+}
+/// The way Java adds up a stream.
+pub trait Sum: Sized {
+    fn sum(l: &[Self]) -> Self;
+}
+macro_rules! sum { ($($t:ty),*) => { $(impl Sum for $t { fn sum(l: &[Self]) -> Self { l.iter().fold(0, |a, b| a.wrapping_add(*b)) } })* }; }
+sum!(i32, i64);
+impl Sum for f64 {
+    fn sum(l: &[f64]) -> f64 {
+        let (mut s, mut c, mut simple) = (0., 0., 0.);
+        for v in l {
+            let t = v - c;
+            let n: f64 = s + t;
+            c = (n - s) - t;
+            s = n;
+            simple += v;
+        }
+        let t: f64 = s - c;
+        if t.is_nan() && f64::is_infinite(simple) { simple } else { t }
+    }
+}
+impl<T: Sum + Clone + 'static> List<T> {
+    pub fn sum(&self) -> T {
+        T::sum(&self.to_vec())
+    }
+}
+pub fn by_int<T>(f: impl Fn(&T) -> i32) -> impl Fn(&T, &T) -> i32 {
+    move |a, b| f(a).cmp(&f(b)) as i32
+}
+pub fn by_double<T>(f: impl Fn(&T) -> f64) -> impl Fn(&T, &T) -> i32 {
+    move |a, b| crate::num::compare(f(a), f(b))
+}
+pub fn by_key<T, K: Key>(f: impl Fn(&T) -> K) -> impl Fn(&T, &T) -> i32 {
+    move |a, b| f(a).order(&f(b))
+}
+pub fn then<T>(f: impl Fn(&T, &T) -> i32, g: impl Fn(&T, &T) -> i32) -> impl Fn(&T, &T) -> i32 {
+    move |a, b| match f(a, b) {
+        0 => g(a, b),
+        c => c,
+    }
+}
+impl<T: Clone + 'static> Deque<T> {
+    pub fn to_list(&self) -> List<T> {
+        List::from_vec(self.to_vec())
+    }
+    pub fn first(&self) -> T {
+        Self::want(self.with(|v| v.front().cloned()))
+    }
+    pub fn last(&self) -> T {
+        Self::want(self.with(|v| v.back().cloned()))
+    }
+}
+impl<T> List<crate::Ref<T>> {
+    /// As a list of a class they all extend.
+    pub fn up_to<U>(&self) -> &List<crate::Ref<U>> {
+        unsafe { &*(self as *const Self as *const List<crate::Ref<U>>) }
     }
 }

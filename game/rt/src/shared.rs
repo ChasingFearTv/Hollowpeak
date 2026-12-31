@@ -58,6 +58,8 @@ impl<T: Obj> Of<T> {
 struct Head {
     info: &'static Info,
     count: AtomicU32,
+    /// Somebody wants to know when it goes, see `when_gone`.
+    told: AtomicU32,
 }
 /// A pointer to a shared object, or to nothing. Asking nothing for something ends in a `NullPointer`.
 #[repr(transparent)]
@@ -84,45 +86,45 @@ impl<T> Ref<T> {
     }
     /// The same object, whatever class the pointers are of.
     #[inline]
-    pub fn is<U>(&self, o: &Ref<U>) -> bool {
+    pub fn same_as<U>(&self, o: &Ref<U>) -> bool {
         std::ptr::addr_eq(self.0, o.0)
     }
-    pub fn id(&self) -> usize {
+    pub fn ref_id(&self) -> usize {
         self.0 as usize
     }
     /// As one of the classes it extends. Their fields come first, so the pointer stays the same.
     #[inline]
-    pub fn up<U>(&self) -> &Ref<U> {
+    pub fn up_to<U>(&self) -> &Ref<U> {
         unsafe { &*(self as *const Ref<T> as *const Ref<U>) }
     }
-    pub fn class(&self) -> &'static Class {
+    pub fn class_of(&self) -> &'static Class {
         if self.is_null() {
             null()
         }
         &self.head().info.class
     }
     #[inline]
-    pub fn a<U: Obj>(&self) -> bool {
+    pub fn is_a<U: Obj>(&self) -> bool {
         !self.is_null() && {
             let c = &self.head().info.class;
             c.id == U::CLASS.id || c.above.contains(&U::CLASS.id)
         }
     }
     /// As a class that extends this one; fails when it is none.
-    pub fn down<U: Obj>(&self) -> Ref<U> {
+    pub fn down_to<U: Obj>(&self) -> Ref<U> {
         if self.is_null() {
             return Ref::NULL;
         }
-        if !self.a::<U>() {
-            crate::ex::fail(crate::ex::Kind::ClassCast, &format!("{} is no {}", self.class().name, U::CLASS.name))
+        if !self.is_a::<U>() {
+            crate::ex::fail(crate::ex::Kind::ClassCast, &format!("{} is no {}", self.class_of().name, U::CLASS.name))
         }
-        self.up::<U>().clone()
+        self.up_to::<U>().clone()
     }
     /// Is it of this class? Then it is kept there under its own name.
-    pub fn bind<U: Obj>(&self, to: &mut Ref<U>) -> bool {
-        let yes = self.a::<U>();
+    pub fn bind_to<U: Obj>(&self, to: &mut Ref<U>) -> bool {
+        let yes = self.is_a::<U>();
         if yes {
-            *to = self.up::<U>().clone();
+            *to = self.up_to::<U>().clone();
         }
         yes
     }
@@ -145,12 +147,187 @@ impl<T: Obj> Ref<T> {
             if p.is_null() {
                 handle_alloc_error(info.layout)
             }
-            (p as *mut Head).write(Head { info, count: AtomicU32::new(1) });
+            (p as *mut Head).write(Head { info, count: AtomicU32::new(1), told: AtomicU32::new(0) });
             let v = p.add(info.at) as *mut T;
             v.write(T::default());
             Ref(v)
         }
     }
+    /// An object that is complete already: records are.
+    pub fn new(t: T) -> Ref<T> {
+        unsafe {
+            let info: &'static Info = const { &Of::<T>::INFO };
+            let p = alloc(info.layout);
+            if p.is_null() {
+                handle_alloc_error(info.layout)
+            }
+            (p as *mut Head).write(Head { info, count: AtomicU32::new(1), told: AtomicU32::new(0) });
+            let v = p.add(info.at) as *mut T;
+            v.write(t);
+            Ref(v)
+        }
+    }
+}
+/// The pointer to an object, from inside of its own methods.
+#[inline]
+pub fn me<T: Obj>(t: &T) -> Ref<T> {
+    unsafe { Ref::of(t) }
+}
+/// The object as one of the classes that extend this one, if it is.
+#[inline]
+pub fn under<T: Obj, U: Obj>(t: &T) -> Option<&U> {
+    unsafe {
+        let c = &(*((t as *const T as *const u8).sub(16) as *const Head)).info.class;
+        (c.id == U::CLASS.id || c.above.contains(&U::CLASS.id)).then(|| &*(t as *const T as *const U))
+    }
+}
+type Told = std::sync::Mutex<std::collections::HashMap<usize, Vec<Fun<dyn Fn()>>>>;
+static TOLD: std::sync::LazyLock<Told> = std::sync::LazyLock::new(Default::default);
+/// Runs this once nobody holds the object any more.
+pub fn when_gone<T>(o: &Ref<T>, f: &Fun<dyn Fn()>) {
+    TOLD.lock().unwrap().entry(o.ref_id()).or_default().push(f.clone());
+    o.head().told.store(1, Release);
+}
+/// Points to an object without keeping it.
+pub struct WeakIn(std::sync::Mutex<usize>);
+/// What a `Weak` can point to.
+pub trait Weakly: Default {
+    fn object(&self) -> Ref<Blank>;
+    fn from_object(o: Ref<Blank>) -> Self;
+}
+#[derive(Default)]
+pub struct Blank;
+impl Obj for Blank {
+    const CLASS: Class = Class { id: u32::MAX - 20, name: "java.lang.Object", above: &[] };
+}
+impl<T> Weakly for Ref<T> {
+    fn object(&self) -> Ref<Blank> {
+        self.up_to::<Blank>().clone()
+    }
+    fn from_object(o: Ref<Blank>) -> Self {
+        o.up_to::<T>().clone()
+    }
+}
+pub struct Weak<T>(Option<Arc<WeakIn>>, PhantomData<T>);
+unsafe impl<T> Send for Weak<T> {}
+unsafe impl<T> Sync for Weak<T> {}
+impl<T> Clone for Weak<T> {
+    fn clone(&self) -> Self {
+        Weak(self.0.clone(), PhantomData)
+    }
+}
+impl<T> Default for Weak<T> {
+    fn default() -> Self {
+        Weak(None, PhantomData)
+    }
+}
+impl<T> PartialEq for Weak<T> {
+    fn eq(&self, o: &Self) -> bool {
+        match (&self.0, &o.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+impl<T: Weakly> Weak<T> {
+    pub const NULL: Weak<T> = Weak(None, PhantomData);
+    pub fn is_null(&self) -> bool {
+        self.0.is_none()
+    }
+    pub fn of(t: &T) -> Weak<T> {
+        let o = t.object();
+        let w = Arc::new(WeakIn(std::sync::Mutex::new(o.ref_id())));
+        if !o.is_null() {
+            let q = w.clone();
+            when_gone(&o, &crate::fun!(move || *q.0.lock().unwrap() = 0));
+        }
+        Weak(Some(w), PhantomData)
+    }
+    /// The object, or null once it has gone.
+    pub fn get(&self) -> T {
+        let Some(w) = &self.0 else { null() };
+        let at = w.0.lock().unwrap();
+        if *at == 0 {
+            return T::default();
+        }
+        let r = std::mem::ManuallyDrop::new(Ref(*at as *const Blank));
+        let c = &r.head().count;
+        let mut n = c.load(Relaxed);
+        loop {
+            // it is just going away: whoever frees it waits for this lock
+            if n == 0 || n >= 1 << 29 {
+                return T::default();
+            }
+            match c.compare_exchange_weak(n, n + 1, Acquire, Relaxed) {
+                Ok(_) => return T::from_object(std::mem::ManuallyDrop::into_inner(r)),
+                Err(m) => n = m,
+            }
+        }
+    }
+    pub fn is(&self, t: &T) -> bool {
+        self.0.as_ref().is_some_and(|w| *w.0.lock().unwrap() == t.object().ref_id())
+    }
+}
+
+/// What was overwritten goes away a little later: another thread may just be copying the pointer to it. The game reads this way in many places, and with
+/// Java's memory that was always safe.
+struct Late(UnsafeCell<Vec<(unsafe fn(*mut u8), [usize; 4])>>);
+impl Late {
+    const MOST: usize = 2048;
+    unsafe fn clear(&self, keep: usize) {
+        unsafe {
+            let all = &mut *self.0.get();
+            if all.len() <= keep {
+                return;
+            }
+            let n = all.len() - keep;
+            let old: Vec<_> = all.drain(..n).collect();
+            for (f, mut v) in old {
+                f(v.as_mut_ptr() as *mut u8)
+            }
+        }
+    }
+}
+impl Drop for Late {
+    fn drop(&mut self) {
+        unsafe { self.clear(0) }
+    }
+}
+thread_local!(static LATE: Late = const { Late(UnsafeCell::new(Vec::new())) });
+#[inline]
+pub fn late<T>(old: T) {
+    if !std::mem::needs_drop::<T>() || size_of::<T>() > 32 || align_of::<T>() > 8 {
+        return;
+    }
+    later(old)
+}
+fn later<T>(old: T) {
+    let old = std::mem::ManuallyDrop::new(old);
+    let mut v = [0usize; 4];
+    unsafe {
+        std::ptr::copy_nonoverlapping(&*old as *const T as *const u8, v.as_mut_ptr() as *mut u8, size_of::<T>());
+        // nothing is most common
+        if v == [0; 4] {
+            return drop(std::mem::ManuallyDrop::into_inner(old));
+        }
+        let gone: unsafe fn(*mut u8) = |p| std::ptr::drop_in_place(p as *mut T);
+        if LATE
+            .try_with(|l| {
+                (*l.0.get()).push((gone, v));
+                if (*l.0.get()).len() > Late::MOST {
+                    l.clear(Late::MOST / 2)
+                }
+            })
+            .is_err()
+        {
+            drop(std::mem::ManuallyDrop::into_inner(old))
+        }
+    }
+}
+/// Lets go of everything this thread has overwritten so far.
+pub fn settle() {
+    let _ = LATE.try_with(|l| unsafe { l.clear(0) });
 }
 impl<T> Clone for Ref<T> {
     #[inline]
@@ -176,6 +353,12 @@ unsafe fn free(v: *mut u8) {
     unsafe {
         let p = v.sub(16);
         let info = (*(p as *const Head)).info;
+        if (*(p as *const Head)).told.load(Acquire) != 0 {
+            let l = TOLD.lock().unwrap().remove(&(v as usize));
+            for f in l.into_iter().flatten() {
+                f()
+            }
+        }
         // whoever makes a pointer to it while it goes away must not free it once more
         (*(p as *const Head)).count.store(1 << 30, Relaxed);
         (info.drop)(v);
@@ -210,7 +393,7 @@ impl<T> Ref<T> {
         if self.0 == o.0 {
             return true;
         }
-        if self.is_null() || o.is_null() || self.class().id != o.class().id {
+        if self.is_null() || o.is_null() || self.class_of().id != o.class_of().id {
             return false;
         }
         unsafe { (self.head().info.same)(self.0 as *const u8, o.0 as *const u8) }.unwrap_or(false)
@@ -225,7 +408,7 @@ impl<T> Ref<T> {
         if self.is_null() {
             return Str::lit("null");
         }
-        unsafe { (self.head().info.say)(self.0 as *const u8) }.unwrap_or_else(|| Str::from(format!("{}@{:x}", self.class().name, self.0 as usize)))
+        unsafe { (self.head().info.say)(self.0 as *const u8) }.unwrap_or_else(|| Str::from(format!("{}@{:x}", self.class_of().name, self.0 as usize)))
     }
 }
 impl<T> fmt::Debug for Ref<T> {
@@ -244,15 +427,18 @@ impl<T: Default> Default for Var<T> {
         Var(UnsafeCell::new(T::default()))
     }
 }
+impl<T: Clone> Clone for Var<T> {
+    fn clone(&self) -> Self {
+        Var::new(self.get())
+    }
+}
 impl<T> Var<T> {
     pub const fn new(v: T) -> Self {
         Var(UnsafeCell::new(v))
     }
     #[inline]
     pub fn set(&self, v: T) {
-        // the old value goes away last: what it holds may look here
-        let old = unsafe { std::ptr::replace(self.0.get(), v) };
-        drop(old);
+        late(unsafe { std::ptr::replace(self.0.get(), v) })
     }
     /// Sets it and gives the new value, for assignments inside of expressions.
     #[inline]
@@ -322,9 +508,16 @@ impl<T> Fin<T> {
     pub const fn new(v: T) -> Self {
         Fin(UnsafeCell::new(v))
     }
+    /// Only for constructors. Not a method, so that it never hides one of the value.
     #[inline]
-    pub fn init(&self, v: T) {
-        unsafe { *self.0.get() = v }
+    pub fn init(f: &Fin<T>, v: T) {
+        unsafe { *f.0.get() = v }
+    }
+}
+impl<T: Copy> Fin<T> {
+    #[inline]
+    pub fn get(&self) -> T {
+        unsafe { *self.0.get() }
     }
 }
 impl<T> Deref for Fin<T> {
@@ -382,7 +575,7 @@ macro_rules! change_vol {
         }
     )* };
 }
-change_vol!(add Add +, sub Sub -, or BitOr |);
+change_vol!(add Add +, sub Sub -, or BitOr |, and BitAnd &);
 impl<T: Copy + std::ops::Add<Output = T> + crate::num::One> Vol<T> {
     pub fn inc(&self) -> T {
         self.with(|v| {
@@ -484,4 +677,70 @@ impl<T: Default> Default for Statics<T> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// What the kinds of an enumeration know, one after the other.
+pub struct Kinds<E, D> {
+    data: Var<Vec<D>>,
+    all: Var<crate::Arr<E>>,
+}
+impl<E, D> Default for Kinds<E, D> {
+    fn default() -> Self {
+        Kinds { data: Var::new(Vec::new()), all: Var::new(crate::Arr::NULL) }
+    }
+}
+impl<E, D: Default> Kinds<E, D> {
+    pub fn make(&self, n: i32, e: fn(i16) -> E) {
+        self.data.set((0..n).map(|_| D::default()).collect());
+        self.all.set(crate::Arr::make(n, |i| e(i as i16)))
+    }
+    #[inline]
+    pub fn get(&self, i: i16) -> &D {
+        match self.data.peek().get(i as usize) {
+            Some(d) => d,
+            None => null(),
+        }
+    }
+    pub fn all(&self) -> crate::Arr<E> {
+        self.all.peek().clone()
+    }
+}
+/// Everything an enumeration can do: `kinds!(Name, NameData, NameStatics, "java.name", ["A", "B"])`.
+#[macro_export]
+macro_rules! kinds {
+    ($n:ident, $d:ident, $s:ident, $java:expr, [$($k:expr),*]) => {
+        #[allow(dead_code)]
+        impl $n {
+            pub const NULL: $n = $n(-1);
+            const NAMES: &'static [&'static str] = &[$($k),*];
+            #[inline]
+            pub fn is_null(&self) -> bool { self.0 < 0 }
+            #[inline]
+            pub fn ordinal(&self) -> i32 { if self.0 < 0 { $crate::shared::null() } self.0 as i32 }
+            pub fn name(&self) -> $crate::Str { if self.0 < 0 { $crate::shared::null() } $crate::Str::lit(Self::NAMES[self.0 as usize]) }
+            pub fn to_str(&self) -> $crate::Str { if self.0 < 0 { $crate::Str::lit("null") } else { self.name() } }
+            pub fn values() -> $crate::Arr<$n> { Self::st().all.all() }
+            pub fn value_of(s: &$crate::Str) -> $n {
+                match Self::NAMES.iter().position(|q| *q == s.as_str()) {
+                    Some(i) => $n(i as i16),
+                    None => $crate::fail($crate::ExKind::IllegalArgument, &format!("No enum constant {}.{}", $java, s)),
+                }
+            }
+        }
+        impl Default for $n { #[inline] fn default() -> Self { $n(-1) } }
+        impl std::ops::Deref for $n { type Target = $d; #[inline] fn deref(&self) -> &$d { $n::st().all.get(self.0) } }
+        impl $crate::Key for $n {
+            #[inline] fn hash(&self) -> i32 { self.0 as i32 }
+            #[inline] fn same(&self, o: &Self) -> bool { self.0 == o.0 }
+            #[inline] fn order(&self, o: &Self) -> i32 { self.ordinal() - o.ordinal() }
+        }
+        impl $crate::Say for $n { fn say(&self, to: &mut String) { to.push_str(self.to_str().as_str()) } }
+        impl $crate::text::Parted for $n { fn part(&self) -> $crate::text::Part { $crate::text::Part::Text(self.to_str().as_str().into()) } }
+        impl $crate::list::Null for $n { type Or = $n; fn some(self) -> $n { self } fn none() -> $n { $n(-1) } }
+        impl $crate::any::Thing for $n {
+            fn wrap(self) -> $crate::any::Any { if self.0 < 0 { $crate::any::Any::NULL } else { $crate::any::Any::kind(self.0, std::any::TypeId::of::<$n>(), Self::NAMES) } }
+            fn unwrap(a: &$crate::any::Any) -> Option<$n> { a.as_kind(std::any::TypeId::of::<$n>()).map($n) }
+            fn absent() -> $n { $n(-1) }
+        }
+    };
 }

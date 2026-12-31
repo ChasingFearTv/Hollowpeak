@@ -301,7 +301,7 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
         drop(old)
     }
     pub fn put_all(&self, o: &Self) {
-        for (k, v) in o.entries() {
+        for (k, v) in o.pairs() {
             self.put_quiet(k, v)
         }
     }
@@ -339,7 +339,10 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
         self.put_quiet(k, n.clone());
         n
     }
-    pub fn entries(&self) -> Vec<(K, V)> {
+    pub fn entries(&self) -> Entries<K, V> {
+        Entries(self.clone())
+    }
+    fn pairs(&self) -> Vec<(K, V)> {
         self.with(|t| t.all(|k, v| (k.clone(), v.clone())))
     }
     pub fn keys(&self) -> List<K> {
@@ -349,12 +352,12 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
         List::from_vec(self.with(|t| t.all(|_, v| v.clone())))
     }
     pub fn for_each(&self, f: impl Fn(&K, &V)) {
-        for (k, v) in self.entries() {
+        for (k, v) in self.pairs() {
             f(&k, &v)
         }
     }
     pub fn replace_all(&self, f: impl Fn(&K, &V) -> V) {
-        for (k, v) in self.entries() {
+        for (k, v) in self.pairs() {
             let n = f(&k, &v);
             self.put_quiet(k, n)
         }
@@ -362,7 +365,7 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
     /// entrySet().removeIf
     pub fn remove_entries(&self, f: impl Fn(&K, &V) -> bool) -> bool {
         let mut yes = false;
-        for (k, v) in self.entries() {
+        for (k, v) in self.pairs() {
             if f(&k, &v) {
                 yes = true;
                 self.take(&k);
@@ -371,14 +374,15 @@ impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
         yes
     }
     /// The largest key that is not above this one.
-    pub fn floor_entry(&self, k: &K) -> Option<(K, V)> {
-        self.with(|t| {
+    pub fn floor_entry(&self, k: &K) -> Entry<K, V> {
+        let e = self.with(|t| {
             let i = match t.at(k) {
                 Ok(i) => i + 1,
                 Err(i) => i,
             };
             (i > 0).then(|| t.sorted[i - 1].clone())
-        })
+        });
+        Entry(e.map(|(k, v)| std::sync::Arc::new((self.clone(), k, Var::new(v)))))
     }
 }
 impl<K: Key + 'static, V: Clone + Null + 'static> Map<K, V> {
@@ -559,5 +563,123 @@ mod tests {
         }
         // as java.util.HashMap gives them: places 0 1 1 1 4 of 16
         assert_eq!(m.keys().to_vec(), [16, 17, 1, 33, 100]);
+    }
+}
+
+/// A key and what lies under it. Setting the value sets it in the table.
+pub struct Entry<K, V>(Option<std::sync::Arc<(Map<K, V>, K, Var<V>)>>);
+unsafe impl<K, V> Send for Entry<K, V> {}
+unsafe impl<K, V> Sync for Entry<K, V> {}
+impl<K, V> Clone for Entry<K, V> {
+    fn clone(&self) -> Self {
+        Entry(self.0.clone())
+    }
+}
+impl<K, V> Default for Entry<K, V> {
+    fn default() -> Self {
+        Entry(None)
+    }
+}
+impl<K: Key + 'static, V: Clone + 'static> Entry<K, V> {
+    pub const NULL: Entry<K, V> = Entry(None);
+    pub fn is_null(&self) -> bool {
+        self.0.is_none()
+    }
+    fn of(&self) -> &(Map<K, V>, K, Var<V>) {
+        self.0.as_ref().map_or_else(|| crate::shared::null(), |e| e)
+    }
+    pub fn get_key(&self) -> K {
+        self.of().1.clone()
+    }
+    pub fn get_value(&self) -> V {
+        self.of().2.get()
+    }
+    pub fn set_value(&self, v: V) -> V {
+        let e = self.of();
+        let old = e.2.get();
+        e.2.set(v.clone());
+        e.0.put_quiet(e.1.clone(), v);
+        old
+    }
+    pub(crate) fn take_out(&self) {
+        let e = self.of();
+        e.0.take(&e.1);
+    }
+}
+/// entrySet()
+pub struct Entries<K, V>(Map<K, V>);
+impl<K: Key + 'static, V: Clone + 'static> Entries<K, V> {
+    pub fn to_vec(&self) -> Vec<Entry<K, V>> {
+        self.0.pairs().into_iter().map(|(k, v)| Entry(Some(std::sync::Arc::new((self.0.clone(), k, Var::new(v)))))).collect()
+    }
+    pub fn iter(&self) -> std::vec::IntoIter<Entry<K, V>> {
+        self.to_vec().into_iter()
+    }
+    pub fn to_list(&self) -> List<Entry<K, V>> {
+        List::from_vec(self.to_vec())
+    }
+    pub fn size(&self) -> i32 {
+        self.0.size()
+    }
+    pub fn remove_if(&self, f: impl Fn(&Entry<K, V>) -> bool) -> bool {
+        let mut yes = false;
+        for e in self.iter() {
+            if f(&e) {
+                yes = true;
+                e.take_out()
+            }
+        }
+        yes
+    }
+}
+impl<K: Key + 'static, V: Clone + 'static> IntoIterator for &Entries<K, V> {
+    type Item = Entry<K, V>;
+    type IntoIter = std::vec::IntoIter<Entry<K, V>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl<K: Key + 'static, V: Clone + 'static> Map<K, V> {
+    pub fn first_entry(&self) -> Entry<K, V> {
+        self.entries().iter().next().unwrap_or(Entry(None))
+    }
+    pub fn last_entry(&self) -> Entry<K, V> {
+        self.entries().iter().last().unwrap_or(Entry(None))
+    }
+}
+/// keySet().iterator() and the like: taking one out takes it out of the table.
+impl<T: Key + 'static> Set<T> {
+    pub fn of_sorted<const N: usize>(l: [T; N]) -> Self {
+        Self::copy_sorted(l)
+    }
+    pub fn remove_all(&self, l: impl IntoIterator<Item = T>) -> bool {
+        l.into_iter().fold(false, |y, e| self.remove(&e) | y)
+    }
+    pub fn retain_all(&self, l: impl IntoIterator<Item = T>) -> bool {
+        let l: Vec<T> = l.into_iter().collect();
+        self.remove_if(|e| !l.iter().any(|q| q.same(e)))
+    }
+    pub fn equals(&self, o: &Set<T>) -> bool {
+        self == o || self.size() == o.size() && o.iter().all(|e| self.contains(&e))
+    }
+    pub fn first(&self) -> T {
+        self.iter().next().unwrap_or_else(|| crate::fail(crate::ExKind::Runtime, "an empty set has no first"))
+    }
+}
+impl<K: Key + crate::Say + 'static, V: Clone + crate::Say + 'static> crate::Say for Map<K, V> {
+    fn say(&self, to: &mut String) {
+        if self.is_null() {
+            return to.push_str("null");
+        }
+        to.push('{');
+        for (i, (k, v)) in self.pairs().into_iter().enumerate() {
+            if i > 0 {
+                to.push_str(", ")
+            }
+            k.say(to);
+            to.push('=');
+            v.say(to)
+        }
+        to.push('}')
     }
 }

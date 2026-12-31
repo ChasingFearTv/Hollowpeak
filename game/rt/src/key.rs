@@ -89,7 +89,7 @@ impl<T> Key for Ref<T> {
 /// Arrays are only equal to themselves.
 impl<T> Key for Arr<T> {
     fn hash(&self) -> i32 {
-        (self.id() >> 4) as i32
+        (self.ref_id() >> 4) as i32
     }
     fn same(&self, o: &Self) -> bool {
         self == o
@@ -98,4 +98,26 @@ impl<T> Key for Arr<T> {
 /// Adds one more value to the hash of a record.
 pub fn mix(h: i32, v: i32) -> i32 {
     h.wrapping_mul(31).wrapping_add(v)
+}
+/// Objects.hash
+#[macro_export]
+macro_rules! hash_all {
+    ($($v:expr),* $(,)?) => {{ let h = 1; $( let h = $crate::key::mix(h, $crate::Key::hash(&$v)); )* h }};
+}
+macro_rules! by_pointer { ($([$($g:tt)*] $t:ty),* $(,)?) => { $(impl<$($g)*> Key for $t {
+    fn hash(&self) -> i32 { 0 }
+    fn same(&self, o: &Self) -> bool { self == o }
+})* }; }
+by_pointer!([K, V] crate::Map<K, V>, [T] crate::Set<T>, [T] crate::Deque<T>, [T: ?Sized] crate::Fun<T>, [T] crate::Task<T>, [] crate::Random, [T] crate::Weak<T>, [] crate::Ex);
+impl<T: Key> Key for Option<T> {
+    fn hash(&self) -> i32 {
+        self.as_ref().map_or(0, |v| v.hash())
+    }
+    fn same(&self, o: &Self) -> bool {
+        match (self, o) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.same(b),
+            _ => false,
+        }
+    }
 }

@@ -404,6 +404,11 @@ impl Parted for f32 {
 }
 macro_rules! text_part { ($($t:ty),*) => { $(impl Parted for $t { fn part(&self) -> Part { let mut o = String::new(); self.say(&mut o); Part::Text(o) } })* }; }
 text_part!(Str, bool, crate::Ex, crate::Path);
+impl<T: Say + Clone + 'static> Parted for List<T> {
+    fn part(&self) -> Part {
+        Part::Text(crate::cat!(self).as_str().into())
+    }
+}
 impl<T> Parted for Ref<T> {
     fn part(&self) -> Part {
         Part::Text(self.to_str().to_string())
@@ -665,5 +670,78 @@ mod tests {
         assert_eq!(f("%.1f", &[Part::Num(0.25)]), "0.3");
         assert_eq!(f("%.2f|%5d|%-4s|%02x|%,d", &[Part::Num(9.999), Part::Int(42, 32), Part::Text("ab".into()), Part::Int(-1, 8), Part::Int(1234567, 32)]), "10.00|   42|ab  |ff|1,234,567");
         assert_eq!(f("%.0f %.3f %05.1f", &[Part::Num(0.5), Part::Num(0.0004), Part::Num(-2.25)]), "1 0.000 -02.3");
+    }
+}
+
+/// A text in the source.
+#[macro_export]
+macro_rules! s {
+    ($s:expr) => { $crate::Str::lit($s) };
+}
+pub fn compare_text(a: &Str, b: &Str) -> i32 {
+    a.compare_to(b)
+}
+/// The character of a code, for `match`.
+pub fn ch(c: u16) -> char {
+    char::from_u32(c as u32).unwrap_or('\u{fffd}')
+}
+type Settings = std::sync::RwLock<std::collections::HashMap<String, Str>>;
+static SET: std::sync::LazyLock<Settings> = std::sync::LazyLock::new(|| {
+    // -Dhp.home=... as ever
+    let l = std::env::args().filter_map(|a| a.strip_prefix("-D").map(|a| a.split_once('=').map_or((a.into(), Str::lit("")), |(k, v)| (k.into(), Str::from(v)))));
+    let mut m: std::collections::HashMap<String, Str> = l.collect();
+    if let Some(h) = std::env::var("USERPROFILE").ok().or_else(|| std::env::var("HOME").ok()) {
+        m.entry("user.home".into()).or_insert(Str::from(h));
+    }
+    m.entry("os.name".into()).or_insert(Str::lit(if cfg!(windows) { "Windows" } else { std::env::consts::OS }));
+    m.entry("os.arch".into()).or_insert(Str::lit("amd64"));
+    if let Ok(d) = std::env::current_dir() {
+        m.entry("user.dir".into()).or_insert(Str::from(d.to_string_lossy().into_owned()));
+    }
+    m.entry("java.io.tmpdir".into()).or_insert(Str::from(std::env::temp_dir().to_string_lossy().into_owned()));
+    std::sync::RwLock::new(m)
+});
+pub fn setting(k: &Str) -> Str {
+    SET.read().unwrap().get(k.as_str()).cloned().unwrap_or_default()
+}
+pub fn setting_or(k: &Str, or: &Str) -> Str {
+    let v = setting(k);
+    if v.is_null() { or.clone() } else { v }
+}
+pub fn setting_is(k: &Str) -> bool {
+    parse_boolean(&setting(k))
+}
+pub fn setting_int(k: &Str, or: i32) -> i32 {
+    setting(k).0.text().and_then(|s| s.trim().parse().ok()).unwrap_or(or)
+}
+pub fn set_setting(k: &Str, v: &Str) -> Str {
+    SET.write().unwrap().insert(k.to_string(), v.clone()).unwrap_or_default()
+}
+pub fn env(k: &Str) -> Str {
+    std::env::var(k.as_str()).map_or(Str::NULL, Str::from)
+}
+impl In {
+    fn text(&self) -> Option<&str> {
+        match self {
+            In::None => None,
+            In::Lit(s) => Some(s),
+            In::Own(s) => Some(s),
+        }
+    }
+}
+impl Str {
+    pub fn index_of_str_from(&self, o: &Str, from: i32) -> i32 {
+        let b = self.byte(from.clamp(0, self.len()));
+        self.as_str()[b..].find(o.as_str()).map_or(-1, |i| self.chars_before(b + i))
+    }
+    pub fn repeat(&self, n: i32) -> Str {
+        Str::from(self.as_str().repeat(n.max(0) as usize))
+    }
+    /// The codes of its characters.
+    pub fn char_list(&self) -> List<i32> {
+        List::from_vec(self.units().into_iter().map(|c| c as i32).collect())
+    }
+    pub fn lines(&self) -> List<Str> {
+        List::from_vec(self.as_str().lines().map(Str::from).collect())
     }
 }
