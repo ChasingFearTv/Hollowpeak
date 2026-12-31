@@ -34,7 +34,7 @@ macro_rules! typed {
         #[inline]
         pub fn $get_at(&self, i: i32) -> $t { let p = self.room(i, size_of::<$t>()); let b = unsafe { *(p as *const [u8; size_of::<$t>()]) }; if self.m.big.get() { <$t>::from_be_bytes(b) } else { <$t>::from_le_bytes(b) } }
         #[inline]
-        pub fn $put(&self, v: $t) -> Buf { self.$put_at(self.p.pos.get(), v); self.p.pos.add(size_of::<$t>() as i32); self.clone() }
+        pub fn $put(&self, v: $t) -> &Buf { self.$put_at(self.p.pos.get(), v); self.p.pos.add(size_of::<$t>() as i32); self }
         #[inline]
         pub fn $put_at(&self, i: i32, v: $t) -> &Buf { let p = self.room(i, size_of::<$t>()); let b = if self.m.big.get() { v.to_be_bytes() } else { v.to_le_bytes() }; unsafe { *(p as *mut [u8; size_of::<$t>()]) = b }; self }
     )* };
@@ -107,20 +107,20 @@ impl Buf {
         unsafe { std::slice::from_raw_parts(self.here(), self.remaining() as usize) }
     }
     typed!(get get_at put put_at i8, get_short get_short_at put_short put_short_at i16, get_int get_int_at put_int put_int_at i32, get_long get_long_at put_long put_long_at i64, get_float get_float_at put_float put_float_at f32);
-    pub fn put_bytes(&self, b: &Arr<i8>) -> Buf {
+    pub fn put_bytes(&self, b: &Arr<i8>) -> &Buf {
         self.put_bytes_at(self.position(), b, 0, b.len());
         self.p.pos.add(b.len());
-        self.clone()
+        self
     }
     pub fn put_bytes_at(&self, i: i32, b: &Arr<i8>, from: i32, n: i32) {
         let p = self.room(i, n as usize);
         let s = &b.slice()[from as usize..(from + n) as usize];
         unsafe { std::ptr::copy_nonoverlapping(s.as_ptr() as *const u8, p, s.len()) }
     }
-    pub fn get_bytes(&self, b: &Arr<i8>) -> Buf {
+    pub fn get_bytes(&self, b: &Arr<i8>) -> &Buf {
         self.get_bytes_at(self.position(), b);
         self.p.pos.add(b.len());
-        self.clone()
+        self
     }
     pub fn get_bytes_at(&self, i: i32, b: &Arr<i8>) {
         let p = self.room(i, b.len() as usize);

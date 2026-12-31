@@ -252,10 +252,10 @@ impl<T: Copy + 'static> View<T> {
         unsafe { p.write_unaligned(v) }
         self.turn(p, 1)
     }
-    pub fn put(&self, v: T) -> Self {
+    pub fn put(&self, v: T) -> &Self {
         self.put_at(self.p.pos.get(), v);
         self.p.pos.add(1);
-        self.clone()
+        self
     }
     pub fn read(&self, a: &Arr<T>) -> Self {
         unsafe { std::ptr::copy_nonoverlapping(self.at_(self.p.pos.get(), a.len()) as *const u8, a.as_ptr() as *mut u8, size_of_val(a.slice())) }
@@ -263,15 +263,15 @@ impl<T: Copy + 'static> View<T> {
         self.p.pos.add(a.len());
         self.clone()
     }
-    pub fn write(&self, a: &Arr<T>) -> Self {
+    pub fn write(&self, a: &Arr<T>) -> &Self {
         self.write_at(self.p.pos.get(), a);
         self.p.pos.add(a.len());
-        self.clone()
+        self
     }
-    pub fn write_at(&self, i: i32, a: &Arr<T>) -> Self {
+    pub fn write_at(&self, i: i32, a: &Arr<T>) -> &Self {
         unsafe { std::ptr::copy_nonoverlapping(a.as_ptr() as *const u8, self.at_(i, a.len()) as *mut u8, size_of_val(a.slice())) }
         self.turn(self.at_(i, a.len()), a.len() as usize);
-        self.clone()
+        self
     }
     pub fn write_from(&self, i: i32, o: &Self, from: i32, n: i32) -> Self {
         unsafe { std::ptr::copy(o.at_(from, n) as *const u8, self.at_(i, n) as *mut u8, n as usize * size_of::<T>()) }

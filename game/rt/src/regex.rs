@@ -295,7 +295,7 @@ impl Matcher {
         self.done.set(b)
     }
     pub fn append_tail(&self, to: &crate::text::Text) -> crate::text::Text {
-        to.append(Str::from(self.t[self.done.get()..].iter().collect::<String>()))
+        to.append(Str::from(self.t[self.done.get()..].iter().collect::<String>())).clone()
     }
     pub fn find(&self) -> bool {
         self.i.add(1);

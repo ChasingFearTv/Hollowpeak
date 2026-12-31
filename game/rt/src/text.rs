@@ -624,11 +624,11 @@ impl Text {
     pub fn is_null(&self) -> bool {
         self.0.is_null()
     }
-    pub fn append(&self, v: impl Say) -> Text {
+    pub fn append(&self, v: impl Say) -> &Text {
         unsafe { v.say_to(&mut *self.0.0.as_ptr()) }
-        self.clone()
+        self
     }
-    pub fn append_part(&self, s: &Str, from: i32, to: i32) -> Text {
+    pub fn append_part(&self, s: &Str, from: i32, to: i32) -> &Text {
         self.append(s.substring_to(from, to))
     }
     pub fn to_str(&self) -> Str {

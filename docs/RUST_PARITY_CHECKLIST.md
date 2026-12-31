@@ -26,3 +26,42 @@ A row is **proven** only when its proof has run and agreed. **Runs** means it wo
 
 ## Status
 
+As of 2026-12-31, branch `feature/rust-game`. The converter has no gaps left in the game itself, and no place in `game/src` outside the checks stops with "not yet". Step 3, proving, is under way. Step 4, freezing, has not begun.
+
+| Part | State | Proof |
+| --- | --- | --- |
+| Generated textures and models | Proven, two small differences | Assets: 946 of 948 the same byte for byte. `blocks.bin` differs in edge pixels of one window glass layer, `model_hair0.bin` in a few vertices. The model `bare1true` differs between two Java runs too |
+| World generation, all generations | Proven | `LegacyTerrainCheck` against 1.0.4 and 1.0.5, `EcologyCheck`, `FrontierCheck`, `RiverTest`, `OreTest`, `IsleTest`, `GenTest` with pixel-identical maps |
+| Places, dungeons, summits | Proven | `PlaceTest`, `DungeonTest`, `SummitTest`: no differing line. `TownTest` stops with the same error in both |
+| The six puzzles | Proven to be solvable | `RealmPlay vault` for all six families, with saving and loading in the middle |
+| Saves | Proven | `WorldUpgradeCheck`: four old worlds and a new one open, save and load again, originals unchanged |
+| Movement, animation, grips | Proven | `StrideTest`, `GripCheck`, `LegTest`: no differing line. `ArmTest`: four lines differ by 0.1 mm |
+| Models from files | Proven | `ModelTest`: same shapes. The pictures inside the files are packed differently |
+| Story and quests | Proven | `StoryCheck`, scene group `quests` |
+| Combat, magic, creatures, people, building, crafting, menus | Proven by scenes | See below |
+| Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. A real update from start to end was not tried |
+| Memory | Proven | Closed worlds are let go. Objects after five worlds: 1,562 MB, Java 1,502 MB |
+| Packaged game without Java | Runs | `tools/rust_package.sh`. It passed its own check |
+| Pictures of the same place | Open | Only a few were compared by eye |
+| Files written by one version and read by the other | Open | |
+| Frame times | Open | |
+| Played by hand | Open | The owner |
+
+### Scenes
+
+All 53 groups of `playtest.sh` were played in Rust with Vulkan at 960 x 540: 602 checks passed, 30 failed, and nothing crashed. Every group with a failure was also played in Java.
+
+@@SCENES@@
+
+## Differences that will stay
+
+- Vulkan only. OpenGL ended with the Java version.
+- Two tables count as equal when they hold the same, as in Java. Until 2026-12-31 the Rust game compared them by identity.
+- An emoji splits into one sign in Rust and two halves in Java.
+
+## Left
+
+1. The open rows above.
+2. A real update from an installed Java version. Versions 1.0.5 and 1.0.6 only accept a package with `app/hollowpeak.jar` and `runtime/bin/server/jvm.dll` in it, so the first Rust release needs small stand-in files with these names.
+3. `package.sh`, `tools/windows_release.py` and the workflows still build the Java game.
+4. Freeze the translation, then the renderer features of the requirement in `PROGRESS.md`, LabPBR first.
