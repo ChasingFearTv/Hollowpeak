@@ -37,6 +37,7 @@ pub mod ecology_check;
 pub mod ecology_bench;
 pub mod startup_check;
 pub mod save_copy;
+pub mod material_check;
 /// Runs one of them by its name.
 pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
     match name {
@@ -67,6 +68,7 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "EcologyBench" => ecology_bench::EcologyBench::main(args),
         "StartupCheck" => startup_check::StartupCheck::main(args),
         "SaveCopy" => save_copy::SaveCopy::main(args),
+        "MaterialCheck" => material_check::MaterialCheck::main(args),
         _ => panic!("no check is called {name}"),
     }
 }

@@ -114,13 +114,15 @@ impl World {
         let mut bs = -1e9;
         let mut lack = 0.;
         let (mut known, mut upto) = (std::collections::VecDeque::new(), 0);
-        for r in (0..2200).step_by(60) {
+        // open country may be several times as far away where regions are broad
+        let reach = if self.style.vast { 6600 } else { 2200 };
+        for r in (0..reach).step_by(60) {
             if bs > 5.2 && r > 300 && (lack == 0. || r > 1500) {
                 break;
             }
             if r >= upto {
                 upto = r + if r == 0 { 360 } else { 240 };
-                let of: Vec<(i32, i32)> = (r..upto.min(2200)).step_by(60).flat_map(|r| (0..(r / 40).max(1)).map(move |k| (r, k))).collect();
+                let of: Vec<(i32, i32)> = (r..upto.min(reach)).step_by(60).flat_map(|r| (0..(r / 40).max(1)).map(move |k| (r, k))).collect();
                 known.extend(self.together(&of, |m, (r, k)| self.start_at(m, r, k, north)));
             }
             for _ in 0..(r / 40).max(1) {

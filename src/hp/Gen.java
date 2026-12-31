@@ -45,10 +45,10 @@ public final class Gen {
     int spacing() { return S.frontier?570:900; }
     /** How far the ground of a town may reach beyond the cell its middle lies in. */ int townReach() { return S.wilds ? 215 : 120; }
     /** One immutable generation per world. All terrain, feature and LOD caches belong to it. */
-    public enum Generation { CLASSIC, FRONTIER, ECOLOGY, WILDS, REALMS; /** What a new world gets. REALMS is made by Rust alone, see core/src/realm. */ static Generation newest() { return Core.on ? REALMS : WILDS; } }
+    public enum Generation { CLASSIC, FRONTIER, ECOLOGY, WILDS, REALMS, /** REALMS with regions 2.5 to 4 times as wide. */ VAST; /** What a new world gets. REALMS and VAST are made by Rust alone, see core/src/realm. */ static Generation newest() { return Core.on ? VAST : WILDS; } }
     public static final class Shared {
         public final Generation generation;
-        final boolean frontier, ecology, wilds, realms; /** For surveys of the land alone: no towns, sites or dungeons are planned. */ boolean bare;
+        final boolean frontier, ecology, wilds, realms, vast; /** For surveys of the land alone: no towns, sites or dungeons are planned. */ boolean bare;
         final Noise n; final ConcurrentHashMap<Long, Object> chasms = new ConcurrentHashMap<>(), isles = new ConcurrentHashMap<>(), feats = new ConcurrentHashMap<>(), sites = new ConcurrentHashMap<>(), deeps = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, double[]> craters = new ConcurrentHashMap<>(); final ConcurrentHashMap<Long, List<Tree>> trees = new ConcurrentHashMap<>(), candidates = new ConcurrentHashMap<>();
         // A town or dungeon can own megabytes of cells. Keep a small working set and
         // let abandoned plans go after long journeys. Actors keep their live plan alive.
@@ -59,12 +59,13 @@ public final class Gen {
         public Shared(int seed,Lands style,Generation generation) {
             this.generation=Objects.requireNonNull(generation);
             frontier=generation!=Generation.CLASSIC;
-            realms=generation==Generation.REALMS;
+            vast=generation==Generation.VAST;
+            realms=vast || generation==Generation.REALMS;
             wilds=realms || generation==Generation.WILDS;
             ecology=wilds || generation==Generation.ECOLOGY;
             this.seed = seed; this.style = style; n = new Noise(seed); planet = new Planet(n);
-            double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 7]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
-            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; a[k + 2] = style.ruins; a[k + 3] = style.giants; a[k + 4] = style.spires; a[k + 5] = style.villages; a[k + 6] = realms ? 1 : 0; numbers = a; }
+            double[] a = new double[15 + BIO.length * 14 + 31 * 4 + 8]; int k = 0; for (double v : new double[]{frontier ? 1 : 0, wilds ? 1 : 0, ecology ? 1 : 0, style.t0, style.t1, style.h0, style.h1, style.v0, style.v1, style.ranges, style.tall, style.swell, style.trees, style.wet, BIO.length}) a[k++] = v;
+            for (double[] r : BIO) for (double v : r) a[k++] = v; for (double[] r : SHAPE) for (double v : r) a[k++] = v; for (int v : ID) a[k++] = v; for (int i = 0; i < 31; i++) { double[] r = Ecology.woods(i); if (r != null) { a[k] = 1; System.arraycopy(r, 0, a, k + 1, 3); } k += 4; } a[k] = style.isles; a[k + 1] = seed; a[k + 2] = style.ruins; a[k + 3] = style.giants; a[k + 4] = style.spires; a[k + 5] = style.villages; a[k + 6] = realms ? 1 : 0; a[k + 7] = vast ? 1 : 0; numbers = a; }
         /** What land.rs has to know about this kind of world, in the order in which it reads it. */ private final double[] numbers; private volatile java.lang.foreign.MemorySegment core;
         /** The same world in Rust. */ java.lang.foreign.MemorySegment core() { var c = core; if (c == null) synchronized (this) { c = core; if (c == null) { c = Core.world(this, numbers); if (bare || !old.isEmpty() || !older.isEmpty()) Core.before(c, old, older, bare); core = c; } } return c; }
     }
@@ -103,9 +104,9 @@ public final class Gen {
         double c = S.planet.coast(x, z, wx, wz); Lands L = S.style;
         // mountains stand in long ranges with foothills; most of the land lies between them
         double land = ss(-.10, .12, c), rg = 1 - Math.abs(N.n2(wx * .00023 + 300, wz * .00023 - 120) + .10 * N.n2(wx * .0016, wz * .0016 + 77)), where = ss(-.06, .24, N.n2(x * .00036 + 71, z * .00036 + 23)) * ss(.02, .28, c), wide = rg + .07 * N.n2(wx * .0011 - 55, wz * .0011 + 8), mm = ss(.40 + L.ranges * .8, .97 + L.ranges * .2, wide) * where, foot = ss(.22 + L.ranges * .8, .66 + L.ranges * .5, wide) * where;
-        double climate=S.frontier?2.15:1;
-        double T = clamp((N.n2(x * .00056 * climate + 100, z * .00056 * climate) * .88 + N.n2(x * .0036, z * .0036 + 50) * .09) * 1.22, -1, 1), Hu = clamp((N.n2(x * .00064 * climate - 60, z * .00064 * climate + 210) * .88 + N.n2(x * .004 + 31, z * .004) * .09) * 1.22 + .10, -1, 1);
-        double V = clamp((N.n2(x * .00078 * climate + 410, z * .00078 * climate + 77) * .88 + N.n2(x * .0044 + 5, z * .0044 + 8) * .09) * 1.4, -1, 1);
+        double climate=S.frontier?2.15:1, bx=x, bz=z; if (S.vast) { bx = .322 * x + 92 * N.n2(x * .00012 + 520, z * .00012 - 310); bz = .322 * z + 92 * N.n2(x * .00012 - 730, z * .00012 + 640); } /* broad() of land.rs */
+        double T = clamp((N.n2(bx * .00056 * climate + 100, bz * .00056 * climate) * .88 + N.n2(bx * .0036, bz * .0036 + 50) * .09) * 1.22, -1, 1), Hu = clamp((N.n2(bx * .00064 * climate - 60, bz * .00064 * climate + 210) * .88 + N.n2(bx * .004 + 31, bz * .004) * .09) * 1.22 + .10, -1, 1);
+        double V = clamp((N.n2(bx * .00078 * climate + 410, bz * .00078 * climate + 77) * .88 + N.n2(bx * .0044 + 5, bz * .0044 + 8) * .09) * 1.4, -1, 1);
         T = clamp(L.t0 + (T + .38 * StrictMath.sin(z * 1.047e-4)) * L.t1, -1, 1); Hu = clamp(L.h0 + Hu * L.h1, -1, 1); V = clamp(L.v0 + V * L.v1, -1, 1); /* colder towards the north (-z), hotter towards the south */
         double sw = 0, best = -1, r = 0, g = 0, b = 0, tr = 0, lift = 0, a1 = 0, a2 = 0, a3 = 0, hi = 0, second = -1; int bi = 0, other = 0;
         for (int i = 0; i < (S.frontier?BIO.length:15); i++) {

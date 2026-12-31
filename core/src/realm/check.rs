@@ -1535,3 +1535,91 @@ fn stages() {
         println!("bio {}", c.bio[((x & 31) + 32 * (z & 31)) as usize]);
     });
 }
+
+/// How wide the regions are, before and with broad(): every STEP blocks over a square of land and sea. Prints for each seed how much the climate
+/// is stretched, then how far one walks through a region and how large the regions are.
+#[test]
+fn regions() {
+    if dump().is_none() {
+        return;
+    }
+    let (step, side) = (env("STEP", 48), env("SIDE", 900));
+    let all = std::sync::Mutex::new(vec![]);
+    each(env("SEEDS", 8) as usize, |i| {
+        let mut w = world(SEEDS[i]);
+        let mut res = vec![];
+        for vast in [false, true] {
+            w.style.vast = vast;
+            let mut bio = vec![0i32; (side * side) as usize];
+            w.walk(|m| {
+                let mut o = Col::DRY;
+                for j in 0..side {
+                    for i in 0..side {
+                        w.land(m, ((i - side / 2) * step) as f64, ((j - side / 2) * step) as f64, &mut o);
+                        bio[(i + j * side) as usize] = o.bio;
+                    }
+                }
+            });
+            let n = side as usize;
+            let cross = (0..n * n).filter(|k| k % n > 0 && bio[*k] != bio[k - 1] || *k >= n && bio[*k] != bio[k - n]).count();
+            // connected regions that do not touch the edge of the square, with their sizes
+            let (mut seen, mut sizes) = (vec![false; n * n], vec![]);
+            for k in 0..n * n {
+                if seen[k] {
+                    continue;
+                }
+                let (mut l, mut c, mut edge) = (vec![k], 0usize, false);
+                seen[k] = true;
+                while let Some(q) = l.pop() {
+                    c += 1;
+                    let (x, z) = (q % n, q / n);
+                    edge |= x == 0 || z == 0 || x + 1 == n || z + 1 == n;
+                    for (ok, t) in [(x > 0, q.wrapping_sub(1)), (x + 1 < n, q + 1), (z > 0, q.wrapping_sub(n)), (z + 1 < n, q + n)] {
+                        if ok && !seen[t] && bio[t] == bio[q] {
+                            seen[t] = true;
+                            l.push(t)
+                        }
+                    }
+                }
+                if c >= 4 {
+                    sizes.push((c as f64 * (step * step) as f64, edge, bio[k]));
+                }
+            }
+            let mut share = [0usize; 31];
+            bio.iter().for_each(|b| share[*b as usize] += 1);
+            res.push(((n * n) as f64 / cross as f64 * step as f64, sizes, share));
+        }
+        let (mut lo, mut hi, mut sum, mut out) = (9f64, 0f64, 0., 0);
+        let k = 40000;
+        let mut r = crate::gen_rng::Rng(SEEDS[i] as u32);
+        for _ in 0..k {
+            let (x, z) = (r.next() * 60000. - 30000., r.next() * 60000. - 30000.);
+            let f = |x, z| crate::land::broad(&w.n, x, z);
+            let (a, b, c, d) = (f(x + 4., z), f(x - 4., z), f(x, z + 4.), f(x, z - 4.));
+            let area = ((a.0 - b.0) * (c.1 - d.1) - (a.1 - b.1) * (c.0 - d.0)) / 64.;
+            let s = 1. / area.sqrt();
+            lo = lo.min(s);
+            hi = hi.max(s);
+            sum += s;
+            out += (!(2.5..=4.).contains(&s)) as i32;
+        }
+        println!("seed {}: stretched {lo:.2} to {hi:.2} times, {:.2} on average, {:.2}% outside 2.5 to 4; walk {:.0} -> {:.0} blocks ({:.2} times)",
+            SEEDS[i], sum / k as f64, out as f64 * 100. / k as f64, res[0].0, res[1].0, res[1].0 / res[0].0);
+        all.lock().unwrap().push(res);
+    });
+    let all = all.into_inner().unwrap();
+    println!("region: share before, now; mean area before, now in chunks, times");
+    let mean = |v: usize, b: Option<i32>| {
+        let l: Vec<f64> = all.iter().flat_map(|r| &r[v].1).filter(|s| !s.1 && b.is_none_or(|b| b == s.2)).map(|s| s.0 / 256.).collect();
+        (l.iter().sum::<f64>() / l.len().max(1) as f64, l.len())
+    };
+    for b in 0..31 {
+        let share = |v: usize| all.iter().map(|r| r[v].2[b]).sum::<usize>() as f64 * 100. / (all.len() as f64 * (side * side) as f64);
+        if share(0) + share(1) > 0. {
+            let (p, q) = (mean(0, Some(b as i32)), mean(1, Some(b as i32)));
+            println!("{b:3}: {:5.2}% {:5.2}%  {:6.0} ({}) {:6.0} ({})  {:.1}", share(0), share(1), p.0, p.1, q.0, q.1, q.0 / p.0);
+        }
+    }
+    let (p, q) = (mean(0, None), mean(1, None));
+    println!("all: mean area {:.0} ({}) -> {:.0} ({}) chunks, {:.1} times", p.0, p.1, q.0, q.1, q.0 / p.0);
+}

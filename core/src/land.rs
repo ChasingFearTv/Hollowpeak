@@ -33,6 +33,12 @@ pub fn hollow(n: &Noise, x: f64, z: f64) -> f64 {
     0.86 * n.n2(x * 0.0118 + 311., z * 0.0118 - 87.) + 0.10 * n.n2(x * 0.047 - 19., z * 0.047 + 140.)
 }
 
+/// Where the climate of a place is looked up in worlds with broad regions: they are 2.5 to 4 times as wide as before, here more and there less.
+/// Gen.broad does the same: change both.
+pub fn broad(n: &Noise, x: f64, z: f64) -> (f64, f64) {
+    (0.322 * x + 92. * n.n2(x * 0.00012 + 520., z * 0.00012 - 310.), 0.322 * z + 92. * n.n2(x * 0.00012 - 730., z * 0.00012 + 640.))
+}
+
 /// What Java knows about a kind of world.
 pub struct Style {
     pub frontier: bool,
@@ -40,6 +46,8 @@ pub struct Style {
     pub ecology: bool,
     /// Settlements, ruins and deep places come from realm/.
     pub realms: bool,
+    /// Regions are several times as wide, see broad().
+    pub vast: bool,
     t: [f64; 2],
     h: [f64; 2],
     v: [f64; 2],
@@ -75,12 +83,13 @@ impl Style {
         let (shape, rest) = rest.split_at(rows * 5);
         let (id, rest) = rest.split_at(rows);
         let (woods, rest) = rest.split_at(31 * 4);
-        assert!(rest.len() == 7 && rows >= 25);
+        assert!(rest.len() == 8 && rows >= 25);
         Style {
             frontier: n[0] != 0.,
             wilds: n[1] != 0.,
             ecology: n[2] != 0.,
             realms: rest[6] != 0.,
+            vast: rest[7] != 0.,
             t: [n[3], n[4]],
             h: [n[5], n[6]],
             v: [n[7], n[8]],
@@ -225,9 +234,10 @@ impl World {
         let mm = ss(0.40 + l.ranges * 0.8, 0.97 + l.ranges * 0.2, wide) * place;
         let foot = ss(0.22 + l.ranges * 0.8, 0.66 + l.ranges * 0.5, wide) * place;
         let climate = if l.frontier { 2.15 } else { 1. };
-        let warmth = clamp((n2(x * 0.00056 * climate + 100., z * 0.00056 * climate) * 0.88 + n2(x * 0.0036, z * 0.0036 + 50.) * 0.09) * 1.22, -1., 1.);
-        let wetness = clamp((n2(x * 0.00064 * climate - 60., z * 0.00064 * climate + 210.) * 0.88 + n2(x * 0.004 + 31., z * 0.004) * 0.09) * 1.22 + 0.10, -1., 1.);
-        let variety = clamp((n2(x * 0.00078 * climate + 410., z * 0.00078 * climate + 77.) * 0.88 + n2(x * 0.0044 + 5., z * 0.0044 + 8.) * 0.09) * 1.4, -1., 1.);
+        let (bx, bz) = if l.vast { broad(n, x, z) } else { (x, z) };
+        let warmth = clamp((n2(bx * 0.00056 * climate + 100., bz * 0.00056 * climate) * 0.88 + n2(bx * 0.0036, bz * 0.0036 + 50.) * 0.09) * 1.22, -1., 1.);
+        let wetness = clamp((n2(bx * 0.00064 * climate - 60., bz * 0.00064 * climate + 210.) * 0.88 + n2(bx * 0.004 + 31., bz * 0.004) * 0.09) * 1.22 + 0.10, -1., 1.);
+        let variety = clamp((n2(bx * 0.00078 * climate + 410., bz * 0.00078 * climate + 77.) * 0.88 + n2(bx * 0.0044 + 5., bz * 0.0044 + 8.) * 0.09) * 1.4, -1., 1.);
         let warmth = clamp(l.t[0] + (warmth + 0.38 * sin(z * 1.047e-4)) * l.t[1], -1., 1.);
         let wetness = clamp(l.h[0] + wetness * l.h[1], -1., 1.);
         let variety = clamp(l.v[0] + variety * l.v[1], -1., 1.);

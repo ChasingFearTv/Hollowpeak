@@ -19,7 +19,7 @@ pub struct CoreStatics {
 static CORE_STATICS: rt::shared::Statics<CoreStatics> = rt::shared::Statics::new();
 #[allow(dead_code)]
 impl Core {
-    pub const VERSION: i32 = 17;
+    pub const VERSION: i32 = 18;
     /// What Rust can do for one creature, see Minds.
     pub const GO: i32 = 0;
     pub const SWUM: i32 = 1;

@@ -257,11 +257,18 @@ impl Gen {
         let mm: f64 = Noise::ss(0.40 + L.ranges.get() * 0.8, 0.97 + L.ranges.get() * 0.2, wide) * where_;
         let foot: f64 = Noise::ss(0.22 + L.ranges.get() * 0.8, 0.66 + L.ranges.get() * 0.5, wide) * where_;
         let climate: f64 = if self.S.frontier.get() { 2.15 } else { 1. };
-        let mut T: f64 = Noise::clamp((N.n2(x * 0.00056 * climate + 100., z * 0.00056 * climate) * 0.88 + N.n2(x * 0.0036, z * 0.0036 + 50.) * 0.09) * 1.22,
-            -1., 1.);
-        let mut Hu: f64 = Noise::clamp((N.n2(x * 0.00064 * climate - 60., z * 0.00064 * climate + 210.) * 0.88 + N.n2(x * 0.004 + 31.,
-            z * 0.004) * 0.09) * 1.22 + 0.10, -1., 1.);
-        let mut V: f64 = Noise::clamp((N.n2(x * 0.00078 * climate + 410., z * 0.00078 * climate + 77.) * 0.88 + N.n2(x * 0.0044 + 5., z * 0.0044
+        let mut bx: f64 = x;
+        let mut bz: f64 = z;
+        if self.S.vast.get() {
+            bx = 0.322 * x + 92. * N.n2(x * 0.00012 + 520., z * 0.00012 - 310.);
+            bz = 0.322 * z + 92. * N.n2(x * 0.00012 - 730., z * 0.00012 + 640.);
+        }
+        // broad() of land.rs
+        let mut T: f64 = Noise::clamp((N.n2(bx * 0.00056 * climate + 100., bz * 0.00056 * climate) * 0.88 + N.n2(bx * 0.0036, bz * 0.0036
+            + 50.) * 0.09) * 1.22, -1., 1.);
+        let mut Hu: f64 = Noise::clamp((N.n2(bx * 0.00064 * climate - 60., bz * 0.00064 * climate + 210.) * 0.88 + N.n2(bx * 0.004 + 31.,
+            bz * 0.004) * 0.09) * 1.22 + 0.10, -1., 1.);
+        let mut V: f64 = Noise::clamp((N.n2(bx * 0.00078 * climate + 410., bz * 0.00078 * climate + 77.) * 0.88 + N.n2(bx * 0.0044 + 5., bz * 0.0044
             + 8.) * 0.09) * 1.4, -1., 1.);
         T = Noise::clamp(L.t0.get() + (T + 0.38 * hpcore::exact::sin(z * 1.047e-4)) * L.t1.get(), -1., 1.);
         Hu = Noise::clamp(L.h0.get() + Hu * L.h1.get(), -1., 1.);
@@ -2187,7 +2194,7 @@ pub type Put = dyn Fn(i32, i32, i32, i32);
 pub struct Generation(pub i16);
 #[derive(Default)]
 pub struct GenerationData {}
-rt::kinds!(Generation, GenerationData, GenerationStatics, "hp.Gen.Generation", ["CLASSIC", "FRONTIER", "ECOLOGY", "WILDS", "REALMS"]);
+rt::kinds!(Generation, GenerationData, GenerationStatics, "hp.Gen.Generation", ["CLASSIC", "FRONTIER", "ECOLOGY", "WILDS", "REALMS", "VAST"]);
 /// What all of `Generation` share.
 #[derive(Default)]
 pub struct GenerationStatics { pub all: rt::shared::Kinds<Generation, GenerationData>, }
@@ -2199,12 +2206,14 @@ impl Generation {
     pub const ECOLOGY: Generation = Generation(2);
     pub const WILDS: Generation = Generation(3);
     pub const REALMS: Generation = Generation(4);
+    /// REALMS with regions 2.5 to 4 times as wide.
+    pub const VAST: Generation = Generation(5);
     #[inline]
     pub fn st() -> &'static GenerationStatics { GENERATION_STATICS.get(Self::begin_statics) }
-    fn begin_statics(st: &'static GenerationStatics) { st.all.make(5, Generation); }
+    fn begin_statics(st: &'static GenerationStatics) { st.all.make(6, Generation); }
     pub fn construct(self) {}
-    /// What a new world gets. REALMS is made by Rust alone, see core/src/realm.
-    pub fn newest() -> Generation { if Core::st().on.get() { Generation::REALMS } else { Generation::WILDS } }
+    /// What a new world gets. REALMS and VAST are made by Rust alone, see core/src/realm.
+    pub fn newest() -> Generation { if Core::st().on.get() { Generation::VAST } else { Generation::WILDS } }
 }
 
 #[derive(Default)]
@@ -2215,6 +2224,7 @@ pub struct Shared {
     pub ecology: Fin<bool>,
     pub wilds: Fin<bool>,
     pub realms: Fin<bool>,
+    pub vast: Fin<bool>,
     /// For surveys of the land alone: no towns, sites or dungeons are planned.
     pub bare: Var<bool>,
     pub n: Fin<Ref<Noise>>,
@@ -2296,14 +2306,15 @@ impl Shared {
         self.older.set(Set::new());
         Fin::init(&self.generation, generation);
         Fin::init(&self.frontier, generation != Generation::CLASSIC);
-        Fin::init(&self.realms, generation == Generation::REALMS);
+        Fin::init(&self.vast, generation == Generation::VAST);
+        Fin::init(&self.realms, self.vast.get() || generation == Generation::REALMS);
         Fin::init(&self.wilds, self.realms.get() || generation == Generation::WILDS);
         Fin::init(&self.ecology, self.wilds.get() || generation == Generation::ECOLOGY);
         Fin::init(&self.seed, seed);
         Fin::init(&self.style, style);
         Fin::init(&self.n, Noise::new(seed));
         Fin::init(&self.planet, Planet::new(&self.n));
-        let a: Arr<f64> = Arr::<f64>::new(15 + Gen::st().BIO.len() * 14 + 31 * 4 + 7);
+        let a: Arr<f64> = Arr::<f64>::new(15 + Gen::st().BIO.len() * 14 + 31 * 4 + 8);
         let mut k: i32 = 0;
         for v in arr![(if self.frontier.get() { 1 } else { 0 }) as f64, (if self.wilds.get() { 1 } else { 0 }) as f64,
             (if self.ecology.get() { 1 } else { 0 }) as f64, style.t0.get(), style.t1.get(), style.h0.get(), style.h1.get(), style.v0.get(), style.v1.get(),
@@ -2331,6 +2342,7 @@ impl Shared {
         a.set(k + 4, style.spires.get());
         a.set(k + 5, style.villages.get() as f64);
         a.set(k + 6, (if self.realms.get() { 1 } else { 0 }) as f64);
+        a.set(k + 7, (if self.vast.get() { 1 } else { 0 }) as f64);
         Fin::init(&self.numbers, a.clone());
     }
     pub fn remember(&self, plan: &Ref<Feature>) {

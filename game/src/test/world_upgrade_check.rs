@@ -68,7 +68,7 @@ impl WorldUpgradeCheck {
         let items: Arr<i8> = WorldUpgradeCheck::inventory(g);
         let lands: Lands = g.lands.get();
         let generation: gen_::Generation = g.world.peek().shared.generation.get();
-        let expected: gen_::Generation = if version == 0x48505038 { gen_::Generation::REALMS } else if version == 0x48505036 { gen_::Generation::WILDS } else if version == 0x48505035 { gen_::Generation::ECOLOGY } else if Files::exists(&folder.resolve(&s!("frontier.v1"))) { gen_::Generation::FRONTIER } else { gen_::Generation::CLASSIC };
+        let expected: gen_::Generation = if version == 0x48505039 { gen_::Generation::VAST } else if version == 0x48505038 { gen_::Generation::REALMS } else if version == 0x48505036 { gen_::Generation::WILDS } else if version == 0x48505035 { gen_::Generation::ECOLOGY } else if Files::exists(&folder.resolve(&s!("frontier.v1"))) { gen_::Generation::FRONTIER } else { gen_::Generation::CLASSIC };
         if generation != expected { Ex::text(ExKind::Error, &cat!(cat!("Wrong generator ", generation))).throw(); }
         let mut probe: Ref<Chunk> = Chunk::new(-7, 3);
         g.world.peek().main.generate(&probe);
@@ -124,10 +124,11 @@ impl WorldUpgradeCheck {
     /// An older world with a block of the material library in it, or an item, gets a number that older versions refuse, until the last of them is gone.
     pub fn library(g: &Ref<Game>, w: &Ref<Window>, folder: &Path, generation: gen_::Generation) {
         let wilds: bool = generation == gen_::Generation::WILDS;
-        let realms: bool = generation == gen_::Generation::REALMS;
+        let vast: bool = generation == gen_::Generation::VAST;
+        let realms: bool = vast || generation == gen_::Generation::REALMS;
         let before: i32 = WorldUpgradeCheck::number(folder);
-        let marked: i32 = if realms { 0x48505038 } else if wilds { 0x48505036 } else { 0x48505037 };
-        if before != (if realms { 0x48505038 } else if wilds { 0x48505036 } else if generation == gen_::Generation::ECOLOGY { 0x48505035 } else { 0x48505034 }) { Ex::text(ExKind::Error, &cat!(s!("Marked without cause"))).throw(); }
+        let marked: i32 = if vast { 0x48505039 } else if realms { 0x48505038 } else if wilds { 0x48505036 } else { 0x48505037 };
+        if before != (if vast { 0x48505039 } else if realms { 0x48505038 } else if wilds { 0x48505036 } else if generation == gen_::Generation::ECOLOGY { 0x48505035 } else { 0x48505034 }) { Ex::text(ExKind::Error, &cat!(s!("Marked without cause"))).throw(); }
         let x: i32 = g.player.peek().a.m.x().floor() as i32;
         let y: i32 = g.player.peek().a.m.y().floor() as i32 + 4;
         let z: i32 = g.player.peek().a.m.z().floor() as i32;

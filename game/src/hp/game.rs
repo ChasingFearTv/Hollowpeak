@@ -258,6 +258,8 @@ impl Game {
     pub const LIBRARY: i32 = 0x48505037;
     /// Worlds with the settlements, ruins and deep places of core/src/realm.
     pub const REALMS: i32 = 0x48505038;
+    /// The same with broad regions.
+    pub const VAST: i32 = 0x48505039;
     /// At this standing a town's guards attack on sight.
     pub const OUTLAW: i32 = -6;
     #[inline]
@@ -439,14 +441,17 @@ impl Game {
                     if kind == Game::LIBRARY { kind = in_.read_int(); }
                     self.worn_places.set(if kind == 0x48505032 { 5 } else { 6 });
                     self.counted.set(kind >= 0x48505034);
-                    if kind < 0x48505032 || kind > 0x48505036 && kind != Game::REALMS { Ex::text(ExKind::Io, &s!("unknown save format")).throw(); }
+                    if kind < 0x48505032 || kind > 0x48505036 && kind != Game::REALMS && kind != Game::VAST { Ex::text(ExKind::Io,
+                        &s!("unknown save format")).throw(); }
                     self.seed.set(in_.read_int());
                     self.lands.set(Lands::of(in_.read_int()));
                     self.creative.set(in_.read_boolean());
                     if kind < 0x48505035 {
                         generation = if Files::exists(&f.resolve(&s!("frontier.v1"))) { gen_::Generation::FRONTIER } else { gen_::Generation::CLASSIC };
-                    } else if kind == 0x48505035 { generation = gen_::Generation::ECOLOGY; } else { generation = if kind == Game::REALMS { gen_::Generation::REALMS } else { gen_::Generation::WILDS }; }
-                    if generation == gen_::Generation::REALMS && !Core::st().on.get() {
+                    } else if kind == 0x48505035 { generation = gen_::Generation::ECOLOGY; } else {
+                        generation = if kind == Game::VAST { gen_::Generation::VAST } else if kind == Game::REALMS { gen_::Generation::REALMS } else { gen_::Generation::WILDS };
+                    }
+                    if kind >= Game::REALMS && !Core::st().on.get() {
                         Ex::text(ExKind::Io, &s!("this world needs hpcore.dll, which is missing or cannot be used; the world itself is unharmed")).throw();
                     }
                 }
@@ -709,7 +714,7 @@ impl Game {
     }
     pub fn content(&self, o: &Output) {
         let a: Ref<Actor> = self.player.peek().a.clone();
-        o.write_int(if self.world.peek().shared.realms.get() { Game::REALMS } else if self.world.peek().shared.wilds.get() { 0x48505036 } else if self.world.peek().shared.ecology.get() { 0x48505035 } else { 0x48505034 });
+        o.write_int(if self.world.peek().shared.vast.get() { Game::VAST } else if self.world.peek().shared.realms.get() { Game::REALMS } else if self.world.peek().shared.wilds.get() { 0x48505036 } else if self.world.peek().shared.ecology.get() { 0x48505035 } else { 0x48505034 });
         o.write_int(self.seed.get());
         o.write_int(self.lands.get().ordinal());
         o.write_boolean(self.creative.get());
