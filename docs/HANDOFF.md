@@ -1,0 +1,73 @@
+# Handoff, 2026-12-30
+
+For whoever continues the Rust and Vulkan work, with any assistant. Read this, then [HOLLOWPEAK_RECOVERY_PROGRESS.md](HOLLOWPEAK_RECOVERY_PROGRESS.md), which holds the milestones, how each system works and the owner's decisions.
+
+## Where it stands
+
+| | |
+| --- | --- |
+| Branch | `recovery/feature-preservation` in the worktree `C:\Users\marti\hollowpeak-recovery`, from `f389fbf6` (1.0.5). Game code ends at `c1d9bb70`, later commits are records and tests |
+| Shared? | No. The branch and the `archive/*` tags exist only on this PC. Nothing is pushed, merged or published |
+| Playable copy | `dist/Hollowpeak-Rust-Test`, not in Git, with its own worlds. Built from `c1d9bb70`. The owner has not tried it yet |
+| Other checkouts | `C:\Users\marti\hollowpeak` holds the owner's uncommitted documents and pictures. `hollowpeak-native` and `hollowpeak-textures` are other work. None of it was changed |
+
+Done in Rust: world generation, distant land, chunk meshes, chunk storage, streaming, saves, collision, movement, path-finding, skeletons, fighting moves, soft bodies, hit tests. Vulkan draws the whole game. OpenGL is still the default.
+
+## What is open
+
+1. **The owner plays the test copy.** They want to check it before anything goes to `main`.
+2. **Prepare the update**, or **finish step 5 first**. The owner was asked which comes next and has not answered.
+   - The update: see [Before this can be released](HOLLOWPEAK_RECOVERY_PROGRESS.md#before-this-can-be-released). Without that work a release would play in Java and OpenGL.
+   - Step 5: creatures' decisions, damage and items are still Java. Give Rust the ownership of creatures and items first, the way `stream.rs` owns the chunks.
+3. After Rust: bigger cities, the other bunker kinds and more puzzles, in Rust only.
+
+Loose ends:
+
+- `the phoenix rises once` failed one time out of 23 and is not explained. The check prints the hero's state now.
+- The slowest 1% of frames on open land went from about 11 to 13 ms.
+- The full set of scenes last ran on `0513f7ab`, before the crash fix in `c1d9bb70`. `save`, `siege`, `glass` and the old worlds passed after it.
+- Rays, hit tests and the fighter are slightly slower in Rust than in Java, because each call copies its numbers.
+- Not tested: play by hand, sound by ear, AMD and Intel cards, a packaged build, long sessions.
+
+## What the owner has set
+
+- The game stays as it is: gameplay, assets, world and full view distance. It gets a new engine, not a remake.
+- Rust first, new world content afterwards. Steps 1 to 5, then stop.
+- `main` and publishing wait for the owner's test and approval. A push to `main` that touches the game releases it to all players, and a ready pull request can merge by itself.
+- Old worlds may stop working, but their files are never damaged.
+- Do not import Material Library V2. `asset_import/` is not committed.
+
+ItzAngel90's code is reused in `core/`, with credit. They have not been asked yet.
+
+## Build and test
+
+```bash
+cd /c/Users/marti/hollowpeak-recovery
+(cd core && ~/.cargo/bin/cargo build --release --offline)
+PATH="$HOME/.cargo/bin:$PATH" bash vulkan/build.sh
+bash dist/handoff/setup.sh /c/some/new/empty/folder   # test workshop, about 20 seconds
+```
+
+The setup script was tried and works on this PC. It prints the folder, called `N` here. The scripts in it:
+
+| Script | What it does |
+| --- | --- |
+| `build.sh` | Compiles the Java code and tests into `N/new`. Copy `out`, `out-test` and the libraries into a build folder such as `N/rs` before running scenes |
+| `rc.sh <parts>` | Compares Rust with Java: `blocks smooth voxels land rivers bones swinging fights`, `bodies:0123`, `stream:0123` |
+| `verify.sh <parts>` | The same, plus the released worlds of 1.0.4 and 1.0.5 |
+| `re.sh rs <tag> <rust or off> <times> <scene>` | One scene on Vulkan. `reg.sh` does it on OpenGL |
+| `scenes-rs.sh` | All 55 scene groups, about 15 minutes. It skips those that already have a result |
+| `pace.sh rs <tag> rust` | Frame times. Set `X="-Dpreset=2 -Drt=1 -Dfull=true"` first and run nothing else |
+| `j2r.sh` | Translates dense Java into a first draft of Rust |
+
+Earlier results are in `dist/handoff/logs`. `hp.WindowCheck` tests Vulkan in a window that can be seen.
+
+## Traps
+
+- Folders inside `N/assets` are links to the real game files. **Never delete that folder recursively.** Remove the links first.
+- Two games at once at most. More has used up the memory of this PC.
+- The pictures in this worktree are Git LFS placeholders. Use `N/assets`. A game in `dist/<name>/app` reads the pictures of the project beside it, which is why the test copy calls that folder `game`.
+- When a Rust function changes its meaning, raise the version in `core/src/lib.rs` and `src/hp/Core.java`, and change the Java version beside it as well.
+- The words "with Java" in a log mean that Rust gave up on something. That should not appear in play.
+- Many files have Windows line endings. Keep them.
+- `rustfmt` and `gh` are not installed.

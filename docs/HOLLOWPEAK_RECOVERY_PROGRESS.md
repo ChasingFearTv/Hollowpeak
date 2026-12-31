@@ -1,6 +1,6 @@
 # Hollowpeak recovery progress
 
-Start here to continue the work. Newest facts replace old ones; the history is in Git. The audit behind it is in [MIGRATION_RECOVERY_PLAN.md](MIGRATION_RECOVERY_PLAN.md).
+Start here to continue the work. Taking over from somebody else? Read [HANDOFF.md](HANDOFF.md) first. Newest facts replace old ones; the history is in Git. The audit behind it is in [MIGRATION_RECOVERY_PLAN.md](MIGRATION_RECOVERY_PLAN.md).
 
 **The rule above all others:** Hollowpeak is an existing game that gets a new engine. Its gameplay, assets, world and full view distance stay. Never start a second game, a second game loop or placeholder assets.
 
