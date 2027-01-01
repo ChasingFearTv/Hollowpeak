@@ -186,7 +186,7 @@ impl Weather {
             if rate < 0.012 {
                 continue;
             }
-            let count = (cap as f64 * rate * [0.45, 0.40, 0.052, 0.15, 0.11][kind]) as u32;
+            let count = (cap as f64 * rate * [0.45, 0.40, 0.10, 0.15, 0.11][kind]) as u32;
             let t = self.phase_clock;
             let range = 40.;
             for i in 0..count {
@@ -242,7 +242,7 @@ impl Weather {
                 let size = match kind {
                     0 => 0.009 + 0.013 * rate,
                     1 => 0.023 + 0.035 * base,
-                    2 => 0.7 + 1.8 * base,
+                    2 => 1.3 + 2.4 * base,
                     3 => 0.022 + 0.028 * base,
                     _ => 0.045 + 0.036 * base,
                 };
@@ -251,7 +251,7 @@ impl Weather {
                 } else {
                     size
                 };
-                let mut col = [0x74bbdaff, 0xe4f1f7ff, 0x76cd975c, 0xc67b706b, 0xcd71ffd8][kind];
+                let mut col = [0x74bbdaff, 0xe4f1f7ff, 0x2ec8b08e, 0xc67b706b, 0xcd71ffd8][kind];
                 let typ = [1, 1, 8, 2, 7][kind];
                 if kind == 3 && base > 0.94 {
                     col = 0xbcff8951;

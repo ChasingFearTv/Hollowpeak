@@ -22,8 +22,8 @@ impl Play {
                         let q = Play::near_village();
                         ((q.x.get() + 8) as f64, (q.z.get() + 8) as f64, 1.)
                     }
-                    "coast" | "forest" | "meadow" | "snowland" => {
-                        let a = Play::land(match site { "coast" => 10, "forest" => 1, "meadow" => 0, _ => 7 });
+                    "coast" | "forest" | "meadow" | "snowland" | "desert" | "cinders" => {
+                        let a = Play::land(match site { "coast" => 10, "forest" => 1, "meadow" => 0, "desert" => 4, "cinders" => 25, _ => 7 });
                         (a[0], a[1], 1.)
                     }
                     _ => {
