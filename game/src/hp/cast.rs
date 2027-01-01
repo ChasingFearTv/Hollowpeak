@@ -350,22 +350,23 @@ impl Cast {
         let m: Str = if man { s!("m") } else { s!("") };
         if k.equals(&s!("under")) {
             let style: i32 = p.under.get();
-            return self.on_new(&cat!("under", style, m), man, ears, &fun!(move || Bare::underwear(&Dress::st().HERO, !man, style)));
+            return self.on_new(&cat!("under", style, m), man, ears, &fun!(move || Bare::underwear(&Dress::st().HERO, !man, style)), false);
         }
         let hairs: bool = k.equals(&s!("hair"));
         let n: Str = if hairs { cat!("hair", hair, m, "/", ears) } else { cat!("beard", beard, m) };
-        self.on_new(&n, man, ears, &fun!(move || if hairs { Dress::hair(hair, man) } else { Dress::beard(beard, man) }))
+        self.on_new(&n, man, ears, &fun!(move || if hairs { Dress::hair_close(hair, man) } else { Dress::beard(beard, man) }), false)
     }
     pub fn pierce_on(&self, n: i32, ears: i32, man: bool) -> Ref<Model> { self.on_new(&cat!("pierce", n, "/", ears, man), man, ears, &fun!(move || Dress::pierce(n,
-        ears, man))) }
-    fn on_new(&self, n: &Str, man: bool, ears: i32, f: &Fun<dyn Fn() -> Ref<Model>>) -> Ref<Model> {
+        ears, man)), n < 3) }
+    /// jewel: it hangs on the ears.
+    fn on_new(&self, n: &Str, man: bool, ears: i32, f: &Fun<dyn Fn() -> Ref<Model>>, jewel: bool) -> Ref<Model> {
         self.soon_3(&cat!("new/", n), &{
             let f = f.clone();
             let n = n.clone();
             fun!(move || {
                 let o: Ref<Model> = (f)();
                 o.finish(&n);
-                if n.starts_with(&s!("under")) { Avatar::wrap(&o, man); } else { Avatar::onto(&o, man, ears, !n.starts_with(&s!("hair"))); }
+                if n.starts_with(&s!("under")) { Avatar::wrap(&o, man); } else if jewel { Avatar::hang(&o, man, ears); } else { Avatar::onto(&o, man, ears, !n.starts_with(&s!("hair"))); }
                 o
             })
         }, true)

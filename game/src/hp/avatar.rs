@@ -87,6 +87,8 @@ pub struct Kit {
     /// For both sexes the bare skin of the body at rest, place and way, and what lies in every cube of 3 cm.
     skin: [(Vec<[V; 2]>, HashMap<[i32; 3], Vec<u32>>); 2],
     warp: [Warp; 2],
+    /// For both sexes, in cubes of 8 mm of the old head: places of the skin and how much further than the warp they moved.
+    skins: [HashMap<[i32; 3], Vec<[[f32; 3]; 2]>>; 2],
     /// Places on the old heads and how jaw and lids move them there, for beards and jewellery.
     moves: [Vec<([f32; 3], i32)>; 2],
     /// Muscles and other soft parts, which have bones of their own after all joints.
@@ -499,6 +501,7 @@ pub struct State {
     woman: bool,
     /// How far the empty left hand is out of the own view, 0 to 1.
     away: f64,
+    low: f64,
     build: Option<Arc<Build>>,
 }
 
@@ -781,6 +784,20 @@ impl Avatar {
             }
             (all, lo, hi)
         }));
+        let skins = [0, 1].map(|w| {
+            let mut all = HashMap::<[i32; 3], Vec<[[f32; 3]; 2]>>::new();
+            for p in heads.of[w * 2].iter().filter(|p| p.kind == 0 && p.ear < 0) {
+                for c in 0..p.own.len() {
+                    let three = |v: &Vec<f32>| [v[c * 3], v[c * 3 + 1], v[c * 3 + 2]];
+                    let (a, at) = (three(&p.a), three(&p.p));
+                    // only the face: there the shapes were laid on each other by hand
+                    if a[2] < 0.03 || a[1] < 1.47 || a[1] > 1.67 { continue; }
+                    let went = heads.warp[w].at(&a.map(|x| x as f64));
+                    all.entry(a.map(|x| (x / 0.008).floor() as i32)).or_default().push([a, [0, 1, 2].map(|k| at[k] - went[k] as f32)]);
+                }
+            }
+            all
+        });
         let skin = [0., 1.].map(|on| {
             let (mut all, mut near) = (Vec::new(), HashMap::<[i32; 3], Vec<u32>>::new());
             for p in sk.prims.iter().filter(|p| p.material >= 0) {
@@ -797,7 +814,7 @@ impl Avatar {
         });
         let mut warp = heads.warp.into_iter();
         let warp = [warp.next().unwrap(), warp.next().unwrap()];
-        Ok(Kit { sk, j, world, holds, seen, reach, seen_reach, body, hair, heads: faces, warp, ears, skin, moves, soft, shells: Mutex::new(HashMap::new()) })
+        Ok(Kit { sk, j, world, holds, seen, reach, seen_reach, body, hair, heads: faces, warp, ears, skin, skins, moves, soft, shells: Mutex::new(HashMap::new()) })
     }
 
     /// Paints the sheet: colours, then relief and shine.
@@ -952,7 +969,8 @@ impl Avatar {
     /// ears: the kind this one has; what lies around them moves as far as they do.
     pub fn onto(m: &Ref<cast::Model>, man: bool, ears: i32, on_face: bool) {
         let Some(kit) = Avatar::kit() else { return; };
-        let moves = &kit.moves[if man { 0 } else { 1 }];
+        let w = if man { 0 } else { 1 };
+        let moves = &kit.moves[w];
         let warp = &kit.warp[if man { 0 } else { 1 }];
         let (ear, lo, hi) = &kit.ears[if man { 0 } else { 1 }][ears.clamp(0, 2) as usize];
         let rig = m.rig.peek();
@@ -972,21 +990,27 @@ impl Avatar {
                 let a = [0, 1, 2].map(|k| f32::from_bits(c[k] as u32) as f64);
                 let mut at = warp.at(&a);
                 let way = warp.way(&a, &at);
+                if on_face { at = k3::add(&at, &kit.nudge(w, &a)); }
+                let round = crate::engine::anim::hair::Hair::round_ear(a[1], a[2]);
+                let inside = ((1.05 - round) / 0.25).clamp(0., 1.);
                 if (0..3).all(|k| a[k] > lo[k] - 0.020 && a[k] < hi[k] + 0.020) {
-                    let (mut by, mut all, mut near, mut off) = ([0.; 3], 0., 1e9f64, [0.; 3]);
+                    let (mut by, mut all, mut near, mut off, mut below) = ([0.; 3], 0., 1e9f64, [0.; 3], false);
                     for [p, d, n] in ear {
                         let r = (p[0] as f64 - a[0]).powi(2) + (p[1] as f64 - a[1]).powi(2) + (p[2] as f64 - a[2]).powi(2);
-                        // hair in and behind an ear goes into the head, so that the hollow of the ear stays free; strands over it keep off it
+                        // hair in the ear goes into the head, so that its hollow stays free; strands over it keep off it, hair around it stays
                         if r < near {
                             near = r;
                             let side = (0..3).map(|k| (a[k] - p[k] as f64) * n[k] as f64).sum::<f64>();
-                            off = if on_face { [0.; 3] } else if side < 0.005 { [-0.015 * a[0].signum(), 0., 0.] } else { n.map(|x| x as f64 * 0.002) };
+                            below = !on_face && side < 0.005;
+                            off = if on_face || below { [0.; 3] } else { n.map(|x| x as f64 * 0.002) };
                         }
                         if r > 4e-4 { continue; }
                         let w = 1. / (r + 4e-6).powi(2);
                         for k in 0..3 { by[k] += d[k] as f64 * w; }
                         all += w;
                     }
+                    // also where a pointed ear lies close to the head above its hollow
+                    if below { off[0] = -0.015 * a[0].signum() * inside.max(0.5 * (1.4 - near.sqrt() / 0.003).clamp(0., 1.) * ((2.0 - round) / 0.3).clamp(0., 1.)); }
                     if all > 0. { at = k3::add(&at, &k3::times(&k3::add(&k3::times(&by, 1. / all), &off), (1.9 - near.sqrt() / 0.0074).clamp(0., 1.))); }
                 }
                 // a surface is turned by what its two directions become
@@ -1000,7 +1024,7 @@ impl Avatar {
                 let b = c[5] as u32;
                 let mat = c[7] >> 16 & 255;
                 // the short hair of the scalp lies so close to the skin that it needs a little air
-                if mat == Sculpt::STUBBLE { at = k3::add(&at, &k3::times(&q, 0.0007)); }
+                if mat == Sculpt::STUBBLE { at = k3::add(&at, &k3::times(&q, 0.0012)); }
                 let living = (Sculpt::LIVING..Sculpt::LIVING + 4).contains(&mat);
                 net.corner(&at, &q, c[4], bytes4([0, 8, 16, 24].map(|s| bone[(b >> s & 255) as usize])), c[6], c[7] & !(31 << 5) | MORE << 5, c[8]);
                 // what hangs on the chin goes with the jaw
@@ -1010,6 +1034,44 @@ impl Avatar {
                     moves.iter().min_by(|a, b| far(&a.0).total_cmp(&far(&b.0))).map(|x| x.1 & 0xff0000).unwrap_or(0)
                 };
                 net.more(&a, if living { c[4] } else if on_face { own() } else { 0 }, 0x8000, long, PLAIN_LONG, (0, 0));
+            }
+            net.t = o.i.peek().slice().iter().map(|i| i * 2).collect();
+            net.done(kit.sk.nodes.len())
+        };
+        let (near, far) = (lay(m.near.peek()), lay(m.far.peek()));
+        m.near.set(near);
+        m.far.set(far);
+    }
+    /// Jewellery for the ears, moved as a whole from the lobe and the rim it was made for to those of these ears. Rings stay round that way.
+    pub fn hang(m: &Ref<cast::Model>, man: bool, ears: i32) {
+        let Some(kit) = Avatar::kit() else { return; };
+        let w = if man { 0 } else { 1 };
+        let b = crate::engine::anim::body::Body::of(&(if man { s!("man_head") } else { s!("woman_head") }));
+        let was = [v3(&Dress::lobe(&b, -0.32)), v3(&Dress::lobe(&b, 0.34))];
+        // on the new ear: its place on the old one and where it is now
+        let all: Vec<(V, V, V)> = kit.ears[w][ears.clamp(0, 2) as usize].0.iter().filter(|e| e[0][0] > 0.).map(|[a, d, n]| {
+            let a = a.map(|x| x as f64);
+            (a, k3::add(&kit.warp[w].at(&a), &d.map(|x| x as f64)), n.map(|x| x as f64))
+        }).collect();
+        let (lo, hi) = all.iter().fold((1e9f64, -1e9f64), |(l, h), e| (l.min(e.1[1]), h.max(e.1[1])));
+        let pick = |from: f64, to: f64| all.iter().filter(|e| e.1[1] >= from && e.1[1] <= to && e.2[0] > 0.2).max_by(|a, b| a.1[0].total_cmp(&b.1[0])).map(|e| (e.0, e.1));
+        let (Some(lobe), Some(rim)) = (pick(lo + 0.003, lo + 0.010), pick(lo + (hi - lo) * 0.66, lo + (hi - lo) * 0.78)) else { return; };
+        let long = k3::sub(&was[1], &was[0]);
+        let lay = |o: &Ref<bodies::Mesh>| -> Ref<bodies::Mesh> {
+            if o.is_null() || o.v.peek().is_null() { return o.clone(); }
+            let mut net = Net::default();
+            for c in o.v.peek().slice().chunks(9) {
+                let a = [0, 1, 2].map(|k| f32::from_bits(c[k] as u32) as f64);
+                let side = if a[0] < 0. { -1. } else { 1. };
+                let p = [a[0] * side, a[1], a[2]];
+                let t = (k3::dot(&k3::sub(&p, &was[0]), &long) / k3::dot(&long, &long)).clamp(0., 1.);
+                let go = |l: &V, r: &V| {
+                    let q = k3::add(&p, &k3::lerp(&k3::sub(l, &was[0]), &k3::sub(r, &was[1]), t));
+                    [q[0] * side, q[1], q[2]]
+                };
+                let head = bytes4([kit.j.head as i32; 4]);
+                net.corner(&go(&lobe.1, &rim.1), &Sculpt::unoct(c[3]), c[4], head, c[6], c[7] & !(31 << 5) | MORE << 5, c[8]);
+                net.more(&go(&lobe.0, &rim.0), 0, 0x8000, PLAIN_LONG, PLAIN_LONG, (0, 0));
             }
             net.t = o.i.peek().slice().iter().map(|i| i * 2).collect();
             net.done(kit.sk.nodes.len())
@@ -1358,6 +1420,22 @@ impl Past<'_> {
 }
 
 impl Kit {
+    /// How much further than the warp the skin of the face moved around here, so that jewellery and beards lie on it exactly.
+    fn nudge(&self, w: usize, a: &V) -> V {
+        let c = a.map(|x| (x / 0.008).floor() as i32);
+        let (mut by, mut all, mut near) = ([0.; 3], 0., 1e9f64);
+        for i in 0..27 {
+            let Some(l) = self.skins[w].get(&[c[0] + i % 3 - 1, c[1] + i / 3 % 3 - 1, c[2] + i / 9 - 1]) else { continue; };
+            for [p, d] in l {
+                let r = (0..3).map(|k| (p[k] as f64 - a[k]).powi(2)).sum::<f64>();
+                let on = 1. / (r + 1e-6).powi(2);
+                for k in 0..3 { by[k] += d[k] as f64 * on; }
+                all += on;
+                near = near.min(r);
+            }
+        }
+        if all > 0. { k3::times(&by, (1.6 - near.sqrt() / 0.005).clamp(0., 1.) / all) } else { by }
+    }
     fn first(&self, m: &Arr<f32>) { for k in 0..12 { m.set(k, m[self.j.hips as i32 * 12 + k]); } }
     fn shell(&self, r: &Ref<Rig>) -> Arc<Shell> {
         self.shells.lock().unwrap().entry(r.ref_id()).or_insert_with(|| Arc::new(Kit::fit(&self.sk, &self.j, r))).clone()
@@ -1460,7 +1538,7 @@ impl State {
             begun: false, q: k.sk.nodes.iter().map(|n| n.q).collect(), p: k.sk.nodes.iter().map(|n| n.t).collect(), wq: vec![k3::STILL; n], wp: vec![[0.; 3]; n],
             kept: Vec::new(), w: [1., 0., 0., 0., 0., 0.], hold: [0.; 5], seen: [0., 0., 0., 0., 0., 1., 0.], time: 0., old: [0.; 4], reach: 0., reach_at: 0.,
             gait: 0., way: 0., back: false, land: 9., fell: false, sq: vec![k3::STILL; n], sp: vec![[0.; 3]; n], size: 1., hands: [([0.; 3], k3::STILL); 2],
-            woman: false, away: 0., build: None,
+            woman: false, away: 0., low: 0., build: None,
         }
     }
     fn past<'a>(&self, sh: &'a Shell, p: &Ref<Pose>, a: &Ask) -> Past<'a> {
@@ -1478,7 +1556,7 @@ impl State {
     }
     fn weights(&mut self, a: &Ask) {
         let dt = if self.begun { a.dt } else { 9. };
-        for i in 0..4 { let rate = if a.old[i] > self.old[i] { 30. } else { 13. }; ease(&mut self.old[i], a.old[i], rate, dt); if self.old[i] < 0.002 { self.old[i] = 0.; } }
+        for i in 0..4 { let rate = if a.old[i] <= self.old[i] { 13. } else if a.own { 50. } else { 30. }; ease(&mut self.old[i], a.old[i], rate, dt); if self.old[i] < 0.002 { self.old[i] = 0.; } }
         for i in 0..5 { ease(&mut self.hold[i], if a.hold == i { 1. } else { 0. }, 14., dt); if self.hold[i] < 0.002 { self.hold[i] = 0.; } }
         ease(&mut self.reach, if a.reach >= 0. { 1. } else { 0. }, if a.reach >= 0. { 30. } else { 12. }, dt);
         if a.reach >= 0. { self.reach_at = a.reach; }
@@ -1556,9 +1634,11 @@ impl State {
                 let f = k3::rot(&level, &[0., 0., 1.]);
                 let t = self.hold[PALM];
                 q = mix(&q, &level, t);
-                // what draws them goes a little up and forward from here, see Game and Hands
-                let (high, ahead) = if a.own { (-0.055, 0.) } else { (0.08, -0.13) };
-                at = k3::lerp(&at, &k3::add(&w.wp[j.float], &k3::add(&k3::times(&up, high), &k3::times(&f, ahead))), t);
+                // from the middle of the palm straight off it; what draws them goes a little up and forward from here, see Game and Hands
+                let off = k3::sub(&w.wp[j.float], &w.wp[g]);
+                let (out, high, ahead) = if a.own { (0.045, -0.030, 0.) } else { (0.006, 0.10, -0.13) };
+                let off = k3::times(&off, out / k3::len(&off).max(1e-9));
+                at = k3::lerp(&at, &k3::add(&k3::add(&w.wp[g], &off), &k3::add(&k3::times(&up, high), &k3::times(&f, ahead))), t);
             }
             let was = mul(&k3::inv(&a.face), &t4(&p.held_old(s as i32)));
             self.hands[s] = (k3::add(&a.at, &k3::rot(&a.face, &k3::times(&at, a.size))), mul(&a.face, &mix(&q, &was, on)));
@@ -1613,6 +1693,8 @@ impl State {
 struct Doing {
     /// The left hand has nothing to do.
     spare: bool,
+    /// How far the empty right hand hangs out of the way in the own view, 0 to 1.
+    low: f64,
     hold: usize,
     old: [f64; 4],
     reach: f64,
@@ -1654,10 +1736,16 @@ impl Avatar {
             if s < hit { 0.5 * s / hit } else { 0.5 + 0.5 * ((s - hit) / (end - hit)).min(1.) }
         } else { -1. };
         let armed = !tool.is_null() && !kind.gun();
-        // blows and guarding with one weapon, and digging with a tool, leave the other hand empty too
-        let spare = hold == GRIP && !shield && !pair && !whole && reach < 0. && (f.act().is_null() || fight || f.playing(&s!("dig")));
+        // the left hand is seen only when it does something: climbing, swimming and riding, a shield, a weapon for two hands, a bow or gun, or fists in a fight
+        let busy = own && (p.riding.mounted() || !p.boat.peek().is_null() || p.climbing.get() || p.gliding.get()) || t.swim.get() || t.climb.get() || t.glide.get();
+        let fists = tool.is_null() && (fight || f.guard.get()) && hold == 5;
+        // casting, throwing and gestures may need both hands
+        let plain = f.act().is_null() || fight || ["dig", "place", "eat", "hurt"].iter().any(|n| f.playing(&s!(*n)));
+        let spare = plain && matches!(hold, GRIP | PALM | 5) && !shield && !(pair && !tool.is_null()) && !busy && !bow && (tool.is_null() || !kind.gun()) && !fists;
+        let low = if !spare || hold != 5 || !tool.is_null() || reach >= 0. || !f.act().is_null() { 0. } else if f.ready.get() > 0. { 0.5 } else { 1. };
         Doing {
             spare,
+            low,
             hold,
             old: [all, all, if shield { 1. } else { all }, legs],
             reach,
@@ -1880,14 +1968,20 @@ impl Avatar {
         ask.at = k3::lerp(&clip_at, &old_at, on);
         w.grips(p, &ask, [st.old[1], st.old[2]]);
         w.shares();
-        // an empty left hand beside a weapon for one hand only stands in the picture
-        ease(&mut st.away, if d.spare { 1. } else { 0. }, 12., quick);
-        if st.away > 1e-3 {
-            let down = k3::rot(&k3::inv(&face), &k3::rot(&t4(&look), &[0., -0.6 * st.away, 0.]));
+        // an empty left hand only stands in the picture, and the right one waits at its lower edge
+        // both are back at once when they are needed: a punch lands a tenth of a second after it began
+        ease(&mut st.away, if d.spare { 1. } else { 0. }, if d.spare { 12. } else { 50. }, quick);
+        let rate = if d.low > st.low { 7. } else { 50. };
+        ease(&mut st.low, d.low, rate, quick);
+        // an empty hand that reaches goes to the middle of the view
+        let to = if held { 0. } else { 0.05 * st.reach };
+        for (s, aside, by) in [(0, to, 0.13 * st.low), (1, 0., 0.6 * st.away)] {
+            if aside + by < 1e-3 { continue; }
+            let down = k3::rot(&k3::inv(&face), &k3::rot(&t4(&look), &[aside, -by, 0.]));
             let mut arm = vec![false; w.wp.len()];
             for i in 0..arm.len() {
                 let u = kit.sk.nodes[i].parent;
-                arm[i] = i == j.clav[1] || u >= 0 && arm[u as usize];
+                arm[i] = i == j.clav[s] || u >= 0 && arm[u as usize];
                 if arm[i] { w.wp[i] = k3::add(&w.wp[i], &down); }
             }
         }
@@ -1909,6 +2003,12 @@ impl Avatar {
         }
         t += &format!(", part {:?} {:?}", lo, hi);
         t
+    }
+    /// How far the empty left hand is out of the own view, 0 to 1; for the checks.
+    pub fn away(p: &Ref<Pose>) -> f64 {
+        let b = p.body.get();
+        if b.is_null() { return 0.; }
+        b.s.lock().unwrap().as_ref().map(|s| s.away).unwrap_or(0.)
     }
     /// Where the ball of a foot is in the world, 0 right, 1 left; for the checks.
     pub fn foot(p: &Ref<Pose>, side: usize) -> V {

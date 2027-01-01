@@ -1342,13 +1342,18 @@ impl Game {
             let h: Ref<items::Stack> = self.player.peek().held();
             let p: Arr<f64> = self.player.peek().a.hand(0, 1.);
             let q: Arr<f64> = self.player.peek().a.pose.peek().held(0);
-            let o: Arr<f64> = Q::rot(&q, 0., 0.02, 0.13);
+            // the new body holds no more than its hand can carry, and it turns there a little, see Hands.idle
+            let new: bool = Avatar::on(&self.player.peek().a);
+            let block: bool = Blocks::block(h.id.get());
+            let size: f64 = if block { 0.24 } else { 0.26 } * (if !new { 1. } else if block && !Hands::solid(h.id.get()) { 0.60 } else { 0.46 });
+            let (spin, high): (f64, f64) = if new { Hands::idle(self.clock.get(), block && Hands::solid(h.id.get())) } else { (0., 0.) };
+            let o: Arr<f64> = Q::rot(&q, 0., if new { size * 0.5 - 0.10 + high } else { 0.02 }, 0.13);
             if h.id.get() == Items::BOW {
                 Bow::held(&me(self), &self.player.get(), p[0] - self.cam.x.get(), p[1] - self.cam.y.get(), p[2] - self.cam.z.get(), &Q::mul(&Q::axis(0., 1.,
                     0., PI - self.player.peek().yaw.get()), &Q::axis(1., 0., 0., -self.player.peek().pitch.get())), 1., 0., 0.);
             } else {
-                self.gear.draw(&self.gear.of(&h), p[0] + o[0] - self.cam.x.get(), p[1] + o[1] - self.cam.y.get(), p[2] + o[2] - self.cam.z.get(), &q,
-                    if Blocks::block(h.id.get()) { 0.24 } else { 0.26 }, 0., -1.);
+                self.gear.draw(&self.gear.of(&h), p[0] + o[0] - self.cam.x.get(), p[1] + o[1] - self.cam.y.get(), p[2] + o[2] - self.cam.z.get(),
+                    &(if new { Q::mul(&q, &Q::axis(0., 1., 0., spin)) } else { q.clone() }), size, 0., -1.);
             }
         }
         if !self.player.peek().lock.peek().is_null() {

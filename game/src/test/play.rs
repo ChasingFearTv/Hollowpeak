@@ -626,6 +626,9 @@ impl Play {
                 }
                 if want("ink") { for k in [1, 5, 9] { put(&format!("ink{}", k), 2.5, 2.0, -0.10, &|q| { q.face_ink.set(k); q.body_ink.set(k); q.under.set(1); }); } }
                 if want("hair") { for k in 0..Avatar::SHORT + 1 { put(&format!("hair{}", k), 2.5, 1.35, 0.0, &|q| q.hair.set(k)); } }
+                // every style from the side, with round and with long ears; every piece of jewellery on all three kinds
+                if want("sides") { for k in 0..Avatar::SHORT + 1 { for e in [2, 0] { put(&format!("side{}_{}", k, e), if k % 2 == 0 { 1.75 } else { -1.75 }, 1.0, 0.0, &|q| { q.hair.set(k); q.ears.set(e); }); } } }
+                if want("gems") { for k in 0..Dress::st().PIERCE.len() { for e in if k < 3 { 0..3 } else { 2..3 } { put(&format!("gem{}_{}", k, e), if k < 3 { 1.9 } else { 2.7 }, 1.0, 0.0, &|q| { q.hair.set(11); q.ears.set(e); q.pierced.set(1 << k); }); } } }
                 if want("beard") { for k in 1..6 { put(&format!("beard{}", k), 2.5, 1.35, 0.0, &|q| { q.beard.set(k); q.pierced.set(0x7ff); }); } }
                 if want("body") {
                     for (n, side) in [("+", 1.), ("-", -1.)] {
@@ -812,6 +815,121 @@ impl Play {
                 }
                 walk(&t("suit_run"), &[keyc::GLFW_KEY_W], 1.57, 2);
                 for i in 0..6 { a.worn.set(i, Ref::NULL); }
+            }
+            if part("held") {
+                // things in the open hand
+                home();
+                let eye = |pitch: f64| {
+                    p.first.set(true);
+                    g.opt.first.set(true);
+                    p.pitch.set(pitch);
+                    Play::step(50);
+                };
+                let things = [("planks", Blocks::P_OAK), ("cobble", Blocks::COBBLE), ("torch", Blocks::TORCH), ("lantern", Blocks::LANTERN), ("flower", Blocks::FL_RED), ("door", Blocks::DOOR),
+                    ("candles", Props::CANDLES), ("chair", Props::CHAIR), ("honey", Items::HONEY), ("gem", Items::LUMINITE_GEM), ("hide", Items::HIDE), ("meat", Meat::MEAT0)];
+                for (n, id) in things {
+                    p.bag.clear();
+                    home();
+                    Play::give(&items::Stack::new_2(id, 5));
+                    Play::step(20);
+                    turned(&cat!(sex, "_held_", s!(n)), 1.9);
+                    eye(-0.05);
+                    Play::shot(&cat!(sex, "_1p_held_", s!(n)));
+                    if n == "planks" { Play::step(70); Play::shot(&cat!(sex, "_1p_held_", s!(n), "_later")); }
+                    Play::ok(&cat!(sex, ": no empty left hand in view with ", s!(n)), Avatar::away(&p.hands.pose.get()) > 0.95);
+                }
+                p.bag.clear();
+                home();
+                eye(-0.05);
+                Play::ok(&cat!(sex, ": no empty left hand in view without anything"), Avatar::away(&p.hands.pose.get()) > 0.95);
+                // a spell needs it
+                a.f.peek().play(&s!("cast"), &Style::st().CAST, &Motion::st().UPPER, 1.);
+                Play::step(14);
+                Play::shot(&cat!(sex, "_1p_cast"));
+                Play::ok(&cat!(sex, ": both hands are there to cast"), Avatar::away(&p.hands.pose.get()) < 0.05);
+                Play::step(60);
+            }
+            // -Dloose=true shows strokes as they were drawn, without going through the middle of the view
+            p.hands.f.loose.set(rt::text::setting_is(&s!("loose")));
+            if part("strikes") {
+                // every attack of every weapon has to go through the middle of the view while it hurts
+                // -Dkinds= picks some, such as "fists SWORD"
+                let some: Str = rt::text::setting_or(&s!("kinds"), &s!(""));
+                let mut kinds: Vec<Option<items::Type>> = vec![None];
+                kinds.extend(items::Type::values().iter().filter(|k| !k.gun()).map(Some));
+                for k in kinds {
+                    let n: Str = match k { Some(k) => cat!("", k), None => s!("fists") };
+                    if some.as_str() != "" && !some.as_str().split(' ').any(|x| x == n.as_str()) { continue; }
+                    p.bag.clear();
+                    home();
+                    if let Some(k) = k { tool(k); }
+                    p.first.set(true);
+                    g.opt.first.set(true);
+                    p.pitch.set(-0.05);
+                    Play::step(30);
+                    let f: Ref<Fighter> = a.f.get();
+                    let s: Ref<Style> = f.style();
+                    for (set, l) in [("light", s.light.get()), ("heavy", s.heavy.get()), ("sprint", s.sprint.get()), ("air", s.air.get())] {
+                        if l.is_null() { continue; }
+                        for (i, at) in l.iter().enumerate() {
+                            let limb = at.limb.get();
+                            if matches!(limb, attack::Limb::FOOT_L | attack::Limb::FOOT_R | attack::Limb::BODY) { println!("{}", &cat!("strike ", n, " ", s!(set), i as i32, " ", at.name.clone(), ": not with the hands")); continue; }
+                            let side: i32 = if matches!(limb, attack::Limb::OFFHAND | attack::Limb::FIST_L) { 1 } else { 0 };
+                            f.stamina.set(f.max_stamina.get());
+                            f.start(&at);
+                            let (mut near, mut last, mut seen) = (9f64, None::<[f64; 3]>, false);
+                            let mut side_of = "";
+                            let end: f64 = min(at.to.get(), at.from.get() + 0.30);
+                            for _ in 0..90 {
+                                Play::step(1);
+                                if f.attack.get() != at || f.time.get() > end + 0.03 { break; }
+                                if f.time.get() < at.from.get() - 0.02 { continue; }
+                                let q: Arr<f64> = p.hands.strikes_at(side);
+                                let l: f64 = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt().max(1e-9);
+                                let b = [q[0] / l, q[1] / l, q[2] / l];
+                                let a0 = last.unwrap_or(b);
+                                // on the way from one picture to the next
+                                for u in 0..=20 {
+                                    let m = [0, 1, 2].map(|i| a0[i] + (b[i] - a0[i]) * u as f64 / 20.);
+                                    let off: f64 = hypot(m[0], m[1]).atan2(m[2]);
+                                    if off < near { near = off; side_of = if m[0].abs() > m[1].abs() { if m[0] > 0. { "left" } else { "right" } } else if m[1] > 0. { "above" } else { "below" }; }
+                                }
+                                last = Some(b);
+                                if !seen && f.time.get() >= p.hands.f.meet.get() { seen = true; Play::shot(&cat!(sex, "_strike_", n, "_", s!(set), i as i32)); }
+                            }
+                            println!("{}", &cat!("strike ", n, " ", s!(set), i as i32, " ", at.name.clone(), ": ", Str::from(format!("{:.1}", near.to_degrees()).as_str()), " degrees beside the aim, ", s!(side_of)));
+                            // about a hand's width where a sword meets somebody
+                            if !p.hands.f.loose.get() { Play::ok(&cat!(sex, ": ", n, " ", s!(set), i as i32, " strikes where the hero aims"), near < 0.075); }
+                            f.attack.set(Ref::NULL);
+                            f.flow.change();
+                            Play::step(14);
+                        }
+                    }
+                    // one blow right after the other, the last one cut short: the arms never jump from one aim to the next
+                    let h = p.hands.f.clone();
+                    let (mut most, mut was) = (0f64, [h.bent_x.get(), h.bent_y.get()]);
+                    for at in s.light.get().iter().chain(s.heavy.get().iter()).chain(s.light.get().iter()) {
+                        f.stamina.set(f.max_stamina.get());
+                        f.start(&at);
+                        for _ in 0..60 {
+                            Play::step(1);
+                            let now = [h.bent_x.get(), h.bent_y.get()];
+                            most = most.max(hypot(now[0] - was[0], now[1] - was[1]));
+                            was = now;
+                            if f.attack.get() != at || f.time.get() > at.to.get() + 0.02 { break; }
+                        }
+                    }
+                    f.attack.set(Ref::NULL);
+                    for _ in 0..20 {
+                        Play::step(1);
+                        let now = [h.bent_x.get(), h.bent_y.get()];
+                        most = most.max(hypot(now[0] - was[0], now[1] - was[1]));
+                        was = now;
+                    }
+                    println!("{}", &cat!("chain ", n, ": ", Str::from(format!("{:.1}", most.to_degrees()).as_str()), " degrees at most from one picture to the next"));
+                    Play::ok(&cat!(sex, ": ", n, " goes from blow to blow without a jump"), most < 0.35 && hypot(was[0], was[1]) < 0.01);
+                }
+                home();
             }
             if part("first") {
                 home();
