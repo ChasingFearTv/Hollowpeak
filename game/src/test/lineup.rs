@@ -188,14 +188,16 @@ impl Lineup {
                 p.write(&b.clone());
                 let all: Arr<i8> = b.to_byte_array();
                 let mut ok: bool = true;
-                for k in 0..2 {
-                    let cut: i32 = all.len() - (8 + 8 * p.head.len()) - (if k == 0 { 0 } else { 13 + 8 * p.part.len() });
+                // without heads, without women and men, and with heads but from before the voices could be chosen
+                for k in 0..3 {
+                    let voice: i32 = 4;
+                    let cut: i32 = all.len() - voice - (if k == 2 { 0 } else { 8 + 8 * p.head.len() }) - (if k == 1 { 13 + 8 * p.part.len() } else { 0 });
                     let q: Buf = Buf::of(&all.copy_of(cut));
-                    q.put_int_at(0, p.skin.get() | (if k == 0 { 1_i32 << 28 } else { 0 }));
+                    q.put_int_at(0, p.skin.get() | [1_i32 << 28, 0, 3_i32 << 28][k as usize]);
                     let i: Input = Input::of_arr(&q.array());
                     let r: Ref<Person> = Person::read(&i);
                     ok &= i.available() == 0 && r.name.peek().equals(&p.name.get()) && r.skin.get() == p.skin.get() && r.hair.get() == p.hair.get()
-                        && r.head[5] < 0. && r.mien.get() == 0;
+                        && (if k == 2 { Arr::same_all(&r.head, &p.head) && r.mien.get() == p.mien.get() && r.voice_set.get() == 0 } else { r.head[5] < 0. && r.mien.get() == 0 });
                 }
                 let c: Ref<Person> = p.copy();
                 return Flow::Return(ok && Arr::same_all(&c.head, &p.head) && c.mien.get() == p.mien.get());
