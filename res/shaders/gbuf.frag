@@ -242,11 +242,14 @@ void main() {
     if (uFogR.w > .5 && i.flag == 0 && i.lod > 0) { // land made of blocks, seen from afar
         float px = dist * length(uInv[1].xyz) * 2. * uRes.w, k = smoothstep(1.5, .45, px); if (k > 0.) { float id; vec3 G = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), f = blockFace(G, id); float turf = i.mat.x / (i.mat.x + i.mat.y + i.mat.z + i.mat.w + 1e-4); vec3 c = col * mix(.975, 1.025, id); if (f.y < .5) c = mix(c, c * .5 + vec3(.29, .205, .135) * .5, turf * .8); col = mix(col, c, k); N = normalize(mix(N, f, k * mix(.85, .45, bareRock))); } }
     if (uWind.w > .5 && i.flag == 0) { vec3 f = normalize(cross(dFdx(i.rel), dFdy(i.rel))); N = dot(f, i.rel) > 0. ? -f : f; }
-    // rain: what soaks it up gets darker, what does not gets a film of water, and hollows fill
-    float wet = 0.; if (uWet.x > .004 && uFog.z < .5) {
-        float open = smoothstep(.80, .97, lt.x) * smoothstep(-.35, .35, N0.y) * uWet.x, por = labPorous(inside); int q = int(f0 * 255. + .5); wet = open * (q >= 230 ? .6 : 1.);
-        col *= mix(1., mix(.94, .52, sqrt(por)), wet); gloss = mix(gloss, max(gloss, mix(.80, .46, por)), wet);
-        if (N0.y > .93 && lab > .5 && mat != M_FOLIAGE && dist < 90. && i.lod == 0) { float n = texture(uPaint, wp.xz * .061).r * .65 + texture(uPaint, wp.xz * .19 + .4).r * .35, pool = smoothstep(.56, .68, n + uWet.y * .22 - .08) * uWet.y * open * smoothstep(90., 50., dist); col *= mix(1., .62, pool); gloss = mix(gloss, .96, pool); N = normalize(mix(N, N0, pool * .96)); f0 = mix(f0, 5. / 255., step(.5, pool)); wet = max(wet, pool); }
+    // rain: what soaks it up gets darker, what does not gets a film of water, and hollows fill; snow lies on top
+    float wet = 0.; if (uFog.z < .5 && (uWet.x > .004 || wxGrid.z > .5) && glow < .05) {
+        vec3 film = filmOn(wp, N0, smoothstep(.80, .97, lt.x)) * (1. - smoothstep(0., .05, glow));
+        float open = smoothstep(-.35, .35, N0.y) * film.x, por = labPorous(inside), shine = wxOrigin.z; int q = int(f0 * 255. + .5); wet = open * (q >= 230 ? .6 : 1.);
+        col *= mix(1., mix(.94, .52, sqrt(por)), wet); gloss = mix(gloss, max(gloss, mix(.80, .46, por)), wet * shine);
+        if (N0.y > .93 && lab > .5 && mat != M_FOLIAGE && dist < 90. && i.lod == 0) { float n = texture(uPaint, wp.xz * .061).r * .65 + texture(uPaint, wp.xz * .19 + .4).r * .35, pool = smoothstep(.56, .68, n + film.y * .22 - .08 - .05 * por) * film.y * open * smoothstep(90., 50., dist); col *= mix(1., .62, pool); gloss = mix(gloss, .96, pool * shine); N = normalize(mix(N, N0, pool * .96)); f0 = mix(f0, 5. / 255., step(.5, pool)); wet = max(wet, pool); }
+        if (film.z > .01) { float grain = textureLod(uPaint, wp.xz * .27, 0.).r, frost = smoothstep(.45, .92, N0.y) * smoothstep(.01, .72, film.z * (.62 + grain));
+            col = mix(col, vec3(.73, .82, .91) * (.86 + grain * .24), frost); gloss = mix(gloss, .16, frost); N = normalize(mix(N, N0, frost * .6)); wet *= 1. - frost; if (frost > .5) { f0 = 5. / 255.; inside = 170. / 255.; } }
     }
     // targeted block: soft glowing frame plus spreading cracks
     vec3 q = abs(i.rel - uSel.xyz); float m = max(q.x, max(q.y, q.z)); if (uSel.w >= 0. && m < .515 && i.lod == 0) { float mid = q.x + q.y + q.z - m - min(q.x, min(q.y, q.z)); vec3 an = abs(N); float e = an.y > max(an.x, an.z) ? max(q.x, q.z) : an.x > an.z ? max(q.y, q.z) : max(q.x, q.y); float line = i.flag == 0 ? smoothstep(.43, .48, e) : smoothstep(.44, .49, mid); col = mix(col, vec3(1., .97, .82), line * .55); glow = max(glow, line * .18); if (uSel.w > 0.) { float c = tri(wp * .45, w, dFdx(i.rel) * .45, dFdy(i.rel) * .45).g; float k = smoothstep(.02 + uSel.w * .13, .01, c); col = mix(col, col * .18, k * smoothstep(0., .15, uSel.w)); glow = max(glow, k * uSel.w * .25); } }
