@@ -32,6 +32,8 @@ pub struct Work {
     /// Seconds until it next hurts or flickers.
     pub next: f64,
     pub power: f64,
+    /// Who it has struck already, for what strikes each only once.
+    pub cut: Vec<Ref<Actor>>,
 }
 fn arr3(p: &Arr<f64>) -> [f64; 3] { [p[0], p[1], p[2]] }
 fn plus(p: [f64; 3], x: f64, y: f64, z: f64) -> [f64; 3] { [p[0] + x, p[1] + y, p[2] + z] }
@@ -119,7 +121,17 @@ impl Magic {
         let h = hypot(dx, dz) + 1e-6;
         self.harm(by, o, damage, dx / h, dz / h, push, lift, gem, heavy);
     }
-    fn burn(o: &Ref<Actor>, t: f64) { o.set_burning(max(o.burning(), t)); }
+    /// A tick of something that lasts. It hurts without the white flash of a blow, which would have no time to fade.
+    fn graze(&self, by: &Ref<Actor>, o: &Ref<Actor>, from: [f64; 3], damage: f64, push: f64, lift: f64) {
+        let was = o.hurt();
+        self.hurt(by, o, from, damage, push, lift, 0, false);
+        o.set_hurt(max(was, 0.1));
+    }
+    /// Sets alight, for about t seconds. Only when the fire has burnt down: each time it is lit anew the game counts a fresh burn, with its
+    /// harm and its flash.
+    fn burn(o: &Ref<Actor>, t: f64) {
+        if o.burning() < t * 0.5 { o.set_burning(t + 0.4); }
+    }
     fn freeze(o: &Ref<Actor>, t: f64) { o.set_frozen(max(o.frozen(), t)); }
     fn undead(o: &Ref<Actor>) -> bool {
         let mut m: Ref<Mob> = Default::default();
@@ -167,11 +179,23 @@ impl Magic {
         self.vfx.lamp_after(plus(p, 0., 1., 0.), [2.2, 2.8, 5.], 10. + size * 6., 0.3, 0.19);
         Vfx::sound(&self.g, p, &[("spell_bolt", 0.8, 0.7, 0.), ("spell_thunder", 0.8, 1.05, 0.03), ("hiss", 0.3, 1.4, 0.3)]);
     }
-    /// A short arc between two points.
+    /// An arc between two points. A long one runs in three crooked pieces, which also show when looked along.
     pub fn arc(&self, a: [f64; 3], b: [f64; 3], thick: f64, col: i32, life: f64, wait: f64) {
         let name = if col == -1 { "lightning_arc" } else { "lightning_arc white" };
-        self.vfx.card(Card::new(name, Stand::Beam, a).to(b).size(thick, thick * 0.7).color(col).life(life).after(wait).turn(self.g.rnd.next_double(), 3.)
-            .fade(0., 0.4).flicker(0.35).glow(2.));
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let n = if len > 3. { 3 } else { 1 };
+        let bend = min(len * 0.05, 0.55);
+        let mut from = a;
+        for i in 1..=n {
+            let to = if i == n { b } else {
+                plus(along(a, d, i as f64 / n as f64), self.g.rnd.next_gaussian() * bend, bend * (0.6 + self.g.rnd.next_double()),
+                    self.g.rnd.next_gaussian() * bend)
+            };
+            self.vfx.card(Card::new(name, Stand::Beam, from).to(to).size(thick, thick * 0.7).color(col).life(life).after(wait)
+                .turn(self.g.rnd.next_double(), 3.).fade(0., 0.4).flicker(0.35).glow(2.2));
+            from = to;
+        }
     }
     /// The nearest point on the ground to where the caster looks, no farther than reach.
     fn spot(&self, by: &Ref<Actor>, at: &Arr<f64>, reach: f64) -> [f64; 3] {
@@ -182,7 +206,7 @@ impl Magic {
         [x, self.floor_at(x, if l <= reach { at[1] } else { by.m.y() }, z), z]
     }
     fn begin(&self, s: Spell, by: &Ref<Actor>, at: [f64; 3], dir: [f64; 3], life: f64, power: f64) -> Work {
-        Work { s, by: by.clone(), foe: Ref::NULL, at, dir, age: 0., life, next: 0., power }
+        Work { s, by: by.clone(), foe: Ref::NULL, at, dir, age: 0., life, next: 0., power, cut: Vec::new() }
     }
     fn keep(&self, w: Work) {
         let mut l = self.works.borrow_mut();
@@ -457,7 +481,7 @@ impl Magic {
                         let far = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
                         if far > reach + q.m.w() || (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / far.max(0.1) < 0.86 && far > 1.4 { continue; }
                         let hurt = match w.s { Spell::FLAMES => 9., Spell::FROSTBITE => 7., _ => 8. };
-                        self.hurt(&by, &q, o, hurt * 0.25 * w.power, 0.4, 0., 0, false);
+                        self.graze(&by, &q, o, hurt * 0.25 * w.power, 0.4, 0.);
                         match w.s {
                             Spell::FLAMES => Magic::burn(&q, 2.),
                             Spell::FROSTBITE => Magic::freeze(&q, 2.),
@@ -474,6 +498,9 @@ impl Magic {
                 let end = along(o, d, 4.);
                 let (_, _, light) = Magic::school(w.s);
                 self.g.light(end[0], end[1], end[2], light[0], light[1], light[2], 8.);
+                if w.s == Spell::FROSTBITE && self.g.rnd.next_double() < dt * 22. {
+                    self.g.fx.add(Fx::PUFF, o[0] + d[0], o[1] + d[1], o[2] + d[2], d[0] * 6., d[1] * 6., d[2] * 6., 0.45, 0.7, 0x70d8f0ff, 0.7, 0., 1.);
+                }
                 if self.g.rnd.next_double() < dt * 20. {
                     let col = match w.s { Spell::FLAMES => FIRE, Spell::FROSTBITE => FROST, _ => CYAN };
                     self.g.fx.add(Fx::SPARK, o[0] + d[0], o[1] + d[1], o[2] + d[2], d[0] * 7. + self.g.rnd.next_gaussian(), d[1] * 7. + self.g.rnd.next_gaussian(),
@@ -486,10 +513,10 @@ impl Magic {
                     w.next += 0.5;
                     for q in self.foes(&by, w.at, if w.s == Spell::FLAME_CLOAK { 2.4 } else { 2.8 }) {
                         if w.s == Spell::FLAME_CLOAK {
-                            self.hurt(&by, &q, w.at, 2. * w.power, 0.3, 0., 0, false);
+                            self.graze(&by, &q, w.at, 2. * w.power, 0.3, 0.);
                             Magic::burn(&q, 1.5);
                         } else {
-                            self.hurt(&by, &q, w.at, 1.5 * w.power, 0.3, 0., 0, false);
+                            self.graze(&by, &q, w.at, 1.5 * w.power, 0.3, 0.);
                             Magic::freeze(&q, 1.5);
                         }
                     }
@@ -532,10 +559,10 @@ impl Magic {
                         let p = along(w.at, w.dir, k as f64 * 0.95);
                         for q in self.foes(&by, [p[0], self.floor_at(p[0], w.at[1], p[2]) + 0.5, p[2]], 0.65) {
                             if w.s == Spell::FIRE_WALL {
-                                self.hurt(&by, &q, p, 2.2 * w.power, 0.3, 0., 0, false);
+                                self.graze(&by, &q, p, 2.2 * w.power, 0.3, 0.);
                                 Magic::burn(&q, 2.);
                             } else {
-                                self.hurt(&by, &q, p, 1. * w.power, 7., 1., 0, false);
+                                self.graze(&by, &q, p, 1. * w.power, 7., 1.);
                                 Magic::freeze(&q, 2.);
                             }
                         }
@@ -580,7 +607,7 @@ impl Magic {
                 if tick {
                     w.next += 0.33;
                     for q in self.foes(&by, plus(w.at, 0., 1., 0.), 2.4) {
-                        self.hurt(&by, &q, w.at, 2.8 * w.power, 1.2, 1.5, 0, false);
+                        self.graze(&by, &q, w.at, 2.8 * w.power, 1.2, 1.5);
                         Magic::freeze(&q, 2.);
                     }
                     Vfx::sound(&self.g, w.at, &[("glitter", 0.25, 0.7, 0.)]);
@@ -624,8 +651,8 @@ impl Magic {
                 if by.m.vy() < 0. { by.m.set_vy(0.); }
                 let p = [by.m.x(), by.m.y(), by.m.z()];
                 for q in self.foes(&by, plus(p, 0., 1., 0.), 1.4) {
-                    // each is only cut once: the one hit is stunned and passed over while it lasts
-                    if q.stun() > 0.2 { continue; }
+                    if w.cut.contains(&q) { continue; }
+                    w.cut.push(q.clone());
                     self.hurt(&by, &q, p, 5. * w.power, 6., 2., 0, true);
                     q.set_stun(max(q.stun(), 0.5));
                 }
@@ -652,7 +679,7 @@ impl Magic {
                 }
                 if tick {
                     w.next += 0.5;
-                    self.hurt(&by, &t, [by.m.x(), by.m.y(), by.m.z()], 1.2 * w.power, 0., 0., 0, false);
+                    self.graze(&by, &t, [by.m.x(), by.m.y(), by.m.z()], 1.2 * w.power, 0., 0.);
                 }
                 let m = arr3(&t.mid());
                 self.g.light(m[0], m[1], m[2], 1.2, 0.5, 2.2, 6.);
@@ -669,7 +696,7 @@ impl Magic {
                             q.m.set_vx(q.m.vx() * 0.5 + dx / far * pull);
                             q.m.set_vz(q.m.vz() * 0.5 + dz / far * pull);
                         }
-                        if far < 2.4 && (w.age * 10.) as i32 % 5 == 0 { self.hurt(&by, &q, p, 2.5 * w.power, 0., 0., 0, false); }
+                        if far < 2.4 && (w.age * 10.) as i32 % 5 == 0 { self.graze(&by, &q, p, 2.5 * w.power, 0., 0.); }
                     }
                 }
                 if self.g.rnd.next_double() < dt * 5. {
@@ -759,29 +786,28 @@ impl Magic {
             let t = w.age;
             match w.s {
                 Spell::FLAMES => {
-                    for i in 0..6 {
-                        let q = (t * 2.1 + i as f64 / 6.).fract();
-                        let far = 0.5 + q * 4.6;
-                        let h = 0.35 + q * 1.35;
-                        let side = (i as f64 * 2.4 + t * 5.).sin() * 0.18 * q;
-                        let mid = plus(along(w.at, w.dir, far), w.dir[2] * side, side * 0.5, -w.dir[0] * side);
-                        let c = Card::new("fire_plume", Stand::Column, along(mid, w.dir, h / 2.)).to(along(mid, w.dir, -h / 2.)).size(1.25, 1.25)
-                            .color(alpha(0xffffff, a * (1. - q * q))).fade(0., 1.).glow(1.5);
-                        Vfx::show(&self.g, &c);
+                    for i in 0..12 {
+                        let q = (t * 2.2 + i as f64 / 12.).fract();
+                        let wob = (i as f64 * 2.4 + t * 7.).sin() * 0.6 * q;
+                        let p = plus(along(w.at, w.dir, 0.6 + q * 4.6), w.dir[2] * wob, 0.15 + q * q * 0.6 + wob * 0.3, -w.dir[0] * wob);
+                        let col = if q < 0.35 { -1 } else if q < 0.7 { 0xffffc890_u32 as i32 } else { 0xffe86040_u32 as i32 };
+                        let name = if i % 3 == 0 { "fire_plume" } else { "fire_burst" };
+                        show(name, Stand::Face, p, 0.6 + q * 1.9, alpha(col, a * (1. - q * q * 0.85)), i as f64 * 2.1 + t * if i % 2 == 0 { 3. } else { -3. });
                     }
                 }
                 Spell::FROSTBITE => {
-                    for i in 0..3 {
-                        let side = (i as f64 - 1.) * 0.16;
-                        let end = plus(along(w.at, w.dir, 5.5), w.dir[2] * side * 6., (i as f64 - 1.) * 0.25, -w.dir[0] * side * 6.);
-                        let c = Card::new("wind_ribbon", Stand::Beam, along(w.at, w.dir, 0.4)).to(end).size(0.9 + i as f64 * 0.12, 0.9)
-                            .color(alpha(0x96d4ff, a * 0.8)).turn(-t * (1.6 + i as f64 * 0.4), 0.).fade(0., 1.).glow(1.2);
-                        Vfx::show(&self.g, &c);
-                    }
-                    for i in 0..3 {
-                        let q = (t * 1.7 + i as f64 / 3.).fract();
-                        let mid = plus(along(w.at, w.dir, 0.8 + q * 4.5), (i as f64 * 2.1).sin() * q, (i as f64 * 3.7).cos() * q * 0.6, (i as f64 * 1.3).cos() * q);
-                        show("ice_shatter", Stand::Face, mid, 0.18 + q * 0.35, alpha(0xeefaff, a * (1. - q)), t * 3. + i as f64);
+                    let c = Card::new("wind_ribbon", Stand::Beam, along(w.at, w.dir, 0.4)).to(along(w.at, w.dir, 5.5)).size(1.1, 1.1)
+                        .color(alpha(0x96d4ff, a * 0.8)).turn(-t * 1.8, 0.).fade(0., 1.);
+                    Vfx::show(&self.g, &c);
+                    for i in 0..12 {
+                        let q = (t * 1.8 + i as f64 / 12.).fract();
+                        let wob = (i as f64 * 2.1 + t * 3.).sin() * 0.75 * q;
+                        let p = plus(along(w.at, w.dir, 0.6 + q * 4.8), w.dir[2] * wob, (i as f64 * 3.7).cos() * 0.3 * q, -w.dir[0] * wob);
+                        if i % 3 == 0 {
+                            show("wind_ring", Stand::Face, p, 0.5 + q * 1.4, alpha(0x96d4ff, a * (1. - q) * 0.9), t * 5. + i as f64);
+                        } else {
+                            show("ice_shatter", Stand::Face, p, 0.25 + q * 0.85, alpha(0xeefaff, a * (1. - q * q)), t * 3. + i as f64 * 1.7);
+                        }
                     }
                 }
                 Spell::SPARKS => {
@@ -805,7 +831,7 @@ impl Magic {
                     for i in 0..5 {
                         let q = -t * 1.9 + i as f64 * 1.257;
                         let p = plus(w.at, q.cos() * 0.8, 0.9 + (t * 2.2 + i as f64).sin() * 0.35, q.sin() * 0.8);
-                        show("ice_shatter", Stand::Face, p, 0.32, alpha(0xeefaff, a), t * 1.5 + i as f64);
+                        show("ice_shatter", Stand::Face, p, 0.44, alpha(0xeefaff, a), t * 1.5 + i as f64);
                     }
                     show("wind_ring", Stand::Flat, plus(w.at, 0., 0.9, 0.), 2.3, alpha(0x96d4ff, a * 0.35), t * 1.6);
                 }
@@ -814,7 +840,7 @@ impl Magic {
                         let q = t * 3.4 + i as f64 * 2.094;
                         let p = plus(w.at, q.cos() * 0.48, 1.35 + (t * 5. + i as f64 * 2.).sin() * 0.2, q.sin() * 0.48);
                         let n = 0.55 + 0.45 * (t * 17. + i as f64 * 3.).sin().abs();
-                        show("lightning_orb", Stand::Face, p, 0.3, alpha(0xffffff, a * n), q * 2.);
+                        show("lightning_orb", Stand::Face, p, 0.46, alpha(0xffffff, a * n), q * 2.);
                     }
                 }
                 Spell::FIRE_WALL => {
@@ -833,7 +859,7 @@ impl Magic {
                         let p = along(w.at, w.dir, k as f64 * 0.48);
                         let y = self.floor_at(p[0], w.at[1], p[2]);
                         let up = ((t - k.abs() as f64 * 0.04) / 0.28).clamp(0., 1.);
-                        let h = (1.35 + (k as f64 * 2.3).sin() * 0.45) * (1. - (1. - up) * (1. - up));
+                        let h = (1.75 + (k as f64 * 2.3).sin() * 0.6) * (1. - (1. - up) * (1. - up));
                         show("ice_shatter", Stand::Upright, [p[0], y + h * 0.38, p[2]], h, alpha(0xffffff, a), (k as f64 * 1.7).sin() * 1.5);
                     }
                 }

@@ -515,9 +515,8 @@ impl Magic {
         // the blade of wind is a picture, drawn in draw()
         if f.wind.get() { return; }
         let kind: Spell = f.s.get();
-        if kind == Spell::FIREBALL {
-            self.g.fx.add(self.g.fx.or(&s!("Fire"), Fx::SPARK), f.x.get(), f.y.get(), f.z.get(), 0., 0.8, 0., 0.68, 0.28, 0xffff8d38_u32 as i32, 6., -0.9, 1.);
-        } else if kind == Spell::ICE_LANCE {
+        // the fireball is drawn in draw(); like the other bolts it only sheds sparks here
+        if kind == Spell::ICE_LANCE {
             if self.g.rnd.next_double() < dt * 24. { self.snow(f.x.get(), f.y.get(), f.z.get(), 0.1, 1); }
         } else if self.g.rnd.next_double() < dt * 40. {
             let n: f64 = f.size.get();
@@ -646,6 +645,13 @@ impl Magic {
             let tail = |name: &'static str, stand: Stand, long: f64, size: f64, col: i32| {
                 Vfx::show(&self.g, &Card::new(name, stand, back(long)).to(p).size(size, size).color(col).turn(-t * 4., 0.).fade(0., 1.));
             };
+            let puffs = |size: f64, turn: f64| {
+                for i in 1..4 {
+                    let q = 1. - i as f64 * 0.24;
+                    Vfx::show(&self.g, &Card::new("fire_burst", Stand::Face, back(i as f64 * size * 0.55)).size(size * q, size * q)
+                        .color(((170. * q) as i32) << 24 | 0xffa060).turn(turn + i as f64 * 2., 0.).fade(0., 1.).glow(1.2));
+                }
+            };
             if f.wind.get() {
                 let k = (f.life.get() / 0.3).min(1.);
                 let h = hypot(d[0], d[2]).max(0.1);
@@ -655,12 +661,12 @@ impl Magic {
             }
             match f.s.get() {
                 Spell::FIREBALL => {
-                    tail("fire_plume", Stand::Column, 1.5, 0.9, 0xd0ffffff_u32 as i32);
-                    card("fire_burst", 1.15, -1, t * 7.);
-                    card("fire_burst white", 0.5, 0xffffe6b0_u32 as i32, -t * 9.);
+                    puffs(0.8, t * 5.);
+                    card("fire_burst", 1., -1, t * 7.);
+                    card("fire_burst white", 0.4, 0xffffe6b0_u32 as i32, -t * 9.);
                 }
                 Spell::FIREBOLT => {
-                    tail("fire_plume", Stand::Column, 1.1, 0.55, -1);
+                    puffs(0.4, t * 8.);
                     card("fire_burst", 0.45, -1, t * 11.);
                 }
                 Spell::BOLT => card("lightning_orb", 0.55, -1, t * 13.),

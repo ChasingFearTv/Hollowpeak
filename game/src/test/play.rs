@@ -4389,6 +4389,7 @@ impl Play {
                 if k == 14 { accepted = p.rests[s.ordinal()] > 0.; }
                 if k == 7 && (s == Spell::FIREBALL || s == Spell::THUNDERBOLT) { Play::shot(&cat!("gr_", name, "_charge")); }
                 if k == first { Play::shot(&cat!("gr_", name, "_a")); }
+                if s == Spell::FIREBALL && (k == 12 || k == 16 || k == 26) { Play::shot(&cat!("gr_", name, "_", k)); }
                 if k == second { Play::shot(&cat!("gr_", name, "_b")); }
             }
             let mut harm: f64 = 0.;
@@ -4418,7 +4419,7 @@ impl Play {
         let side = [yaw.cos(), yaw.sin()];
         let spot = |f: f64, r: f64| ((hx + fwd[0] * f + side[0] * r).floor() as i32, (hz + fwd[1] * f + side[1] * r).floor() as i32);
         Play::st().g.peek().world.get().begin();
-        for (r, id) in [(-2., Blocks::TORCH), (0., Props::BRAZIER), (2., Blocks::LANTERN)] {
+        for (r, id) in [(-2.5, Blocks::TORCH), (1.5, Props::BRAZIER), (3., Blocks::LANTERN)] {
             let (x, z) = spot(4., r);
             Play::st().g.peek().world.get().set(x, Y, z, id, 0);
         }
@@ -4436,11 +4437,13 @@ impl Play {
             p.slot.set(0);
             a.set_stun(0.);
             Play::step(40);
-            Play::st().w.peek().fake(keyc::GLFW_KEY_F, true);
-            Play::step(2);
-            Play::st().w.peek().fake(keyc::GLFW_KEY_F, false);
-            Play::step(13);
+            // the click is a light blow, holding on makes it a heavy one
+            Play::st().w.peek().fake_mouse(0, true);
+            Play::step(14);
+            Play::shot(&cat!(tag, "_light"));
+            Play::step(20);
             Play::shot(&Str::lit(tag));
+            Play::st().w.peek().fake_mouse(0, false);
             Play::step(60);
         }
         // coming down hard
