@@ -69,6 +69,9 @@ impl Fx {
     pub const PAINTED: i32 = 16;
     /// Room for quads that add light.
     const ADDED: i32 = 6000 * 6;
+    /// A spell picture is a sheet of 4 by 4 frames. Each takes four texture layers of 2 by 2 frames, so a frame keeps half a layer's sharpness.
+    pub const FRAMES: i32 = 16;
+    const PARTS: i32 = 4;
     #[inline]
     pub fn st() -> &'static FxStatics { FX_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static FxStatics) {
@@ -95,7 +98,7 @@ impl Fx {
                 Sheet::vfx(&s!("lightning_orb white"), true, true), Sheet::vfx(&s!("wind_tornado"), false, false), Sheet::vfx(&s!("wind_slash"),
                 false, false), Sheet::vfx(&s!("wind_ribbon"), false, false), Sheet::vfx(&s!("wind_ring"), false, false),
                 Sheet::vfx(&s!("ice_shatter"), false, false), Sheet::vfx(&s!("healing_spiral"), true, false), Sheet::vfx(&s!("arcane_circle"),
-                true, true), Sheet::vfx(&s!("void_burst"), false, false)]);
+                true, true), Sheet::vfx(&s!("void_burst"), false, false), Sheet::vfx(&s!("fire_orb"), true, false)]);
     }
     pub fn new() -> Ref<Fx> {
         let it = Ref::<Fx>::alloc(); it.construct(); it
@@ -108,7 +111,8 @@ impl Fx {
         self.b.set(self.buf.next());
         Fin::init(&self.buf_add, gpu::Stream::new(24 * Fx::ADDED as i64));
         self.b_add.set(self.buf_add.next());
-        Fin::init(&self.adds, Arr::<bool>::new(Fx::st().SHEETS.len()));
+        // by layer; an animated sheet takes several
+        Fin::init(&self.adds, Arr::<bool>::new(Fx::st().SHEETS.len() * Fx::PARTS));
         Fin::init(&self.r, Random::new(5));
         self.rt.set(Arr::<f64>::new(3));
         self.up.set(Arr::<f64>::new(3));
@@ -127,8 +131,10 @@ impl Fx {
             let a: Ref<pictures::Img> = Pictures::load(&p);
             if a.is_null() { continue; }
             self.layer.set(i, l.size());
-            self.adds.set(l.size(), Fx::st().SHEETS[i].add);
-            l.add(a.clone());
+            for _ in 0..if Fx::st().SHEETS[i].spell { Fx::PARTS } else { 1 } {
+                self.adds.set(l.size(), Fx::st().SHEETS[i].add);
+                l.add(a.clone());
+            }
         }
         let base: Arr<Str> = arr![s!("Dust"), s!("Spark"), s!("Leaves"), s!(""), s!(""), s!("Shockwave"), s!(""), s!("Magic Star"), s!("Smoke")];
         for i in 0..9 { self.instead.set(i, i); }
@@ -140,8 +146,9 @@ impl Fx {
             let mut i: i32 = 0;
             let mut k: i32 = 0;
             while i < Fx::st().SHEETS.len() {
-                if self.layer[i] >= 0 {
+                for part in 0..if self.layer[i] < 0 { 0 } else if Fx::st().SHEETS[i].spell { Fx::PARTS } else { 1 } {
                     let a: Ref<pictures::Img> = l.get(k);
+                    let spell: bool = Fx::st().SHEETS[i].spell;
                     let mut clear: bool = false;
                     {
                         let mut j: i32 = 0;
@@ -163,10 +170,16 @@ impl Fx {
                             let mut b: i64 = 0;
                             let mut m: i64 = 0;
                             let mut c: i64 = 0;
-                            let x0: i32 = x * a.w.get() / S;
-                            let x1: i32 = rt::names::max(x0 + 1, (x + 1) * a.w.get() / S);
-                            let y0: i32 = y * a.h.get() / S;
-                            let y1: i32 = rt::names::max(y0 + 1, (y + 1) * a.h.get() / S);
+                            // where this pixel comes from: the whole picture, or its place in one of the frames of the sheet
+                            let (left, top_, w_, h_, px, py, side) = if spell {
+                                let half: i32 = S / 2;
+                                let f: i32 = part * Fx::PARTS + y / half * 2 + x / half;
+                                (f % 4 * (a.w.get() / 4), f / 4 * (a.h.get() / 4), a.w.get() / 4, a.h.get() / 4, x % half, y % half, half)
+                            } else { (0, 0, a.w.get(), a.h.get(), x, y, S) };
+                            let x0: i32 = left + px * w_ / side;
+                            let x1: i32 = rt::names::max(x0 + 1, left + (px + 1) * w_ / side);
+                            let y0: i32 = top_ + py * h_ / side;
+                            let y1: i32 = rt::names::max(y0 + 1, top_ + (py + 1) * h_ / side);
                             for v in y0..y1 {
                                 for u in x0..x1 {
                                     let q: i32 = a.p[u + v * a.w.get()];
@@ -350,17 +363,25 @@ impl Fx {
         b.put_int(kind | min(255, (glow * 16.) as i32) << 8);
         if add { self.n_add.add(1); } else { self.n.add(1); }
     }
-    /// One picture for this frame only, from its centre along the half width and half height given; u0 to u1 is the part of its width that is shown.
+    /// One picture for this frame only, from its centre along the half width and half height given; u0 to u1 is the part of its width that is shown,
+    /// and phase, from 0 to 1, how far its animation has got.
     /// Call between begin() and the end of the frame.
-    pub fn card(&self, name: &Str, p: [f64; 3], right: [f64; 3], top: [f64; 3], argb: i32, glow: f64, u0: f64, u1: f64) {
+    pub fn card(&self, name: &Str, p: [f64; 3], right: [f64; 3], top: [f64; 3], argb: i32, glow: f64, u0: f64, u1: f64, phase: f64) {
         let k: i32 = self.or(name, -1);
         if k < 0 || self.cam.peek().is_null() { return; }
-        let layer: i32 = Fx::PAINTED + self.layer[k - Fx::PAINTED];
+        let mut layer: i32 = Fx::PAINTED + self.layer[k - Fx::PAINTED];
+        // the square of the layer that holds this frame: half a texel in from its edges, so that the neighbour does not show
+        let (mut cu, mut cv, mut edge, mut span) = (0., 0., 0., 1.);
+        if Fx::st().SHEETS[k - Fx::PAINTED].spell {
+            let f: i32 = rt::names::max(0, min(Fx::FRAMES - 1, (phase * Fx::FRAMES as f64) as i32));
+            layer += f / Fx::PARTS;
+            (cu, cv, edge, span) = ((f % 2) as f64 * 0.5, (f % 4 / 2) as f64 * 0.5, 0.5 / 512., 0.5 - 1. / 512.);
+        }
         let at = |u: f64, v: f64| [p[0] + right[0] * u + top[0] * v, p[1] + right[1] * u + top[1] * v, p[2] + right[2] * u + top[2] * v];
         let q = [(at(-1., 1.), u0, 0.), (at(1., 1.), u1, 0.), (at(1., -1.), u1, 1.), (at(-1., -1.), u0, 1.)];
         for e in [0, 1, 2, 0, 2, 3] {
             let (c, u, v) = q[e];
-            self.vert(c[0], c[1], c[2], argb, u, v, layer, glow);
+            self.vert(c[0], c[1], c[2], argb, cu + edge + u * span, cv + edge + v * span, layer, glow);
         }
     }
     pub fn quad(&self, a: &Arr<f64>, c: &Arr<f64>, d: &Arr<f64>, e: &Arr<f64>, argb: i32, kind: i32, glow: f64) {

@@ -2,7 +2,7 @@
 //! Each school keeps to its own two or three colours.
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::hp::vfx::{Card, Stand, Vfx};
+use crate::hp::vfx::{looped, Card, Stand, Vfx};
 
 const FIRE_HOT: i32 = 0xffffe6b0_u32 as i32;
 const FIRE: i32 = 0xffff8a28_u32 as i32;
@@ -169,8 +169,8 @@ impl Magic {
     /// A bolt out of the sky, struck twice, with its ring on the ground.
     pub fn sky_strike(&self, p: [f64; 3], size: f64) {
         let top = plus(p, self.g.rnd.next_gaussian() * 1.6, 11. + size * 2., self.g.rnd.next_gaussian() * 1.6);
-        self.vfx.card(Card::new("lightning_bolt", Stand::Column, top).to(p).size(0.55 + size * 0.25, 0.55 + size * 0.25).life(0.16).fade(0., 0.5).glow(2.4));
-        self.vfx.card(Card::new("lightning_bolt", Stand::Column, top).to(p).size(0.35 + size * 0.2, 0.35 + size * 0.2).life(0.22).after(0.19).fade(0., 0.3)
+        self.vfx.card(Card::new("lightning_bolt", Stand::Column, top).to(p).size(0.55 + size * 0.25, 0.55 + size * 0.25).life(0.3).fade(0., 0.85).glow(2.4));
+        self.vfx.card(Card::new("lightning_bolt", Stand::Column, top).to(p).size(0.35 + size * 0.2, 0.35 + size * 0.2).life(0.36).after(0.2).fade(0., 0.85)
             .color(CYAN).glow(2.2));
         self.decal("lightning_ring", p, size * 0.8, size * 3.2, -1, 0.55, 0.);
         self.face("lightning_orb", plus(p, 0., 0.4, 0.), size * 1.2, size * 0.3, -1, 0.35);
@@ -776,10 +776,12 @@ impl Magic {
     }
     /// The pictures of everything that lasts, drawn afresh every frame.
     pub fn works_draw(&self) {
-        let show = |name: &'static str, stand: Stand, at: [f64; 3], size: f64, col: i32, turn: f64| {
-            let c = Card::new(name, stand, at).size(size, size).color(col).turn(turn, 0.).fade(0., 1.);
+        let held = |name: &'static str, stand: Stand, at: [f64; 3], size: f64, col: i32, turn: f64, play: f64| {
+            let c = Card::new(name, stand, at).size(size, size).color(col).turn(turn, 0.).fade(0., 1.).play(play);
             Vfx::show(&self.g, &c);
         };
+        // below zero: the animation runs by itself
+        let show = |name: &'static str, stand: Stand, at: [f64; 3], size: f64, col: i32, turn: f64| held(name, stand, at, size, col, turn, -1.);
         for w in self.works.borrow().iter() {
             // it comes in quickly and leaves slowly
             let a = (w.age / 0.18).min(1.) * ((w.life - w.age) / 0.6).clamp(0., 1.);
@@ -792,7 +794,9 @@ impl Magic {
                         let p = plus(along(w.at, w.dir, 0.6 + q * 4.6), w.dir[2] * wob, 0.15 + q * q * 0.6 + wob * 0.3, -w.dir[0] * wob);
                         let col = if q < 0.35 { -1 } else if q < 0.7 { 0xffffc890_u32 as i32 } else { 0xffe86040_u32 as i32 };
                         let name = if i % 3 == 0 { "fire_plume" } else { "fire_burst" };
-                        show(name, Stand::Face, p, 0.6 + q * 1.9, alpha(col, a * (1. - q * q * 0.85)), i as f64 * 2.1 + t * if i % 2 == 0 { 3. } else { -3. });
+                        // a burst grows and breaks apart as it travels down the stream
+                        let play = if i % 3 == 0 { -1. } else { 0.24 + q * 0.6 };
+                        held(name, Stand::Face, p, 0.6 + q * 1.9, alpha(col, a * (1. - q * q * 0.85)), i as f64 * 2.1 + t * if i % 2 == 0 { 3. } else { -3. }, play);
                     }
                 }
                 Spell::FROSTBITE => {
@@ -806,7 +810,7 @@ impl Magic {
                         if i % 3 == 0 {
                             show("wind_ring", Stand::Face, p, 0.5 + q * 1.4, alpha(0x96d4ff, a * (1. - q) * 0.9), t * 5. + i as f64);
                         } else {
-                            show("ice_shatter", Stand::Face, p, 0.25 + q * 0.85, alpha(0xeefaff, a * (1. - q * q)), t * 3. + i as f64 * 1.7);
+                            held("ice_shatter", Stand::Face, p, 0.25 + q * 0.85, alpha(0xeefaff, a * (1. - q * q)), t * 3. + i as f64 * 1.7, 0.1 + q * 0.75);
                         }
                     }
                 }
@@ -831,7 +835,7 @@ impl Magic {
                     for i in 0..5 {
                         let q = -t * 1.9 + i as f64 * 1.257;
                         let p = plus(w.at, q.cos() * 0.8, 0.9 + (t * 2.2 + i as f64).sin() * 0.35, q.sin() * 0.8);
-                        show("ice_shatter", Stand::Face, p, 0.44, alpha(0xeefaff, a), t * 1.5 + i as f64);
+                        held("ice_shatter", Stand::Face, p, 0.44, alpha(0xeefaff, a), t * 1.5 + i as f64, 0.36 + 0.14 * (t * 0.7 + i as f64 * 0.2).fract());
                     }
                     show("wind_ring", Stand::Flat, plus(w.at, 0., 0.9, 0.), 2.3, alpha(0x96d4ff, a * 0.35), t * 1.6);
                 }
@@ -851,7 +855,7 @@ impl Magic {
                         // it runs along the ground from the middle outwards
                         let up = ((t - k.abs() as f64 * 0.03) / 0.22).clamp(0., 1.);
                         let h = (1.25 + wave * 0.22 + (k & 1) as f64 * 0.3) * up;
-                        show("fire_plume", Stand::Upright, [p[0], y + h * 0.46, p[2]], h, alpha(0xffffff, a * 0.95), wave * 0.8);
+                        held("fire_plume", Stand::Upright, [p[0], y + h * 0.46, p[2]], h, alpha(0xffffff, a * 0.95), wave * 0.8, looped("fire_plume", t, k as f64 * 0.37));
                     }
                 }
                 Spell::ICE_WALL => {
@@ -860,7 +864,10 @@ impl Magic {
                         let y = self.floor_at(p[0], w.at[1], p[2]);
                         let up = ((t - k.abs() as f64 * 0.04) / 0.28).clamp(0., 1.);
                         let h = (1.75 + (k as f64 * 2.3).sin() * 0.6) * (1. - (1. - up) * (1. - up));
-                        show("ice_shatter", Stand::Upright, [p[0], y + h * 0.38, p[2]], h, alpha(0xffffff, a), (k as f64 * 1.7).sin() * 1.5);
+                        // the crystals shoot up, glint while they stand, and burst apart at the end
+                        let end = (1. - (w.life - t) / 0.7).clamp(0., 1.);
+                        let play = if end > 0. { 0.55 + end * 0.44 } else if t < 0.5 { t * 0.7 } else { 0.35 + 0.18 * ((t - 0.5) * 0.35 + k as f64 * 0.13).fract() };
+                        held("ice_shatter", Stand::Upright, [p[0], y + h * 0.38, p[2]], h, alpha(0xffffff, (w.age / 0.18).min(1.)), (k as f64 * 1.7).sin() * 1.5, play);
                     }
                 }
                 Spell::FIRE_RUNE | Spell::FROST_RUNE | Spell::STORM_RUNE => {
@@ -877,7 +884,7 @@ impl Magic {
                         let q = t * 5. + i as f64 * 1.047;
                         let r = 0.6 + (i % 3) as f64 * 0.45;
                         let p = plus(w.at, q.cos() * r, 0.4 + i as f64 * 0.42, q.sin() * r);
-                        show("ice_shatter", Stand::Face, p, 0.34, alpha(0xeefaff, a), q);
+                        held("ice_shatter", Stand::Face, p, 0.34, alpha(0xeefaff, a), q, 0.4);
                     }
                 }
                 Spell::MEND => {
@@ -890,12 +897,12 @@ impl Magic {
                     let centre = plus(along(w.at, f, 0.95), 0., 1.15, 0.);
                     let pulse = 0.75 + 0.12 * (t * 5.).sin();
                     let name = s!("arcane_circle");
-                    self.g.fx.card(&name, centre, right.map(|v| v * 0.62), [0., 0.9, 0.], alpha(0xffd478, a * pulse), 1.5, 0., 1.);
+                    self.g.fx.card(&name, centre, right.map(|v| v * 0.62), [0., 0.9, 0.], alpha(0xffd478, a * pulse), 1.5, 0., 1., (t * 0.9).fract());
                     // two narrow wings bent back make it curve round the caster
                     for side in [-1., 1.] {
                         let p = along(along(centre, right, side * 0.78), f, -0.2);
                         let r = [right[0] * 0.2 - f[0] * side * 0.17, 0., right[2] * 0.2 - f[2] * side * 0.17];
-                        self.g.fx.card(&name, p, r, [0., 0.7, 0.], alpha(0x8ff0e0, a * pulse * 0.6), 1.4, 0., 1.);
+                        self.g.fx.card(&name, p, r, [0., 0.7, 0.], alpha(0x8ff0e0, a * pulse * 0.6), 1.4, 0., 1., (t * 0.6).fract());
                     }
                     self.g.light(centre[0], centre[1], centre[2], 0.9 * a, 0.85 * a, 0.5 * a, 5.);
                 }
@@ -1022,10 +1029,10 @@ impl Magic {
         let sway = (t * 4.3 + beat).sin() * 0.55 + self.g.fx.wind_x.get() * 0.12;
         let tall = h * (1. + lick);
         Vfx::show(&self.g, &Card::new("fire_plume", Stand::Upright, [p[0], p[1] + tall * 0.4, p[2]]).size(tall, tall).turn(sway, 0.).color(0xe6ffffff_u32 as i32)
-            .fade(0., 1.).glow(1.5));
+            .fade(0., 1.).glow(1.5).play(looped("fire_plume", t, beat * 0.159)));
         let core = h * (0.55 - lick);
         Vfx::show(&self.g, &Card::new("fire_plume", Stand::Upright, [p[0], p[1] + core * 0.38, p[2]]).size(core, core).turn(-sway, 0.).color(0xc0ffe6b0_u32 as i32)
-            .fade(0., 1.).glow(2.2));
+            .fade(0., 1.).glow(2.2).play(looped("fire_plume", t * 1.3, beat * 0.159 + 0.5)));
         if d < 14. * 14. {
             if self.g.rnd.next_double() < self.g.frame.get() * 1.4 {
                 self.g.fx.add(Fx::SPARK, x, y + h * 0.7, z, self.g.rnd.next_gaussian() * 0.12 + self.g.fx.wind_x.get() * 0.05, 0.55,
@@ -1050,7 +1057,7 @@ impl Magic {
         let yaw = a.yaw();
         let off = [yaw.sin() * 1.05, 1.15, yaw.cos() * 1.05];
         let turn = -0.5 + self.g.rnd.next_double() * 0.5;
-        let c = Card::new(if fire { "fire_slash" } else { "wind_slash" }, Stand::Face, off).on(a).size(1., 1.75).turn(turn, -2.2).life(0.24).after(0.14)
+        let c = Card::new(if fire { "fire_slash" } else { "wind_slash" }, Stand::Face, off).on(a).size(1., 1.75).turn(turn, -2.2).life(0.34).after(0.12)
             .color(if fire { -1 } else { alpha(0xe6f6ee, 0.7) }).glow(if fire { 1.6 } else { 1.2 });
         self.vfx.card(c);
         if fire {

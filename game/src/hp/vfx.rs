@@ -37,9 +37,28 @@ pub fn aspect(name: &str) -> f64 {
         "healing_spiral" => 0.855,
         "arcane_circle" => 1.011,
         "void_burst" => 1.044,
+        "fire_orb" => 1.073,
         _ => 1.,
     }
 }
+/// Does a picture play once, from the first moment of its card to the last, rather than go round?
+fn once(name: &str) -> bool {
+    matches!(name.split(' ').next().unwrap_or(""), "fire_burst" | "fire_slash" | "lightning_bolt" | "wind_slash" | "ice_shatter")
+}
+/// Frames a second of the ones that go round.
+fn rate(name: &str) -> f64 {
+    match name.split(' ').next().unwrap_or("") {
+        "lightning_arc" => 24.,
+        "lightning_orb" | "lightning_ring" | "wind_tornado" => 20.,
+        "fire_orb" => 18.,
+        "fire_plume" | "wind_ring" => 16.,
+        "wind_ribbon" | "healing_spiral" | "void_burst" => 14.,
+        "arcane_circle" => 10.,
+        _ => 12.,
+    }
+}
+/// Where an animation that goes round has got to at this time; offset sets one apart from another.
+pub fn looped(name: &str, clock: f64, offset: f64) -> f64 { (clock * rate(name) / 16. + offset).rem_euclid(1.) }
 #[derive(Clone)]
 pub struct Card {
     pub name: &'static str,
@@ -63,11 +82,13 @@ pub struct Card {
     /// Share of its life before it begins to fade.
     pub hold: f64,
     pub flicker: f64,
+    /// How far its animation has got, 0 to 1. Below zero: it runs by itself.
+    pub play: f64,
 }
 impl Card {
     pub fn new(name: &'static str, stand: Stand, at: [f64; 3]) -> Card {
         Card { name, stand, at, to: at, vel: [0.; 3], follow: None, size: [1., 1.], turn: 0., spin: 0., col: 0xffffffff_u32 as i32, glow: 1.4, age: 0.,
-            life: 0.5, rise: 0.04, hold: 0.35, flicker: 0. }
+            life: 0.5, rise: 0.04, hold: if once(name) { 0.75 } else { 0.35 }, flicker: 0., play: -1. }
     }
     pub fn size(mut self, from: f64, to: f64) -> Card { self.size = [from, to]; self }
     pub fn life(mut self, life: f64) -> Card { self.life = life; self }
@@ -78,6 +99,7 @@ impl Card {
     pub fn vel(mut self, x: f64, y: f64, z: f64) -> Card { self.vel = [x, y, z]; self }
     pub fn fade(mut self, rise: f64, hold: f64) -> Card { self.rise = rise; self.hold = hold; self }
     pub fn flicker(mut self, f: f64) -> Card { self.flicker = f; self }
+    pub fn play(mut self, play: f64) -> Card { self.play = play; self }
     pub fn to(mut self, to: [f64; 3]) -> Card { self.to = to; self }
     pub fn on(mut self, who: &Ref<Actor>) -> Card { self.follow = Some(who.clone()); self }
 }
@@ -160,24 +182,25 @@ impl Vfx {
         let wide = h * aspect(c.name);
         let fx = g.fx.clone();
         let name = Str::lit(c.name);
+        let phase = if c.play >= 0. { c.play } else if once(c.name) { t } else { looped(c.name, g.clock.get(), 0.) };
         match c.stand {
             Stand::Face => {
                 let (rt, up) = (fx.rt.get(), fx.up.get());
                 let (cs, sn) = (turn.cos(), turn.sin());
                 let right = [0, 1, 2].map(|i| (rt[i] * cs + up[i] * sn) * wide / 2.);
                 let top = [0, 1, 2].map(|i| (up[i] * cs - rt[i] * sn) * h / 2.);
-                fx.card(&name, at, right, top, col, c.glow, 0., 1.);
+                fx.card(&name, at, right, top, col, c.glow, 0., 1., phase);
             }
             Stand::Upright => {
                 let (ex, ez) = (at[0] - eye[0], at[2] - eye[2]);
                 let d = (ex * ex + ez * ez).sqrt().max(1e-6);
                 let lean = turn.sin() * h * 0.08;
                 let right = [-ez / d * wide / 2., 0., ex / d * wide / 2.];
-                fx.card(&name, at, right, [-ez / d * lean, h / 2., ex / d * lean], col, c.glow, 0., 1.);
+                fx.card(&name, at, right, [-ez / d * lean, h / 2., ex / d * lean], col, c.glow, 0., 1., phase);
             }
             Stand::Flat => {
                 let (cs, sn) = (turn.cos() * h / 2., turn.sin() * h / 2.);
-                fx.card(&name, at, [cs, 0., sn], [-sn, 0., cs], col, c.glow, 0., 1.);
+                fx.card(&name, at, [cs, 0., sn], [-sn, 0., cs], col, c.glow, 0., 1., phase);
             }
             Stand::Beam => {
                 let b = [c.to[0] + c.vel[0] * c.age, c.to[1] + c.vel[1] * c.age, c.to[2] + c.vel[2] * c.age];
@@ -201,7 +224,7 @@ impl Vfx {
                         let mid = (s0 + s1) / 2.;
                         let half = (s1 - s0) / 2.;
                         let centre = [at[0] + dir[0] * mid, at[1] + dir[1] * mid, at[2] + dir[2] * mid];
-                        fx.card(&name, centre, dir.map(|v| v * half), side, col, c.glow, u0, u1);
+                        fx.card(&name, centre, dir.map(|v| v * half), side, col, c.glow, u0, u1, phase);
                     }
                 }
             }
@@ -214,7 +237,7 @@ impl Vfx {
                 if l < 1e-6 { return; }
                 let len = (top[0] * top[0] + top[1] * top[1] + top[2] * top[2]).sqrt() * 2.;
                 let half = len * aspect(c.name) * h / 2.;
-                fx.card(&name, mid, r.map(|v| v / l * half), top, col, c.glow, 0., 1.);
+                fx.card(&name, mid, r.map(|v| v / l * half), top, col, c.glow, 0., 1., phase);
             }
         }
     }

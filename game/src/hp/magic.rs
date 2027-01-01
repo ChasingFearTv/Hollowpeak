@@ -627,7 +627,7 @@ impl Magic {
             let p = [s.x.get() + h * 0.35, s.y.get() + h + 0.5, s.z.get() + h * 0.2];
             let tail = [p[0] + 2.2, p[1] + 6.2, p[2] + 1.25];
             Vfx::show(&self.g, &Card::new("fire_plume", Stand::Column, tail).to(p).size(1.3, 1.3).fade(0., 1.).glow(1.8));
-            card("fire_burst", Stand::Face, p, 2.2, -1, t * 6.);
+            card("fire_orb", Stand::Face, p, 2.2, -1, t * 2.);
         }
     }
     /// The bolts on their way.
@@ -648,7 +648,7 @@ impl Magic {
             let puffs = |size: f64, turn: f64| {
                 for i in 1..4 {
                     let q = 1. - i as f64 * 0.24;
-                    Vfx::show(&self.g, &Card::new("fire_burst", Stand::Face, back(i as f64 * size * 0.55)).size(size * q, size * q)
+                    Vfx::show(&self.g, &Card::new("fire_burst", Stand::Face, back(i as f64 * size * 0.55)).size(size * q, size * q).play(0.34 + i as f64 * 0.14)
                         .color(((170. * q) as i32) << 24 | 0xffa060).turn(turn + i as f64 * 2., 0.).fade(0., 1.).glow(1.2));
                 }
             };
@@ -656,18 +656,18 @@ impl Magic {
                 let k = (f.life.get() / 0.3).min(1.);
                 let h = hypot(d[0], d[2]).max(0.1);
                 self.g.fx.card(&s!("wind_slash"), p, [d[2] / h * 1.5, 0., -d[0] / h * 1.5], [d[0] / h * 0.95, 0., d[2] / h * 0.95],
-                    (((235. * k) as i32) << 24) | 0xe6f6ee, 1.2, 0., 1.);
+                    (((235. * k) as i32) << 24) | 0xe6f6ee, 1.2, 0., 1., 0.48);
                 continue;
             }
             match f.s.get() {
                 Spell::FIREBALL => {
                     puffs(0.8, t * 5.);
-                    card("fire_burst", 1., -1, t * 7.);
-                    card("fire_burst white", 0.4, 0xffffe6b0_u32 as i32, -t * 9.);
+                    card("fire_orb", 1.15, -1, t * 3.);
+                    card("fire_orb", 0.55, 0xffffe6b0_u32 as i32, -t * 5.);
                 }
                 Spell::FIREBOLT => {
                     puffs(0.4, t * 8.);
-                    card("fire_burst", 0.45, -1, t * 11.);
+                    card("fire_orb", 0.52, -1, t * 5.);
                 }
                 Spell::BOLT => card("lightning_orb", 0.55, -1, t * 13.),
                 Spell::SHADOW_BOLT => {
@@ -677,7 +677,7 @@ impl Magic {
                 }
                 Spell::ICE_LANCE => {
                     tail("wind_ribbon", Stand::Beam, 2.2, 0.45, 0xb096d4ff_u32 as i32);
-                    card("ice_shatter", 0.6, -1, 0.78);
+                    Vfx::show(&self.g, &Card::new("ice_shatter", Stand::Face, p).size(0.6, 0.6).turn(0.78, 0.).fade(0., 1.).glow(1.6).play(0.4));
                 }
                 _ => {}
             }

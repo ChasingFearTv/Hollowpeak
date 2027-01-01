@@ -1,6 +1,6 @@
 # Spell grimoire and elemental effects
 
-35 spells from the list plus five older ones, 16 painted effects, fire on torches, braziers and lanterns, wind in the open.
+35 spells from the list plus five older ones, 17 animated effects, fire on torches, braziers and lanterns, wind in the open.
 
 ## Existing spells
 
@@ -40,7 +40,9 @@ Spell books of the old spells keep item numbers 303 to 316. The new books use 42
 
 | File | Holds |
 | --- | --- |
-| `art/effects/*.png` | the 16 sliced pictures (Git LFS), the folder the game loads effects from |
+| `art/effects/*.png` | the animations (Git LFS): for each effect 16 frames in a square of 4 by 4 |
+| `sources/effects/` | the 16 sliced pictures they are made from, and `grimoire_fx.blend` |
+| `tools/vfx_blender.py` | animates the pictures in Blender and writes the sheets |
 | `game/src/engine/gfx/fx.rs` | the new sheets, free-standing picture quads, a second additive pass |
 | `game/src/hp/vfx.rs` | timed effects: how a picture stands, fades and moves, lights, layered sounds |
 | `game/src/hp/grimoire.rs` | how each spell behaves, looks and sounds |
@@ -55,6 +57,20 @@ Spell books of the old spells keep item numbers 303 to 316. The new books use 42
 ## Drawing
 
 Fire, lightning, healing spirals and arcane circles are added to the picture behind them. Wind, ice and void are blended over it. Additive blending is one more draw in `fx.rs` with another blend function, so there is no new shader. The dark sky of Tempest is a tint drawn by the HUD.
+
+## Animation
+
+Every spell picture is animated in Blender from its painted still: flowing and tearing fire, crackling lightning, a funnel with real bands turning round it, ice cut into shards that fly apart. Five play once over the life of their card (explosion, the two slashes, the strike, the ice); the rest go round. `fire_orb`, the body of a fire bolt in flight, is made from the explosion picture.
+
+To change one, open `sources/effects/grimoire_fx.blend`, pick its scene (`fx_<name>`) and press play, or change the script and run it:
+
+```sh
+blender --background --python tools/vfx_blender.py -- fire_plume wind_tornado
+```
+
+The script builds the scenes anew, so a change made by hand in the .blend has to go into the script to last. In the game, `Card::play` in `vfx.rs` holds an animation at a chosen point (the ice wall stands formed and bursts when it ends), and `rate` sets how fast each one goes round.
+
+The sheets take about 80 MB more video memory than the stills did (four layers of 512 by 512 each).
 
 ## Sound
 
