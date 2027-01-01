@@ -73,9 +73,12 @@ impl Play {
             .and_then(|s| s.parse::<f64>().ok())
             .unwrap_or(60.);
         let label = std::env::var("HP_CASE").unwrap_or_else(|_| "original".into());
-        if label == "storm" {
-            crate::weather_live::oncoming(g);
-            return;
+        match label.as_str() {
+            "storm" => return crate::weather_live::oncoming(g),
+            "shelter" => return crate::weather_live::shelter(g),
+            "thaw" => return crate::weather_live::thaw(g),
+            "pages" => return crate::weather_live::pages(g),
+            _ => {}
         }
         if label == "survey" {
             crate::weather_live::survey(g);

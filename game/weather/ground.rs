@@ -39,7 +39,7 @@ pub(super) fn noon(t: f64) -> f64 {
 }
 impl Film {
     /// One step under a forecast. temp belongs to height 114 without the hour of the day, e is how open the place is.
-    fn under(&mut self, dt: f64, t: f64, v: &Channels, temp: f64, h: f64, e: f64) {
+    pub(super) fn under(&mut self, dt: f64, t: f64, v: &Channels, temp: f64, h: f64, e: f64) {
         let sun = noon(t);
         let deg = temp + sun * 3. - (h - 114.) * 0.055;
         let rain = v[2] * e;
@@ -379,7 +379,6 @@ impl Weather {
                     while at < now {
                         let dt = (now - at).min(PAST);
                         let (f, _, deg, _) = self.local(g.world.peek(), x, z, at + dt * 0.5);
-                        // without the islands' colder air, which temp already has
                         past.push((at, dt, f.v, deg));
                         at += dt;
                     }
