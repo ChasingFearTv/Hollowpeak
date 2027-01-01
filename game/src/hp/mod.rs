@@ -134,6 +134,7 @@ pub mod sounds;
 pub mod space;
 pub mod spell;
 pub mod spirit;
+pub mod wraith;
 pub mod startup;
 pub mod styles;
 pub mod suit;

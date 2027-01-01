@@ -89,3 +89,13 @@ The graphics card sets the pace in both, so the move alone does not raise the fr
 3. Freeze the translation: `game/src` becomes the source, the converter goes. Then the renderer features the owner asked for, LabPBR first.
 
 Done since: `tools/windows_release.py` and both workflows build and check the Rust game without Java. A copy of an installed 1.0.5 was updated with the finished ZIP. The package keeps two stand-in files for this (`app/hollowpeak.jar`, `runtime/bin/server/jvm.dll`), because versions up to 1.0.6 refuse an update without them. Their updater also closes the output of the game it starts, so the game must never fail when it cannot print.
+
+## Perks of the Veil · native expansion
+
+The [70 new cards](PERKS_OF_THE_VEIL.md) follow the original 126 IDs. The deck still saves by name. New guardians use six Blender meshes under `art/models/spirits` and the existing spectral shader.
+
+- `Play veil cards` passed 42/42 checks, including all paintings, save round trips, representative perk triggers and six guardian powers with cooldowns. Journal and combat captures were reviewed at 1280 × 720.
+- `WorldUpgradeCheck` saved and reopened four disposable copies of Frontier worlds and one new world. Startup, Story, Launcher and Installer checks passed.
+- All 28 shader programs compiled. The weather tests passed all 480 forecast vectors. The packaged preview and restart probes passed, as did 240 frames of the installed executable with an isolated profile.
+- The 64 passive effects have not all been exercised individually or tested in every combination. Full balance testing remains open.
+- The guardians have bones since 2027-01-01 (`wraith.rs`, `tools/guardians.py`): `Play guardians` passed 19/19 with arms, hands, cloth and a blow of their own, and the colours of their models. Judged from pictures at 1600 × 900; not yet by eye in motion.

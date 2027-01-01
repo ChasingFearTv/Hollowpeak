@@ -626,6 +626,19 @@ impl Hud {
             }
         }
         if !open && !a.dead() && self.g.opt.names.get() && !self.g.build.on.get() { self.names(cx, dt); }
+        // Marks are gameplay information, independent of the NPC nameplate setting.
+        if !open && !a.dead() {
+            for m in self.g.mobs.look() {
+                if m.marked() <= 0. || m.dead() || m.dist(&a) > 60. { continue; }
+                let s = self.project(m.m.x(), m.m.y() + m.m.h() + 0.32, m.m.z());
+                if s[2] > 0.3 {
+                    let (x,y) = (s[0],s[1]);
+                    self.u.ring(x,y,8.,4.,1.,0xcf0a101b_u32 as i32,0);
+                    self.u.ring(x,y,7.,2.,min(1.,m.marked() as f32 / 6.),Hud::GOLD,0xa26a5431_u32 as i32);
+                    self.u.rect(x-2.,y-2.,4.,4.,2.,Hud::GOLD);
+                }
+            }
+        }
         if !p.lock.peek().is_null() && !open {
             let o: Ref<Actor> = p.lock.get();
             let s: Arr<f32> = self.project(o.m.x(), o.m.y() + o.m.h() * 0.62, o.m.z());

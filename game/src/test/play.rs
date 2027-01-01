@@ -305,6 +305,8 @@ impl Play {
             "sounds" => { Play::sounds(); }
             "looks" => { Play::looks(); }
             "title" => { Play::title(); }
+            "veil" => Play::veil(),
+            "guardians" => Play::guardians(),
             "cards" => { Play::cards(); }
             "barter" => { Play::barter(); }
             "pets" => { Play::pets(); }
@@ -445,7 +447,7 @@ impl Play {
             s!("dens"), s!("kits"), s!("voices"), s!("deepwell"), s!("gaze"), s!("own"), s!("ease"), s!("wild"), s!("powers"), s!("trinkets"), s!("lairs"),
             s!("tame"), s!("oldsave"), s!("spells1"), s!("spells2"), s!("hero"), s!("level"), s!("decor"), s!("furniture"), s!("materials"), s!("home"),
             s!("homeuse"), s!("rough"), s!("smoke"), s!("rooms"), s!("shapes"), s!("library"), s!("glass"), s!("sounds"), s!("looks"), s!("title"),
-            s!("cards"), s!("barter"), s!("pets"), s!("spirits"), s!("arts"), s!("menus"), s!("brew"), s!("quests"), s!("story"), s!("wall"), s!("guide"),
+            s!("veil"), s!("guardians"), s!("cards"), s!("barter"), s!("pets"), s!("spirits"), s!("arts"), s!("menus"), s!("brew"), s!("quests"), s!("story"), s!("wall"), s!("guide"),
             s!("label"), s!("walk"), s!("tree"), s!("dig"), s!("craft"), s!("fight"), s!("guns"), s!("limbs"), s!("build"), s!("flush"), s!("plans"),
             s!("village"), s!("routine"), s!("sit"), s!("folk"), s!("siege"), s!("dungeon"), s!("summit"), s!("places"), s!("road"), s!("strip"), s!("bares"),
             s!("soft"), s!("tresses"), s!("gothic"), s!("bust"), s!("faces2"), s!("lagging"), s!("piglet"), s!("feud"), s!("toil"), s!("visit"), s!("upgrade"),
@@ -3424,7 +3426,7 @@ impl Play {
             Play::shot(&cat!("menu_", k.to_lower_case()));
         }
         Play::st().g.peek().menu.cards(true, 0.);
-        for i in 0..4 {
+        for i in 0..7 {
             Play::st().g.peek().menu.cards(true, (i * 700) as f32);
             Play::step(6);
             Play::shot(&cat!("cards_", i));
@@ -7170,6 +7172,54 @@ impl Play {
         let o: Text = Text::of(&s!("        "));
         for k in perk::Way::values().iter() { o.append(&k.title).append(&(' ' as u16)).append(&per[k.ordinal()]).append(&s!("  ")); }
         println!("{}", &cat!(o));
+        let g = Play::st().g.get();
+        let mut painted = 0;
+        let mut restored = 0;
+        for k in Perk::st().ALL.iter() {
+            if !(Perk::ASHGLASS.ordinal()..=Perk::THE_RED_ORACLE.ordinal()).contains(&k.ordinal()) { continue; }
+            if g.hud.paintings.present[k.ordinal()] { painted += 1; }
+            q.forget();
+            q.give(k);
+            let buf = Output::bytes();
+            q.write(&buf);
+            let z = Perks::new(&g);
+            z.read(&Input::of_arr(&buf.to_byte_array()));
+            if z.has(k) && z.guardian.get() == q.guardian.get() { restored += 1; }
+        }
+        Play::ok(&s!("All 70 Veil paintings loaded"), painted == 70);
+        Play::ok(&s!("All Veil names and guardian selections survive a save"), restored == 70);
+        q.forget();
+        let target = Play::foe(actor::Kind::GRUK, 3.);
+        let hit = actor::Blow::new();
+        hit.heavy.set(true);
+        target.set_frozen(2.);
+        let base = q.deal(&target, &hit);
+        q.give(Perk::ASHGLASS);
+        let boosted = q.deal(&target, &hit);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Ashglass shatters frost once"), boosted > base && target.frozen() == 0. && q.deal(&target,&hit) < boosted);
+        q.give(Perk::COLD_IRON);
+        hit.bullet.set(true);
+        hit.heavy.set(false);
+        q.bullets.set(4);
+        hit.aid.set(true);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Helper hits do not advance the shot counter"), target.frozen() == 0. && q.bullets.get() == 4);
+        hit.aid.set(false);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Cold Iron freezes on hit five"), target.frozen() >= 2.);
+        q.give(Perk::ORCHARD_PACT);
+        a.set_poison(3.);
+        q.veil_meal(Items::APPLE);
+        Play::ok(&s!("Apple pact cleanses poison"), a.poison() == 0.);
+        q.give(Perk::GOLD_FEVER);
+        p.mana.set(0.);
+        q.more(Blocks::GOLD | Blocks::PLACED, 0);
+        Play::ok(&s!("Placed gold gives no reward"), p.mana.get() == 0.);
+        q.more(Blocks::GOLD, 0);
+        Play::ok(&s!("Natural gold restores focus"), p.mana.get() == 12.);
+        q.forget();
+        g.mobs.clear();
         let steps: Arr<Arr<i32>> = arr![arr![1, 10], arr![5, 10], arr![14, 10], arr![15, 15], arr![24, 15], arr![25, 20], arr![34, 20], arr![35, 25], arr![49,
             25], arr![50, 30]];
         let mut right: bool = true;
@@ -7577,6 +7627,133 @@ impl Play {
         Play::ok(&s!("without cards nobody follows"), !Play::st().g.peek().mobs.clone().any_match(|o: &Ref<Mob>| o.is_a::<Pet>()));
     }
     /// The guardian spirits, one after the other, each in a fight.
+    /// Focused smoke test for the new card pages, models and combat effects.
+    pub fn veil() {
+        Play::arena();
+        let g = Play::st().g.get();
+        let p = g.player.get();
+        let q = &p.perks;
+        let a = &p.a;
+        p.first.set(false);
+        g.menu.journal.show(5);
+        for scroll in [2300, 3400, 9000] {
+            g.menu.cards(true,scroll as f32);
+            Play::step(4);
+            Play::shot(&cat!("veil_cards_",scroll));
+        }
+        g.menu.cards(false,0.);
+        Play::tap(keyc::GLFW_KEY_ESCAPE);
+        Play::step(4);
+        let cases = [Perk::VARG_OF_THE_FJORD, Perk::THE_HOLLOW_PRIOR, Perk::QUEEN_OF_THORNS,
+                     Perk::THE_SUN_JACKAL, Perk::THE_DROWNED_KING, Perk::THE_RED_ORACLE];
+        for k in cases {
+            q.forget();
+            g.mobs.clear();
+            q.give(k);
+            Play::pass(1.2);
+            g.hud(false);
+            Play::shot(&cat!("veil_", k.name().to_lower_case()));
+            g.hud(true);
+            Play::ok(&cat!("Blender model for ", k.title), q.spirit.body().ghost.get() >= 8. && q.spirit.shown());
+            let o = Play::foe(actor::Kind::GRUK,4.);
+            let other = Play::foe(actor::Kind::GRUK,6.);
+            for m in [&o,&other] {
+                m.set_hp(m.set_max(300.));
+                m.worn.fill(Ref::NULL);
+                m.set_target(a);
+                m.set_stun(99.);
+            }
+            if k == Perk::THE_HOLLOW_PRIOR { a.set_poison(5.); }
+            if k == Perk::THE_RED_ORACLE { o.set_hp(90.); }
+            let before = o.hp();
+            // it draws back first, then the blow lands
+            Play::step(6);
+            Play::ok(&cat!("Wind-up before the blow of ", k.title), q.spirit.swing.get() >= 0. && o.hp() == before);
+            Play::step(18);
+            Play::shot(&cat!("veil_battle_",k.name().to_lower_case()));
+            let fired = o.hp() < before && q.spirit.waits() > 1.;
+            let effect = match k {
+                Perk::VARG_OF_THE_FJORD => o.frozen() > 0. && other.hp() < 300.,
+                Perk::THE_HOLLOW_PRIOR => a.poison() <= 0.,
+                Perk::QUEEN_OF_THORNS => o.bleeding() > 0. && o.poison() > 0.,
+                Perk::THE_SUN_JACKAL => o.burning() > 0. && other.hp() < 300.,
+                Perk::THE_DROWNED_KING => other.hp() < 300.,
+                Perk::THE_RED_ORACLE => before - o.hp() > 10.,
+                _ => false,
+            };
+            Play::ok(&cat!("Guardian power and cooldown for ", k.title), fired && effect);
+            a.set_poison(0.);
+        }
+        q.forget();
+        g.mobs.clear();
+    }
+    /// Every Veil guardian from both sides: at rest, carried along and in the middle of a blow. -Donly=NAME for one, -Dclock=.98 for the night.
+    pub fn guardians() {
+        Play::arena();
+        let g = Play::st().g.get();
+        g.time.set(parse_double(&rt::text::setting_or(&s!("clock"), &s!(".42"))));
+        let p = g.player.get();
+        let (q, a) = (&p.perks, &p.a);
+        p.first.set(false);
+        g.opt.difficulty.set(2);
+        let view = g.opt.view.put(3.4);
+        for k in [Perk::VARG_OF_THE_FJORD, Perk::THE_HOLLOW_PRIOR, Perk::QUEEN_OF_THORNS, Perk::THE_SUN_JACKAL, Perk::THE_DROWNED_KING, Perk::THE_RED_ORACLE] {
+            if !rt::text::setting_or(&s!("only"), &k.name()).equals(&k.name()) { continue; }
+            let n = k.name().to_lower_case();
+            q.forget();
+            g.mobs.clear();
+            a.set_hp(a.max());
+            q.give(k);
+            Play::step(60);
+            g.hud(false);
+            let sp = &q.spirit;
+            let palm = |right: bool| sp.wraith.borrow().as_ref().map(|w| w.palm(right, [0.; 3], 0.)).unwrap_or([f64::NAN; 3]);
+            let far = |a: [f64; 3], b: [f64; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+            let was = palm(true);
+            Play::shot(&cat!("guard_", n, "_back"));
+            sp.shown_from.set(3.55);
+            Play::shot(&cat!("guard_", n, "_rest"));
+            Play::step(70);
+            Play::shot(&cat!("guard_", n, "_rest2"));
+            Play::ok(&cat!("Breathing hands of ", k.title), (0.002..0.15).contains(&far(was, palm(true))));
+            for i in 0..50 {
+                let f = min(1., i as f64 / 12.) * 5.5 / 60.;
+                a.m.set_x(a.m.x() + p.yaw.get().sin() * f);
+                a.m.set_z(a.m.z() - p.yaw.get().cos() * f);
+                Play::step(1);
+            }
+            Play::shot(&cat!("guard_", n, "_move"));
+            sp.wait.set(0.6);
+            let o = Play::foe(actor::Kind::GRUK, 4.);
+            o.set_hp(o.set_max(300.));
+            o.worn.fill(Ref::NULL);
+            o.set_target(a);
+            o.set_stun(99.);
+            let (rest, mut most, mut at, mut early) = ([palm(false), palm(true)], 0_f64, -1., false);
+            let mut i = 0;
+            for t in [0.22, 0.38, 0.55, 0.80] {
+                for _ in 0..90 {
+                    Play::step(1);
+                    let s = sp.swing.get();
+                    if at < 0. && o.hp() < 300. { at = s; }
+                    early |= s >= 0. && s < 0.30 && o.hp() < 300.;
+                    most = max(most, max(far(rest[0], palm(false)), far(rest[1], palm(true))));
+                    if s >= t { break; }
+                }
+                Play::shot(&cat!("guard_", n, "_blow", i));
+                i += 1;
+            }
+            print!("{}", say!(&s!("        hands moved %.2f m, the blow landed after %.2f s%n"), most, at));
+            Play::ok(&cat!("Arms of ", k.title, " strike and the blow lands with them"), most > 0.35 && !early && (0.33..0.45).contains(&at));
+            Play::step(60);
+            Play::ok(&cat!("And come to rest again: ", k.title), far(palm(true), rest[1]) < 0.35 && palm(true)[0].is_finite());
+            sp.shown_from.set(0.);
+            g.hud(true);
+        }
+        g.opt.view.set(view);
+        q.forget();
+        g.mobs.clear();
+    }
     pub fn spirits() {
         Play::arena();
         Play::st().g.peek().opt.difficulty.set(2);
@@ -7594,6 +7771,9 @@ impl Play {
                 Play::look(a.m.x() + a.yaw().sin() * 5., a.m.y() + 1.3, a.m.z() + a.yaw().cos() * 5.);
                 Play::step(4);
                 Play::shot(&cat!("ghost_", k.name().to_lower_case()));
+                if k.ordinal() >= Perk::VARG_OF_THE_FJORD.ordinal() && k.ordinal() <= Perk::THE_RED_ORACLE.ordinal() {
+                    Play::ok(&cat!("Blender model for ", k.title), q.spirit.body().ghost.get() >= 8.);
+                }
                 Play::st().g.peek().hud(true);
                 let e: Arr<Ref<Mob>> = Arr::<Ref<Mob>>::new(3);
                 let yaw: f64 = p.yaw.get();
