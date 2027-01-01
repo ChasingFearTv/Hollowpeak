@@ -379,7 +379,7 @@ fn install(w: Hwnd, p: Package) -> Found {
         unsafe { PostMessageW(w, SAID, 0, 0) };
     });
     match r {
-        Ok(()) => std::process::exit(0), // the copy waits until this program lets go of its files
+        Ok(()) => rt::quit(0), // the copy waits until this program lets go of its files
         Err(e) => Log::info(&cat!("Update failed: ", Str::from(e.to_string()))),
     }
     Found::new("Update failed. Your current game is unchanged.", Some(p))
@@ -429,7 +429,7 @@ unsafe extern "system" fn told(w: Hwnd, m: u32, a: usize, b: isize) -> isize {
             0x10 => {
                 let s = now(|n| n.stage.clone()).unwrap_or_default();
                 Log::info(&cat!("Startup cancelled during ", Str::from(s)));
-                std::process::exit(0);
+                rt::quit(0);
             }
             0x2e0 => { // another screen, another size
                 let scale = (a & 0xffff) as f64 / 96.;

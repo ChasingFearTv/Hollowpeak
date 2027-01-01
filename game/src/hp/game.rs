@@ -485,6 +485,7 @@ impl Game {
             }
         }
         self.world.set(World::new_5(self.seed.get(), self.lands.get(), &self.R, &self.jobs, generation));
+        crate::weather_live::reset(self);
         if !in_.is_null() {
             {
                 let end = attempt(|| -> Flow<()> {
@@ -657,6 +658,7 @@ impl Game {
                     match end { Ok(Flow::On) => {} #[allow(unreachable_patterns)] Ok(_) => unreachable!(), Err(e) => e.throw(), }
                 }
                 Files::replace(&t, &f.resolve(&s!("player.dat")));
+                crate::weather_live::save(self);
                 for s in Game::st().BEFORE.slice() {
                     if !Files::exists(&f.resolve(s)) { Files::write_lines(&f.resolve(s), &List::new()); }
                 }
@@ -968,13 +970,14 @@ impl Game {
         self.fx.wind_z.set(self.sky.wind_dir.get().sin() * self.sky.wind.get() as f64 * 1.25);
         self.fx.begin(&self.cam, if paused { 0. } else { dt });
         if self.state.get() == Game::PLAY { self.scene(dt); }
+        crate::weather_live::draw(self);
         self.R.fade.set(if self.fade.get() > 0. { self.fade.get() } else { -self.marks.veil() });
         self.R.ui.begin(self.win.w.get(), self.win.h.get(), max(0.5, self.win.h.get() as f32 / 1080. * self.opt.ui_scale.get()));
         if !self.no_hud.get() { self.hud.draw(real); }
         self.menu.draw(real);
         if !self.world.peek().is_null() { labpbr::Labs::tick(&self.R, self.world.peek(), self.cam.x.get(), self.cam.y.get(), self.cam.z.get()); }
-        self.soak(if paused { 0. } else { dt });
         if !paused { self.wakes(dt); }
+        crate::weather_live::hud(self);
         self.R.frame(real);
         self.sound.master.set(self.opt.master.get());
         self.sound.effects.set(self.opt.effects.get());
@@ -1206,7 +1209,7 @@ impl Game {
         self.sky.underwater.set(under);
         let lake: f32 = self.world.peek().level(self.cam.x.get().floor() as i32, self.cam.z.get().floor() as i32);
         self.sky.sea_level.set(if under && lake > 0. { lake } else { Blocks::SEA as f32 - 0.12 });
-        self.sky.wind.set((1. + 0.35 * (self.clock.get() * 0.07).sin()) as f32);
+        crate::weather_live::tick(self,dt);
         if dt > 0. { self.R.sky.clock.add(0.); }
         let a: Ref<Actor> = self.player.peek().a.clone();
         self.R.player.set(0, (a.m.x() - self.cam.x.get()) as f32);
@@ -2584,16 +2587,5 @@ impl Game {
         for a in self.mobs.iter() {
             one(&a.up_to::<Actor>());
         }
-    }
-    /// Rain wets the land within a minute and fills hollows more slowly; afterwards it dries, the hollows last.
-    pub fn soak(&self, dt: f64) {
-        let rain = if self.state.get() == Game::PLAY { self.air.rain.get() } else { 0. };
-        let step = |v: f32, to: f64, up: f64, down: f64| {
-            let d = to - v as f64;
-            (v as f64 + d.clamp(-dt / down, dt / up)).clamp(0., 1.) as f32
-        };
-        self.R.wet.set(step(self.R.wet.get(), (rain * 1.6).min(1.), 25., 150.));
-        self.R.rain.set(rain as f32);
-        self.R.puddles.set(step(self.R.puddles.get(), if rain > 0.15 { rain.min(1.) } else { 0. }, 90., 300.));
     }
 }

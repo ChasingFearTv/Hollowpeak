@@ -28,6 +28,7 @@ pub use arr::Arr;
 pub use buf::Buf;
 pub use ex::{Ex, Kind as ExKind, attempt, fail};
 pub use files::{Files, Path};
+pub use threads::quit;
 pub use key::Key;
 pub use list::{Deque, List};
 pub use map::{Map, Set};

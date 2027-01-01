@@ -138,6 +138,15 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     float dl = dot(N, normalize(vec3(-.5, .7, .62))), sp = pow(sat(dot(reflect(-V, N), normalize(vec3(-.45, .75, .5)))), 24.); bool sk = mat == M_SKIN; c *= sk ? mix(vec3(.80, .66, .68), vec3(1.05, 1.02, .98), smoothstep(-.20, .42, dl)) : mix(vec3(.62, .64, .78), vec3(1.12, 1.08, 1.), smoothstep(-.08, .16, dl)); if (sk) c += vec3(1., .95, .9) * pow(sat(dot(N, normalize(vec3(-.45, .75, .5) + V))), 24.) * .10 * eyeLit; c += gloss * smoothstep(.35, .6, sp) * .55 + vec3(.9, .85, 1.) * pow(1. - sat(N.z), 3.5) * .28; c = mix(c, sk ? c * 1.25 : i.col * 1.25 + .12, sat(glow) * .55); o0 = vec4(sat(c), 1.);
 #else
     if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0);
+    if(wxGrid.z>.5 && mat!=M_SKIN && glow<.01 && i.mat!=22) {
+        vec3 pos=uCam.xyz+i.rel;
+        uint film=surfaceAt(pos.xz);
+        if(film!=0u && pos.y>=float(film&1023u)-.16){
+            float wetFilm=float((film>>10)&127u)/127.;
+            c*=1.-.105*wetFilm;
+            gloss=max(gloss,.34*wetFilm*wxOrigin.z);
+        }
+    }
     o0 = vec4(sqrt(sat(c)), float(mat) / 255.); o1 = vec4(octE(N), sat(glow), 1.); o2 = vec4(sat(i.lt.rgb), gloss); o3 = vec4(0);
 #endif
 #endif

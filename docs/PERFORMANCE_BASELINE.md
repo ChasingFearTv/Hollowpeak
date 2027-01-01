@@ -98,6 +98,32 @@ Saving a world with 20,000 changed blocks (`-Dtime=true Play save`), middle of n
 
 Graphics memory of the town and land run fell from 6.6 to 5.6 GB, because every material is compressed and only those near the player are there in full size. The waters cost more because they now show plants, real grounds, rings and light on the bed. The first start after an update prepares 266 materials and takes about 31 instead of 16 seconds.
 
+## Living weather against the materials version, 2026-12-31
+
+`facebf79` against `68fa6e33`, release builds. 2560x1440, High, full resolution, ray tracing level 1, no frame limit, seed 1337, the same three cameras. Three runs of 20 seconds at every place. Nothing else ran, no second game and no build. The materials version was measured first and last, and both runs agree within 0.25 ms. All times in ms.
+
+| Place | Weather | Frame, mean | Slowest 1% above | Graphics card p50 / p95 / p99 | Processor p50 / p95 / p99 | Slowest frame |
+| --- | --- | --- | --- | --- | --- | --- |
+| Town | none (materials version) | 8.5 (118 fps) | 10.0, 10.1 | 8.3 / 9.1 / 9.4 | 2.5 / 3.0 / 3.6 | 12.3, 28.4 |
+| Town | clear | 8.7 (115 fps) | 10.3 | 8.6 / 9.5 / 9.7 | 2.6 / 3.4 / 4.0 | 25.8 |
+| Town | downpour | 8.9 (112 fps) | 10.5 | 8.9 / 9.6 / 9.9 | 3.3 / 4.2 / 5.1 | 59.2 |
+| Town | blizzard | 8.6 (116 fps) | 10.3 | 8.6 / 9.3 / 9.5 | 2.9 / 3.5 / 3.8 | 29.6 |
+| Coast | none | 7.4 (135 fps) | 8.0, 8.3 | 7.4 / 7.5 / 7.5 | 0.7 / 1.0 / 1.1 | 22.4, 10.5 |
+| Coast | clear | 7.7 (130 fps) | 8.2 | 7.7 / 7.7 / 7.8 | 0.8 / 1.3 / 1.7 | 10.5 |
+| Coast | downpour | 7.9 (127 fps) | 8.7 | 7.9 / 8.0 / 8.0 | 1.0 / 1.6 / 1.8 | 22.9 |
+| Coast | blizzard | 7.7 (130 fps) | 8.5 | 7.7 / 7.8 / 7.8 | 1.2 / 1.7 / 1.8 | 28.0 |
+| Forest | none | 7.5 (133 fps) | 8.1, 8.4 | 7.5 / 7.6 / 7.6 | 0.8 / 1.1 / 1.2 | 22.0, 23.5 |
+| Forest | clear | 7.8 (128 fps) | 8.4 | 7.8 / 7.9 / 7.9 | 0.8 / 1.2 / 1.5 | 8.5 |
+| Forest | downpour | 8.0 (125 fps) | 8.9 | 8.0 / 8.1 / 8.2 | 1.1 / 1.6 / 1.8 | 9.2 |
+| Forest | blizzard | 7.7 (130 fps) | 8.6 | 7.7 / 7.8 / 7.8 | 1.2 / 1.6 / 1.8 | 9.0 |
+
+- The weather costs at most 0.5 ms of graphics card time at the 95th percentile. The goal was 2.5 ms.
+- It costs 0.2 to 0.4 ms of processor time in clear weather, and 0.4 to 1.1 ms in a downpour or blizzard. **The goal of 0.5 ms is missed**, most in a downpour in the town. The graphics card is the slower of the two at every place, so this costs no frames here. It may on a PC with a slow processor.
+- One frame of 59 ms in the downpour in the town, the only one above 33 ms in about 113,000 frames.
+- An earlier set from the same evening was thrown away, because other games and builds ran beside it.
+
+Repeat it: `HP_CASE=<name> HP_SECONDS=20 HP_WEATHER=<state>` with `--run Play weatherproof -Dw=2560 -Dh=1440 -Dpreset=2 -Drt=1 -Dfull=true`. It writes every frame to `build/wx/<name>.csv`.
+
 ## What this means
 
 1. **Drawing is already efficient.** The graphics card culls and issues its own draws. Drawing surfaces and tracing light take most of its time. That shader work should cost about the same in Vulkan, which the trial must confirm. **Do not promise a large frame rate gain from Vulkan alone.**

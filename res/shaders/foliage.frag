@@ -8,6 +8,6 @@ layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(locat
 void main() {
     vec3 c = i.col; if (i.layer >= 0) { vec4 t = labColour(labRow(i.layer), i.uv, dFdx(i.uv), dFdy(i.uv)); if (t.a < .42) discard; c *= t.rgb * 1.75; }
 #ifndef SHADOW
-    o0 = vec4(sqrt(sqrt(sat(c))), 2. / 255.); o1 = vec4(octE(normalize(i.nor)), 0., i.lt.w); float wet = uWet.x * smoothstep(.75, .95, i.lt.x); o0.rgb *= mix(1., .94, wet); o2 = vec4(i.lt.xyz, mix(.12, .62, wet)); o3 = vec4(9. / 255., 160. / 255., wet, 1);
+    o0 = vec4(sqrt(sqrt(sat(c))), 2. / 255.); o1 = vec4(octE(normalize(i.nor)), 0., i.lt.w); float wet = filmOn(uCam.xyz + i.rel, vec3(0, 1, 0), smoothstep(.75, .95, i.lt.x)).x; o0.rgb *= mix(1., .94, wet); o2 = vec4(i.lt.xyz, mix(.12, .62, wet * wxOrigin.z)); o3 = vec4(9. / 255., 160. / 255., wet, 1);
 #endif
 }

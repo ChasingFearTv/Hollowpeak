@@ -511,3 +511,22 @@ pub fn begin<T: Clone + 'static>(t: &Task<T>) {
     let t = t.clone();
     Thread::new(crate::fun!(move || t.run()), &crate::Str::from("task")).start()
 }
+
+/// Ends the program now. Windows ends the other threads first, wherever they are, and then lets the last one clear up. When one of them had just locked
+/// a shelf of the heap, the last one waited for it for ever: an invisible game that kept a whole processor core busy. So nothing is cleared up here.
+/// Whatever has to be written must be written before.
+pub fn quit(code: i32) -> ! {
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    let _ = std::io::stderr().flush();
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn TerminateProcess(process: *mut std::ffi::c_void, code: u32) -> i32;
+        }
+        unsafe { TerminateProcess(GetCurrentProcess(), code as u32) };
+    }
+    std::process::exit(code)
+}

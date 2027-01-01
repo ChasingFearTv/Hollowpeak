@@ -14,7 +14,7 @@ Read this before editing, whether you are a person or an AI assistant. These are
 - **`game/src` is the source now. Edit it by hand and never run `tools/port` again:** converting would overwrite the work of everybody since 1.1.0. The Java files in `src` stay only to look up how something worked.
 - World generation runs in `core`. A change to the land of new worlds needs a new generation number, so that existing worlds keep theirs.
 
-Before engine work, read the [parity checklist](docs/RUST_PARITY_CHECKLIST.md). It says what is proven, what is not and how to compare. Update it when you finish. Before touching surfaces, water or pictures, read [Materials](docs/MATERIALS.md).
+Before engine work, read the [parity checklist](docs/RUST_PARITY_CHECKLIST.md). It says what is proven, what is not and how to compare. Update it when you finish. Before touching surfaces, water or pictures, read [Materials](docs/MATERIALS.md). Before touching rain, snow, clouds or wet ground, read [Weather](docs/WEATHER.md).
 
 ## Before editing
 

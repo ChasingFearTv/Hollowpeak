@@ -1,0 +1,617 @@
+{
+  "schema": 1,
+  "channels": [
+    "cloud",
+    "wind",
+    "precip",
+    "fog",
+    "electricity",
+    "dust",
+    "ash",
+    "magic"
+  ],
+  "states": {
+    "clear": [
+      0.08,
+      0.09,
+      0,
+      0.03,
+      0,
+      0,
+      0,
+      0
+    ],
+    "fair": [
+      0.32,
+      0.2,
+      0,
+      0.04,
+      0,
+      0,
+      0,
+      0
+    ],
+    "broken": [
+      0.61,
+      0.34,
+      0,
+      0.07,
+      0,
+      0,
+      0,
+      0
+    ],
+    "overcast": [
+      0.91,
+      0.33,
+      0,
+      0.16,
+      0,
+      0,
+      0,
+      0
+    ],
+    "mist": [
+      0.38,
+      0.07,
+      0,
+      0.4,
+      0,
+      0,
+      0,
+      0
+    ],
+    "fog": [
+      0.67,
+      0.08,
+      0,
+      0.75,
+      0,
+      0,
+      0,
+      0
+    ],
+    "drizzle": [
+      0.85,
+      0.2,
+      0.18,
+      0.28,
+      0,
+      0,
+      0,
+      0
+    ],
+    "rain": [
+      0.94,
+      0.43,
+      0.54,
+      0.25,
+      0,
+      0,
+      0,
+      0
+    ],
+    "downpour": [
+      0.99,
+      0.64,
+      0.92,
+      0.42,
+      0,
+      0,
+      0,
+      0
+    ],
+    "thunder": [
+      0.99,
+      0.81,
+      0.88,
+      0.38,
+      0.92,
+      0,
+      0,
+      0
+    ],
+    "sunshower": [
+      0.54,
+      0.24,
+      0.22,
+      0.12,
+      0,
+      0,
+      0,
+      0
+    ],
+    "clearing": [
+      0.46,
+      0.23,
+      0,
+      0.2,
+      0,
+      0,
+      0,
+      0
+    ],
+    "flurries": [
+      0.69,
+      0.27,
+      0.17,
+      0.19,
+      0,
+      0,
+      0,
+      0
+    ],
+    "snow": [
+      0.92,
+      0.39,
+      0.54,
+      0.34,
+      0,
+      0,
+      0,
+      0
+    ],
+    "blizzard": [
+      0.99,
+      0.94,
+      0.87,
+      0.67,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sleet": [
+      0.91,
+      0.55,
+      0.5,
+      0.27,
+      0,
+      0,
+      0,
+      0
+    ],
+    "gusts": [
+      0.51,
+      0.76,
+      0,
+      0.1,
+      0,
+      0,
+      0,
+      0
+    ],
+    "squall": [
+      0.94,
+      0.92,
+      0.73,
+      0.42,
+      0.2,
+      0,
+      0,
+      0
+    ],
+    "dust": [
+      0.34,
+      0.85,
+      0,
+      0.08,
+      0,
+      0.86,
+      0,
+      0
+    ],
+    "ash": [
+      0.74,
+      0.41,
+      0,
+      0.22,
+      0,
+      0,
+      0.68,
+      0
+    ],
+    "veil": [
+      0.36,
+      0.12,
+      0,
+      0.39,
+      0,
+      0,
+      0,
+      0.48
+    ]
+  },
+  "episodes": {
+    "quiet": [
+      "clear",
+      "fair",
+      "clear",
+      "fair",
+      "broken",
+      "fair",
+      "clear"
+    ],
+    "breeze": [
+      "fair",
+      "broken",
+      "gusts",
+      "broken",
+      "fair",
+      "clear",
+      "fair"
+    ],
+    "bank": [
+      "fair",
+      "mist",
+      "fog",
+      "fog",
+      "mist",
+      "clearing",
+      "fair"
+    ],
+    "passing": [
+      "fair",
+      "broken",
+      "drizzle",
+      "rain",
+      "sunshower",
+      "clearing",
+      "fair"
+    ],
+    "soaking": [
+      "broken",
+      "overcast",
+      "drizzle",
+      "rain",
+      "downpour",
+      "rain",
+      "clearing"
+    ],
+    "electric": [
+      "broken",
+      "overcast",
+      "rain",
+      "thunder",
+      "downpour",
+      "drizzle",
+      "clearing"
+    ],
+    "coastal": [
+      "fair",
+      "gusts",
+      "overcast",
+      "squall",
+      "rain",
+      "broken",
+      "fair"
+    ],
+    "powder": [
+      "fair",
+      "broken",
+      "flurries",
+      "snow",
+      "snow",
+      "flurries",
+      "clearing"
+    ],
+    "whiteout": [
+      "broken",
+      "overcast",
+      "snow",
+      "blizzard",
+      "snow",
+      "flurries",
+      "clearing"
+    ],
+    "mix": [
+      "broken",
+      "overcast",
+      "drizzle",
+      "sleet",
+      "sleet",
+      "drizzle",
+      "clearing"
+    ],
+    "sand": [
+      "clear",
+      "fair",
+      "gusts",
+      "dust",
+      "dust",
+      "gusts",
+      "fair"
+    ],
+    "ember": [
+      "fair",
+      "broken",
+      "ash",
+      "ash",
+      "gusts",
+      "broken",
+      "fair"
+    ],
+    "enchanted": [
+      "fair",
+      "mist",
+      "veil",
+      "veil",
+      "mist",
+      "clearing",
+      "fair"
+    ]
+  },
+  "episode_order": [
+    "quiet",
+    "breeze",
+    "bank",
+    "passing",
+    "soaking",
+    "electric",
+    "coastal",
+    "powder",
+    "whiteout",
+    "mix",
+    "sand",
+    "ember",
+    "enchanted"
+  ],
+  "weights": {
+    "temperate": {
+      "quiet": 18,
+      "breeze": 14,
+      "bank": 9,
+      "passing": 29,
+      "soaking": 19,
+      "electric": 11
+    },
+    "woodland": {
+      "quiet": 13,
+      "breeze": 11,
+      "bank": 17,
+      "passing": 27,
+      "soaking": 23,
+      "electric": 9
+    },
+    "humid": {
+      "quiet": 7,
+      "breeze": 5,
+      "bank": 10,
+      "passing": 25,
+      "soaking": 32,
+      "electric": 21
+    },
+    "coast": {
+      "quiet": 10,
+      "breeze": 13,
+      "bank": 15,
+      "passing": 19,
+      "soaking": 11,
+      "electric": 8,
+      "coastal": 24
+    },
+    "polar": {
+      "quiet": 15,
+      "breeze": 12,
+      "bank": 7,
+      "powder": 52,
+      "whiteout": 14
+    },
+    "upland": {
+      "quiet": 11,
+      "breeze": 14,
+      "bank": 9,
+      "passing": 7,
+      "soaking": 4,
+      "electric": 1,
+      "powder": 26,
+      "whiteout": 8,
+      "mix": 20
+    },
+    "dry": {
+      "quiet": 47,
+      "breeze": 29,
+      "bank": 1,
+      "passing": 4,
+      "electric": 1,
+      "sand": 18
+    },
+    "moor": {
+      "quiet": 9,
+      "breeze": 16,
+      "bank": 20,
+      "passing": 24,
+      "soaking": 16,
+      "electric": 5,
+      "coastal": 4,
+      "mix": 6
+    },
+    "volcanic": {
+      "quiet": 21,
+      "breeze": 21,
+      "bank": 4,
+      "passing": 13,
+      "soaking": 4,
+      "electric": 6,
+      "ember": 31
+    },
+    "enchanted": {
+      "quiet": 13,
+      "breeze": 10,
+      "bank": 12,
+      "passing": 22,
+      "soaking": 12,
+      "electric": 6,
+      "enchanted": 25
+    }
+  },
+  "regions": [
+    {
+      "historical_id": 0,
+      "name": "Verdant Meadow",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 1,
+      "name": "Whisperwood",
+      "climate": "woodland"
+    },
+    {
+      "historical_id": 2,
+      "name": "Amber Woods",
+      "climate": "woodland"
+    },
+    {
+      "historical_id": 3,
+      "name": "Blossom Vale",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 4,
+      "name": "Sunscar Desert",
+      "climate": "dry"
+    },
+    {
+      "historical_id": 5,
+      "name": "Golden Steppe",
+      "climate": "dry"
+    },
+    {
+      "historical_id": 6,
+      "name": "Mistfern Jungle",
+      "climate": "humid"
+    },
+    {
+      "historical_id": 7,
+      "name": "Frostfell",
+      "climate": "polar"
+    },
+    {
+      "historical_id": 8,
+      "name": "Pinewatch",
+      "climate": "upland"
+    },
+    {
+      "historical_id": 9,
+      "name": "Skyreach Peaks",
+      "climate": "polar"
+    },
+    {
+      "historical_id": 10,
+      "name": "Azure Coast",
+      "climate": "coast"
+    },
+    {
+      "historical_id": 11,
+      "name": "Deep Hollow",
+      "climate": "inherit"
+    },
+    {
+      "historical_id": 12,
+      "name": "Caverns",
+      "climate": "inherit"
+    },
+    {
+      "historical_id": 13,
+      "name": "Sky Isle",
+      "climate": "upland"
+    },
+    {
+      "historical_id": 14,
+      "name": "Mirefen Marsh",
+      "climate": "humid"
+    },
+    {
+      "historical_id": 15,
+      "name": "Heatherfell Moor",
+      "climate": "moor"
+    },
+    {
+      "historical_id": 16,
+      "name": "Elderwood",
+      "climate": "woodland"
+    },
+    {
+      "historical_id": 17,
+      "name": "Painted Badlands",
+      "climate": "dry"
+    },
+    {
+      "historical_id": 18,
+      "name": "Shimmercap Glade",
+      "climate": "enchanted"
+    },
+    {
+      "historical_id": 19,
+      "name": "Sunpetal Fields",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 20,
+      "name": "Ruins of Caldris",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 21,
+      "name": "Gloam Barrows",
+      "climate": "moor"
+    },
+    {
+      "historical_id": 22,
+      "name": "Dawnspire Gardens",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 23,
+      "name": "March of the Keep",
+      "climate": "temperate"
+    },
+    {
+      "historical_id": 24,
+      "name": "Glassroot Basin",
+      "climate": "enchanted"
+    },
+    {
+      "historical_id": 25,
+      "name": "Cinder March",
+      "climate": "volcanic"
+    },
+    {
+      "historical_id": 26,
+      "name": "Moonlit Sanctuary",
+      "climate": "enchanted"
+    },
+    {
+      "historical_id": 27,
+      "name": "Briar Court",
+      "climate": "woodland"
+    },
+    {
+      "historical_id": 28,
+      "name": "Ivory Reach",
+      "climate": "upland"
+    },
+    {
+      "historical_id": 29,
+      "name": "Frostveil Steps",
+      "climate": "polar"
+    },
+    {
+      "historical_id": 30,
+      "name": "Saffron Bazaar",
+      "climate": "dry"
+    }
+  ],
+  "episode_seconds": 420,
+  "anchor_seconds": [
+    0,
+    55,
+    105,
+    175,
+    250,
+    335,
+    395
+  ],
+  "blend_tail_seconds": 25,
+  "preview_seconds_per_state": 6
+}
