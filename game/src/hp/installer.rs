@@ -241,7 +241,17 @@ impl Installer {
             for p in l { if p.is_dir() { fs::remove_dir(&p)? } else { Installer::delete(&p)? } }
             fs::remove_dir(work)
         };
-        if go().is_err() { Log::info(&cat!("Update staging files remain at ", Str::from(work.to_string_lossy().into_owned()))); }
+        // Windows may hold the files of the old updater for some seconds after it has ended
+        let mut left = 30;
+        while go().is_err() {
+            if left > 0 {
+                left -= 1;
+                std::thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+            Log::info(&cat!("Update staging files remain at ", Str::from(work.to_string_lossy().into_owned())));
+            break;
+        }
     }
 }
 
