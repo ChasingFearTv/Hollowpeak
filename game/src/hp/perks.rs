@@ -982,7 +982,7 @@ impl Perks {
                 }
                 let a: Ref<Actor> = who[0].clone();
                 if a.person.peek().is_null() { return true; }
-                return Figure::ready(&this.g.cast, a.fit(), &a.person.get(), &a.worn);
+                return Figure::ready(&this.g.cast, a.fit(), &a.person.get(), &a.worn, Avatar::on(&a));
             })
         }, &{
             let who = who.clone();

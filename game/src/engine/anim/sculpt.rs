@@ -1574,6 +1574,18 @@ impl Sculpt {
         }
         round(x * 32767.) as i32 & 0xffff | (round(z * 32767.) as i32 & 0xffff) << 16
     }
+    /// The direction that oct() packed.
+    pub fn unoct(o: i32) -> [f64; 3] {
+        let (mut x, mut z) = ((o << 16 >> 16) as f64 / 32767., (o >> 16) as f64 / 32767.);
+        let y = 1. - x.abs() - z.abs();
+        if y < 0. {
+            let ox = (1. - z.abs()) * if x >= 0. { 1. } else { -1. };
+            z = (1. - x.abs()) * if z >= 0. { 1. } else { -1. };
+            x = ox;
+        }
+        let l = (x * x + y * y + z * z).sqrt().max(1e-9);
+        [x / l, y / l, z / l]
+    }
     pub fn idx(&self, a: i32, b: i32, c: i32) {
         if self.ni.get() + 3 > self.ix.peek().len() { self.ix.set(self.ix.get().copy_of(self.ix.peek().len() * 2)); }
         self.ix.get().set(self.ni.inc(), a);

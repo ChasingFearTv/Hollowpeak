@@ -12,6 +12,10 @@ One body for the man and the woman, one skeleton, 23 clips, sockets, and a scrip
 | `export/textures_female/` | Textures of the woman. Same UVs: swap the pictures when `Body_Female` is 1 |
 | `export/player_character.json` | Regions, sockets and clips (length, loop, marks, ground speed) for the code |
 | `export/gear/` | The three fitted samples, each a `.glb` with a `.gear.json` |
+| `export/player_head.bin` | The head the game shows: the old one with its sliders, bent onto this body. `scripts/face_map.py` |
+| `export/player_cloth_male.png`, `_female.png` | The skin below the painted clothes, and where those are. `scripts/skin_map.py` |
+| `export/player_tattoos.png` | 42 tattoos cut out of the four sheets in `tattoos/`. `scripts/skin_map.py` |
+| `tattoos/` | Four sheets of tattoo designs, supplied by the owner on 2027-01-01 for this game |
 | `gear_samples/` | The samples before fitting, and `autofit.json` with their options |
 | `previews/` | Pictures in the light of the game |
 

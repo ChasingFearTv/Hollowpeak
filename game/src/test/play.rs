@@ -486,8 +486,15 @@ impl Play {
         let (x0, z0) = (a.m.x(), a.m.z());
         let w = Play::st().w.get();
         let keys = [keyc::GLFW_KEY_W, keyc::GLFW_KEY_S, keyc::GLFW_KEY_A, keyc::GLFW_KEY_D, keyc::GLFW_KEY_LEFT_SHIFT, keyc::GLFW_KEY_LEFT_CONTROL];
+        // the ground as it was: digging leaves holes, and whoever runs over them does not run
+        let (gx, gy, gz) = (x0.floor() as i32, a.m.y().floor() as i32, z0.floor() as i32);
+        let mut ground: Vec<(i32, i32, i32, i32)> = Vec::new();
+        for x in gx - 5..gx + 6 { for z in gz - 5..gz + 6 { for y in gy - 6..gy + 3 { ground.push((x, y, z, g.world.peek().get(x, y, z))); } } }
         let home = || {
             g.mobs.clear();
+            let mut dug: i32 = 0;
+            for &(x, y, z, v) in &ground { if g.world.peek().get(x, y, z) != v { g.world.peek().set(x, y, z, v, 0); dug += 1; } }
+            if dug > 0 { println!("        {} dug blocks put back", dug); }
             a.m.set_x(x0);
             a.m.set_z(z0);
             a.m.set_y(g.world.peek().floor(x0, a.m.y() + 4., z0) + 0.02);
@@ -561,6 +568,158 @@ impl Play {
                 Play::step(30);
                 turned(&t("face"), 2.7);
                 g.opt.view.set(2.6);
+            }
+            if part("look") {
+                // every way to change the looks, seen from near: -Dlook=face,ears,head,paint,ink,hair,beard,body,under,art chooses some
+                let some: Str = rt::text::setting_or(&s!("look"), &s!("face gaze ears head paint ink hair beard body under art"));
+                let want = |n: &str| some.as_str().contains(n);
+                let q: Ref<Person> = a.person.get();
+                let begun: Ref<Person> = q.copy();
+                let hour: f64 = g.time.get();
+                let put = |n: &str, by: f64, far: f64, low: f64, of: &dyn Fn(&Ref<Person>)| {
+                    let q: Ref<Person> = begun.copy();
+                    q.skin.set(Person::st().SKINS[1]);
+                    of(&q);
+                    a.looks(&q);
+                    Play::step(1);
+                    Play::until(30., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                    g.opt.view.set(far as f32);
+                    p.pitch.set(low);
+                    a.f.peek().ready.set(0.);
+                    g.time.set(hour);
+                    Play::step(12);
+                    turned(&cat!(sex, "_look_", Str::from(n)), by);
+                };
+                let plain = |_: &Ref<Person>| {};
+                home();
+                g.opt.view.set(1.35);
+                Play::step(50);
+                if want("face") {
+                    put("face0", 3.14, 1.35, 0.0, &plain);
+                    put("face1", 2.45, 1.35, 0.0, &plain);
+                    put("face2", 1.57, 1.35, 0.0, &plain);
+                    for (n, k) in [("joy", face::Feel::LAUGH), ("asleep", face::Feel::ASLEEP), ("angry", face::Feel::SHOUT)] {
+                        for _ in 0..30 { a.feel(k, 1.); Play::step(1); }
+                        put(n, 2.9, 1.35, 0.0, &plain);
+                    }
+                    Play::step(60);
+                }
+                if want("gaze") {
+                    for (n, x, y) in [("gaze_l", 1., 0.), ("gaze_r", -1., 0.), ("gaze_u", 0., 1.), ("gaze_d", 0., -1.), ("gaze_n", 0., 0.)] {
+                        put(n, 3.14, 1.35, 0.0, &plain);
+                        for (i, v) in [(Face::GX, x), (Face::GY, y)] { a.face.peek().now.set(i, v); a.face.peek().vel.set(i, 0.); a.face.peek().goal.set(i, v); }
+                        turned(&cat!(sex, "_look_", Str::from(n)), 3.14);
+                    }
+                }
+                if want("lobe") { for k in [0, 11, 24] { put(&format!("lobe{}", k), 2.2, 1.35, 0.0, &|q| q.hair.set(k)); } }
+                if want("ears") { for k in 0..3 { put(&format!("ears{}", k), 2.2, 1.35, 0.0, &|q| q.ears.set(k)); } }
+                if want("head") {
+                    // groups of sliders, all the way to one side and to the other
+                    for (n, of) in [("nose", vec![9, 10, 11, 21, 33, 34, 35, 36, 50, 51, 52]), ("ears_big", vec![14, 42, 56, 57]), ("jaw", vec![5, 6, 7, 8, 22, 23]), ("wide", vec![0, 1, 3, 59])] {
+                        for side in [1., -1.] { put(&format!("head_{}{}", n, if side > 0. { "+" } else { "-" }), 2.6, 1.35, 0.0, &|q| for i in &of { q.head.set(*i, side); }); }
+                    }
+                }
+                if want("paint") {
+                    put("paint0", 2.9, 1.35, 0.0, &|q| { q.paint.set(15); q.lashes.set(4); q.lips.set(0xb02040); q.shade.set(0x4060c0); q.eyes.set(0x40c060); q.dots.set(15); });
+                    put("paint1", 2.9, 1.35, 0.0, &|q| { q.skin.set(Person::st().SKINS[6]); q.brows.set(15); q.age.set(15); q.eyes.set(0xe0a020); });
+                    put("paint2", 2.9, 1.35, 0.0, &|q| { q.skin.set(Person::st().SKINS[Person::st().SKINS.len() - 1]); q.eye_size.set(15); q.slant.set(15); });
+                }
+                if want("ink") { for k in [1, 5, 9] { put(&format!("ink{}", k), 2.5, 2.0, -0.10, &|q| { q.face_ink.set(k); q.body_ink.set(k); q.under.set(1); }); } }
+                if want("hair") { for k in 0..Avatar::SHORT + 1 { put(&format!("hair{}", k), 2.5, 1.35, 0.0, &|q| q.hair.set(k)); } }
+                if want("beard") { for k in 1..6 { put(&format!("beard{}", k), 2.5, 1.35, 0.0, &|q| { q.beard.set(k); q.pierced.set(0x7ff); }); } }
+                if want("body") {
+                    for (n, side) in [("+", 1.), ("-", -1.)] {
+                        put(&format!("body_all{}", n), 2.6, 2.2, -0.12, &|q| for i in 0..q.part.len() { if i != 11 { q.part.set(i, side); } });
+                        put(&format!("body_build{}", n), 2.6, 2.2, -0.12, &|q| { q.build.set(side); q.shoulders.set(side); q.hips.set(side); });
+                    }
+                }
+                if want("under") { for k in 0..5 { put(&format!("under{}", k), 2.6, 2.2, -0.12, &|q| { q.under.set(k); q.under_color.set(0x8a3038); }); } }
+                if want("art") {
+                    let all = |q: &Ref<Person>| for k in 0..Person::PLACES { q.art.set(k, 1 + k * 2 % 42 | 9 << 6); };
+                    for (n, by) in [("art_front", 3.14), ("art_back", 0.), ("art_right", 1.57), ("art_left", -1.57)] { put(n, by, 2.2, -0.12, &|q| { q.under.set(1); all(q); }); }
+                    put("art_chest", 3.14, 1.1, -0.1, &|q| { q.under.set(1); all(q); });
+                }
+                a.looks(&begun);
+                g.opt.view.set(2.6);
+            }
+            if part("crowd") {
+                // villagers with both kinds of bodies: always the same share, and what they cost
+                home();
+                let l: List<Ref<Mob>> = List::new();
+                for i in 0..30 {
+                    let b: Ref<Mob> = Mob::new(&g, actor::Kind::FOLK, x0 + (i % 6 - 3) as f64 * 1.3, a.m.y() + 0.1, z0 - 3.5 - (i / 6) as f64 * 1.5);
+                    b.m.set_y(g.world.peek().floor(b.m.x(), a.m.y() + 3., b.m.z()) + 0.03);
+                    b.folk(Job::values()[i % 9], 1000 + i);
+                    b.set_stun(999.);
+                    g.mobs.add(b.clone());
+                    l.add(b.clone());
+                }
+                Play::until(40., &fun!(move || !Play::st().g.peek().cast.busy()));
+                Play::step(60);
+                Play::until(40., &fun!(move || !Play::st().g.peek().cast.busy()));
+                let new: usize = l.look().iter().filter(|m| Avatar::on(m)).count();
+                let grown: usize = l.look().iter().filter(|m| !m.person.peek().is_null() && !m.person.peek().child.get()).count();
+                Play::ok(&t(&format!("{} of {} grown villagers have the new body", new, grown)), new * 4 > grown && new * 4 < grown * 3);
+                let mut took: [f64; 2] = [0.; 2];
+                for turn in 0..6 {
+                    g.opt.hero.set(turn % 2 == 0);
+                    Play::step(20);
+                    let s = std::time::Instant::now();
+                    Play::step(100);
+                    took[turn % 2] += s.elapsed().as_secs_f64() / 300. * 1000.;
+                }
+                g.opt.hero.set(true);
+                println!("        a frame takes {:.2} ms with new bodies among them, {:.2} ms without", took[0], took[1]);
+                Play::step(5);
+                Play::shot(&t("crowd"));
+                for m in l.look() { g.mobs.remove(&m); }
+                break;
+            }
+            if part("editor") {
+                // the page with the tattoos: every place and picture can be chosen, and what was chosen is kept in the save
+                home();
+                g.menu.open(Menu::CRAFT, false);
+                g.menu.maker.change();
+                Play::step(5);
+                Play::on(&s!("Tab Tattoos"));
+                Play::step(10);
+                for (k, d) in [(0, 29), (2, 5), (4, 36), (5, 11), (10, 19), (16, 32)] {
+                    Play::on(&cat!("Place: ", Person::st().SPOTS[k]));
+                    Play::on(&cat!("Tattoo: ", Person::st().DRAWN[d]));
+                    Play::step(30);
+                    Play::shot(&cat!(sex, "_editor_", k));
+                }
+                Play::on(&s!("Mirrored: On"));
+                Play::on(&s!("Tab Hair"));
+                Play::step(10);
+                // a chosen hairstyle has to show, and soon
+                for (k, n) in ["Twin braids", "Topknot", "Long and loose", "Wild spikes"].iter().copied().enumerate() {
+                    Play::on(&cat!("Hair: ", n));
+                    let (from, c, q): (i64, Ref<Cast>, Ref<Person>) = (nano_time(), g.cast.clone().into(), a.person.get());
+                    Play::until(30., &{ let (c, q) = (c.clone(), q.clone()); fun!(move || !c.part_on(&s!("hair"), &q).is_null()) });
+                    let took: f64 = (nano_time() - from) as f64 / 1e9;
+                    Play::step(20);
+                    Play::ok(&say!(&s!("%s_hair %s shows after %.1f s"), sex, s!(n), took), took < 10. && q.worn_new.get() == c.part_on(&s!("hair"), &q));
+                    Play::shot(&cat!(sex, "_editor_hair", k as i32));
+                }
+                Play::on(&s!("Hair: Painted short"));
+                Play::step(20);
+                Play::shot(&t("editor_hair"));
+                Play::on(&s!("Done"));
+                Play::step(5);
+                g.menu.close();
+                let q: Ref<Person> = a.person.get();
+                Play::ok(&t("six tattoos were chosen"), (0..Person::PLACES).filter(|k| q.art[*k] & 63 != 0).count() == 6 && q.art[0] & 63 == 29 && q.art[16] >> 15 & 1 == 1);
+                Play::ok(&t("the painted hair was chosen"), q.hair.get() == Avatar::SHORT);
+                let n: Str = g.name.get();
+                let art: Vec<i32> = q.art.slice().to_vec();
+                g.save();
+                g.open(&n, 0, false, false);
+                let mut i: i32 = 0;
+                while g.state.get() != Game::PLAY && rt::num::inc(&mut i) < 6000 { Play::step(1); }
+                let b: Ref<Person> = g.player.peek().a.person.get();
+                Play::ok(&t("tattoos are in the save"), b.art.slice() == art.as_slice() && b.hair.get() == Avatar::SHORT);
+                break;
             }
             if part("move") {
                 walk(&t("run"), &[keyc::GLFW_KEY_W], 1.57, 4);
@@ -6629,14 +6788,15 @@ impl Play {
             && Play::st().g.peek().player.peek().a.person.peek().mien.get() == 4);
         Play::ok(&s!("people of older saves can be read"), crate::test::lineup::Lineup::old_people());
         Play::on(&s!("Tab Nose"));
-        Play::on(&s!("Even features"));
+        Play::on(&s!("Even these out"));
         Play::step(3);
-        Play::ok(&s!("features can be put back to the middle"), Play::st().g.peek().player.peek().a.person.peek().head[13] == 0.
+        Play::ok(&s!("features can be put back to the middle"), Play::st().g.peek().player.peek().a.person.peek().head[17] == 0.
             && Play::st().g.peek().player.peek().a.person.peek().head[18] == 0.);
         Play::step(40);
         Play::shot(&s!("hero_features"));
-        Play::on(&s!("Tab Eyes"));
+        Play::on(&s!("Tab Make-up"));
         Play::on(&s!("Lips: 1"));
+        Play::on(&s!("Tab Eyes"));
         Play::on(&s!("Eyes: 5"));
         Play::step(40);
         Play::shot(&s!("hero_face"));

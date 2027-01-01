@@ -7,6 +7,8 @@ use crate::prelude::*;
 pub struct Person {
     /// The hair that was drawn last.
     pub worn: Var<Ref<cast::Model>>,
+    /// The same for the new body.
+    pub worn_new: Var<Ref<cast::Model>>,
     pub skin: Var<i32>,
     pub hair: Var<i32>,
     pub hair_color: Var<i32>,
@@ -45,6 +47,8 @@ pub struct Person {
     pub female: Var<bool>,
     /// Sizes of single parts of the body, all from -1 to 1, in the order of PARTS.
     pub part: Fin<Arr<f64>>,
+    /// Tattoos of the new body, one for every place in ART: 6 bits design (0 none), 4 size, 5 turn, 1 mirrored.
+    pub art: Fin<Arr<i32>>,
     /// Shape of the head, all from -1 to 1, in the order of HEAD; see head.glsl.
     pub head: Fin<Arr<f64>>,
     /// The face at rest, one of MIENS.
@@ -59,8 +63,10 @@ impl rt::Obj for Person {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 336, name: "hp.Person", above: &[] };
     fn trace_(&self, to: &mut rt::cycles::Trace) {
         rt::cycles::see(&self.worn, to);
+        rt::cycles::see(&self.worn_new, to);
         rt::cycles::see(&self.part, to);
         rt::cycles::see(&self.head, to);
+        rt::cycles::see(&self.art, to);
     }
 }
 /// What all of `Person` share.
@@ -73,6 +79,9 @@ pub struct PersonStatics {
     pub METALS: Fin<Arr<i32>>,
     pub FACE_INK: Fin<Arr<Str>>,
     pub BODY_INK: Fin<Arr<Str>>,
+    /// Places for the tattoos in pictures, and those pictures as they lie in art/player_character/export/player_tattoos.png.
+    pub SPOTS: Fin<Arr<Str>>,
+    pub DRAWN: Fin<Arr<Str>>,
     pub EARS: Fin<Arr<Str>>,
     pub LASHES: Fin<Arr<Str>>,
     pub LIPS: Fin<Arr<i32>>,
@@ -121,6 +130,8 @@ impl Person {
     pub const HANDS: i32 = 16;
     /// No longer used, kept so that older saves can be read.
     pub const BREASTS: i32 = 11;
+    /// Places for tattoos: 16 on the body (see res/shaders/avatar.glsl), then neck and cheek.
+    pub const PLACES: i32 = 18;
     pub const MERGED: i32 = 9;
     #[inline]
     pub fn st() -> &'static PersonStatics { PERSON_STATICS.get(Self::begin_statics) }
@@ -133,6 +144,15 @@ impl Person {
         Fin::init(&st.METALS, arr![0xf0c050, 0xd8dee8, 0xc8784a, 0x3a3640]);
         Fin::init(&st.FACE_INK, arr![s!("None"), s!("Cheek stripes"), s!("Eye line"), s!("Star brow"), s!("Crescents"), s!("Chin lines"), s!("War band"),
             s!("Black tears"), s!("Crosses"), s!("Thorns"), s!("Cobweb")]);
+        Fin::init(&st.SPOTS, arr![s!("Chest"), s!("Belly"), s!("Upper back"), s!("Lower back"), s!("Right upper arm"), s!("Left upper arm"),
+            s!("Right forearm"), s!("Left forearm"), s!("Right hand"), s!("Left hand"), s!("Right thigh"), s!("Left thigh"), s!("Right calf"),
+            s!("Left calf"), s!("Right side"), s!("Left side"), s!("Neck"), s!("Cheek")]);
+        Fin::init(&st.DRAWN, arr![s!("None"), s!("Church window"), s!("Roses"), s!("Dagger and thorns"), s!("Cross"), s!("Bat wings"), s!("Moth"),
+            s!("Corner web"), s!("Smoke"), s!("Bone hand"), s!("Rune skull"), s!("Tribal sleeve"), s!("Tribal spine"), s!("Tribal chest"), s!("Swirl"),
+            s!("Flames"), s!("Lightning"), s!("Moon and eye"), s!("Star"), s!("Dragon"), s!("Phoenix"), s!("Compass"), s!("Flowers"), s!("Jewels"),
+            s!("Crown and laurel"), s!("Hanging jewels"), s!("Spade crown"), s!("Wings"), s!("Swords and rose"), s!("Web compass"), s!("Dice"),
+            s!("Corner"), s!("Small corner"), s!("Side ornament"), s!("Stars"), s!("Scrolls"), s!("Tribal band"), s!("Rune band"), s!("Knot band"),
+            s!("Medallion band"), s!("Dark knot band"), s!("Barbed wire"), s!("Thorns")]);
         Fin::init(&st.BODY_INK, arr![s!("None"), s!("Arm bands"), s!("Shoulder sun"), s!("Spirals"), s!("Vines"), s!("Runes"), s!("Tiger"), s!("Thorns"),
             s!("Cobwebs"), s!("Moons"), s!("Bones")]);
         Fin::init(&st.EARS, arr![s!("Long"), s!("Pointed"), s!("Round")]);
@@ -216,6 +236,7 @@ impl Person {
         self.identity.set(s!(""));
         self.female.set(true);
         Fin::init(&self.part, Arr::<f64>::new(Person::st().PARTS.len()));
+        Fin::init(&self.art, Arr::<i32>::new(Person::PLACES));
         Fin::init(&self.head, Arr::<f64>::new(Person::st().HEAD.len()));
         { self.head_from(0); }
         self.under_color.set(Bare::st().COLORS[0]);
@@ -227,13 +248,19 @@ impl Person {
     }
     pub fn rest(&self) -> face::Feel { Person::st().RESTS[max(0, min(Person::st().RESTS.len() - 1, self.mien.get()))] }
     /// Packs the head for the graphics card.
-    pub fn head(&self, o: &Arr<i32>) {
-        let soft: Arr<f64> = if self.female.get() { Person::st().SOFT_F.clone() } else { Person::st().SOFT_M.clone() };
+    pub fn head(&self, o: &Arr<i32>) { self.head_on(o, false); }
+    /// new: for the new body, whose own face is the first of the whole shapes, the one everybody starts with.
+    pub fn head_on(&self, o: &Arr<i32>, new: bool) {
+        let soft: Arr<f64> = if new { Arr::<f64>::new(Person::st().HEAD.len()) } else if self.female.get() { Person::st().SOFT_F.clone() } else { Person::st().SOFT_M.clone() };
         for i in 0..12 {
             let mut w: i32 = 0;
             for k in 0..5 {
                 let mut v: f64 = max(-1., min(1., self.head[i * 5 + k]));
                 let a: f64 = soft[i * 5 + k];
+                if new {
+                    let m: f64 = if i * 5 + k < 16 { Person::st().SHAPES[0][i * 5 + k] as f64 / 100. } else { 0. };
+                    v = if v > m { (v - m) / (1. - m) } else { (v - m) / (1. + m) };
+                }
                 v = if v > 0. { a + (1. - a) * v } else { a + (1. + a) * v };
                 w |= (rt::names::round(v * 31.) as i32 & 63) << k * 6;
             }
@@ -540,8 +567,12 @@ impl Person {
     pub fn marks(&self) -> i32 {
         self.face_ink.get() | self.body_ink.get() << 4 | (rt::names::round(self.tone() * 31.) as i32) << 11 | (rt::names::round(self.abs() * 31.) as i32) << 16
     }
+    /// The tattoos of the body, two places in a number, and those of neck and cheek.
+    pub fn art_bits(&self) -> Arr<i32> { Arr::from_vec((0..8).map(|i| self.art[i * 2] & 0xffff | self.art[i * 2 + 1] << 16).collect::<Vec<i32>>()) }
+    pub fn art_face(&self) -> i32 { self.art[16] & 0xffff | self.art[17] << 16 }
+    fn painted(&self) -> bool { self.art.iter().any(|a| a & 63 != 0) }
     pub fn write(&self, o: &Output) {
-        for v in arr![self.skin.get() | 7_i32 << 28 | (if self.pronouns.peek().is_blank() && self.identity.peek().is_blank() { 0 } else { 1_i32 << 27 }),
+        for v in arr![self.skin.get() | 7_i32 << 28 | (if self.painted() { 1_i32 << 26 } else { 0 }) | (if self.pronouns.peek().is_blank() && self.identity.peek().is_blank() { 0 } else { 1_i32 << 27 }),
             self.hair.get(), self.hair_color.get(), self.beard.get(), self.eyes.get(), self.ears.get(), self.lashes.get(), self.face_ink.get(),
             self.body_ink.get(), self.ink.get(), self.pierced.get(), self.metal.get(), self.eye_size.get(), self.slant.get(), self.brows.get(),
             self.arch.get(), self.paint.get(), self.age.get(), self.dots.get(), self.lips.get(), self.shade.get()].iter() { o.write_int(v); }
@@ -559,6 +590,10 @@ impl Person {
         if !self.pronouns.peek().is_blank() || !self.identity.peek().is_blank() {
             o.write_utf(&self.pronouns.get());
             o.write_utf(&self.identity.get());
+        }
+        if self.painted() {
+            o.write_int(self.art.len());
+            for v in self.art.iter() { o.write_int(v); }
         }
     }
     pub fn copy(&self) -> Ref<Person> {
@@ -582,6 +617,7 @@ impl Person {
         let p: Ref<Person> = Person::new();
         p.skin.set(i.read_int());
         let identity: bool = p.skin.get() & 1_i32 << 27 != 0;
+        let painted: bool = p.skin.get() & 1_i32 << 26 != 0;
         let parts: bool = p.skin.get() >> 28 & 1 != 0;
         let heads: bool = p.skin.get() >> 29 & 1 != 0;
         let words: bool = p.skin.get() >> 30 & 1 != 0;
@@ -641,6 +677,13 @@ impl Person {
         if identity {
             p.pronouns.set(i.read_utf());
             p.identity.set(i.read_utf());
+        }
+        if painted {
+            let n: i32 = i.read_int();
+            for k in 0..n {
+                let v: i32 = i.read_int();
+                if k < p.art.len() { p.art.set(k, v & 0xffff); }
+            }
         }
         p
     }

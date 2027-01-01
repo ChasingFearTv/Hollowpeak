@@ -7,7 +7,7 @@ The art and its rules are in [art/player_character](../art/player_character/READ
 - `game/src/engine/anim/skinned.rs` reads the GLB: four weights per corner, the shape key `Body_Female`, the clips.
 - `game/src/hp/avatar.rs` does the rest. The old skeleton still decides what happens in the game. Every frame the clips turn the new bones; where there is no clip, the new bones follow the old pose. Then the old bones are laid along the new ones, so old clothes, armour, shields, blows and falling bodies fit what is seen.
 - The pictures are painted once into one sheet of 4096 x 4096 and kept in the `made` folder. Count up `PAINTED` in `avatar.rs` when the painting changes.
-- No shader was changed. No old model or file was replaced.
+- The shaders know two new surfaces, used by this body only: living painted skin (25) and its eyes (26), both in `res/shaders/avatar.glsl`. No old model or file was replaced.
 - Switch: Settings, Graphics, "New character" (`newBody` in the options), or `-Dhp.body=old` at the start, which does not load the new body at all.
 
 | What the hero does | Where the movement comes from |
@@ -22,17 +22,26 @@ In first person an empty left hand stays out of view while the right one holds s
 
 `Swing_Reach` is a reach of the open hand. A tool lies across the view in it, so tools keep their own stroke. A shovel is held like a polearm.
 
+## Looks: everything in the editor works on this body
+
+Every corner of the new body also knows where it was on the old one. So the face, the sliders and the old tattoos are measured as before, and looks from old saves come out alike.
+
+- **Head.** The shape, nose and ears of the old head, bent onto the new one, with its sliders, expressions, blinking and talking. `export/player_head.bin`, made by `scripts/face_map.py`. All sliders in the middle show the approved face.
+- **Hair, beards, jewellery.** The old models, moved onto the new head when they are first needed (`Avatar::onto`). "Painted short" is the cut the model came with; the old body shows "Cropped" for it.
+- **Body.** Weight, muscle and limbs move the new skin and the clothes over it. Abs and muscles are a second set of normals.
+- **Underwear.** The first kind is painted on. The others are the old models, laid around the new body (`Avatar::wrap`); the skin below them gives way, and lies 4 mm deeper where the painted clothes were. Along the end of the painted clothes the skin takes its direction from what lies around it (`Hems`), or their edge would show on bare skin. What the skin looks like there is in `export/player_cloth_*.png`, made by `scripts/skin_map.py`.
+- **Tattoos.** Page "Tattoos": 18 places, 42 pictures (`export/player_tattoos.png`, also from `skin_map.py`), size, turn, mirror. They are in the save behind a flag, older saves load as before. The old body does not show them. Pictures 1 to 35 are squares, 36 to 42 strips: never change their order, saves hold the numbers.
+- **Eyes.** Both eyes turn by the same amount now, on the old heads too. Before, each was turned in its own mirrored measure and they drifted apart.
+
+## Villagers
+
+With the switch on, every second grown villager has the new body, always the same ones (`Avatar::one_of`, from their number). The others, children and lizard folk keep the old one. 30 villagers take the same time per frame either way.
+
 ## Not working on the new body yet
 
-- Hair: everybody has the short cut of the model. The other hairstyles and beards are not shown. Hair colour works.
-- Face: the sliders and presets for head, cheeks, eyes and nose, ear shapes, expressions, blinking and talking. Skin and eye colour work, eyes in the eight colours of the editor only (any other takes the nearest).
-- Body: the sliders for weight, muscle and limbs. Size works.
-- Make-up, tattoos and piercings.
-- Underwear: everybody has the vest and shorts of the model.
 - Wounds: a lost limb has no closed end.
 - First person shows the arms only, not the body when looking down. So did the old one.
 - The samples in `export/gear` cannot be worn in the game. Old armour is fitted in code.
-- Villagers and other people keep the old body.
 
 ## Checks
 
@@ -40,4 +49,4 @@ In first person an empty left hand stays out of view while the right one holds s
 game/target/quick/hollowpeak.exe -Dhp.home=test-home/check -Dengine.spirv=vulkan/spirv -Dtag=nb_ --run Play newbody
 ```
 
-`-Dsex=man` or `woman` for one alone, `-Dpart=` for some of `stand,move,hold,work,suit,first,fall`, `-Dbefore=true` for the same pictures of the old body. It measures how far standing feet slide: 0.00 to 0.07 m/s at 2.0 to 7.7 m/s, both bodies.
+`-Dsex=man` or `woman` for one alone, `-Dpart=` for some of `stand,move,hold,work,suit,first,fall`, or `look`, `editor` and `crowd`, which only run when named. `-Dlook=` picks from `face,gaze,ears,lobe,head,paint,ink,hair,beard,body,under,art`, `-Dbefore=true` for the same pictures of the old body. It measures how far standing feet slide: 0.00 to 0.07 m/s at 2.0 to 7.7 m/s, both bodies.

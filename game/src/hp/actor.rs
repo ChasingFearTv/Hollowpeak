@@ -1875,7 +1875,7 @@ impl Actor {
     }
     pub fn draw_3(&self, mask: i32, seen: f64, extra: bool) {
         if !self.clad.get() && self.kind.get() == Kind::FOLK && self.fit() == 0 && !self.person.peek().is_null() && !self.clad.put(Figure::ready(&self.g.cast,
-            0, &self.person.get(), &self.worn)) { return; }
+            0, &self.person.get(), &self.worn, Avatar::on(self))) { return; }
         // nobody is seen before their clothes are sewn
         let B: Ref<Bodies> = self.g.R.bodies.clone();
         let c: Ref<Camera> = self.g.cam.clone();

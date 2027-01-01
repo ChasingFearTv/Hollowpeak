@@ -21,6 +21,8 @@ pub struct Ui {
     pub picture: Var<i32>,
     pub picture2: Var<i32>,
     pub picture3: Var<i32>,
+    /// Stands in for the first picture until the end of this frame.
+    pub guest: Var<i32>,
     pub portrait: Var<i32>,
     // A second picture, drawn with chart().
     // A third one, drawn with cave().
@@ -374,7 +376,9 @@ impl Ui {
             self.buf.bind(14);
             Gl::gl_bind_texture_unit(0, self.atlas.get());
             if self.icons.get() != 0 { Gl::gl_bind_texture_unit(1, self.icons.get()); }
-            if self.picture.get() != 0 { Gl::gl_bind_texture_unit(2, self.picture.get()); }
+            let first: i32 = if self.guest.get() != 0 { self.guest.get() } else { self.picture.get() };
+            if first != 0 { Gl::gl_bind_texture_unit(2, first); }
+            self.guest.set(0);
             if self.picture2.get() != 0 { Gl::gl_bind_texture_unit(3, self.picture2.get()); }
             if self.portrait.get() != 0 { Gl::gl_bind_texture_unit(4, self.portrait.get()); }
             if self.picture3.get() != 0 { Gl::gl_bind_texture_unit(5, self.picture3.get()); }
