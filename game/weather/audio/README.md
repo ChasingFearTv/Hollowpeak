@@ -1,6 +1,6 @@
 # Weather recordings
 
-Created for Hollowpeak in the owner's ElevenLabs account using Sound Effects v2, one generation per prompt. Local use only for this build. Rights depend on the account plan and applicable ElevenLabs terms. Verify redistribution rights before any release.
+Created for Hollowpeak in the owner's ElevenLabs account using Sound Effects v2, one generation per prompt. Rights depend on the account plan and applicable ElevenLabs terms. The owner was asked to check them and approved the release with these sounds on 2027-01-01.
 
 | Files | Generation ID | Source prompt |
 | --- | --- | --- |
