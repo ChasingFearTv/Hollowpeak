@@ -1789,6 +1789,10 @@ impl Menu {
         for i in 1..Items::TOOL {
             if !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
         }
+        // the later spell books have item numbers of their own, between the two
+        for i in Items::BOOK1..Blocks::LIB0 {
+            if !Spell::of(i).is_null() && !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
+        }
         for i in Blocks::LIB0..Items::COUNT {
             if !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
         }
