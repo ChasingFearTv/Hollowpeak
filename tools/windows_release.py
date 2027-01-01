@@ -36,6 +36,11 @@ def inputs():
             if name and name not in EXCLUDE and not name.startswith("art/reference/")]
 
 
+def compiled():
+    """LFS files that the compiler puts into the program, like the sounds of the weather. They are not copied into the package."""
+    return [name for name in git("lfs", "ls-files", "--name-only").splitlines() if name.startswith(("game/", "core/", "vulkan/"))]
+
+
 def assets(paths, previous):
     # Reuse only LFS objects whose bytes match the current commit. Download changed objects.
     wanted = set(paths)
@@ -120,7 +125,7 @@ def build(out, version, previous):
     game = out / "Hollowpeak"
     app = game / "app"
     paths = inputs()
-    assets(paths, previous)
+    assets(paths + compiled(), previous)
     app.mkdir(parents=True)
     target = Path("game/target").resolve()
     tests = out / "checks.exe"
