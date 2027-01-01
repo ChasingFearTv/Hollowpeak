@@ -252,11 +252,18 @@ impl Folk {
             && self.town.ward.peek().ring.size() > 5 { return self.round(); }
         if self.duty.get() == Folk::BED { self.bed.clone() } else if self.duty.get() == Folk::WORK { self.post.clone() } else if !self.place.is_null()
             && !self.place.spots.is_empty() { self.place.spots.get(self.m.rnd.next_int_below(self.place.spots.size())) } else if self.town.is_null()
-            || self.town.spots.is_empty() { self.bed.clone() } else if self.town.site.folk.get() >= 0
+            || self.town.spots.is_empty() { self.bed.clone() } else if self.noon() && self.m.rnd.next_int_below(2) == 0 {
+            self.town.spots.get(self.m.rnd.next_int_below(min(14, self.town.spots.size())))
+        } else if self.town.site.folk.get() >= 0
             && self.duty.get() != Folk::PATROL { self.close(self.m.rnd.next_int_below(if self.m.rnd.next_int_below(5) == 0 { 30 } else { 12 })) } else {
             self.town.spots.get(self.m.rnd.next_int_below(if self.duty.get() == Folk::PATROL || self.job.get() == Job::CHILD
                 || self.m.rnd.next_int_below(4) == 0 { self.town.spots.size() } else { min(14, self.town.spots.size()) }))
         }
+    }
+    /// Around noon a town meets on its square. Whoever is too far away to get there in time stays near.
+    pub fn noon(&self) -> bool {
+        self.duty.get() == Folk::SQUARE && self.town.site.folk.get() >= 0 && self.g.time.get() > 0.46 && self.g.time.get() < 0.55
+            && hypot(self.m.m.x() - self.town.site.x.get() as f64, self.m.m.z() - self.town.site.z.get() as f64) < 80.
     }
     /// For tests: 0 bed, 1 work, 2 square, 3 patrol.
     pub fn duty(&self) -> i32 { self.duty.get() }

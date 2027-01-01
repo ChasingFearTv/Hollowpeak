@@ -170,6 +170,8 @@ Two more were faults of the game. The owner approved both changes to how it play
 
   The scene gave up after 16 s, but 36 hunts took 10 to 22 s. It now waits 30 s. With the old wolves it still failed in 2 of 3 runs, with the new ones it passed 6 of 6.
 
+- **Noon, `routine village`:** people went to the spots nearest their bed, and 19 of 43 spots are inside buildings. Around noon, half of those who choose a spot within 80 m of the square now choose one on the square. In a town of 42 people there were 18 to 26 around it in ten runs, before 13 to 19 in five. 17 are needed. As many people as before are in bed at night.
+
 These scenes were played again with both changes and passed: `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `mobs -Dseed=77`, `houses`, `quests`, `tame wild`, `feud toil visit`, `soft eyes`, `road`, `habitat`. `siege` (raiders are left over) and `folk choir` (the choir) fail one check each, with and without the changes.
 
 The other scene groups were not played again on this build.
