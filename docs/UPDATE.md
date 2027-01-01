@@ -1,5 +1,14 @@
 # Hollowpeak update
 
+## Since 1.1.0: surfaces and waters
+
+* Stone, wood, metal, soil and leaves now have real depth, shine and wear. Gold, copper and iron reflect like metal, leaves and ice let light through, and rain soaks soil but only wets metal.
+* Water has the colour of its region: clear in warm lagoons, brown over peat, pale blue below glaciers. Rings spread from whoever wades, from shots, falling things and rain. Falls are made of strands and throw spray.
+* Options > Graphics has two new settings, **Surface depth** and **Surface shine**. Auto follows your quality setting. Lower them first if your graphics card is slow.
+* **In new worlds:** lakes, rivers and the sea have 24 kinds of ground, from reed sand and peat to coral rubble and black lava, and 24 kinds of plants and corals. Your existing worlds keep their land.
+* The new grounds are also building blocks in Creative. In Survival, natural ones give the ordinary sand, clay or stone.
+* A new world made with this version cannot be opened in 1.1.0.
+
 ## A new engine under the same game
 
 * The whole game now runs as a **Rust** program and draws with **Vulkan**. It no longer contains or needs Java. Gameplay, content, your saves and how far you can see stay as they were.

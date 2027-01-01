@@ -144,6 +144,8 @@ registered, and a missing file changes nothing. The log says how many pictures a
 | --- | --- | --- |
 | `art/materials` | `Surfaces` | the surface of blocks, ground, leaves and flowers, blended with what the game paints |
 | `art/blocks`, `art/ground` | `Art` | a whole block or ground of its own; comes before `materials` |
+| `art/packs/<any name>` | `labpbr` | complete LabPBR pictures for blocks, before all others; see [Materials](MATERIALS.md) |
+| `art/library`, `art/aquatic` | `labpbr` | the building materials, and the beds, plants and effects of the waters |
 | `art/cards` | `CardArt` | the paintings on the perk cards |
 | `art/items` | `Art` | pictures in the bag |
 | `art/gui` | `Art`, `Ui.skin` | windows, buttons, slots, hearts, bars, logo, title background |

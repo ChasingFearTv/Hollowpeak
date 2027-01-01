@@ -65,3 +65,19 @@ WorldUpgradeCheck copies saves into a temporary game home and also creates a new
 Since the `VAST` generation (save number `0x48505039`) the climate of a place is looked up on a stretched map: `broad()` in `core/src/land.rs`, and the same in `Gen.landInJava`. The stretch itself changes slowly from place to place, from 2.54 to 3.93 times in the eight worlds measured, 3.1 on average, and the mean area of a region grew 8.4 times. Shares of the regions, hills, rivers and settlements did not change.
 
 Measure it with `REALM_DUMP=<folder of hp.RealmDump> cargo test --release --lib check::regions -- --nocapture` in `core`; `MAP=<seed> ... check::region_map` draws a world before and after.
+
+## What lies and grows under water
+
+Since the `TIDES` generation (save number `0x48505041`) the ground under water is one of 24 beds and carries 24 kinds of plants and corals. Older worlds keep sand, clay and stone. `core/src/waters.rs` decides both from the place alone, so chunks agree at their borders and the land seen from afar matches.
+
+| Water | Beds | Plants |
+| --- | --- | --- |
+| Sea | dune sand, shell grit, reef, black lava, silt in the deep | kelp, dulse, wrack, eelgrass, and on reefs sea fans and violet coral |
+| Warm, shallow sea | pearl sand, coral rubble, limestone, turquoise gravel | staghorn, pink fan, sea lettuce, turtle grass |
+| Lakes | reed sand, peat, leaf litter, blue clay, glacial silt in the cold | pondweed, milfoil, hornwort, tape grass, quillwort |
+| Rivers | pebbles, slate, ochre, rippled sand, red clay in dry land | crowfoot, starwort, water moss, current grass |
+| Falls | granite, plunge pool gravel, mossy cobbles | spray fern, rock tuft, cascade moss on the ledges |
+
+A plant is kept in the upper half of the water cell it roots in, so water stays water for swimming, boats and physics. It goes when its bed is dug away. Beds have the numbers 198 to 221 and the three plants beside falls 70 to 72.
+
+`LegacyTerrainCheck` compares 290 chunks of all released generators. Look at the waters with `--run Play waters -Dseed=5`.

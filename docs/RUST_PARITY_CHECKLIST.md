@@ -9,7 +9,7 @@ The goal is a game that needs no Java at all, with everything the Java game has.
 3. **Prove.** The same checks run in both versions (below), and generated files are compared byte by byte.
 4. **Freeze.** From then on `game/src` is the source and is improved by hand. The translator and the Java build go.
 
-Fixes to translated code belong in `Port.java`, `tools/port/hand` or `tools/port/tests.py` until step 4: running the translator again overwrites `game/src`.
+**Step 4 is done: since the material work after 1.1.0, `game/src` is edited by hand and the translator must not run again.** Before that, fixes to translated code belonged in `Port.java`, `tools/port/hand` or `tools/port/tests.py` until step 4: running the translator again overwrites `game/src`.
 
 ## How each part is proven
 
