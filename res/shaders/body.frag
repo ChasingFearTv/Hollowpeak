@@ -65,7 +65,7 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
 #endif
     }
     if (i.mat == 19 && i.glow < .02) discard;
-    vec4 t = vec4(1); if (lay > 0) { t = texture(uTex, vec3(i.uv, lay)); if (i.mat == 6 && t.a < .4) discard; } bool ghost = i.fx.z >= 2.; if (i.fx.y < 0. ? ign(gl_FragCoord.xy) < -i.fx.y : ghost ? ign(gl_FragCoord.xy) < i.fx.y : i.fx.y > 0. && hash13(floor(i.rest * 38.)) < i.fx.y) discard;
+    vec4 t = vec4(1); if (lay > 0) { t = texture(uTex, vec3(i.uv, lay)); if (i.mat == 6 && t.a < .4) discard; } bool ghost = i.fx.z >= 2.; if (i.fx.y < 0. ? ign(gl_FragCoord.xy) < -i.fx.y : ghost ? ign(gl_FragCoord.xy) < (i.fx.z < 7.5 ? i.fx.y : 1. - (1. - i.fx.y) * smoothstep(-.10, .62, i.rest.y)) : i.fx.y > 0. && hash13(floor(i.rest * 38.)) < i.fx.y) discard;
 #ifdef SHADOW
     if (ghost) discard; /* the dead cast no shadow */
 #endif
@@ -135,10 +135,13 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     if (i.mat == 1) { vec4 u = noi(s * 2.4), y = noi(s * 11.); gloss = mix(.36, .62, smoothstep(.3, .7, u.r)) * mix(.92, 1.05, y.r); N = bump(N, u.r * .0005, .5); } if (i.mat == 2) { mat = M_GLOW; glow = max(glow, .6); } if (i.mat == 4) { vec4 h = noi(vec3(s.x * 11., s.y * 6.5, s.z * 4.6)), g = noi(s * 1.4); c *= mix(.92, 1.06, smoothstep(.25, .75, h.b)) * mix(.88, 1.10, g.r); gloss = .06 * h.b; N = bump(N, h.b * .0032, .6); }
     if (i.mat == 7) { gloss = .55; float f = pow(1. - sat(dot(N, normalize(-i.rel))), 2.); c = mix(c, c * 1.4 + .1, f); glow = .10 + .14 * f; }
     if (i.mat == 8) { float r = length(i.uv - .5) * 2.; c = r < .30 ? vec3(.93, .90, .80) : r < .40 ? vec3(.80, .60, .52) : mix(c, c * .62, smoothstep(.6, 1., r)); }
-    if (i.fx.y > 0.) glow = max(glow, smoothstep(.12, 0., hash13(floor(i.rest * 38.)) - i.fx.y) * .8); c = mix(c, vec3(1., .82, .78), i.fx.x * .75); glow = max(glow, i.fx.x * .35) + (ghost ? 0. : i.fx.z);
+    float ember = glow; if (i.fx.y > 0.) glow = max(glow, smoothstep(.12, 0., hash13(floor(i.rest * 38.)) - i.fx.y) * .8); c = mix(c, vec3(1., .82, .78), i.fx.x * .75); glow = max(glow, i.fx.x * .35) + (ghost ? 0. : i.fx.z);
     if (ghost) { /* guardian spirits: light in their own colour, brightest along the edges, with slow veins */
-        const vec3 GH[6] = vec3[6](vec3(1., .46, .16), vec3(.70, .48, 1.), vec3(.32, 1., .48), vec3(1., .38, .12), vec3(1., .36, .56), vec3(.28, .62, 1.));
-        vec3 gc = GH[clamp(int(i.fx.z + .5) - 2, 0, 5)]; float rim = pow(sat(1. - abs(dot(N, normalize(-i.rel)))), 1.7), vein = noi(s * 1.3 + vec3(0., -uCam.w * .05, 0.)).r; c = gc * (.16 + .55 * luma(c)) * mix(.7, 1.3, vein) + mix(gc, vec3(1.), .45) * rim * .75; mat = M_GLOW; glow = .22 + .75 * rim + .25 * vein; gloss = 0.; }
+        const vec3 GH[12] = vec3[12](vec3(1., .46, .16), vec3(.70, .48, 1.), vec3(.32, 1., .48), vec3(1., .38, .12), vec3(1., .36, .56), vec3(.28, .62, 1.),
+            vec3(.24,.59,1.), vec3(.62,.26,1.), vec3(.30,1.,.60), vec3(1.,.65,.12), vec3(.12,.87,.81), vec3(1.,.06,.26));
+        vec3 gc = GH[clamp(int(i.fx.z + .5) - 2, 0, 11)]; float rim = pow(sat(1. - abs(dot(N, normalize(-i.rel)))), 1.7), vein = noi(s * 1.3 + vec3(0., -uCam.w * .05, 0.)).r;
+        if (i.fx.z > 7.5) { /* the Veil guardians keep the colours of their models; only a thin edge and the eyes shine */ c = i.col * mix(.82, 1.14, vein); c = mix(c, gc, rim * .50); mat = M_BODY; glow = max(.07 + .05 * vein + .26 * rim, ember); gloss = 0.; }
+        else { c = gc * (.16 + .55 * luma(c)) * mix(.7, 1.3, vein) + mix(gc, vec3(1.), .45) * rim * .75; mat = M_GLOW; glow = .22 + .75 * rim + .25 * vein; gloss = 0.; } }
     uint au = i.marks >> 8 & 7u; vec3 V = normalize(-i.rel);
 #ifdef PORTRAIT
     V = vec3(0, 0, 1);
@@ -148,6 +151,15 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     float dl = dot(N, normalize(vec3(-.5, .7, .62))), sp = pow(sat(dot(reflect(-V, N), normalize(vec3(-.45, .75, .5)))), 24.); bool sk = mat == M_SKIN; c *= sk ? mix(vec3(.80, .66, .68), vec3(1.05, 1.02, .98), smoothstep(-.20, .42, dl)) : mix(vec3(.62, .64, .78), vec3(1.12, 1.08, 1.), smoothstep(-.08, .16, dl)); if (sk) c += vec3(1., .95, .9) * pow(sat(dot(N, normalize(vec3(-.45, .75, .5) + V))), 24.) * .10 * eyeLit; c += gloss * smoothstep(.35, .6, sp) * .55 + vec3(.9, .85, 1.) * pow(1. - sat(N.z), 3.5) * .28; c = mix(c, sk ? c * 1.25 : i.col * 1.25 + .12, sat(glow) * .55); o0 = vec4(sat(c), 1.);
 #else
     if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0);
+    if(wxGrid.z>.5 && mat!=M_SKIN && glow<.01 && i.mat!=22) {
+        vec3 pos=uCam.xyz+i.rel;
+        uint film=surfaceAt(pos.xz);
+        if(film!=0u && pos.y>=float(film&1023u)-.16){
+            float wetFilm=float((film>>10)&127u)/127.;
+            c*=1.-.105*wetFilm;
+            gloss=max(gloss,.34*wetFilm*wxOrigin.z);
+        }
+    }
     o0 = vec4(sqrt(sat(c)), float(mat) / 255.); o1 = vec4(octE(N), sat(glow), 1.); o2 = vec4(sat(i.lt.rgb), gloss); o3 = vec4(0);
 #endif
 #endif

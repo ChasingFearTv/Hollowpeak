@@ -76,6 +76,7 @@ pub struct Player {
     pub boat_yaw: Var<f64>,
     /// The second jump of this flight is used up.
     pub air_step: Var<bool>,
+    pub fox_step: Var<bool>,
     pub dodge_x: Var<f64>,
     pub dodge_z: Var<f64>,
     pub pull_t: Var<f64>,
@@ -842,12 +843,19 @@ impl Player {
         } else if m.ground() { self.a.steer(in_.x.get() * s, in_.z.get() * s, (if in_.on.get() { 13 } else { 15 }) as f64, dt); } else {
             self.a.steer(in_.x.get() * rt::names::max(s, 3.6), in_.z.get() * rt::names::max(s, 3.6), if in_.on.get() { 2.6 } else { 0.5 }, dt);
         }
-        if active && Key::DODGE.hit(&w) && m.ground() {
+        if m.ground() { self.fox_step.set(false); }
+        if active && Key::DODGE.hit(&w) && (m.ground() || (self.perks.has(Perk::VAULTING_FOX)
+            && !self.fox_step.get() && !self.gliding.get() && !self.climbing.get() && m.wet() < 0.1)) {
             let side: bool = !self.lock.peek().is_null() && in_.on.get() && (in_.x.get() * self.yaw.get().sin() - in_.z.get() * self.yaw.get().cos()).abs() < 0.5;
             if f.dodge(!side) {
+                if !m.ground() {
+                    self.fox_step.set(true);
+                    m.set_vy(4.);
+                    self.g.fx.add(Fx::RING, m.x(), m.y(), m.z(), 0., -0.4, 0., 0.7, 0.35, 0xffef9542u32 as i32, 2., 0., 0.);
+                }
                 let l: f64 = hypot(in_.x.get(), in_.z.get());
-                self.dodge_x.set(if l > 0. { in_.x.get() / l } else { -fx });
-                self.dodge_z.set(if l > 0. { in_.z.get() / l } else { -fz });
+                self.dodge_x.set(if l > 0. { in_.x.get() / l } else if !m.ground() { fx } else { -fx });
+                self.dodge_z.set(if l > 0. { in_.z.get() / l } else if !m.ground() { fz } else { -fz });
                 self.eating.set(-1.);
                 if !side { self.a.set_yaw(self.dodge_x.get().atan2(self.dodge_z.get())); }
                 self.g.sound.at(&s!("swing"), m.x(), m.y() + 0.6, m.z(), 0.4, 0.7);
@@ -1850,6 +1858,7 @@ impl Player {
                 self.a.set_hp(min(self.a.max(), self.a.hp() + fd[0] as f64 * Skill::food(&self.stats) * (1. + self.perks.of(perk::Bonus::FOODS))));
                 f.stamina.set(min(f.max_stamina.get(), f.stamina.get() + fd[1] as f64));
                 f.tired.set(0.);
+                self.perks.veil_meal(id);
                 self.a.feel(face::Feel::GLAD, 1.8);
                 self.spend();
                 self.growth.deed(0.5);

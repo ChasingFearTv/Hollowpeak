@@ -6,6 +6,7 @@ use crate::prelude::*;
 #[derive(Default)]
 #[repr(C)]
 pub struct Play {}
+include!("../../weather/bench.rs");
 impl rt::Obj for Play { const CLASS: rt::shared::Class = rt::shared::Class { id: 442, name: "Play", above: &[] }; }
 /// What all of `Play` share.
 #[derive(Default)]
@@ -26,6 +27,7 @@ pub struct PlayStatics {
     pub blame: Fin<Map<Str, i32>>,
     // Chances of the five tiers, chest contents, drops on the ground, saving of rolled items.
     /// Where each animal may live, written down apart from the game's own table (Wilds) so that one checks the other.
+    /// Lands 20 to 30 came later. They have the common animals of meadow and wood, but no camels, donkeys or hunters.
     pub HOMES: Fin<Map<actor::Kind, Set<i32>>>,
 }
 static PLAY_STATICS: rt::shared::Statics<PlayStatics> = rt::shared::Statics::new();
@@ -38,12 +40,27 @@ impl Play {
         Fin::init(&st.FULL, rt::text::setting_is(&s!("dynamic")) || rt::text::setting_is(&s!("full")));
         Fin::init(&st.STILL, rt::text::setting_int(&s!("still"), 14));
         Fin::init(&st.blame, Map::new());
-        Fin::init(&st.HOMES, Map::of([(actor::Kind::CAMEL, Set::of([4, 17])), (actor::Kind::GATOR, Set::of([6, 14])), (actor::Kind::BEAR, Set::of([1, 2, 7, 8,
-            9, 16])), (actor::Kind::CAT, Set::of([4, 5, 6, 7, 9, 17])), (actor::Kind::WOLF, Set::of([0, 1, 2, 7, 8, 9, 15, 16, 19])), (actor::Kind::HORSE,
-            Set::of([0, 5, 15, 19])), (actor::Kind::COW, Set::of([0, 5, 19])), (actor::Kind::PIG, Set::of([0, 6, 14])), (actor::Kind::DONKEY, Set::of([5, 10,
-            17])), (actor::Kind::RABBIT, Set::of([0, 1, 2, 3, 7, 8, 9, 15, 16, 18, 19])), (actor::Kind::DEER, Set::of([0, 1, 2, 3, 7, 8, 9, 14, 16, 18])),
-            (actor::Kind::BOAR, Set::of([0, 1, 2, 5, 6, 8])), (actor::Kind::SHEEP, Set::of([0, 3, 5, 7, 9, 10, 15, 19])), (actor::Kind::HEN, Set::of([0, 3, 6,
-            10, 14, 19]))]).copy_sorted());
+        let late: [i32; 11] = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+        let homes: Map<actor::Kind, Set<i32>> = Map::of([
+            (actor::Kind::CAMEL, Set::of([4, 17])),
+            (actor::Kind::GATOR, Set::of([6, 14])),
+            (actor::Kind::BEAR, Set::of([1, 2, 7, 8, 9, 16])),
+            (actor::Kind::CAT, Set::of([4, 5, 6, 7, 9, 17])),
+            (actor::Kind::WOLF, Set::of([0, 1, 2, 7, 8, 9, 15, 16, 19])),
+            (actor::Kind::HORSE, Set::of([0, 5, 15, 19])),
+            (actor::Kind::COW, Set::of([0, 5, 19])),
+            (actor::Kind::PIG, Set::of([0, 6, 14])),
+            (actor::Kind::DONKEY, Set::of([5, 10, 17])),
+            (actor::Kind::RABBIT, Set::of([0, 1, 2, 3, 7, 8, 9, 15, 16, 18, 19])),
+            (actor::Kind::DEER, Set::of([0, 1, 2, 3, 7, 8, 9, 14, 16, 18])),
+            (actor::Kind::BOAR, Set::of([0, 1, 2, 5, 6, 8])),
+            (actor::Kind::SHEEP, Set::of([0, 3, 5, 7, 9, 10, 15, 19])),
+            (actor::Kind::HEN, Set::of([0, 3, 6, 10, 14, 19])),
+        ]).copy_sorted();
+        for k in [actor::Kind::HORSE, actor::Kind::COW, actor::Kind::PIG, actor::Kind::RABBIT, actor::Kind::DEER, actor::Kind::BOAR, actor::Kind::SHEEP, actor::Kind::HEN] {
+            for l in late { homes.get(&k).add(l); }
+        }
+        Fin::init(&st.HOMES, homes);
     }
     pub fn new() -> Ref<Play> {
         let it = Ref::<Play>::alloc(); it.construct(); it
@@ -288,6 +305,8 @@ impl Play {
             "sounds" => { Play::sounds(); }
             "looks" => { Play::looks(); }
             "title" => { Play::title(); }
+            "veil" => Play::veil(),
+            "guardians" => Play::guardians(),
             "cards" => { Play::cards(); }
             "barter" => { Play::barter(); }
             "pets" => { Play::pets(); }
@@ -349,6 +368,8 @@ impl Play {
             "nature" => { Play::nature(); }
             "hearts" => { Play::hearts(); }
             "memory" => { Play::memory(); }
+            "weatherproof" => Play::weather_run(),
+            "wxlook" => Play::weather_look(),
             "pace" => { Play::pace(); }
             "herd" => { Play::herd(); }
             "stock" => { Play::stock(); }
@@ -426,7 +447,7 @@ impl Play {
             s!("dens"), s!("kits"), s!("voices"), s!("deepwell"), s!("gaze"), s!("own"), s!("ease"), s!("wild"), s!("powers"), s!("trinkets"), s!("lairs"),
             s!("tame"), s!("oldsave"), s!("spells1"), s!("spells2"), s!("hero"), s!("level"), s!("decor"), s!("furniture"), s!("materials"), s!("home"),
             s!("homeuse"), s!("rough"), s!("smoke"), s!("rooms"), s!("shapes"), s!("library"), s!("glass"), s!("sounds"), s!("looks"), s!("title"),
-            s!("cards"), s!("barter"), s!("pets"), s!("spirits"), s!("arts"), s!("menus"), s!("brew"), s!("quests"), s!("story"), s!("wall"), s!("guide"),
+            s!("veil"), s!("guardians"), s!("cards"), s!("barter"), s!("pets"), s!("spirits"), s!("arts"), s!("menus"), s!("brew"), s!("quests"), s!("story"), s!("wall"), s!("guide"),
             s!("label"), s!("walk"), s!("tree"), s!("dig"), s!("craft"), s!("fight"), s!("guns"), s!("limbs"), s!("build"), s!("flush"), s!("plans"),
             s!("village"), s!("routine"), s!("sit"), s!("folk"), s!("siege"), s!("dungeon"), s!("summit"), s!("places"), s!("road"), s!("strip"), s!("bares"),
             s!("soft"), s!("tresses"), s!("gothic"), s!("bust"), s!("faces2"), s!("lagging"), s!("piglet"), s!("feud"), s!("toil"), s!("visit"), s!("upgrade"),
@@ -434,6 +455,8 @@ impl Play {
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
             s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles"), s!("newbody")].iter() {
+            if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
+            if want.contains(&s!("wxlook")) { Play::weather_look(); break; }
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));
@@ -1099,9 +1122,13 @@ impl Play {
         let x: i32 = a.m.x().floor() as i32;
         let y: i32 = a.m.y().floor() as i32;
         let z: i32 = a.m.z().floor() as i32;
+        let mut was: Vec<(i32, i32, i32, i32)> = Vec::new();
         Play::st().g.peek().world.get().begin();
         for i in -2..3 {
-            for j in 0..4 { Play::st().g.peek().world.get().set(x + i, y + j, z - 1, Blocks::STONE | Blocks::PLACED, 0); }
+            for j in 0..4 {
+                was.push((x + i, y + j, Play::st().g.peek().world.peek().get(x + i, y + j, z - 1), Play::st().g.peek().world.peek().raw(x + i, y + j, z - 1)));
+                Play::st().g.peek().world.get().set(x + i, y + j, z - 1, Blocks::STONE | Blocks::PLACED, 0);
+            }
         }
         Play::st().g.peek().world.get().end();
         Play::step(20);
@@ -1113,6 +1140,10 @@ impl Play {
         p.pitch.set(-1.3);
         Play::step(20);
         Play::shot(&s!("eyes_down"));
+        // the next scene begins on this spot: with the wall left standing nobody could walk or strike there
+        Play::st().g.peek().world.get().begin();
+        for (i, j, v, d) in was { Play::st().g.peek().world.get().set(i, j, z - 1, v, d); }
+        Play::st().g.peek().world.get().end();
         Play::st().g.peek().hud(true);
         p.first.set(false);
         Play::st().g.peek().opt.first.set(false);
@@ -1371,18 +1402,20 @@ impl Play {
         Play::st().g.peek().menu.options(0);
         Play::step(30);
         Play::shot(&s!("set_graphics"));
-        let drawn: i32 = q.renderer.get();
         Play::on(&s!("Renderer"));
         Play::step(2);
         Play::shot(&s!("set_renderer"));
-        Play::on(&s!("Renderer: OpenGL"));
-        Play::ok(&s!("OpenGL from the next start on"), q.renderer.get() == 2);
-        Play::step(2);
-        Play::shot(&s!("set_restart"));
-        Play::on(&s!("Renderer"));
-        Play::on(&s!("Renderer: Automatic"));
-        Play::ok(&s!("whatever works best"), q.renderer.get() == 0);
-        q.renderer.set(drawn);
+        Play::on(&s!("Renderer: Vulkan"));
+        Play::ok(&s!("Vulkan draws, there is no other choice"), q.renderer.get() == 0);
+        Play::st().g.peek().menu.close();
+        // the Java version let people choose OpenGL, and their settings are still read
+        let old: Path = Play::st().g.peek().home.resolve(&s!("old_settings.txt"));
+        q.renderer.set(2);
+        q.save(&old);
+        q.load(&old);
+        Play::st().g.peek().menu.options(0);
+        Play::step(30);
+        Play::ok(&s!("settings of the Java version still open"), q.renderer.get() == 0 && Play::st().g.peek().menu.is_open());
         Play::on(&s!("Render distance: 5"));
         Play::ok(&s!("fewer chunks"), q.view_chunks.get() == 5 && q.horizon.get() == horizon);
         Play::step(30);
@@ -3967,7 +4000,7 @@ impl Play {
             Play::shot(&cat!("menu_", k.to_lower_case()));
         }
         Play::st().g.peek().menu.cards(true, 0.);
-        for i in 0..4 {
+        for i in 0..7 {
             Play::st().g.peek().menu.cards(true, (i * 700) as f32);
             Play::step(6);
             Play::shot(&cat!("cards_", i));
@@ -5866,7 +5899,7 @@ impl Play {
             fine &= sum == u && hi - lo <= 1;
         }
         Play::ok(&s!("every heart gained shows, one at a time"), fine);
-        Play::ok(&s!("at most two lines of twelve"), Hud::stage(500, 24) < 0 && Hud::stage(500, 23) >= 0);
+        Play::ok(&s!("at most two lines of ten"), Hud::stage(500, 2 * Hud::LINE) < 0 && Hud::stage(500, 2 * Hud::LINE - 1) >= 0);
         p.grown.fill(0);
         p.limits();
     }
@@ -6907,6 +6940,8 @@ impl Play {
         Play::ok(&s!("people of older saves can be read"), crate::test::lineup::Lineup::old_people());
         Play::on(&s!("Tab Nose"));
         Play::on(&s!("Even these out"));
+        Play::on(&s!("Tab Eyes"));
+        Play::on(&s!("Even these out"));
         Play::step(3);
         Play::ok(&s!("features can be put back to the middle"), Play::st().g.peek().player.peek().a.person.peek().head[17] == 0.
             && Play::st().g.peek().player.peek().a.person.peek().head[18] == 0.);
@@ -7029,7 +7064,7 @@ impl Play {
         Play::step(5);
         Play::ok(&cat!("the card is kept: ", took.title), p.perks.n(took) == 1 && p.perks.slots.size() == 1);
         p.perks.forget();
-        Play::ok(&s!("health grew by ten and nothing else"), a.max() == max + 10. && p.stats[0] == str && p.max_mana() == mana
+        Play::ok(&s!("health grew by half a heart and nothing else"), a.max() == max + 1. && p.stats[0] == str && p.max_mana() == mana
             && !Play::st().g.peek().menu.is_open());
         q.gain(Growth::need(2) as f64);
         n = 0;
@@ -7543,6 +7578,54 @@ impl Play {
         let o: Text = Text::of(&s!("        "));
         for k in perk::Way::values().iter() { o.append(&k.title).append(&(' ' as u16)).append(&per[k.ordinal()]).append(&s!("  ")); }
         println!("{}", &cat!(o));
+        let g = Play::st().g.get();
+        let mut painted = 0;
+        let mut restored = 0;
+        for k in Perk::st().ALL.iter() {
+            if !(Perk::ASHGLASS.ordinal()..=Perk::THE_RED_ORACLE.ordinal()).contains(&k.ordinal()) { continue; }
+            if g.hud.paintings.present[k.ordinal()] { painted += 1; }
+            q.forget();
+            q.give(k);
+            let buf = Output::bytes();
+            q.write(&buf);
+            let z = Perks::new(&g);
+            z.read(&Input::of_arr(&buf.to_byte_array()));
+            if z.has(k) && z.guardian.get() == q.guardian.get() { restored += 1; }
+        }
+        Play::ok(&s!("All 70 Veil paintings loaded"), painted == 70);
+        Play::ok(&s!("All Veil names and guardian selections survive a save"), restored == 70);
+        q.forget();
+        let target = Play::foe(actor::Kind::GRUK, 3.);
+        let hit = actor::Blow::new();
+        hit.heavy.set(true);
+        target.set_frozen(2.);
+        let base = q.deal(&target, &hit);
+        q.give(Perk::ASHGLASS);
+        let boosted = q.deal(&target, &hit);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Ashglass shatters frost once"), boosted > base && target.frozen() == 0. && q.deal(&target,&hit) < boosted);
+        q.give(Perk::COLD_IRON);
+        hit.bullet.set(true);
+        hit.heavy.set(false);
+        q.bullets.set(4);
+        hit.aid.set(true);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Helper hits do not advance the shot counter"), target.frozen() == 0. && q.bullets.get() == 4);
+        hit.aid.set(false);
+        q.dealt(&target, &hit, 1.);
+        Play::ok(&s!("Cold Iron freezes on hit five"), target.frozen() >= 2.);
+        q.give(Perk::ORCHARD_PACT);
+        a.set_poison(3.);
+        q.veil_meal(Items::APPLE);
+        Play::ok(&s!("Apple pact cleanses poison"), a.poison() == 0.);
+        q.give(Perk::GOLD_FEVER);
+        p.mana.set(0.);
+        q.more(Blocks::GOLD | Blocks::PLACED, 0);
+        Play::ok(&s!("Placed gold gives no reward"), p.mana.get() == 0.);
+        q.more(Blocks::GOLD, 0);
+        Play::ok(&s!("Natural gold restores focus"), p.mana.get() == 12.);
+        q.forget();
+        g.mobs.clear();
         let steps: Arr<Arr<i32>> = arr![arr![1, 10], arr![5, 10], arr![14, 10], arr![15, 15], arr![24, 15], arr![25, 20], arr![34, 20], arr![35, 25], arr![49,
             25], arr![50, 30]];
         let mut right: bool = true;
@@ -7950,6 +8033,133 @@ impl Play {
         Play::ok(&s!("without cards nobody follows"), !Play::st().g.peek().mobs.clone().any_match(|o: &Ref<Mob>| o.is_a::<Pet>()));
     }
     /// The guardian spirits, one after the other, each in a fight.
+    /// Focused smoke test for the new card pages, models and combat effects.
+    pub fn veil() {
+        Play::arena();
+        let g = Play::st().g.get();
+        let p = g.player.get();
+        let q = &p.perks;
+        let a = &p.a;
+        p.first.set(false);
+        g.menu.journal.show(5);
+        for scroll in [2300, 3400, 9000] {
+            g.menu.cards(true,scroll as f32);
+            Play::step(4);
+            Play::shot(&cat!("veil_cards_",scroll));
+        }
+        g.menu.cards(false,0.);
+        Play::tap(keyc::GLFW_KEY_ESCAPE);
+        Play::step(4);
+        let cases = [Perk::VARG_OF_THE_FJORD, Perk::THE_HOLLOW_PRIOR, Perk::QUEEN_OF_THORNS,
+                     Perk::THE_SUN_JACKAL, Perk::THE_DROWNED_KING, Perk::THE_RED_ORACLE];
+        for k in cases {
+            q.forget();
+            g.mobs.clear();
+            q.give(k);
+            Play::pass(1.2);
+            g.hud(false);
+            Play::shot(&cat!("veil_", k.name().to_lower_case()));
+            g.hud(true);
+            Play::ok(&cat!("Blender model for ", k.title), q.spirit.body().ghost.get() >= 8. && q.spirit.shown());
+            let o = Play::foe(actor::Kind::GRUK,4.);
+            let other = Play::foe(actor::Kind::GRUK,6.);
+            for m in [&o,&other] {
+                m.set_hp(m.set_max(300.));
+                m.worn.fill(Ref::NULL);
+                m.set_target(a);
+                m.set_stun(99.);
+            }
+            if k == Perk::THE_HOLLOW_PRIOR { a.set_poison(5.); }
+            if k == Perk::THE_RED_ORACLE { o.set_hp(90.); }
+            let before = o.hp();
+            // it draws back first, then the blow lands
+            Play::step(6);
+            Play::ok(&cat!("Wind-up before the blow of ", k.title), q.spirit.swing.get() >= 0. && o.hp() == before);
+            Play::step(18);
+            Play::shot(&cat!("veil_battle_",k.name().to_lower_case()));
+            let fired = o.hp() < before && q.spirit.waits() > 1.;
+            let effect = match k {
+                Perk::VARG_OF_THE_FJORD => o.frozen() > 0. && other.hp() < 300.,
+                Perk::THE_HOLLOW_PRIOR => a.poison() <= 0.,
+                Perk::QUEEN_OF_THORNS => o.bleeding() > 0. && o.poison() > 0.,
+                Perk::THE_SUN_JACKAL => o.burning() > 0. && other.hp() < 300.,
+                Perk::THE_DROWNED_KING => other.hp() < 300.,
+                Perk::THE_RED_ORACLE => before - o.hp() > 10.,
+                _ => false,
+            };
+            Play::ok(&cat!("Guardian power and cooldown for ", k.title), fired && effect);
+            a.set_poison(0.);
+        }
+        q.forget();
+        g.mobs.clear();
+    }
+    /// Every Veil guardian from both sides: at rest, carried along and in the middle of a blow. -Donly=NAME for one, -Dclock=.98 for the night.
+    pub fn guardians() {
+        Play::arena();
+        let g = Play::st().g.get();
+        g.time.set(parse_double(&rt::text::setting_or(&s!("clock"), &s!(".42"))));
+        let p = g.player.get();
+        let (q, a) = (&p.perks, &p.a);
+        p.first.set(false);
+        g.opt.difficulty.set(2);
+        let view = g.opt.view.put(3.4);
+        for k in [Perk::VARG_OF_THE_FJORD, Perk::THE_HOLLOW_PRIOR, Perk::QUEEN_OF_THORNS, Perk::THE_SUN_JACKAL, Perk::THE_DROWNED_KING, Perk::THE_RED_ORACLE] {
+            if !rt::text::setting_or(&s!("only"), &k.name()).equals(&k.name()) { continue; }
+            let n = k.name().to_lower_case();
+            q.forget();
+            g.mobs.clear();
+            a.set_hp(a.max());
+            q.give(k);
+            Play::step(60);
+            g.hud(false);
+            let sp = &q.spirit;
+            let palm = |right: bool| sp.wraith.borrow().as_ref().map(|w| w.palm(right, [0.; 3], 0.)).unwrap_or([f64::NAN; 3]);
+            let far = |a: [f64; 3], b: [f64; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+            let was = palm(true);
+            Play::shot(&cat!("guard_", n, "_back"));
+            sp.shown_from.set(3.55);
+            Play::shot(&cat!("guard_", n, "_rest"));
+            Play::step(70);
+            Play::shot(&cat!("guard_", n, "_rest2"));
+            Play::ok(&cat!("Breathing hands of ", k.title), (0.002..0.15).contains(&far(was, palm(true))));
+            for i in 0..50 {
+                let f = min(1., i as f64 / 12.) * 5.5 / 60.;
+                a.m.set_x(a.m.x() + p.yaw.get().sin() * f);
+                a.m.set_z(a.m.z() - p.yaw.get().cos() * f);
+                Play::step(1);
+            }
+            Play::shot(&cat!("guard_", n, "_move"));
+            sp.wait.set(0.6);
+            let o = Play::foe(actor::Kind::GRUK, 4.);
+            o.set_hp(o.set_max(300.));
+            o.worn.fill(Ref::NULL);
+            o.set_target(a);
+            o.set_stun(99.);
+            let (rest, mut most, mut at, mut early) = ([palm(false), palm(true)], 0_f64, -1., false);
+            let mut i = 0;
+            for t in [0.22, 0.38, 0.55, 0.80] {
+                for _ in 0..90 {
+                    Play::step(1);
+                    let s = sp.swing.get();
+                    if at < 0. && o.hp() < 300. { at = s; }
+                    early |= s >= 0. && s < 0.30 && o.hp() < 300.;
+                    most = max(most, max(far(rest[0], palm(false)), far(rest[1], palm(true))));
+                    if s >= t { break; }
+                }
+                Play::shot(&cat!("guard_", n, "_blow", i));
+                i += 1;
+            }
+            print!("{}", say!(&s!("        hands moved %.2f m, the blow landed after %.2f s%n"), most, at));
+            Play::ok(&cat!("Arms of ", k.title, " strike and the blow lands with them"), most > 0.35 && !early && (0.33..0.45).contains(&at));
+            Play::step(60);
+            Play::ok(&cat!("And come to rest again: ", k.title), far(palm(true), rest[1]) < 0.35 && palm(true)[0].is_finite());
+            sp.shown_from.set(0.);
+            g.hud(true);
+        }
+        g.opt.view.set(view);
+        q.forget();
+        g.mobs.clear();
+    }
     pub fn spirits() {
         Play::arena();
         Play::st().g.peek().opt.difficulty.set(2);
@@ -7967,6 +8177,9 @@ impl Play {
                 Play::look(a.m.x() + a.yaw().sin() * 5., a.m.y() + 1.3, a.m.z() + a.yaw().cos() * 5.);
                 Play::step(4);
                 Play::shot(&cat!("ghost_", k.name().to_lower_case()));
+                if k.ordinal() >= Perk::VARG_OF_THE_FJORD.ordinal() && k.ordinal() <= Perk::THE_RED_ORACLE.ordinal() {
+                    Play::ok(&cat!("Blender model for ", k.title), q.spirit.body().ghost.get() >= 8.);
+                }
                 Play::st().g.peek().hud(true);
                 let e: Arr<Ref<Mob>> = Arr::<Ref<Mob>>::new(3);
                 let yaw: f64 = p.yaw.get();
@@ -8093,6 +8306,8 @@ impl Play {
                 for o in e.slice() { lost &= o.target().is_null(); }
                 let vis: f64 = a.vis();
                 for o in e.slice() { o.set_stun(99.); }
+                // the form itself hurts nobody, its power does
+                if k == Perk::MORPH { Play::click(1); }
                 Play::step(110);
                 let mut h: f64 = 0.;
                 for o in e.slice() { h += 200. - o.hp(); }
@@ -8103,6 +8318,7 @@ impl Play {
                     Perk::DASH => { h > 30. && go > 5. }
                     Perk::SLAM => { h > 30. }
                     Perk::SPRINGWELL => { a.hp() > was + 1. }
+                    Perk::MORPH => { p.morph.active() && h > 30. }
                     _ => { h > 60. }
                 });
                 Play::ok(&s!("and has to rest"), q.rest[k.ordinal()] > 0. || k == Perk::DASH);
@@ -8460,6 +8676,8 @@ impl Play {
                 }
             }
             Play::st().g.peek().time.set(0.42);
+            // animals ask the sky, not the clock, whether it is day
+            Play::step(2);
             let here: Map<actor::Kind, i32> = Map::sorted();
             if want == 6 || want == 14 {
                 let mut wet: i32 = 0;
@@ -10447,7 +10665,8 @@ impl Play {
         Play::shot(&s!("hunt"));
         {
             let mut i: i32 = 0;
-            while i < 16 && !pack.clone().any_match(|m: &Ref<Mob>| m.fed() > 0.) {
+            // 36 measured hunts took 10 to 22 s. Wolves that stand still to bite got a meal in 5 of 24 hunts of 30 s
+            while i < 30 && !pack.clone().any_match(|m: &Ref<Mob>| m.fed() > 0.) {
                 Play::pass(1.);
                 if rt::text::setting_is(&s!("why")) {
                     for m in pack.look() {
@@ -10894,7 +11113,14 @@ impl Play {
             let last: Ref<Mob> = l.get(1);
             Play::fell(&l.get(0));
             Play::step(10);
-            Play::hit(last.up_to::<Actor>(), &a, last.max() * 0.8);
+            // how much of a blow his clothes stop differs, so the blows are small and end when he is nearly beaten
+            let mut blows: i32 = 0;
+            while !last.dead() && last.hp() >= last.max() * 0.3 && rt::num::inc(&mut blows) < 40 {
+                if last.hp() > last.max() * 0.5 && !last.outlaw() { Play::ok(&s!("nobody gives up while still strong"), false); }
+                Play::hit(last.up_to::<Actor>(), &a, last.max() * 0.15);
+                Play::step(2);
+            }
+            println!("{}", &say!(&s!("        the last one has %.1f of %.1f health left after %d blows"), last.hp(), last.max(), blows));
             Play::step(30);
             Play::ok(&s!("the last one gives up"), !last.outlaw() && last.road.peek().part.get() == road::Part::ROBBER && last.dist(&a) < 60.);
             Play::shot(&s!("road_yield"));
@@ -11106,12 +11332,13 @@ impl Play {
         let mut run: f64 = 0.;
         let mut land: f64 = 0.;
         let mut blow: f64 = 0.;
-        Play::st().w.peek().fake(keyc::GLFW_KEY_W, true);
+        let (x0, z0): (f64, f64) = (a.m.x(), a.m.z());
         for i in 0..100 {
-            Play::step(1);
+            // a hidden window lets go of every key after each frame
+            Play::hold(keyc::GLFW_KEY_W, 1);
             run = rt::names::max(run, a.flesh.peek().most());
         }
-        Play::st().w.peek().fake(keyc::GLFW_KEY_W, false);
+        let far: f64 = hypot(a.m.x() - x0, a.m.z() - z0);
         Play::step(90);
         Play::st().w.peek().fake(keyc::GLFW_KEY_SPACE, true);
         Play::step(3);
@@ -11122,7 +11349,9 @@ impl Play {
         }
         Play::step(90);
         let m: Ref<Mob> = Play::foe(actor::Kind::GRUK, 2.);
+        let hp: f64 = a.hp();
         Play::hit(&a, m.up_to::<Actor>(), 5.);
+        Play::ok(&say!(&s!("there is room to run (%.1f m) and the blow lands (%.1f)"), far, hp - a.hp()), far > 3. && a.hp() < hp);
         for i in 0..40 {
             Play::step(1);
             blow = rt::names::max(blow, a.flesh.peek().most());
@@ -11260,7 +11489,10 @@ impl Play {
         Play::st().g.peek().hud(false);
         Play::st().g.peek().time.set(0.42);
         for i in 0..4 {
-            let l: List<Ref<Mob>> = Play::st().g.peek().road.robbers(1);
+            // the game looks for a free spot at random and may find none, then it simply tries again later
+            let mut l: List<Ref<Mob>> = Play::st().g.peek().road.robbers(1);
+            let mut tries: i32 = 0;
+            while l.is_empty() && rt::num::inc(&mut tries) < 20 { l = Play::st().g.peek().road.robbers(1); }
             let q: Ref<Mob> = l.get(0);
             q.road.peek().asked.set(true);
             q.undress();
@@ -11960,6 +12192,14 @@ impl Play {
             if crate::test::tested::Tested::placing(Play::st().g.peek()) {
                 Play::tap(keyc::GLFW_KEY_P);
                 Play::step(2);
+            }
+            if crate::test::tested::Tested::decor(Play::st().g.peek()) != n + 1 {
+                let (d, r) = (&Play::st().g.peek().decor, p.look.get());
+                println!("DECOR {} missed: player {:.2} {:.2} {:.2}, meant {:?} {:?} {:?}, sees {}, placing {}, ghost {}, fits {}, held {}", s.name().as_str(), a.m.x(), a.m.y(), a.m.z(),
+                    o[1].clone().number(), o[2].clone().number(), o[3].clone().number(),
+                    if r.is_null() { "nothing".to_string() } else { format!("{} at {:.2} {:.2} {:.2}", r.v.get() & 255, r.px.get(), r.py.get(), r.pz.get()) },
+                    d.on.get(), !d.ghost.peek().is_null(), d.fits.get(), !p.held().is_null());
+                Play::shot(&cat!("decor_missed"));
             }
             n += 1;
             Play::ok(&cat!(s.name(), " stands or hangs there"), crate::test::tested::Tested::decor(Play::st().g.peek()) == n);
@@ -13157,9 +13397,16 @@ impl Play {
             fun!(move || Play::st().g.peek().done.to_list().any_match(|q: &Str| q.starts_with(&cat!("place:", p.site.x.get()))))
         }));
         if !p.foes.is_empty() {
+            if matches!(p.site.type_.get(), place::Type::SHRINE | place::Type::FALLEN) {
+                // these dead rise after dark, as the game tells everybody who comes by day
+                let up: i64 = (Play::st().g.peek().mobs.clone().filter(|m: &Ref<Mob>| m.place.get() == *p && m.kind.get() == actor::Kind::BONELING).size() as i64);
+                Play::ok(&s!("by day the dead rest"), up == 0);
+                Play::st().g.peek().time.set(0.95);
+                Play::step(2);
+            }
             Play::until(4., &{
                 let p = p.clone();
-                fun!(move || Play::st().g.peek().mobs.clone().any_match(|m: &Ref<Mob>| m.place.get() == p))
+                fun!(move || Play::st().g.peek().mobs.clone().filter(|m: &Ref<Mob>| m.place.get() == p).size() == p.foes.size())
             });
             let foes: i64 = (Play::st().g.peek().mobs.clone().filter(|m: &Ref<Mob>| m.place.get() == *p).size() as i64);
             for m in Play::st().g.peek().mobs.look() {
@@ -13586,8 +13833,6 @@ impl Play {
         Play::ok(&say!(&s!("without armor it takes %.1f"), a.max() - a.hp()), a.max() - a.hp() > lost + 1.);
         Play::step(30);
         Play::shot(&s!("bare"));
-        f.set_hp(0.);
-        Play::st().g.peek().mobs.remove(&f);
         a.worn.set(1, Wear::new(wear::Slot::CHEST, 0, Rarity::COMMON, wear::Boon::NONE));
         a.worn[1].used.set(a.worn[1].uses() - 1);
         Play::st().g.peek().creative.set(false);
@@ -13595,6 +13840,9 @@ impl Play {
         bl.damage.set(1.);
         a.take(&bl);
         Play::ok(&s!("worn out clothes fall apart"), a.worn[1].is_null());
+        // only now: nobody who is gone can strike
+        f.set_hp(0.);
+        Play::st().g.peek().mobs.remove(&f);
         b.clear();
         b.add(&items::Stack::new_2(Items::IRON_BAR, 20));
         b.add(&items::Stack::new_2(Items::FIBER, 9));

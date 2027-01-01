@@ -31,8 +31,26 @@ impl StoryCheck {
                 s!("bye")])) { Ex::text(ExKind::Error, &cat!(cat!("Missing interactions in ", voice))).throw(); }
         }
         let heard: i32 = StoryCheck::loudness(&dir);
+        let songs: i32 = StoryCheck::songs();
         println!("{}", &cat!(Achievement::st().ALL.len(), " achievements and ", total, " voiced lines checked, ", heard,
-            " lines neither too loud nor cut off"));
+            " lines neither too loud nor cut off, ", songs, " song parts found"));
+    }
+    /// Whatever voice people speak with, there is a recording of every song in the voice they sing with, sung and hummed.
+    pub fn songs() -> i32 {
+        let dir: Path = Gpu::st().res.peek().resolve(&s!("sing"));
+        let mut n: i32 = 0;
+        for voice in [s!("m1"), s!("m2"), s!("m3"), s!("g1"), s!("w1"), s!("w2"), s!("w3"), s!("l1"), s!("l2")].iter() {
+            for songs in [Choir::st().TOWN.clone(), Choir::st().DEEP.clone()].iter() {
+                for song in songs.iter() {
+                    for before in [s!(""), s!("h_")].iter() {
+                        let part: Str = cat!(before.clone(), Choir::tune(voice), "_", song[0].clone(), ".qoa");
+                        if !Files::exists(&dir.resolve(&part)) { Ex::text(ExKind::Error, &cat!("No song recording ", part)).throw(); }
+                        n += 1;
+                    }
+                }
+            }
+        }
+        n
     }
     /// Every line of every voice: a badly packed recording is a loud noise, with its peaks pressed flat against the limit.
     pub fn loudness(dir: &Path) -> i32 {

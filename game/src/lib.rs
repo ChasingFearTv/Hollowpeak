@@ -21,3 +21,5 @@ pub mod prof;
 pub mod test;
 pub mod vorbis;
 pub mod web;
+#[path="../weather/mod.rs"]
+pub mod weather_live;

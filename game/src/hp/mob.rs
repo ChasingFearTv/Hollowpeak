@@ -1824,7 +1824,10 @@ impl Mob {
                 let part: f64 = if self.q.peek().kind.get() == Wild::SHAKE { 0.5 } else if self.q.peek().kind.get() == Wild::CLAW { 0.85 } else { 1. };
                 self.strikes_5(o, ux, uz, if self.q.peek().kind.get() == Wild::SHAKE { 1. } else if tail { 8. } else if self.kind.get() == actor::Kind::BARROW { 9. } else if ram { 8. } else if kick { 7. } else if self.leap() { 6.5 } else { 4. }, part);
             }
-            let k: f64 = if self.q.peek().attack.get() > 0.16 && self.q.peek().attack.get() < 0.42 { run * (if self.leap() { 1.5 } else { 1.15 }) } else { 0. };
+            // a wolf that stood still before it bites would lose whatever runs from it
+            let mut game: Ref<Mob> = Default::default();
+            let chase: bool = self.kind.get() == actor::Kind::WOLF && o.bind_to(&mut game) && game.prey() && game.flee() > 0.;
+            let k: f64 = if self.q.peek().attack.get() > 0.16 && self.q.peek().attack.get() < 0.42 { run * (if self.leap() { 1.5 } else { 1.15 }) } else if chase && self.q.peek().attack.get() <= 0.16 { run } else { 0. };
             r.set(0, hpcore::exact::sin(self.yaw()) * k);
             r.set(1, hpcore::exact::cos(self.yaw()) * k);
             if self.q.peek().attack.get() > 0.5 { self.set_leap(false); }

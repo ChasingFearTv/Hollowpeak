@@ -55,7 +55,7 @@ impl Main {
                                 let q = q.clone();
                                 let home = home.clone();
                                 let boot = boot.clone();
-                                fun!(move || Game::new_5(&window, &q, &home, !check && !safe, &{
+                                fun!(move || Game::new_5(&window, &q, &home, (!check || rt::text::setting_is(&s!("weatherProbe"))) && !safe, &{
                                     let boot = boot.clone();
                                     fun!(move |a0: Option<i32>, a1: &Str| { boot.step(a0.unwrap_or_else(|| rt::shared::null()), a1); })
                                 }))
@@ -153,6 +153,7 @@ impl Main {
     }
     /// Opens a world, looks around for a few seconds and takes a picture.
     pub fn check(g: &Ref<Game>, w: &Ref<Window>, home: &Path) -> i32 {
+        if rt::text::setting_is(&s!("weatherProbe")) {g.opt.master.set(0.); }
         g.open(&s!("check"), 1337, false, false);
         let end: i64 = nano_time() + 150000000000;
         let mut frames: i32 = 0;
@@ -163,6 +164,8 @@ impl Main {
             if g.state.get() == Game::PLAY { frames += 1; }
         }
         g.R.screenshot(&home.resolve(&s!("check.png")));
+        if frames == 240 && rt::text::setting_is(&s!("weatherProbe")) { crate::weather_live::package_probe(g, home); }
+        if frames == 240 && rt::text::setting_or(&s!("weatherProbe"), &s!("")).equals(&s!("again")) { crate::weather_live::package_again(g, home); }
         let ok: bool = frames == 240 && Log::st().errors.get() == 0;
         Log::info(&cat!("check ", if ok { s!("passed") } else { s!("FAILED") }, " after ", Main::age(), " ms, ", frames, " frames, ", Log::st().errors.get(),
             " errors"));

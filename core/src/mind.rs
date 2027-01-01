@@ -595,7 +595,15 @@ impl Creature {
                 };
                 s.tell(Event::Struck, &[ux, uz, push, part, way as f64]);
             }
-            let v = if t > 0.16 && t < 0.42 { s.run * if self.leap != 0 { 1.5 } else { 1.15 } } else { 0. };
+            // a wolf that stood still before it bites would lose whatever runs from it
+            let chase = self.kind == kind::WOLF && o.is(fact::PREY) && o.flee > 0.;
+            let v = if t > 0.16 && t < 0.42 {
+                s.run * if self.leap != 0 { 1.5 } else { 1.15 }
+            } else if chase && t <= 0.16 {
+                s.run
+            } else {
+                0.
+            };
             s.go[0] = sin(self.yaw) * v;
             s.go[1] = cos(self.yaw) * v;
             if t > 0.5 {

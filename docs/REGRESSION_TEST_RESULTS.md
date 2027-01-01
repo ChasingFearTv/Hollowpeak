@@ -137,6 +137,77 @@ The other failures are the known ones above.
 - `WorldUpgradeCheck`: one world of each kind of save (35, 36, 38, 39, 41) opened, saved and opened again as a copy. The originals did not change.
 - A pack dropped into `art/packs` replaced a block without code. The smooth land shows the new grounds too.
 
+## Living weather, 2026-12-31
+
+All 53 groups with the materials and the weather together: **591 of 614 checks passed on the first run**, without `grave travel`, which stopped early and then passed 19 of 19. The failures, compared with the lists above and with a build of `facebf79`:
+
+| Scene | Finding |
+| --- | --- |
+| `arts`, `hero`, `level cards title`, `mats armor`, `guide label`, `routine village`, `nature hearts`, `road`, `soft eyes`, `habitat`, `summit` kind 2, `places` kind 1 | Known, see above |
+| `siege` | Some of 4 raiders are left, one guard fought. The same with `facebf79`, so not from the weather |
+| `decor rooms` | **Open.** The Iron Cuirass is not put down, and the next checks count one thing too few. 2 of 11 runs with the weather, 0 of 10 without. Could not be repeated on purpose. The scene now prints what the player sees when it happens |
+
+| Check | Result |
+| --- | --- |
+| Weather unit tests | 9 of 9 |
+| `-DweatherProbe=true`, then `=again`, with the **packaged game** | Passed. Rain, snow and melting snow are the same after saving and opening, and after a new start of the program: at most 0.0036 apart in 4,893 to 10,077 columns |
+| `weatherproof`: `storm`, `shelter`, `thaw`, `pages`, `survey` | Passed: 1 of 1, 7 of 7, 3 of 3, 22 of 22, 1 of 1 |
+| `labpbr`, `beds`, `waters`, `glass`, `library` | 4 of 4, 6 of 6, 8 of 8, 5 of 5, 11 of 11 |
+| `settings` | 22 of 25. The three look for the OpenGL button that is gone, as before |
+| `LegacyTerrainCheck` | 290 chunks match the released games |
+| `WorldUpgradeCheck` | Copies of worlds of version 35, 36, 38, 39 and 41 and one new world. The originals did not change |
+| `StartupCheck` `StoryCheck` `LauncherCheck` `InstallerCheck` `GripCheck` `EcologyCheck` `MaterialCheck` `DungeonTest` `FrontierCheck` `PlaceTest` | Passed |
+| Release ZIP | About 2,050,600,000 bytes, estimated from the test copy. The limit is 2,147,483,648 |
+
+`LargeTownCheck` was not carried over to Rust and did not run.
+
+**Found and fixed:** the packaged check failed because it asked for rain at a place that is so high that it snows there. It now looks for rain, snow and melting snow at places that have them. The game could also hang when it closed, with a process that could not be ended (also in 1.1.1): 10 stuck in a stress test before, 0 of 300 now.
+
+## Gameplay checks, 2027-01-01
+
+Checks that had failed since the Java version were gone through one by one on top of `facebf79`. Two were faults of the game and are repaired. The others were faults of the tests. All results below come from one build. Repeats are complete runs of the scene.
+
+| Scene | Result | What was wrong |
+| --- | --- | --- |
+| `settings` | 23 of 23, twice | **Game:** the options crashed when an old settings file had OpenGL chosen, which only 1.0.6 offered. Such a file now means Vulkan |
+| `guide label` | 19 of 19 | **Game:** the guide did not say where obsidian comes from |
+| `arts` | 16 of 16 | Test: Polymorph was never told to attack |
+| `hearts`, `mats armor` | 3 of 3, 21 of 21 | Tests: expected the old number of hearts in a line, and a blow from somebody already gone |
+| `level cards title` | 39 of 39, twice | Test: expected ten health for a level instead of half a heart |
+| `hero` | 13 of 13 | Test: old button names, and saves from before voices could be chosen |
+| `places -Dkind=1 -Dlife=true` | 7 of 7 | Test: the dead of a shrine rise only after dark |
+| `road` | 22 of 22, three times | Test: clothes stop part of a blow, so the robber was never below the 30% at which he gives up |
+| `soft eyes` | 19 of 19, twice | Test: `eyes` left a stone wall standing in front of the hero. In `soft` he could then neither run nor be struck |
+| `habitat`, also `-Dbiomes=5` and `-Dbiomes=27,0,15,20` | 6 of 6, 3 of 3, 6 of 6 | Test: counted before the sun was up and did not know lands 20 to 30. Golden Steppe has more than 400 animals in 30 tries |
+| `bares kit` | 1 of 1, three times | Test: stopped when the game found no free spot for a robber at the first try |
+| `fiends1` | 13 of 13, three times | Nothing. The mimic bites |
+| `dungeon -Dtype=10` | 10 of 10, twice | Nothing |
+| `sounds -Dsound=true` | 10 of 10 | Nothing. Without `-Dsound=true` or away from the source folder it cannot pass |
+| `StartupCheck` `StoryCheck` `LauncherCheck` `InstallerCheck` | Passed | |
+
+Two more were faults of the game. The owner approved both changes to how it plays:
+
+- **Wolves, `nature hearts`:** a wolf stood still for the first 0.16 s of a bite while the sheep ran on. It now keeps running when it bites prey that flees. Other animals, and wolves that attack people, are as before.
+
+  | Hunts of 30 s that end in a meal | Before | After |
+  | --- | --- | --- |
+  | 60 frames a second | 5 of 16 | 16 of 16 |
+  | 20 frames a second | 0 of 8 | 8 of 8 |
+
+  The scene gave up after 16 s, but 36 hunts took 10 to 22 s. It now waits 30 s. With the old wolves it still failed in 2 of 3 runs, with the new ones it passed 6 of 6.
+
+- **Noon, `routine village`:** people went to the spots nearest their bed, and 19 of 43 spots are inside buildings. Around noon, half of those who choose a spot within 80 m of the square now choose one on the square. In a town of 42 people there were 18 to 26 around it in ten runs, before 13 to 19 in five. 17 are needed. As many people as before are in bed at night.
+
+These scenes were played again with both changes and passed: `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `mobs -Dseed=77`, `houses`, `quests`, `tame wild`, `feud toil visit`, `soft eyes`, `road`, `habitat`. `siege` (raiders are left over) and `folk choir` (the choir) fail one check each, with and without the changes.
+
+**Together with the living weather of 1.1.2:** `nature hearts` passed 3 of 3 and `nature` 8 of 8, with `-Dhp.minds=off` 8 of 9 (once no sheep was caught in 30 s). `routine village` passed 4 of 4 with 20 to 24 people around the square. `weatherproof` passed `storm`, `shelter` (needs `-Dsound=true`), `thaw`, `pages` and `survey`. The scenes corrected above, `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `houses`, `quests`, `feud toil visit`, `sounds -Dsound=true` and the four checks without a window passed too. `siege` and `folk choir` fail as before. Three scenes fail now and then, and two of them on `main` as well:
+
+- `tame wild`: 2 of 8 runs of `main`, 8 of 13 with these changes. Companions wake the sleeping weaver or hydra, or it lies out of reach. None of the changed code runs there: no prey is near.
+- `decor rooms`: the Iron Cuirass again, once in 13 runs. The item fits and is still held, but the game is not placing it.
+- `level cards title`: strength 16 must hit 10 % harder than 10, but the blows scatter by more than that: 3 of 16 runs, also without the weather. `title` fails when more than six worlds of earlier runs are left in `test-home`, also on `main`.
+
+The other scene groups were not played again on this build.
+
 ## Damaged villager voices, 2026-12-30
 
 The owner heard villagers that were far too loud and distorted. `res/voices/m3.qoa` and `w3.qoa`, used by about two in five villagers, were 15 dB louder than all others and full of samples at the limit. They were already so in 1.0.5. The files had been packed wrongly. The unpacking is right.

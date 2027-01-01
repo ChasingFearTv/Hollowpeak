@@ -155,14 +155,17 @@ impl Settings {
             r = self.light(x, r, w) + 34.;
             r = self.air(x, r, w);
             r = self.sky(x, r, w);
-            r = self.sun(x, r, w);
+            r = self.sun(x, r, w) + 34.;
+            r = self.weather(x, r, w);
+            r = self.storms(x, r, w);
         } else {
             let cw: f32 = (w - 50.) / 2.;
             let b: f32 = x + cw + 50.;
             r = max(self.performance(x, r, cw), self.display(b, r, cw)) + 34.;
             r = max(self.land(x, r, cw), self.light(b, r, cw)) + 34.;
             r = self.air(x, r, w);
-            r = max(self.sky(x, r, cw), self.sun(b, r, cw));
+            r = max(self.sky(x, r, cw), self.sun(b, r, cw)) + 34.;
+            r = max(self.weather(x, r, cw), self.storms(b, r, cw));
             u.rect(x + w / 2., y, 1., h, 0., 0x306b898b);
         }
         self.length.set(r - top + 26.);
@@ -435,6 +438,44 @@ impl Settings {
         q.glow.set(self.m.slider(&s!("Strength of glow"), q.glow.get(), 0., 2.5, &s!("%.2f"), x, r, w));
         r + Settings::ROW
     }
+    /// One of the weather's own options, see weather_live; they lie in a file of their own.
+    fn wx(&self, i: usize, label: &Str, of: &Arr<Str>, from: usize, x: f32, r: f32, w: f32) -> f32 {
+        let (g, n) = (self.m.game(), of.len() as usize);
+        let was: usize = crate::weather_live::option(&g, i);
+        // Auto stands first here and last in the file
+        let now: i32 = self.m.choice(label, of, ((was + from) % n) as i32, x, r, w);
+        crate::weather_live::set_option(&g, i, (now as usize + n - from) % n);
+        r + Settings::ROW
+    }
+    pub fn weather(&self, x: f32, mut r: f32, w: f32) -> f32 {
+        r = self.title(&s!("Weather"), x, r);
+        let steps: Arr<Str> = arr![s!("Auto"), s!("Low"), s!("Medium"), s!("High"), s!("Ultra")];
+        for (i, label) in [s!("Cloud detail"), s!("Rain and snow"), s!("Cloud shadow detail"), s!("Weather fog")].iter().enumerate() { r = self.wx(i, label, &steps, 1, x, r, w); }
+        r
+    }
+    pub fn storms(&self, x: f32, mut r: f32, w: f32) -> f32 {
+        let g: Ref<Game> = self.m.game();
+        r = self.title(&s!("Storms and preview"), x, r);
+        r = self.wx(7, &s!("Lightning"), &arr![s!("Off"), s!("Reduced"), s!("Full")], 0, x, r, w);
+        for (i, label) in [(4, s!("Wet reflections")), (8, s!("Thunder captions"))] {
+            let on: bool = self.m.toggle(&label, crate::weather_live::option(&g, i) > 0, x, r, w);
+            crate::weather_live::set_option(&g, i, on as usize);
+            r += Settings::ROW;
+        }
+        if g.world.peek().is_null() { return r; }
+        // only to look at: the world's own weather goes on underneath and comes back
+        let mut all: Vec<Str> = vec![s!("Natural")];
+        for n in crate::weather_live::names() { all.push(Str::from(n[..1].to_uppercase() + &n[1..])); }
+        let was: i32 = crate::weather_live::trying().map_or(0, |k| k as i32 + 1);
+        let now: i32 = self.m.list_7(&s!("Preview weather"), &Arr::from_vec(all), was, &s!(""), x, r, w);
+        if now != was { crate::weather_live::try_out(if now > 0 { Some(now as usize - 1) } else { None }, false); }
+        r += Settings::ROW;
+        if self.m.button(&s!("Show every weather in two minutes"), x, r, w, 38., true) {
+            crate::weather_live::try_out(Some(0), true);
+            self.m.close();
+        }
+        r + Settings::ROW
+    }
     pub fn same(q: &Ref<Quality>, v: &Arr<f32>) -> bool {
         Settings::near(q.haze.get(), v[0]) && Settings::near(q.mist.get(), v[1]) && Settings::near(q.rays.get(), v[2]) && Settings::near(q.cloud_amount.get(),
             v[3]) && Settings::near(q.cloud_height.get(), v[4]) && Settings::near(q.sunlight.get(), v[5]) && Settings::near(q.skylight.get(), v[6])
@@ -479,6 +520,11 @@ impl Settings {
         r += st;
         o.effects.set(self.m.slider(&s!("Effects"), o.effects.get(), 0., 1., &s!("%.2f"), b, r, cw));
         r += st;
+        for (i, label) in [(6, s!("Rain and wind")), (5, s!("Thunder"))] {
+            let v: f32 = crate::weather_live::option(&g, i) as f32 * 0.2;
+            crate::weather_live::set_option(&g, i, (self.m.slider(&label, v, 0., 1., &s!("%.1f"), b, r, cw) * 5.).round() as usize);
+            r += st;
+        }
         o.music.set(self.m.slider(&s!("Music"), o.music.get(), 0., 1., &s!("%.2f"), b, r, cw));
         r += st;
         o.voices.set(self.m.slider(&s!("Voices"), o.voices.get(), 0., 1., &s!("%.2f"), b, r, cw));

@@ -10,7 +10,14 @@ float hg(float mu, float g) { return (1. - g * g) / pow(1. + g * g - 2. * g * mu
 float sunAt(vec3 q) { for (int c = 0; c < 4; c++) { vec3 u = (uSh[c] * vec4(q, 1.)).xyz; if (all(greaterThan(u.xy, vec2(.01))) && all(lessThan(u.xy, vec2(.99)))) return texture(uShadow, vec4(u.xy, float(c), u.z - .0006)); } return 1.; }
 float density(vec3 wp) {
     vec2 m = vec2(uWater.x, .25); vec2 mu = (wp.xz - uMap.xy) * uMap.z; if (uMap.w > .5) { float e = smoothstep(.0, .08, min(min(mu.x, mu.y), min(1. - mu.x, 1. - mu.y))); m = mix(m, textureLod(uMist, mu, 0.).rg, e); }
-    float h = wp.y - m.x, k = uAir.w * exp(-max(h, 0.) / 38.); if (uAir.y > 0. && h < uAir.z * 6.) { vec3 q = wp / vec3(96., 60., 96.) + vec3(uCam.w * .011, -uCam.w * .003, uCam.w * .006); float n = textureLod(uNoise3, q, 0.).r * .65 + textureLod(uNoise3, q * 3.1, 0.).g * .35; k += uAir.y * m.y * exp(-max(h, 0.) / uAir.z) * smoothstep(.30, .72, n) * 1.7; } return k;
+    float h = wp.y - m.x, k = uAir.w * exp(-max(h, 0.) / 38.); if (uAir.y > 0. && h < uAir.z * 6.) { vec3 q = wp / vec3(96., 60., 96.) + vec3(uCam.w * .011, -uCam.w * .003, uCam.w * .006); float n = textureLod(uNoise3, q, 0.).r * .65 + textureLod(uNoise3, q * 3.1, 0.).g * .35; k += uAir.y * m.y * exp(-max(h, 0.) / uAir.z) * smoothstep(.30, .72, n) * 1.7; }
+    if(wxGrid.z>.5 && uFog.z<.5){
+        vec4 f=frontAt(wp.xz);
+        float billow=textureLod(uNoise3,(wp+vec3(stormDrift().x,0.,stormDrift().y))/vec3(124,61,124),0.).r;
+        float outside=smoothstep(-1.,6.,h);
+        k+=outside*(.002*f.z*f.z+.004*f.w+.0025*f.y)*smoothstep(.21,.76,billow)*exp(-max(0.,h)/85.);
+    }
+    return k;
 }
 void main() {
     ivec3 S = imageSize(iOut); ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, S.xy))) return;

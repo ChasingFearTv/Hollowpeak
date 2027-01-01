@@ -40,7 +40,7 @@ As of 2026-12-31, branch `feature/rust-game`. The converter has no gaps left in 
 | Models from files | Proven | `ModelTest`: same shapes. The pictures inside the files are packed differently |
 | Story and quests | Proven | `StoryCheck`, scene group `quests` |
 | Combat, magic, creatures, people, building, crafting, menus | Proven by scenes | See below |
-| Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. A real update from start to end was not tried |
+| Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. On 2026-12-31 a copy labelled 1.1.0 was offered 1.1.1 by GitHub, then updated itself from a rebuilt 1.1.1 ZIP read from disk: verified, unpacked, swapped, restarted to the menu, a file of the player kept. The download from GitHub itself was not tried |
 | Memory | Proven | Closed worlds are let go. Objects after five worlds: 1,562 MB, Java 1,502 MB |
 | Packaged game without Java | Runs | `tools/rust_package.sh`. It passed its own check |
 | Pictures of the same place | Compared | 233 pairs from the scenes, average brightness 130.3 and 131.0. The 20 pairs that differ most or show most were looked at: clouds, chance and loading differ, nothing else was seen |
@@ -61,6 +61,8 @@ All 53 groups of `playtest.sh` were played in Rust with Vulkan at 960 x 540: 602
 | `herd stock` | Chance: Java fails it too now and then. Counted (`Play honey`): the same 12 of 12 and 6 of 12 bears take the honey in both |
 | `habitat` | The same check fails in Java, with other numbers of animals |
 
+Most checks that failed in both versions were faults of the tests and are corrected since. See [Gameplay checks](REGRESSION_TEST_RESULTS.md#gameplay-checks-2027-01-01). Two things differ from Java on purpose, as the owner decided: wolves catch fleeing prey more often, and more people meet on the square at noon.
+
 ### Speed
 
 GeForce RTX 4070 Ti, 2560 x 1440, High, full resolution, Vulkan in both, seed 1337, three runs each in turns with nothing else running:
@@ -78,7 +80,7 @@ The graphics card sets the pace in both, so the move alone does not raise the fr
 
 - Vulkan only. OpenGL ended with the Java version.
 - Two tables count as equal when they hold the same, as in Java. Until 2026-12-31 the Rust game compared them by identity.
-- Regional voices (`m3`, `w3`) have no songs in `res/sing`, so these people do not sing. The original has the same fault.
+- Regional voices (`m3`, `w3`) have no songs in `res/sing`. These people sing and hum with the voices of `m1` and `w1` (`Choir::tune`, checked by `StoryCheck`). The original asks for the missing files: these people stay silent, and a village song that one of them should begin never starts.
 - An emoji splits into one sign in Rust and two halves in Java.
 
 ## Left
@@ -88,3 +90,13 @@ The graphics card sets the pace in both, so the move alone does not raise the fr
 3. Freeze the translation: `game/src` becomes the source, the converter goes. Then the renderer features the owner asked for, LabPBR first.
 
 Done since: `tools/windows_release.py` and both workflows build and check the Rust game without Java. A copy of an installed 1.0.5 was updated with the finished ZIP. The package keeps two stand-in files for this (`app/hollowpeak.jar`, `runtime/bin/server/jvm.dll`), because versions up to 1.0.6 refuse an update without them. Their updater also closes the output of the game it starts, so the game must never fail when it cannot print.
+
+## Perks of the Veil · native expansion
+
+The [70 new cards](PERKS_OF_THE_VEIL.md) follow the original 126 IDs. The deck still saves by name. New guardians use six Blender meshes under `art/models/spirits` and the existing spectral shader.
+
+- `Play veil cards` passed 42/42 checks, including all paintings, save round trips, representative perk triggers and six guardian powers with cooldowns. Journal and combat captures were reviewed at 1280 × 720.
+- `WorldUpgradeCheck` saved and reopened four disposable copies of Frontier worlds and one new world. Startup, Story, Launcher and Installer checks passed.
+- All 28 shader programs compiled. The weather tests passed all 480 forecast vectors. The packaged preview and restart probes passed, as did 240 frames of the installed executable with an isolated profile.
+- The 64 passive effects have not all been exercised individually or tested in every combination. Full balance testing remains open.
+- The guardians have bones since 2027-01-01 (`wraith.rs`, `tools/guardians.py`): `Play guardians` passed 19/19 with arms, hands, cloth and a blow of their own, and the colours of their models. Judged from pictures at 1600 × 900; not yet by eye in motion.

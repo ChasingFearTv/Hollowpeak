@@ -29,7 +29,21 @@ rt::kinds!(Perk, PerkData, PerkStatics, "hp.Perk", ["SHARP", "HEAVY_HAND", "IRON
     "LUCKY_DIG", "DEEP_MINER", "GEM_EYES", "SMITH", "STRONG_ARM", "NIMBLE", "STURDY", "KEEN", "CHARM", "TITAN", "DANCER", "OLD_SOUL", "LEADER", "WAR_MAGE",
     "LEGEND", "TONGUE", "MAGNET", "FRIEND", "STORYTELLER", "LUCKY_STAR", "CUTPURSE", "HUNTER", "COLLECTOR", "SOFT", "AMBUSH", "MOONBORN", "SUNBORN", "VEIL",
     "GLOBLING", "HEN", "MOTH", "WOLF", "TUSKER", "FAWN", "PEBBLE", "WAR_CRY", "SMOKE", "DASH", "SLAM", "SPRINGWELL", "BLADE_STORM", "STAG", "VEILED", "MARROW",
-    "ANVIL", "HANDS", "QUIET_HOUR", "FLETCHER", "ANTIDOTE", "MORPH"]);
+    "ANVIL", "HANDS", "QUIET_HOUR", "FLETCHER", "ANTIDOTE", "MORPH",
+    "ASHGLASS", "BELL_RINGER", "UNDERTOW", "WICK_CUTTER", "RED_THREAD",
+    "WINTERMINT", "COALHEART", "GALE_HOOK", "PINION", "NAIL_THE_SKY",
+    "SIGNAL_FIRE", "DEAD_LETTER", "COLD_IRON", "BREACH", "CROSSWIND",
+    "THIRD_EYE", "WITCH_HAZEL", "STORM_VESSEL", "BLOT", "MAGEBREAKER",
+    "KINDLING", "PAPER_MOON", "SUN_DIAL", "COLD_SNAP", "SIREN_SONG",
+    "BRIAR_DEBT", "LODESTONE", "HOURGLASS", "SAINTS_KNOT", "LION_RAMPANT",
+    "SALT_CIRCLE", "CINDER_COAT", "SNOWBLIND", "LAST_LANTERN", "MERCY_BELL",
+    "RAINCATCHER", "DRY_THUNDER", "FOG_WALKER", "DUNE_READER", "WHITE_HEARTH",
+    "ASH_EATER", "VEIL_DANCER", "BREAKWATER", "PEARL_DIVER", "REEF_RUNNER",
+    "WINDLASS", "CLIFF_BLOOM", "VAULTING_FOX", "SAND_SKIPPER", "NIGHT_WATCH",
+    "TRAIL_RATIONS", "ORCHARD_PACT", "STONE_SOUP", "HEARTH_SONG", "WELL_FED",
+    "QUIET_FORGE", "SHAFT_LIGHT", "GOLD_FEVER", "GRAVE_MOSS", "HUNTMASTER",
+    "KINGBREAKER", "SOUL_CAIRN", "NIGHT_TITHE", "WILD_HUNT", "VARG_OF_THE_FJORD",
+    "THE_HOLLOW_PRIOR", "QUEEN_OF_THORNS", "THE_SUN_JACKAL", "THE_DROWNED_KING", "THE_RED_ORACLE"]);
 /// What all of `Perk` share.
 #[derive(Default)]
 pub struct PerkStatics {
@@ -179,12 +193,82 @@ impl Perk {
     pub const FLETCHER: Perk = Perk(123);
     pub const ANTIDOTE: Perk = Perk(124);
     pub const MORPH: Perk = Perk(125);
+    pub const ASHGLASS: Perk = Perk(126);
+    pub const BELL_RINGER: Perk = Perk(127);
+    pub const UNDERTOW: Perk = Perk(128);
+    pub const WICK_CUTTER: Perk = Perk(129);
+    pub const RED_THREAD: Perk = Perk(130);
+    pub const WINTERMINT: Perk = Perk(131);
+    pub const COALHEART: Perk = Perk(132);
+    pub const GALE_HOOK: Perk = Perk(133);
+    pub const PINION: Perk = Perk(134);
+    pub const NAIL_THE_SKY: Perk = Perk(135);
+    pub const SIGNAL_FIRE: Perk = Perk(136);
+    pub const DEAD_LETTER: Perk = Perk(137);
+    pub const COLD_IRON: Perk = Perk(138);
+    pub const BREACH: Perk = Perk(139);
+    pub const CROSSWIND: Perk = Perk(140);
+    pub const THIRD_EYE: Perk = Perk(141);
+    pub const WITCH_HAZEL: Perk = Perk(142);
+    pub const STORM_VESSEL: Perk = Perk(143);
+    pub const BLOT: Perk = Perk(144);
+    pub const MAGEBREAKER: Perk = Perk(145);
+    pub const KINDLING: Perk = Perk(146);
+    pub const PAPER_MOON: Perk = Perk(147);
+    pub const SUN_DIAL: Perk = Perk(148);
+    pub const COLD_SNAP: Perk = Perk(149);
+    pub const SIREN_SONG: Perk = Perk(150);
+    pub const BRIAR_DEBT: Perk = Perk(151);
+    pub const LODESTONE: Perk = Perk(152);
+    pub const HOURGLASS: Perk = Perk(153);
+    pub const SAINTS_KNOT: Perk = Perk(154);
+    pub const LION_RAMPANT: Perk = Perk(155);
+    pub const SALT_CIRCLE: Perk = Perk(156);
+    pub const CINDER_COAT: Perk = Perk(157);
+    pub const SNOWBLIND: Perk = Perk(158);
+    pub const LAST_LANTERN: Perk = Perk(159);
+    pub const MERCY_BELL: Perk = Perk(160);
+    pub const RAINCATCHER: Perk = Perk(161);
+    pub const DRY_THUNDER: Perk = Perk(162);
+    pub const FOG_WALKER: Perk = Perk(163);
+    pub const DUNE_READER: Perk = Perk(164);
+    pub const WHITE_HEARTH: Perk = Perk(165);
+    pub const ASH_EATER: Perk = Perk(166);
+    pub const VEIL_DANCER: Perk = Perk(167);
+    pub const BREAKWATER: Perk = Perk(168);
+    pub const PEARL_DIVER: Perk = Perk(169);
+    pub const REEF_RUNNER: Perk = Perk(170);
+    pub const WINDLASS: Perk = Perk(171);
+    pub const CLIFF_BLOOM: Perk = Perk(172);
+    pub const VAULTING_FOX: Perk = Perk(173);
+    pub const SAND_SKIPPER: Perk = Perk(174);
+    pub const NIGHT_WATCH: Perk = Perk(175);
+    pub const TRAIL_RATIONS: Perk = Perk(176);
+    pub const ORCHARD_PACT: Perk = Perk(177);
+    pub const STONE_SOUP: Perk = Perk(178);
+    pub const HEARTH_SONG: Perk = Perk(179);
+    pub const WELL_FED: Perk = Perk(180);
+    pub const QUIET_FORGE: Perk = Perk(181);
+    pub const SHAFT_LIGHT: Perk = Perk(182);
+    pub const GOLD_FEVER: Perk = Perk(183);
+    pub const GRAVE_MOSS: Perk = Perk(184);
+    pub const HUNTMASTER: Perk = Perk(185);
+    pub const KINGBREAKER: Perk = Perk(186);
+    pub const SOUL_CAIRN: Perk = Perk(187);
+    pub const NIGHT_TITHE: Perk = Perk(188);
+    pub const WILD_HUNT: Perk = Perk(189);
+    pub const VARG_OF_THE_FJORD: Perk = Perk(190);
+    pub const THE_HOLLOW_PRIOR: Perk = Perk(191);
+    pub const QUEEN_OF_THORNS: Perk = Perk(192);
+    pub const THE_SUN_JACKAL: Perk = Perk(193);
+    pub const THE_DROWNED_KING: Perk = Perk(194);
+    pub const THE_RED_ORACLE: Perk = Perk(195);
     /// Places for cards at the highest level, see Perks.places.
     pub const SLOTS: i32 = 30;
     #[inline]
     pub fn st() -> &'static PerkStatics { PERK_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static PerkStatics) {
-        st.all.make(126, Perk);
+        st.all.make(Perk::NAMES.len() as i32, Perk);
         Perk::SHARP.construct_8(&s!("Sharp Edge"), Rarity::COMMON, Way::BLADES, 5, Items::FANG, &s!("Melee damage +{7} %"), Bonus::MELEE, 0.07);
         Perk::HEAVY_HAND.construct_8(&s!("Heavy Hand"), Rarity::COMMON, Way::BLADES, 5, Items::IRON_BAR, &s!("Heavy attacks hurt {14} % more"), Bonus::HEAVY,
             0.14);
@@ -358,6 +442,146 @@ impl Perk {
         Perk::ANTIDOTE.construct(&s!("Thornblood"), Rarity::RARE, Way::BODY, 2, Items::VENOMFANG, &s!("Poison lasts {30} % less time"));
         Perk::MORPH.construct(&s!("Polymorph"), Rarity::LEGENDARY, Way::ART, 1, Items::DRAGONHEART,
             &s!("[Ability] Take a monster form for 24 seconds. Scroll to change. Attack to strike and Use for its power."));
+        Perk::ASHGLASS.construct(&s!("Ashglass"), Rarity::RARE, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Heavy blows shatter frost for 40% more damage and thaw the victim."));
+        Perk::BELL_RINGER.construct(&s!("Bell Ringer"), Rarity::UNCOMMON, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Every fourth melee hit sends nearby foes reeling for half a second."));
+        Perk::UNDERTOW.construct(&s!("Undertow"), Rarity::UNCOMMON, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Heavy hits drag distant foes toward you."));
+        Perk::WICK_CUTTER.construct(&s!("Wick Cutter"), Rarity::RARE, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Cut a burning foe to snuff the fire and gain 12 stamina."));
+        Perk::RED_THREAD.construct(&s!("Red Thread"), Rarity::UNCOMMON, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Hit a bleeding foe to spread the wound to another within 5 m."));
+        Perk::WINTERMINT.construct(&s!("Wintermint"), Rarity::UNCOMMON, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Striking a frozen foe purges your poison. Recharges in 8 s."));
+        Perk::COALHEART.construct(&s!("Coalheart"), Rarity::RARE, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Fight while burning to ignite foes with your blade."));
+        Perk::GALE_HOOK.construct(&s!("Gale Hook"), Rarity::UNCOMMON, Way::BLADES, 1, Items::DIAMOND_GEM,
+            &s!("Land a melee hit midair to leap again. Recharges in 4 s."));
+        Perk::PINION.construct(&s!("Pinion"), Rarity::UNCOMMON, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shots pin airborne foes downward and briefly chill them."));
+        Perk::NAIL_THE_SKY.construct(&s!("Nail the Sky"), Rarity::RARE, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shoot a foe 2 m above you to regain 8 mana."));
+        Perk::SIGNAL_FIRE.construct(&s!("Signal Fire"), Rarity::UNCOMMON, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shots beyond 15 m ignite and mark their target."));
+        Perk::DEAD_LETTER.construct(&s!("Dead Letter"), Rarity::UNCOMMON, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shoot a marked foe to consume the mark for 35% more damage."));
+        Perk::COLD_IRON.construct(&s!("Cold Iron"), Rarity::RARE, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Every fifth shot that hits freezes its target for 2 s."));
+        Perk::BREACH.construct(&s!("Breach"), Rarity::UNCOMMON, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shots inside 3 m break a foe's stance. Recharges in 4 s."));
+        Perk::CROSSWIND.construct(&s!("Crosswind"), Rarity::UNCOMMON, Way::GUNS, 1, Items::DIAMOND_GEM,
+            &s!("Shooting in strong wind restores 6 stamina per hit."));
+        Perk::THIRD_EYE.construct(&s!("Third Eye"), Rarity::RARE, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Every third spell reveals and marks foes within 9 m."));
+        Perk::WITCH_HAZEL.construct(&s!("Witch Hazel"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Cast below half health to cleanse bleeding and heal 3 HP. Recharges in 12 s."));
+        Perk::STORM_VESSEL.construct(&s!("Storm Vessel"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Cast to turn 10 spare stamina into 5 mana. Keep at least 15 stamina."));
+        Perk::BLOT.construct(&s!("Blot"), Rarity::RARE, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Magic hits on bleeding foes inflict poison."));
+        Perk::MAGEBREAKER.construct(&s!("Magebreaker"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Melee hits on marked foes restore 4 mana."));
+        Perk::KINDLING.construct(&s!("Kindling"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Spell hits on poisoned foes kindle a 3 s flame."));
+        Perk::PAPER_MOON.construct(&s!("Paper Moon"), Rarity::RARE, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Every fourth night cast hides you for 3 s."));
+        Perk::SUN_DIAL.construct(&s!("Sun Dial"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Cast in daylight to shorten your longest spell cooldown by 1 s."));
+        Perk::COLD_SNAP.construct(&s!("Cold Snap"), Rarity::UNCOMMON, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Cast while frozen to shed the ice and freeze nearby foes."));
+        Perk::SIREN_SONG.construct(&s!("Siren Song"), Rarity::RARE, Way::MAGIC, 1, Items::DIAMOND_GEM,
+            &s!("Casting with less than 10 mana draws nearby foes inward."));
+        Perk::BRIAR_DEBT.construct(&s!("Briar Debt"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("A successful parry makes nearby foes bleed."));
+        Perk::LODESTONE.construct(&s!("Lodestone"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Incoming shots charge you with 6 mana."));
+        Perk::HOURGLASS.construct(&s!("Hourglass"), Rarity::RARE, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Dodge to shave 2 s off your active ability cooldown."));
+        Perk::SAINTS_KNOT.construct(&s!("Saints Knot"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Parrying while bleeding seals the wound and restores 5 HP."));
+        Perk::LION_RAMPANT.construct(&s!("Lion Rampant"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Parry to launch nearby attackers into the air."));
+        Perk::SALT_CIRCLE.construct(&s!("Salt Circle"), Rarity::RARE, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Magic damage while grounded is reduced by 18%."));
+        Perk::CINDER_COAT.construct(&s!("Cinder Coat"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Taking a hit while on fire burns the attacker and puts you out."));
+        Perk::SNOWBLIND.construct(&s!("Snowblind"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("A hit while frozen hides you for 3 s. Recharges in 10 s."));
+        Perk::LAST_LANTERN.construct(&s!("Last Lantern"), Rarity::RARE, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("At critical health underground, glow and recover 2 mana per second."));
+        Perk::MERCY_BELL.construct(&s!("Mercy Bell"), Rarity::UNCOMMON, Way::BODY, 1, Items::DIAMOND_GEM,
+            &s!("Getting hit below a third of health stuns nearby foes. Recharges in 25 s."));
+        Perk::RAINCATCHER.construct(&s!("Raincatcher"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Exposed to rain, regain up to 4 mana per second."));
+        Perk::DRY_THUNDER.construct(&s!("Dry Thunder"), Rarity::RARE, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Shots in thunderstorms stagger marked foes and spark for 25% extra damage."));
+        Perk::FOG_WALKER.construct(&s!("Fog Walker"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Dodging in outdoor fog conceals you for 3 s."));
+        Perk::DUNE_READER.construct(&s!("Dune Reader"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Move 22% faster in blowing dust and reveal nearby enemies."));
+        Perk::WHITE_HEARTH.construct(&s!("White Hearth"), Rarity::RARE, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("In snowfall, spend 2 mana per second to melt frost and heal 1 HP per second."));
+        Perk::ASH_EATER.construct(&s!("Ash Eater"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Ashfall turns your burning into 8 HP. Recharges in 10 s."));
+        Perk::VEIL_DANCER.construct(&s!("Veil Dancer"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("In magical weather, dodging resets your longest spell cooldown. Recharges in 12 s."));
+        Perk::BREAKWATER.construct(&s!("Breakwater"), Rarity::RARE, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("In water, melee hits push foes away and douse them."));
+        Perk::PEARL_DIVER.construct(&s!("Pearl Diver"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("When nearly out of air, spend 10 mana for 7 s of breath."));
+        Perk::REEF_RUNNER.construct(&s!("Reef Runner"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Swimming with full lungs restores 5 stamina per second."));
+        Perk::WINDLASS.construct(&s!("Windlass"), Rarity::RARE, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Climbing at low stamina draws on mana to regain your grip."));
+        Perk::CLIFF_BLOOM.construct(&s!("Cliff Bloom"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Land a long fall to heal 4 HP and cure poison. Recharges in 15 s."));
+        Perk::VAULTING_FOX.construct(&s!("Vaulting Fox"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Dodging in midair kicks you forward and up."));
+        Perk::SAND_SKIPPER.construct(&s!("Sand Skipper"), Rarity::RARE, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("Sprint across sand 20% faster while grounded."));
+        Perk::NIGHT_WATCH.construct(&s!("Night Watch"), Rarity::UNCOMMON, Way::ROAM, 1, Items::DIAMOND_GEM,
+            &s!("At night, parries reveal foes within 16 m for 8 s."));
+        Perk::TRAIL_RATIONS.construct(&s!("Trail Rations"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Eating bread restores 15 mana and cures bleeding."));
+        Perk::ORCHARD_PACT.construct(&s!("Orchard Pact"), Rarity::RARE, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Eating an apple cures poison and restores 20 stamina."));
+        Perk::STONE_SOUP.construct(&s!("Stone Soup"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Mine natural stone at low health for a chance to heal 2 HP."));
+        Perk::HEARTH_SONG.construct(&s!("Hearth Song"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Meals extend a good night's rest by 30 s, up to 10 min."));
+        Perk::WELL_FED.construct(&s!("Well Fed"), Rarity::RARE, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("At full health, meals shorten all spell cooldowns by 5 s."));
+        Perk::QUIET_FORGE.construct(&s!("Quiet Forge"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Mining natural ore while hidden extends concealment by 3 s."));
+        Perk::SHAFT_LIGHT.construct(&s!("Shaft Light"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Underground mining lights your path for 6 s."));
+        Perk::GOLD_FEVER.construct(&s!("Gold Fever"), Rarity::RARE, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Mining natural gold fully restores stamina and gives 12 mana."));
+        Perk::GRAVE_MOSS.construct(&s!("Grave Moss"), Rarity::UNCOMMON, Way::WORK, 1, Items::DIAMOND_GEM,
+            &s!("Harvest natural moss to remove burning and bleeding."));
+        Perk::HUNTMASTER.construct(&s!("Huntmaster"), Rarity::UNCOMMON, Way::SHADOW, 1, Items::DIAMOND_GEM,
+            &s!("Defeat a marked foe to mark the next quarry within 15 m."));
+        Perk::KINGBREAKER.construct(&s!("Kingbreaker"), Rarity::RARE, Way::SHADOW, 1, Items::DIAMOND_GEM,
+            &s!("Heavy attacks against bosses below half health deal 24% extra damage."));
+        Perk::SOUL_CAIRN.construct(&s!("Soul Cairn"), Rarity::UNCOMMON, Way::SHADOW, 1, Items::DIAMOND_GEM,
+            &s!("Killing a frozen foe chills its neighbors within 5 m."));
+        Perk::NIGHT_TITHE.construct(&s!("Night Tithe"), Rarity::UNCOMMON, Way::SHADOW, 1, Items::DIAMOND_GEM,
+            &s!("Night kills shave 5 s off your guardian's next action."));
+        Perk::WILD_HUNT.construct(&s!("Wild Hunt"), Rarity::RARE, Way::SHADOW, 1, Items::DIAMOND_GEM,
+            &s!("While mounted, shots cause bleeding and reveal the prey."));
+        Perk::VARG_OF_THE_FJORD.construct(&s!("Varg of the Fjord"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Frost howl freezes a foe and blasts its neighbors every 7 s."));
+        Perk::THE_HOLLOW_PRIOR.construct(&s!("The Hollow Prior"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Siphons a foe's life to mend wounds and cleanse poison every 8 s."));
+        Perk::QUEEN_OF_THORNS.construct(&s!("Queen of Thorns"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Binds a foe in bleeding, poisonous thorns every 6 s."));
+        Perk::THE_SUN_JACKAL.construct(&s!("The Sun Jackal"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Brands prey with fire and strikes a second foe every 5 s."));
+        Perk::THE_DROWNED_KING.construct(&s!("The Drowned King"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Sweeps enemies toward his victim in a tidal vortex every 7 s."));
+        Perk::THE_RED_ORACLE.construct(&s!("The Red Oracle"), Rarity::LEGENDARY, Way::SPIRIT, 1, Items::DIAMOND_GEM,
+            &s!("Judges a foe every 6 s. Wounded enemies suffer triple damage."));
         Fin::init(&st.ALL, Perk::values());
         Fin::init(&st.THINGS, Map::sorted());
         {
