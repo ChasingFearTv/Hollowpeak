@@ -200,6 +200,12 @@ Two more were faults of the game. The owner approved both changes to how it play
 
 These scenes were played again with both changes and passed: `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `mobs -Dseed=77`, `houses`, `quests`, `tame wild`, `feud toil visit`, `soft eyes`, `road`, `habitat`. `siege` (raiders are left over) and `folk choir` (the choir) fail one check each, with and without the changes.
 
+**Together with the living weather of 1.1.2:** `nature hearts` passed 3 of 3 and `nature` 8 of 8, with `-Dhp.minds=off` 8 of 9 (once no sheep was caught in 30 s). `routine village` passed 4 of 4 with 20 to 24 people around the square. `weatherproof` passed `storm`, `shelter` (needs `-Dsound=true`), `thaw`, `pages` and `survey`. The scenes corrected above, `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `houses`, `quests`, `feud toil visit`, `sounds -Dsound=true` and the four checks without a window passed too. `siege` and `folk choir` fail as before. Three scenes fail now and then, and two of them on `main` as well:
+
+- `tame wild`: 2 of 8 runs of `main`, 8 of 13 with these changes. Companions wake the sleeping weaver or hydra, or it lies out of reach. None of the changed code runs there: no prey is near.
+- `decor rooms`: the Iron Cuirass again, once in 13 runs. The item fits and is still held, but the game is not placing it.
+- `level cards title`: strength 16 must hit 10 % harder than 10, but the blows scatter by more than that: 3 of 16 runs, also without the weather. `title` fails when more than six worlds of earlier runs are left in `test-home`, also on `main`.
+
 The other scene groups were not played again on this build.
 
 ## Damaged villager voices, 2026-12-30
