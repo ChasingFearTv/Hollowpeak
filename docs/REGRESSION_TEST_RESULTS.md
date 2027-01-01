@@ -137,6 +137,35 @@ The other failures are the known ones above.
 - `WorldUpgradeCheck`: one world of each kind of save (35, 36, 38, 39, 41) opened, saved and opened again as a copy. The originals did not change.
 - A pack dropped into `art/packs` replaced a block without code. The smooth land shows the new grounds too.
 
+## Gameplay checks, 2027-01-01
+
+Checks that had failed since the Java version were gone through one by one on top of `facebf79`. Two were faults of the game and are repaired. The others were faults of the tests. All results below come from one build. Repeats are complete runs of the scene.
+
+| Scene | Result | What was wrong |
+| --- | --- | --- |
+| `settings` | 23 of 23, twice | **Game:** the options crashed when an old settings file had OpenGL chosen, which only 1.0.6 offered. Such a file now means Vulkan |
+| `guide label` | 19 of 19 | **Game:** the guide did not say where obsidian comes from |
+| `arts` | 16 of 16 | Test: Polymorph was never told to attack |
+| `hearts`, `mats armor` | 3 of 3, 21 of 21 | Tests: expected the old number of hearts in a line, and a blow from somebody already gone |
+| `level cards title` | 39 of 39, twice | Test: expected ten health for a level instead of half a heart |
+| `hero` | 13 of 13 | Test: old button names, and saves from before voices could be chosen |
+| `places -Dkind=1 -Dlife=true` | 7 of 7 | Test: the dead of a shrine rise only after dark |
+| `road` | 22 of 22, three times | Test: clothes stop part of a blow, so the robber was never below the 30% at which he gives up |
+| `soft eyes` | 19 of 19, twice | Test: `eyes` left a stone wall standing in front of the hero. In `soft` he could then neither run nor be struck |
+| `habitat`, also `-Dbiomes=5` and `-Dbiomes=27,0,15,20` | 6 of 6, 3 of 3, 6 of 6 | Test: counted before the sun was up and did not know lands 20 to 30. Golden Steppe has more than 400 animals in 30 tries |
+| `bares kit` | 1 of 1, three times | Test: stopped when the game found no free spot for a robber at the first try |
+| `fiends1` | 13 of 13, three times | Nothing. The mimic bites |
+| `dungeon -Dtype=10` | 10 of 10, twice | Nothing |
+| `sounds -Dsound=true` | 10 of 10 | Nothing. Without `-Dsound=true` or away from the source folder it cannot pass |
+| `StartupCheck` `StoryCheck` `LauncherCheck` `InstallerCheck` | Passed | |
+
+Two are left, both faults of the game that need the owner's decision because a repair changes how it plays:
+
+- **`nature hearts`, 7 of 9:** wolves rarely catch a sheep. A wolf stands still for the first 0.16 s of a bite while the sheep runs on. Measured: a meal in 3 of 8 hunts at 60 frames a second, in 0 of 8 at 20.
+- **`routine village`, 10 of 10 this time, by chance:** at noon 13 to 19 of 42 people were counted around the square in five runs, and 17 are needed. People go to the spots nearest their bed, and 19 of 43 spots are inside buildings.
+
+The other scene groups were not played again on this build.
+
 ## Damaged villager voices, 2026-12-30
 
 The owner heard villagers that were far too loud and distorted. `res/voices/m3.qoa` and `w3.qoa`, used by about two in five villagers, were 15 dB louder than all others and full of samples at the limit. They were already so in 1.0.5. The files had been packed wrongly. The unpacking is right.
