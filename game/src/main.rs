@@ -57,15 +57,19 @@ fn main() {
     }
     if a.first().is_some_and(|a| a == "--run") {
         #[cfg(feature = "tests")]
-        return if let Err(e) = rt::attempt(|| game::test::run(&a[1], &all(&a[2..]))) {
-            println!("{}", e.trace());
-            std::process::exit(1)
-        };
+        {
+            let end = rt::attempt(|| game::test::run(&a[1], &all(&a[2..])));
+            if let Err(e) = &end {
+                println!("{}", e.trace());
+            }
+            rt::quit(end.is_err() as i32)
+        }
         #[cfg(not(feature = "tests"))]
         {
             eprintln!("this build has no checks: cargo build --features tests");
-            std::process::exit(2);
+            rt::quit(2);
         }
     }
-    game::hp::main::Main::main(&all(&a))
+    game::hp::main::Main::main(&all(&a));
+    rt::quit(0)
 }

@@ -380,6 +380,7 @@ impl World {
     }
     /// density: 0 keeps the natural value, -128 marks dug-out space.
     pub fn set(&self, x: i32, y: i32, z: i32, v: i32, density: i32) {
+        crate::weather_live::invalidate(x,z);
         if !self.S.is_null() {
             self.heed(&self.S.set(x, y, z, v, density));
             return;

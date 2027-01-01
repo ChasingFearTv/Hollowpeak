@@ -37,7 +37,7 @@ pub struct Renderer {
     pub rain: Var<f32>,
     /// What the water holds, for the same places as mist_tex.
     pub tint_tex: Fin<i32>,
-    /// How wet the land is from rain, and how full its puddles are, 0 to 1.
+    /// Wetness and puddles a test scene asks for, 0 to 1. In play the weather alone decides, see weather_live.
     pub wet: Var<f32>,
     pub puddles: Var<f32>,
     pub looks_buf: Fin<i32>,
@@ -252,7 +252,7 @@ impl Renderer {
         self.mask_dirty.set(true);
         self.scale_now.set(1.);
         self.reset.set(2);
-        Fin::init(&self.u, Buf::new_big(2048).little());
+        Fin::init(&self.u, Buf::new_big(16384).little());
         self.sets.set(Arr::<Ref<Targets>>::new(Renderer::st().STEP.len()));
         self.hist.set(Arr::<i32>::new(2));
         self.bl.set(Arr::<i32>::new(0));
@@ -273,7 +273,7 @@ impl Renderer {
         Gl::gl_bind_vertex_array(self.vao.get());
         Gl::gl_clip_control(glc::GL_LOWER_LEFT, glc::GL_ZERO_TO_ONE);
         Gl::gl_enable(glc::GL_TEXTURE_CUBE_MAP_SEAMLESS);
-        Fin::init(&self.ubo, Gpu::buffer(2048));
+        Fin::init(&self.ubo, Gpu::buffer(16384));
         Fin::init(&self.lut_t, Gpu::tex(glc::GL_RGBA16F, 256, 64, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Fin::init(&self.lut_m, Gpu::tex(glc::GL_RGBA16F, 32, 32, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Fin::init(&self.lut_s, Gpu::tex(glc::GL_RGBA16F, 192, 128, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
@@ -760,6 +760,7 @@ impl Renderer {
         }
         self.v4(self.wet.get() as f64, self.puddles.get() as f64, self.q.relief_level() as f64, self.q.shine_level() as f64);
         self.glows.set(0);
+        crate::weather_live::uniforms(self);
         self.u.flip();
         Gl::gl_named_buffer_sub_data(self.ubo.get(), 0, &self.u);
         Gl::gl_bind_buffer_base(glc::GL_UNIFORM_BUFFER, 0, self.ubo.get());
@@ -919,7 +920,7 @@ impl Renderer {
             Gl::gl_clear_tex_image_5(T.cl.peek()[1 - f], 0, glc::GL_RGBA, glc::GL_FLOAT, &arr![0., 0., 0., 1.]);
         }
         Renderer::img(0, T.cl_low.get(), glc::GL_RGBA16F);
-        self.clouds.use_().i(&s!("uSteps"), if self.q.clouds.get() { self.q.cloud_steps.get() } else { 0 }).i(&s!("uMode"), 0);
+        self.clouds.use_().i(&s!("uSteps"), if self.q.clouds.get() { crate::weather_live::steps(self.q.cloud_steps.get()) } else { 0 }).i(&s!("uMode"), 0);
         Gpu::dispatch((hw + 1) / 2, (hh + 1) / 2);
         Gl::gl_memory_barrier(glc::GL_TEXTURE_FETCH_BARRIER_BIT);
         Renderer::tex(31, T.cl_low.get());

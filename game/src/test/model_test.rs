@@ -108,7 +108,7 @@ impl ModelTest {
                 && same as f64 > cnt as f64 * 0.85);
         }
         println!("{}", &(if ModelTest::st().bad.get() == 0 { s!("all fine") } else { cat!(ModelTest::st().bad.get(), " bad") }));
-        std::process::exit(ModelTest::st().bad.get());
+        rt::quit(ModelTest::st().bad.get());
     }
     pub fn f(m: &Ref<bodies::Mesh>, i: i32, k: i32) -> f64 { f32::from_bits(m.v.peek()[i * 9 + k] as u32) as f64 }
     pub fn write(d: &Path, c: &Ref<Case>, r: &Random) {

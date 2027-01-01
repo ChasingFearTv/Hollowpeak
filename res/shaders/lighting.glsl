@@ -1,5 +1,5 @@
 // Needs common, tex, sky.
-float cloudShade(vec3 wp) { if (uSun.y < .05) return 1.; vec2 p = wp.xz + uSun.xz / max(uSun.y, .18) * (uWater.z - wp.y); return mix(1., textureLod(uCloudSh, (p + uCam.w * vec2(2., 1.) * 8192. / 3600.) / 8192., 0.).r, uFogR.y); }
+float cloudShade(vec3 wp) { if (uSun.y < .05) return 1.; vec2 p = wp.xz + uSun.xz / max(uSun.y, .18) * (uWater.z - wp.y); return mix(1., textureLod(uCloudSh, (p + stormDrift()) / 8192., 0.).r, uFogR.y); }
 float shadowAt(vec3 rel, vec3 N, float soft, float noise) {
     for (int i = 0; i < 4; i++) {
         vec3 q = (uSh[i] * vec4(rel, 1.)).xyz; if (any(lessThan(q.xy, vec2(.015))) || any(greaterThan(q.xy, vec2(.985)))) continue;

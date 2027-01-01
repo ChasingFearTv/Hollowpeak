@@ -246,16 +246,13 @@ impl Play {
             Play::step(1);
         }
         eye(fx, fy + 6., fz + 2., fx, fy + 2., fz - 3., "bed_calm");
-        // the next day with heavy rain at this hour
-        let now = g.day.get() as f64 + g.time.get();
-        let wet = |k: i32| g.weather.peek().wave((now + k as f64) * 2.3, 1);
-        let day = (0..400).max_by(|&a, &b| wet(a).total_cmp(&wet(b))).unwrap_or(0);
-        g.day.set(g.day.get() + day);
-        for _ in 0..90 {
+        crate::weather_live::try_out(Some(6), false); // a downpour
+        for _ in 0..150 {
             Play::step(1);
         }
         Play::ok(&cat!("it rains on the water (", r.rain.get() as f64, ")"), r.rain.get() > 0.2);
         picture("bed_rain");
+        crate::weather_live::try_out(None, false);
         g.hud(true);
     }
     pub fn waters() {

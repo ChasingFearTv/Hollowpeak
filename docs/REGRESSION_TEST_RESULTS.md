@@ -137,6 +137,32 @@ The other failures are the known ones above.
 - `WorldUpgradeCheck`: one world of each kind of save (35, 36, 38, 39, 41) opened, saved and opened again as a copy. The originals did not change.
 - A pack dropped into `art/packs` replaced a block without code. The smooth land shows the new grounds too.
 
+## Living weather, 2026-12-31
+
+All 53 groups with the materials and the weather together: **591 of 614 checks passed on the first run**, without `grave travel`, which stopped early and then passed 19 of 19. The failures, compared with the lists above and with a build of `facebf79`:
+
+| Scene | Finding |
+| --- | --- |
+| `arts`, `hero`, `level cards title`, `mats armor`, `guide label`, `routine village`, `nature hearts`, `road`, `soft eyes`, `habitat`, `summit` kind 2, `places` kind 1 | Known, see above |
+| `siege` | Some of 4 raiders are left, one guard fought. The same with `facebf79`, so not from the weather |
+| `decor rooms` | **Open.** The Iron Cuirass is not put down, and the next checks count one thing too few. 2 of 11 runs with the weather, 0 of 10 without. Could not be repeated on purpose. The scene now prints what the player sees when it happens |
+
+| Check | Result |
+| --- | --- |
+| Weather unit tests | 9 of 9 |
+| `-DweatherProbe=true`, then `=again`, with the **packaged game** | Passed. Rain, snow and melting snow are the same after saving and opening, and after a new start of the program: at most 0.0036 apart in 4,893 to 10,077 columns |
+| `weatherproof`: `storm`, `shelter`, `thaw`, `pages`, `survey` | Passed: 1 of 1, 7 of 7, 3 of 3, 22 of 22, 1 of 1 |
+| `labpbr`, `beds`, `waters`, `glass`, `library` | 4 of 4, 6 of 6, 8 of 8, 5 of 5, 11 of 11 |
+| `settings` | 22 of 25. The three look for the OpenGL button that is gone, as before |
+| `LegacyTerrainCheck` | 290 chunks match the released games |
+| `WorldUpgradeCheck` | Copies of worlds of version 35, 36, 38, 39 and 41 and one new world. The originals did not change |
+| `StartupCheck` `StoryCheck` `LauncherCheck` `InstallerCheck` `GripCheck` `EcologyCheck` `MaterialCheck` `DungeonTest` `FrontierCheck` `PlaceTest` | Passed |
+| Release ZIP | About 2,050,600,000 bytes, estimated from the test copy. The limit is 2,147,483,648 |
+
+`LargeTownCheck` was not carried over to Rust and did not run.
+
+**Found and fixed:** the packaged check failed because it asked for rain at a place that is so high that it snows there. It now looks for rain, snow and melting snow at places that have them. The game could also hang when it closed, with a process that could not be ended (also in 1.1.1): 10 stuck in a stress test before, 0 of 300 now.
+
 ## Damaged villager voices, 2026-12-30
 
 The owner heard villagers that were far too loud and distorted. `res/voices/m3.qoa` and `w3.qoa`, used by about two in five villagers, were 15 dB louder than all others and full of samples at the limit. They were already so in 1.0.5. The files had been packed wrongly. The unpacking is right.

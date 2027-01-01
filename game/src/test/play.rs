@@ -6,6 +6,7 @@ use crate::prelude::*;
 #[derive(Default)]
 #[repr(C)]
 pub struct Play {}
+include!("../../weather/bench.rs");
 impl rt::Obj for Play { const CLASS: rt::shared::Class = rt::shared::Class { id: 442, name: "Play", above: &[] }; }
 /// What all of `Play` share.
 #[derive(Default)]
@@ -349,6 +350,8 @@ impl Play {
             "nature" => { Play::nature(); }
             "hearts" => { Play::hearts(); }
             "memory" => { Play::memory(); }
+            "weatherproof" => Play::weather_run(),
+            "wxlook" => Play::weather_look(),
             "pace" => { Play::pace(); }
             "herd" => { Play::herd(); }
             "stock" => { Play::stock(); }
@@ -433,6 +436,8 @@ impl Play {
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
             s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
+            if want.contains(&s!("wxlook")) { Play::weather_look(); break; }
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));
@@ -456,7 +461,7 @@ impl Play {
         println!("{}", &cat!(Play::st().checks.get() - Play::st().failed.get(), " of ", Play::st().checks.get(), " checks passed, errors logged ",
             Log::st().errors.get()));
         Play::st().w.peek().destroy();
-        std::process::exit(if Play::st().failed.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
+        rt::quit(if Play::st().failed.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
     }
     pub fn give(s: &Ref<items::Stack>) {
         let p: Ref<Player> = Play::st().g.peek().player.get();
@@ -11384,6 +11389,14 @@ impl Play {
             if crate::test::tested::Tested::placing(Play::st().g.peek()) {
                 Play::tap(keyc::GLFW_KEY_P);
                 Play::step(2);
+            }
+            if crate::test::tested::Tested::decor(Play::st().g.peek()) != n + 1 {
+                let (d, r) = (&Play::st().g.peek().decor, p.look.get());
+                println!("DECOR {} missed: player {:.2} {:.2} {:.2}, meant {:?} {:?} {:?}, sees {}, placing {}, ghost {}, fits {}, held {}", s.name().as_str(), a.m.x(), a.m.y(), a.m.z(),
+                    o[1].clone().number(), o[2].clone().number(), o[3].clone().number(),
+                    if r.is_null() { "nothing".to_string() } else { format!("{} at {:.2} {:.2} {:.2}", r.v.get() & 255, r.px.get(), r.py.get(), r.pz.get()) },
+                    d.on.get(), !d.ghost.peek().is_null(), d.fits.get(), !p.held().is_null());
+                Play::shot(&cat!("decor_missed"));
             }
             n += 1;
             Play::ok(&cat!(s.name(), " stands or hangs there"), crate::test::tested::Tested::decor(Play::st().g.peek()) == n);
