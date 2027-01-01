@@ -31,7 +31,7 @@ impl Finder {
     pub fn st() -> &'static FinderStatics { FINDER_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static FinderStatics) {
         Fin::init(&st.ON, rt::text::setting_is(&s!("hp.finder")));
-        Fin::init(&st.KINDS, arr![s!("hamlet"), s!("village"), s!("town"), s!("large_town"), s!("ruin"), s!("dungeon"), s!("bunker")]);
+        Fin::init(&st.KINDS, arr![s!("hamlet"), s!("village"), s!("town"), s!("large_town"), s!("ruin"), s!("dungeon"), s!("bunker"), s!("lake"), s!("cold_lake"), s!("river"), s!("waterfall"), s!("lagoon"), s!("kelp_shelf")]);
     }
     pub fn new(g: &Ref<Game>) -> Ref<Finder> {
         let it = Ref::<Finder>::alloc(); it.construct(g); it
@@ -84,10 +84,62 @@ impl Finder {
         a.m.set_fell(0.);
         self.landing.sub(1);
     }
+    /// The nearest water of a kind, or null within 6000 blocks: on its surface, or in front of a fall.
+    pub fn water(q: &Ref<Gen>, kind: &Str, x: f64, z: f64) -> Ref<Site> {
+        let site = |x: f64, y: f64, z: f64, px: f64, pz: f64| Site::new(&cat!("water:", x as i32, ":", z as i32), kind, &s!("water"), x + 0.5, y, z + 0.5, hypot(x - px, z - pz));
+        if kind.equals(&s!("waterfall")) {
+            let (cx, cz) = ((x / 32.).floor() as i32, (z / 32.).floor() as i32);
+            for r in 0..90i32 {
+                for i in -r..=r {
+                    for j in (-r..=r).filter(|j| i.abs().max(j.abs()) == r) {
+                        let f = q.rivers.falls_near((cx + i) * 32, (cz + j) * 32);
+                        for k in (0..f.len()).step_by(8) {
+                            let v: [f64; 7] = std::array::from_fn(|n| f[k + n as i32] as f64);
+                            if v[5] - v[6] >= 5. {
+                                return site(v[0] + v[2] * 14., v[6] + 3., v[1] + v[3] * 14., x, z);
+                            }
+                        }
+                    }
+                }
+            }
+            return Ref::NULL;
+        }
+        let (o, sea) = (gen_::Col::new(), Blocks::SEA as f64);
+        for (step, from, to) in [(40., 0i32, 15i32), (150., 4, 40)] {
+            for r in from..to {
+                for i in -r..=r {
+                    for j in (-r..=r).filter(|j| i.abs().max(j.abs()) == r) {
+                        let (px, pz) = (x + i as f64 * step, z + j as f64 * step);
+                        q.column(px, pz, &o);
+                        let h = o.h.get();
+                        // the sea has no level of its own in a column
+                        let level = if o.wl.get() < 0. && o.land.get() < 0.5 && h < sea { sea - 0.12 } else { o.wl.get() };
+                        if level < sea - 0.5 || o.fall.get() > 0. {
+                            continue;
+                        }
+                        let (deep, flow, fresh) = (level - h, hypot(o.fx.get(), o.fz.get()), o.land.get() > 0.5 && o.near.get() > 0.);
+                        let salt = !fresh && (level - sea).abs() < 0.3;
+                        let is = match kind.as_str() {
+                            "river" => fresh && flow > 0.45 && deep > 1.2 && o.ww.get() > 3.5,
+                            "lake" => fresh && flow < 0.02 && deep > 2.2 && level > sea + 1. && o.T.get() >= -0.15,
+                            "cold_lake" => fresh && flow < 0.02 && deep > 2.2 && level > sea + 1. && o.T.get() < -0.15,
+                            "lagoon" => salt && deep > 2. && deep < 5. && o.T.get() > 0.22,
+                            _ => salt && deep > 7. && deep < 14.,
+                        };
+                        if is {
+                            return site(px.floor(), level, pz.floor(), x, z);
+                        }
+                    }
+                }
+            }
+        }
+        Ref::NULL
+    }
     /// The nearest place of a kind, or null within 6000 blocks.
     pub fn nearest(q: &Ref<Gen>, kind: &Str, x: f64, z: f64) -> Ref<Site> {
         let mut best: Ref<Site> = Ref::NULL;
         let size: i32 = List::of_arr(&Finder::st().KINDS).index_of(kind);
+        if size > 6 { return Finder::water(q, kind, x, z); }
         {
             let mut r: f64 = 900.;
             while r <= 6000. && best.is_null() {

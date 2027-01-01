@@ -275,6 +275,14 @@ impl Play {
             println!("        {}: {:.0} {:.0}, level {:.1}, {:.1} deep, towards {:.2} {:.2}", s.name, s.x, s.z, s.level, s.level - s.bed, s.dx, s.dz);
         }
         Play::ok(&cat!("water of ", spots.len() as i32, " kinds is near"), spots.len() >= 6);
+        // the place finder of test copies knows them too
+        for k in ["lake", "cold_lake", "river", "waterfall", "lagoon", "kelp_shelf"] {
+            let at = finder::Finder::nearest(&Play::st().g.peek().world.peek().gen_(), &Str::from(k), 0., 0.);
+            Play::ok(&cat!("the finder knows the way to a ", k), !at.is_null());
+            if !at.is_null() {
+                println!("        {k}: {:.0} {:.0} {:.0}, {:.0} blocks away", at.x, at.y, at.z, at.far);
+            }
+        }
         for s in &spots {
             if !only.is_empty() && !only.split(&s!(",")).iter().any(|o| o.equals(&s!(s.name))) {
                 continue;
