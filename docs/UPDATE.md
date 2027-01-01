@@ -4,7 +4,7 @@
 
 * 70 new perk cards, each with its own painting. Many work with the weather, food, mining or your other cards.
 * Six new guardian spirits: Varg of the Fjord, the Hollow Prior, the Queen of Thorns, the Sun Jackal, the Drowned King and the Red Oracle. Each ghost has its own colours, moves its arms and hands, and strikes in its own way.
-* A character who owns new cards loses them in version 1.1.3 or older.
+* Do not go back to an older version with a character who owns new cards: it would remove them.
 
 ## Since 1.1.2: wolves, towns and a fix
 
