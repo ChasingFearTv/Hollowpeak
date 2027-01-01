@@ -45,7 +45,7 @@ A natural storm you can see coming: seed 1337, X -1309, Z 273, Day 14 at 15:00. 
 | `cargo test --features tests --lib weather` | 480 given forecasts, no jumps, the same film at every frame rate, saving, loops of sound |
 | `-DweatherProbe=true --check <folder>` | All states, settings, no flashes, roof, and rain, snow and melting snow before and after opening the world again. Works with the packaged game |
 | `-DweatherProbe=again --check <same folder>` | The same three after a new start of the program |
-| `--run Play weatherproof`, `HP_CASE=storm` | Finds a natural storm with an open view and follows it |
+| `--run Play weatherproof`, `HP_CASE=storm` | Finds a natural storm with an open view and follows it. With `HP_KEEP=<new folder>` it saves the world at that moment instead, so that a person can watch |
 | `HP_CASE=shelter` | The open, a house, no roof, a bridge, a cave: what is dry and what is heard |
 | `HP_CASE=thaw` | Natural snow that falls, lies and melts |
 | `HP_CASE=pages` | Every weather option, with the mouse |

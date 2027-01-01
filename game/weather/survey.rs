@@ -128,6 +128,33 @@ pub fn oncoming(g: &Ref<Game>) {
     println!("STORM strength {v:.2} at second {t} seen from {x:.0} {y:.0} {z:.0}, direction {yaw:.2}");
     assert!(v > 0.3, "no storm can be seen coming from {} places", views.len());
     Play::put(x, z);
+    // HP_KEEP=<new folder>: no pictures, the world is saved at this moment with a lookout to stand on, so that a person can watch the storm come
+    if std::env::var_os("HP_KEEP").is_some() {
+        let ((bx, bz), by) = ((x.floor() as i32, z.floor() as i32), y.floor() as i32);
+        g.creative.set(true);
+        for n in 0..240 {
+            if n == 180 {
+                for i in 0..49 {
+                    w.set(bx + i % 7 - 3, by - 1, bz + i / 7 - 3, Blocks::COBBLE | Blocks::PLACED, 127);
+                }
+            }
+            Play::stand(bx as f64 + 0.5, by as f64 + 0.05, bz as f64 + 0.5);
+            p.yaw.set(yaw);
+            p.pitch.set(0.06);
+            g.day.set(1 + (t / 1200.).floor() as i32);
+            g.time.set((t / 1200.).fract());
+            g.frame(1. / 60.);
+            g.win.swap();
+            g.win.poll();
+        }
+        g.save();
+        // the test removes its own worlds at the end
+        let to = std::path::PathBuf::from(std::env::var_os("HP_KEEP").unwrap());
+        copied(&g.saves().real().join(g.name.get().as_str()), &to);
+        println!("STORM world saved");
+        Play::shot(&Str::from("storm_world"));
+        return;
+    }
     for (after, label) in [(0., "far"), (30., "nearer"), (60., "near"), (100., "here"), (150., "over"), (330., "after")] {
         let t = t + after;
         p.yaw.set(yaw);
