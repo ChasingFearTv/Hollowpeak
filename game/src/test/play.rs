@@ -393,6 +393,7 @@ impl Play {
             "beds" => { Play::beds(); }
             "spells" => { Play::spells(); }
             "grimoire" => { Play::grimoire(); }
+            "itemlist" => { Play::itemlist(); }
             "loot" => { Play::loot(); }
             "ground" => { Play::ground(); }
             "art" => { Play::art(); }
@@ -454,7 +455,7 @@ impl Play {
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
-            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("grimoire"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("grimoire"), s!("itemlist"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
             if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
             if want.contains(&s!("wxlook")) { Play::weather_look(); break; }
             if want.is_empty() || want.contains(&s) {
@@ -4305,6 +4306,50 @@ impl Play {
         Play::st().g.peek().player.peek().pitch.set(-0.15);
         Play::step(5);
         Play::clearing();
+    }
+    /// The item list of creative mode: the spell books, and the perk cards that can be equipped from it.
+    pub fn itemlist() {
+        Play::arena();
+        Play::st().g.peek().creative.set(true);
+        let p: Ref<Player> = Play::st().g.peek().player.get();
+        let q: Ref<Perks> = p.perks.clone();
+        q.forget();
+        Play::st().g.peek().menu.open(Menu::CRAFT, false);
+        Play::step(30);
+        Play::shot(&s!("il_items"));
+        // down to where the books are
+        for n in 0..24 {
+            Play::st().w.peek().wheel.set(-1.);
+            Play::step(1);
+        }
+        // icons are drawn a few at a time
+        Play::step(240);
+        Play::shot(&s!("il_books"));
+        Play::on(&s!("Perk cards"));
+        Play::step(10);
+        Play::shot(&s!("il_cards"));
+        let first: Perk = Perk::st().ALL[0];
+        let name: Str = cat!("Equip ", first.title);
+        Play::on(&name);
+        Play::ok(&s!("a click equips a card"), q.n(first) == 1);
+        let at: Arr<f32> = Play::st().g.peek().menu.spots.get(&cat!("Right Remove ", first.title));
+        let s: f32 = Play::st().g.peek().R.ui.scale();
+        Play::st().w.peek().mx.set((at[0] * s) as f64);
+        Play::st().w.peek().my.set((at[1] * s) as f64);
+        Play::click(1);
+        Play::step(3);
+        Play::ok(&s!("a right-click takes it away"), q.n(first) == 0);
+        // and far down the list, where the Veil cards are
+        for n in 0..60 {
+            Play::st().w.peek().wheel.set(-1.);
+            Play::step(1);
+        }
+        Play::step(5);
+        Play::shot(&s!("il_cards_end"));
+        Play::on(&s!("Items"));
+        Play::step(5);
+        Play::ok(&s!("and back to the items"), !Play::st().g.peek().menu.cards.get());
+        Play::st().g.peek().menu.close();
     }
     /// Casts every spell once and photographs it, then the flames, the weapon trails and the spell wheel.
     /// -Dfrom and -Dto pick a part of the spells by number.
