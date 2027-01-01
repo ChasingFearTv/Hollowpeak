@@ -159,10 +159,18 @@ Checks that had failed since the Java version were gone through one by one on to
 | `sounds -Dsound=true` | 10 of 10 | Nothing. Without `-Dsound=true` or away from the source folder it cannot pass |
 | `StartupCheck` `StoryCheck` `LauncherCheck` `InstallerCheck` | Passed | |
 
-Two are left, both faults of the game that need the owner's decision because a repair changes how it plays:
+Two more were faults of the game. The owner approved both changes to how it plays:
 
-- **`nature hearts`, 7 of 9:** wolves rarely catch a sheep. A wolf stands still for the first 0.16 s of a bite while the sheep runs on. Measured: a meal in 3 of 8 hunts at 60 frames a second, in 0 of 8 at 20.
-- **`routine village`, 10 of 10 this time, by chance:** at noon 13 to 19 of 42 people were counted around the square in five runs, and 17 are needed. People go to the spots nearest their bed, and 19 of 43 spots are inside buildings.
+- **Wolves, `nature hearts`:** a wolf stood still for the first 0.16 s of a bite while the sheep ran on. It now keeps running when it bites prey that flees. Other animals, and wolves that attack people, are as before.
+
+  | Hunts of 30 s that end in a meal | Before | After |
+  | --- | --- | --- |
+  | 60 frames a second | 5 of 16 | 16 of 16 |
+  | 20 frames a second | 0 of 8 | 8 of 8 |
+
+  The scene gave up after 16 s, but 36 hunts took 10 to 22 s. It now waits 30 s. With the old wolves it still failed in 2 of 3 runs, with the new ones it passed 6 of 6.
+
+These scenes were played again with both changes and passed: `herd stock`, `fight2 pets`, `start fight1`, `mobs`, `mobs -Dseed=77`, `houses`, `quests`, `tame wild`, `feud toil visit`, `soft eyes`, `road`, `habitat`. `siege` (raiders are left over) and `folk choir` (the choir) fail one check each, with and without the changes.
 
 The other scene groups were not played again on this build.
 

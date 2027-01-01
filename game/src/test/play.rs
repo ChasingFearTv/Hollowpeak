@@ -9905,7 +9905,8 @@ impl Play {
         Play::shot(&s!("hunt"));
         {
             let mut i: i32 = 0;
-            while i < 16 && !pack.clone().any_match(|m: &Ref<Mob>| m.fed() > 0.) {
+            // 36 measured hunts took 10 to 22 s. Wolves that stand still to bite got a meal in 5 of 24 hunts of 30 s
+            while i < 30 && !pack.clone().any_match(|m: &Ref<Mob>| m.fed() > 0.) {
                 Play::pass(1.);
                 if rt::text::setting_is(&s!("why")) {
                     for m in pack.look() {
