@@ -26,10 +26,9 @@ vec3 mirrored(vec3 rel, vec3 N, vec3 r, float dist, float sky, float noise) {
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy); float z = texelFetch(uDepth, p, 0).r; vec3 rd = dirAt(uv); vec4 cl = textureLod(uCloud, uv, 0.); 
     if (z <= 0.) { vec3 c = skyFull(rd) * cl.a + cl.rgb;
-        vec2 at=uCam.xz+rd.xz*850.;
-        vec4 front=frontAt(at);
         // a curtain of rain hangs below its clouds, darker than the air around it; whoever stands in it sees no edge
-        float shaft=front.y*(1.-.8*frontAt(uCam.xz).y)*(1.-smoothstep(.05,.30,rd.y))*smoothstep(.25,.75,textureLod(uPaint,(at+stormDrift())*.0012,2.).r);
+        float shaft=0.,here=frontAt(uCam.xz).y; if(wxGrid.z>.5&&rd.y<.45) for(int k=0;k<3;k++) { float far=k==0?380.:k==1?640.:960.; vec2 at=uCam.xz+rd.xz*far;
+            float rain=frontAt(at).y; shaft=max(shaft,rain*(1.-.8*here)*(1.-smoothstep(.35,1.,rd.y*far/(uWater.z-uCam.y+40.)))*smoothstep(.2,.7,textureLod(uPaint,(at+stormDrift())*.0012,2.).r+.25*rain)); }
         c=mix(c,fogColor(rd)*.72,sat(shaft)*.8); float in_ = uFog.y; c = mix(c, vec3(.010, .016, .028), in_ * .6); if (uFog.z > .5) c = vec3(.02, .16, .24) * (uSun.w * .9 + .1); else { vec4 f = textureLod(uFogVol, vec3(uv, 1.), 0.); c = c * f.a + f.rgb; } o = vec4(min(c, vec3(60.)), 1.); return; }
     vec4 g0 = texelFetch(uG0, p, 0), g1 = texelFetch(uG1, p, 0), g2 = texelFetch(uG2, p, 0); int mat = int(g0.a * 255. + .5); vec3 rel = relAt(uv, z), wp = rel + uCam.xyz, V = -rd, N = octD(g1.xy), alb = lin(g0.rgb * g0.rgb); vec4 g3 = texelFetch(uG3, p, 0); bool lab = g3.a > .5; int fq = int(g3.r * 255. + .5); bool metal = lab && fq >= 230; vec3 dif = metal ? alb * .04 : alb; float thin = lab ? labThin(g3.g) : 0.; float dist = length(rel), glow = g1.z, noise = ign(gl_FragCoord.xy); float ao = mix(1., textureLod(uAO, uv, 0.).r, uOpt.w) * g1.w;
     float ndl = dot(N, uSun.xyz), vis = 0.; if (ndl > -.30 || mat == M_FOLIAGE) { bool own = uCamF.w > 0. && z > uCamF.w && (mat == M_BODY || mat == M_SKIN); vis = shadowAt(own ? rel + uSun.xyz * .40 : rel, N, mat == M_FOLIAGE ? 1.5 : 1., noise) * cloudShade(wp); if (dist > 420.) vis *= smoothstep(.02, .3, g2.x); }
