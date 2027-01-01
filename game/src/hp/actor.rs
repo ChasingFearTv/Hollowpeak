@@ -1153,7 +1153,10 @@ impl Actor {
         if !self.f.peek().is_null() { self.f.peek().travel.landing.set(min(1., v / 14.)); }
         self.g.fx.burst(Fx::PUFF, 6, self.m.x(), self.m.y() + 0.05, self.m.z(), 0.2, 1.2, 0.3, 0.5, 0x80d8ccb0_u32 as i32, 0., 0.);
         self.g.sound.at(&s!("land"), self.m.x(), self.m.y(), self.m.z(), min(1., v / 14.), 1.);
-        if me(self) == self.g.player.peek().a { self.g.player.peek().perks.landed(v); }
+        if me(self) == self.g.player.peek().a {
+            self.g.player.peek().perks.landed(v);
+            self.g.magic.landing(&me(self), v);
+        }
         if v > 14. && self.m.wet() < 0.3 {
             let b: Ref<Blow> = Blow::new();
             b.why.set(s!("FALL"));

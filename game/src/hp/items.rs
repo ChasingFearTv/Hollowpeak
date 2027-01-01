@@ -68,6 +68,8 @@ impl Items {
     pub const NIGHTSHARD: i32 = 301;
     pub const BOAT: i32 = 302;
     pub const BOOK0: i32 = 303;
+    /// Books of the spells from the fifteenth on.
+    pub const BOOK1: i32 = 420;
     pub const SAIL: i32 = 317;
     pub const WEAR: i32 = 318;
     pub const TOOL: i32 = 320;
@@ -692,6 +694,7 @@ impl Items {
             "NIGHTSHARD" => Self::NIGHTSHARD,
             "BOAT" => Self::BOAT,
             "BOOK0" => Self::BOOK0,
+            "BOOK1" => Self::BOOK1,
             "SAIL" => Self::SAIL,
             "WEAR" => Self::WEAR,
             "TOOL" => Self::TOOL,

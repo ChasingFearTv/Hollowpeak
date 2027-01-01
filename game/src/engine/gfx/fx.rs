@@ -14,6 +14,12 @@ pub struct Fx {
     pub buf: Fin<Ref<gpu::Stream>>,
     pub b: Var<Buf>,
     pub n: Var<i32>,
+    /// A second list for what adds its light to the picture (flames, lightning): drawn after the rest.
+    pub buf_add: Fin<Ref<gpu::Stream>>,
+    pub b_add: Var<Buf>,
+    pub n_add: Var<i32>,
+    /// By texture layer: does it add its light?
+    pub adds: Fin<Arr<bool>>,
     pub cam: Var<Ref<Camera>>,
     pub r: Fin<Random>,
     pub rt: Var<Arr<f64>>,
@@ -32,6 +38,9 @@ impl rt::Obj for Fx {
         rt::cycles::see(&self.ps, to);
         rt::cycles::see(&self.buf, to);
         rt::cycles::see(&self.b, to);
+        rt::cycles::see(&self.buf_add, to);
+        rt::cycles::see(&self.b_add, to);
+        rt::cycles::see(&self.adds, to);
         rt::cycles::see(&self.cam, to);
         rt::cycles::see(&self.r, to);
         rt::cycles::see(&self.rt, to);
@@ -58,6 +67,8 @@ impl Fx {
     pub const SPRAY: i32 = 10;
     pub const DROPS: i32 = 11;
     pub const PAINTED: i32 = 16;
+    /// Room for quads that add light.
+    const ADDED: i32 = 6000 * 6;
     #[inline]
     pub fn st() -> &'static FxStatics { FX_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static FxStatics) {
@@ -75,7 +86,16 @@ impl Fx {
             false, false, 1.), Sheet::new(&s!("Sun Ray"), 1, false, false, 1.), Sheet::new(&s!("Bubbles"), 2, false, false, 1.6), Sheet::new(&s!("Level Up"),
             4, true, false, 1.), Sheet::new(&s!("Loot Beam"), 1, false, false, 1.), Sheet::new(&s!("Loot Glow"), 1, false, false, 1.),
             Sheet::new(&s!("Gem Glint"), 2, false, false, 1.6), Sheet::new(&s!("Teleport"), 4, true, false, 1.), Sheet::new(&s!("Heart"), 2, false, false,
-            1.6), Sheet::new(&s!("Sleep"), 2, false, false, 1.6), Sheet::new(&s!("Music Note"), 2, false, false, 1.6)]);
+            1.6), Sheet::new(&s!("Sleep"), 2, false, false, 1.6), Sheet::new(&s!("Music Note"), 2, false, false, 1.6),
+                // the spell pictures: one each, true adds light, true again is loaded white to take any colour
+                Sheet::vfx(&s!("fire_plume"), true, false), Sheet::vfx(&s!("fire_slash"), true, false), Sheet::vfx(&s!("fire_burst"), true, false),
+                Sheet::vfx(&s!("fire_embers"), true, false), Sheet::vfx(&s!("fire_burst white"), true, true), Sheet::vfx(&s!("lightning_bolt"),
+                true, false), Sheet::vfx(&s!("lightning_arc"), true, false), Sheet::vfx(&s!("lightning_ring"), true, false),
+                Sheet::vfx(&s!("lightning_orb"), true, false), Sheet::vfx(&s!("lightning_arc white"), true, true),
+                Sheet::vfx(&s!("lightning_orb white"), true, true), Sheet::vfx(&s!("wind_tornado"), false, false), Sheet::vfx(&s!("wind_slash"),
+                false, false), Sheet::vfx(&s!("wind_ribbon"), false, false), Sheet::vfx(&s!("wind_ring"), false, false),
+                Sheet::vfx(&s!("ice_shatter"), false, false), Sheet::vfx(&s!("healing_spiral"), true, false), Sheet::vfx(&s!("arcane_circle"),
+                true, true), Sheet::vfx(&s!("void_burst"), false, false)]);
     }
     pub fn new() -> Ref<Fx> {
         let it = Ref::<Fx>::alloc(); it.construct(); it
@@ -86,6 +106,9 @@ impl Fx {
         Fin::init(&self.ps, List::new());
         Fin::init(&self.buf, gpu::Stream::new(24 * 6 * 24000));
         self.b.set(self.buf.next());
+        Fin::init(&self.buf_add, gpu::Stream::new(24 * Fx::ADDED as i64));
+        self.b_add.set(self.buf_add.next());
+        Fin::init(&self.adds, Arr::<bool>::new(Fx::st().SHEETS.len()));
         Fin::init(&self.r, Random::new(5));
         self.rt.set(Arr::<f64>::new(3));
         self.up.set(Arr::<f64>::new(3));
@@ -99,11 +122,12 @@ impl Fx {
         let S: i32 = 512;
         for i in 0..Fx::st().SHEETS.len() {
             self.layer.set(i, -1);
-            let p: Path = all.get(&Pictures::key(&Fx::st().SHEETS[i].name));
+            let p: Path = all.get(&Pictures::key(&Fx::st().SHEETS[i].name.replace_all(&s!(" white$"), &s!(""))));
             if p.is_null() { continue; }
             let a: Ref<pictures::Img> = Pictures::load(&p);
             if a.is_null() { continue; }
             self.layer.set(i, l.size());
+            self.adds.set(l.size(), Fx::st().SHEETS[i].add);
             l.add(a.clone());
         }
         let base: Arr<Str> = arr![s!("Dust"), s!("Spark"), s!("Leaves"), s!(""), s!(""), s!("Shockwave"), s!(""), s!("Magic Star"), s!("Smoke")];
@@ -163,9 +187,17 @@ impl Fx {
                             let ex: i32 = min(x % cell, cell - 1 - x % cell);
                             let ey: i32 = min(y % cell, cell - 1 - y % cell);
                             let mut rim: f64 = min(1., min(ex, ey) as f64 / (cell as f64 * 0.05));
-                            if n == 1 && Fx::st().SHEETS[i].name.equals(&s!("Loot Beam")) { rim = 1.; }
+                            // the spell pictures come trimmed, with room of their own round them
+                            if n == 1 && Fx::st().SHEETS[i].name.equals(&s!("Loot Beam")) || Fx::st().SHEETS[i].spell { rim = 1.; }
                             if m == 0 { o.put_int(0x00ffffff); } else {
-                                o.put((r / m) as i8).put((g / m) as i8).put((b / m) as i8).put(((m / c) as f64 * rim) as i32 as i8);
+                                let (mut R, mut G, mut B) = (r / m, g / m, b / m);
+                                if Fx::st().SHEETS[i].white {
+                                    let light: i64 = min(255., (R as f64 * 0.3 + G as f64 * 0.59 + B as f64 * 0.11) * 1.4) as i64;
+                                    R = light;
+                                    G = light;
+                                    B = light;
+                                }
+                                o.put(R as i8).put(G as i8).put(B as i8).put(((m / c) as f64 * rim) as i32 as i8);
                             }
                         }
                     }
@@ -309,12 +341,27 @@ impl Fx {
         n
     }
     pub fn vert(&self, x: f64, y: f64, z: f64, argb: i32, u: f64, v: f64, kind: i32, glow: f64) {
-        if self.n.get() >= 24000 * 6 { return; }
-        self.b.peek().put_float((x - self.cam.peek().x.get()) as f32).put_float((y - self.cam.peek().y.get()) as f32).put_float((z - self.cam.peek().z.get()) as f32);
-        self.b.peek().put_int(argb >> 16 & 255 | argb & 0xff00 | (argb & 255) << 16 | argb & 0xff000000_u32 as i32);
-        self.b.peek().put_int((u * 4096.) as i32 & 0xffff | ((v * 4096.) as i32 & 0xffff) << 16);
-        self.b.peek().put_int(kind | min(255, (glow * 16.) as i32) << 8);
-        self.n.add(1);
+        let add: bool = kind >= Fx::PAINTED && self.adds[kind - Fx::PAINTED];
+        if add { if self.n_add.get() >= Fx::ADDED { return; } } else if self.n.get() >= 24000 * 6 { return; }
+        let b = if add { self.b_add.peek() } else { self.b.peek() };
+        b.put_float((x - self.cam.peek().x.get()) as f32).put_float((y - self.cam.peek().y.get()) as f32).put_float((z - self.cam.peek().z.get()) as f32);
+        b.put_int(argb >> 16 & 255 | argb & 0xff00 | (argb & 255) << 16 | argb & 0xff000000_u32 as i32);
+        b.put_int((u * 4096.) as i32 & 0xffff | ((v * 4096.) as i32 & 0xffff) << 16);
+        b.put_int(kind | min(255, (glow * 16.) as i32) << 8);
+        if add { self.n_add.add(1); } else { self.n.add(1); }
+    }
+    /// One picture for this frame only, from its centre along the half width and half height given; u0 to u1 is the part of its width that is shown.
+    /// Call between begin() and the end of the frame.
+    pub fn card(&self, name: &Str, p: [f64; 3], right: [f64; 3], top: [f64; 3], argb: i32, glow: f64, u0: f64, u1: f64) {
+        let k: i32 = self.or(name, -1);
+        if k < 0 || self.cam.peek().is_null() { return; }
+        let layer: i32 = Fx::PAINTED + self.layer[k - Fx::PAINTED];
+        let at = |u: f64, v: f64| [p[0] + right[0] * u + top[0] * v, p[1] + right[1] * u + top[1] * v, p[2] + right[2] * u + top[2] * v];
+        let q = [(at(-1., 1.), u0, 0.), (at(1., 1.), u1, 0.), (at(1., -1.), u1, 1.), (at(-1., -1.), u0, 1.)];
+        for e in [0, 1, 2, 0, 2, 3] {
+            let (c, u, v) = q[e];
+            self.vert(c[0], c[1], c[2], argb, u, v, layer, glow);
+        }
     }
     pub fn quad(&self, a: &Arr<f64>, c: &Arr<f64>, d: &Arr<f64>, e: &Arr<f64>, argb: i32, kind: i32, glow: f64) {
         self.vert(a[0], a[1], a[2], argb, 0., 0., kind, glow);
@@ -498,10 +545,19 @@ impl Fx {
             self.buf.bind(13);
             Gl::gl_draw_arrays(glc::GL_TRIANGLES, 0, self.n.get());
         }
+        if self.n_add.get() > 0 {
+            Gl::gl_bind_texture_unit(33, self.tex.get());
+            Gl::gl_blend_func(glc::GL_SRC_ALPHA, glc::GL_ONE);
+            self.buf_add.bind(13);
+            Gl::gl_draw_arrays(glc::GL_TRIANGLES, 0, self.n_add.get());
+            Gl::gl_blend_func(glc::GL_SRC_ALPHA, glc::GL_ONE_MINUS_SRC_ALPHA);
+        }
     }
     pub fn end_frame(&self) {
         self.n.set(0);
         self.b.set(self.buf.next());
+        self.n_add.set(0);
+        self.b_add.set(self.buf_add.next());
     }
 }
 
@@ -519,6 +575,10 @@ pub struct Sheet {
     pub frames: bool,
     pub own: bool,
     pub big: f32,
+    /// A spell picture (see hp::vfx); adds light; loaded without its colour.
+    pub spell: bool,
+    pub add: bool,
+    pub white: bool,
 }
 impl rt::Obj for Sheet {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 96, name: "engine.gfx.Fx$Sheet", above: &[] };
@@ -533,7 +593,12 @@ impl rt::Obj for Sheet {
 }
 #[allow(dead_code)]
 impl Sheet {
-    pub fn new(name: &Str, cells: i32, frames: bool, own: bool, big: f32) -> Ref<Sheet> { Ref::new(Sheet { name: name.clone(), cells, frames, own, big }) }
+    pub fn new(name: &Str, cells: i32, frames: bool, own: bool, big: f32) -> Ref<Sheet> {
+        Ref::new(Sheet { name: name.clone(), cells, frames, own, big, spell: false, add: false, white: false })
+    }
+    pub fn vfx(name: &Str, add: bool, white: bool) -> Ref<Sheet> {
+        Ref::new(Sheet { name: name.clone(), cells: 1, frames: false, own: false, big: 1., spell: true, add, white })
+    }
 }
 
 #[derive(Default)]

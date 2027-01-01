@@ -390,6 +390,7 @@ impl Play {
             "waters" => { Play::waters(); }
             "beds" => { Play::beds(); }
             "spells" => { Play::spells(); }
+            "grimoire" => { Play::grimoire(); }
             "loot" => { Play::loot(); }
             "ground" => { Play::ground(); }
             "art" => { Play::art(); }
@@ -451,7 +452,7 @@ impl Play {
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
-            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("grimoire"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
             if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
             if want.contains(&s!("wxlook")) { Play::weather_look(); break; }
             if want.is_empty() || want.contains(&s) {
@@ -4303,6 +4304,171 @@ impl Play {
         Play::step(5);
         Play::clearing();
     }
+    /// Casts every spell once and photographs it, then the flames, the weapon trails and the spell wheel.
+    /// -Dfrom and -Dto pick a part of the spells by number.
+    pub fn grimoire() {
+        Play::arena();
+        let p: Ref<Player> = Play::st().g.peek().player.get();
+        let a: Ref<Actor> = p.a.clone();
+        let (hx, hz) = (a.m.x(), a.m.z());
+        let X: i32 = hx.floor() as i32;
+        let Y: i32 = a.m.y().floor() as i32;
+        let Z: i32 = hz.floor() as i32;
+        Play::st().g.peek().world.get().begin();
+        for i in -14..=14 {
+            for j in -14..=14 {
+                Play::st().g.peek().world.get().set(X + i, Y - 1, Z + j, Blocks::BR_STONE, 0);
+                for k in 0..10 {
+                    if Play::st().g.peek().world.peek().get(X + i, Y + k, Z + j) != 0 { Play::st().g.peek().world.get().set(X + i, Y + k, Z + j, 0, 0); }
+                }
+            }
+        }
+        Play::st().g.peek().world.get().end();
+        Play::step(60);
+        for s in Spell::values().iter() { p.knows.set(s.ordinal(), 1); }
+        let yaw: f64 = p.yaw.get();
+        let from: i32 = rt::text::setting_int(&s!("from"), 0);
+        let to: i32 = rt::text::setting_int(&s!("to"), 99);
+        for s in Spell::values().iter() {
+            if s.ordinal() < from || s.ordinal() > to { continue; }
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().magic.clear();
+            if hypot(a.m.x() - hx, a.m.z() - hz) > 0.5 { Play::put(hx, hz); }
+            p.yaw.set(yaw);
+            p.pitch.set(-0.18);
+            // evening, so that the light of the spells can be seen
+            Play::st().g.peek().time.set(0.74);
+            Play::step(20);
+            p.spell.set(s);
+            p.mana.set(p.max_mana());
+            p.rests.fill(0.);
+            a.set_hp(a.max() * 0.5);
+            let far: f64 = match s {
+                Spell::FLAME_CLOAK | Spell::FROST_CLOAK | Spell::LIGHTNING_CLOAK => 2.,
+                Spell::FLAMES | Spell::FROSTBITE | Spell::SPARKS | Spell::SUNBURST | Spell::TURN_UNDEAD | Spell::GALE_PUSH | Spell::WHIRLWIND_DASH
+                | Spell::TEMPEST | Spell::FROSTRING | Spell::GALE => 4.,
+                _ => 8.,
+            };
+            let mut foes: Vec<Ref<Mob>> = Vec::new();
+            for i in 0..3 {
+                let m: Ref<Mob> = Play::foe(if s == Spell::TURN_UNDEAD { actor::Kind::WRAITH } else { actor::Kind::GRUK }, far);
+                m.m.set_x(m.m.x() + (i - 1) as f64 * 1.7 * yaw.cos());
+                m.m.set_z(m.m.z() + (i - 1) as f64 * 1.7 * yaw.sin());
+                m.m.set_y(Y as f64 + 0.05);
+                m.set_stun(99.);
+                m.set_hp(m.set_max(300.));
+                foes.push(m);
+            }
+            Play::step(2);
+            Play::look(foes[1].m.x(), foes[1].m.y() + 0.7, foes[1].m.z());
+            let was: f64 = a.hp();
+            let channel: bool = matches!(s, Spell::FLAMES | Spell::FROSTBITE | Spell::SPARKS);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_G, true);
+            Play::step(1);
+            if !channel { Play::st().w.peek().fake(keyc::GLFW_KEY_G, false); }
+            let (first, second): (i32, i32) = match s {
+                Spell::BOLT | Spell::FIREBOLT | Spell::SHADOW_BOLT | Spell::ICE_LANCE => (17, 27),
+                Spell::FIREBALL => (22, 38),
+                Spell::LIGHTNING_BOLT | Spell::CHAIN => (15, 22),
+                Spell::THUNDERBOLT => (31, 40),
+                Spell::FIRE_RUNE | Spell::FROST_RUNE | Spell::STORM_RUNE => (40, 66),
+                Spell::STARFALL => (74, 110),
+                Spell::VOID_RIFT | Spell::ICE_STORM => (60, 100),
+                Spell::SUNBURST | Spell::TURN_UNDEAD | Spell::GALE_PUSH | Spell::BLINK | Spell::FROSTRING | Spell::DETECT_LIFE => (22, 40),
+                _ => (30, 60),
+            };
+            let mut accepted: bool = false;
+            let name: Str = s.name().to_lower_case();
+            for k in 1..=190 {
+                Play::step(1);
+                if channel && k < 80 {
+                    Play::st().w.peek().fake(keyc::GLFW_KEY_G, true);
+                    a.set_hp(max(a.hp(), a.max() * 0.5));
+                }
+                if channel && k == 80 { Play::st().w.peek().fake(keyc::GLFW_KEY_G, false); }
+                if k == 14 { accepted = p.rests[s.ordinal()] > 0.; }
+                if k == 7 && (s == Spell::FIREBALL || s == Spell::THUNDERBOLT) { Play::shot(&cat!("gr_", name, "_charge")); }
+                if k == first { Play::shot(&cat!("gr_", name, "_a")); }
+                if k == second { Play::shot(&cat!("gr_", name, "_b")); }
+            }
+            let mut harm: f64 = 0.;
+            for m in &foes { harm += 300. - m.hp(); }
+            let moved: f64 = hypot(a.m.x() - hx, a.m.z() - hz);
+            let good: bool = accepted && match s {
+                Spell::WISP | Spell::STONESKIN | Spell::GALE | Spell::BLINK | Spell::STILLNESS | Spell::PURIFY | Spell::RADIANT_WARD | Spell::DETECT_LIFE => true,
+                Spell::MEND | Spell::FAST_HEAL => a.hp() > was + 3.,
+                Spell::WHIRLWIND_DASH => moved > 3.,
+                _ => harm > 0.,
+            };
+            Play::ok(&say!(&s!("%-16s %6.1f harm, moved %.1f m, health %+.1f"), s.title, harm, moved, a.hp() - was), good);
+            p.mana.set(p.max_mana());
+        }
+        Play::st().g.peek().magic.clear();
+        Play::st().g.peek().mobs.clear();
+        if hypot(a.m.x() - hx, a.m.z() - hz) > 0.5 { Play::put(hx, hz); }
+        p.yaw.set(yaw);
+        // the ward turns most of a blow from the front, and none from behind
+        Play::st().g.peek().magic.ward.set(5.);
+        let front = Play::st().g.peek().magic.warded(-yaw.sin(), yaw.cos());
+        let back = Play::st().g.peek().magic.warded(yaw.sin(), -yaw.cos());
+        Play::ok(&cat!("the ward lets ", front, " of a blow from the front through and ", back, " from behind"), front < 0.5 && back == 1.);
+        Play::st().g.peek().magic.ward.set(0.);
+        // flames of a torch, a lantern and a brazier, at night
+        let fwd = [yaw.sin(), -yaw.cos()];
+        let side = [yaw.cos(), yaw.sin()];
+        let spot = |f: f64, r: f64| ((hx + fwd[0] * f + side[0] * r).floor() as i32, (hz + fwd[1] * f + side[1] * r).floor() as i32);
+        Play::st().g.peek().world.get().begin();
+        for (r, id) in [(-2., Blocks::TORCH), (0., Props::BRAZIER), (2., Blocks::LANTERN)] {
+            let (x, z) = spot(4., r);
+            Play::st().g.peek().world.get().set(x, Y, z, id, 0);
+        }
+        Play::st().g.peek().world.get().end();
+        Play::st().g.peek().time.set(0.02);
+        p.pitch.set(-0.25);
+        Play::step(90);
+        Play::shot(&s!("gr_flames_night"));
+        Play::step(13);
+        Play::shot(&s!("gr_flames_night2"));
+        // an enchanted heavy swing and a plain one
+        Play::st().g.peek().time.set(0.74);
+        for (gem, tag) in [(2, "gr_swing_fire"), (0, "gr_swing_wind")] {
+            p.bag.s.set(0, items::Stack::new(&items::Tool::new_7(items::Type::SWORD, 5, 3, gem, Rarity::LEGENDARY, Power::LEECH, Power::WIND)));
+            p.slot.set(0);
+            a.set_stun(0.);
+            Play::step(40);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_F, true);
+            Play::step(2);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_F, false);
+            Play::step(13);
+            Play::shot(&Str::lit(tag));
+            Play::step(60);
+        }
+        // coming down hard
+        a.m.set_y(a.m.y() + 7.);
+        a.m.set_ground(false);
+        p.pitch.set(-0.9);
+        {
+            let mut k: i32 = 0;
+            while k < 150 && !(k > 10 && a.m.ground()) {
+                Play::step(1);
+                k += 1;
+            }
+        }
+        Play::step(6);
+        Play::shot(&s!("gr_landing"));
+        // the wheel with the whole grimoire on two rings
+        p.pitch.set(-0.15);
+        p.knows.fill(1);
+        p.spell.set(Spell::BOLT);
+        Play::st().w.peek().fake(keyc::GLFW_KEY_T, true);
+        Play::step(19);
+        Play::st().w.peek().dy.set(-90.);
+        Play::step(1);
+        Play::shot(&s!("gr_wheel"));
+        Play::st().w.peek().fake(keyc::GLFW_KEY_T, false);
+        Play::step(1);
+        Play::ok(&s!("the top of the outer ring is the first spell"), p.spell.get() == Spell::BOLT);
+    }
     /// Takes away bushes near the hero that would stand in the way of shots and spells.
     pub fn clearing() {
         Play::st().g.peek().world.get().begin();
@@ -7761,6 +7927,8 @@ impl Play {
         let hx: f64 = a.m.x();
         let hz: f64 = a.m.z();
         for s in Spell::values().iter() {
+            // the later spells have the grimoire scene
+            if s.ordinal() >= 14 { continue; }
             if Play::st().half.get() > 0 && (s.ordinal() < 6) != (Play::st().half.get() == 1) { continue; }
             Play::st().g.peek().mobs.clear();
             // the blink carries the hero elsewhere

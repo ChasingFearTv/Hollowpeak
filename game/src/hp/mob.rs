@@ -490,18 +490,14 @@ impl Mob {
             self.set_cast_t(0.5);
             return false;
         }
-        let up: bool = s == Spell::STARFALL || s == Spell::FROSTRING;
+        let up: bool = Magic::overhead(s);
         self.set_cast_t((if self.role() == Dungeon::BOSS { 3.4 } else { 2.6 }) + self.rnd.next_double() * 1.8
             + (if s == Spell::STARFALL { 3 } else { 0 }) as f64);
         if self.furious() { self.set_cast_t(self.cast_t() * 0.65); }
         if !self.f.peek().is_null() && self.kind.get() != actor::Kind::GOLEM {
             self.f.peek().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.);
         }
-        let c: i32 = 0xff000000_u32 as i32 | s.color.get();
-        for i in 0..14 {
-            self.g.fx.add(Fx::STAR, self.m.x() + self.rnd.next_gaussian() * 0.5, self.m.y() + self.m.h() * (0.4 + self.rnd.next_double() * 0.6), self.m.z()
-                + self.rnd.next_gaussian() * 0.5, 0., 0.8, 0., 0.16, 0.5, c, 6., 0., 0.);
-        }
+        self.g.magic.charge(s, &me(self).up_to::<Actor>(), 0.55);
         self.g.sound.at(&s!("spell_soft"), self.m.x(), self.m.y() + 1., self.m.z(), 0.6, 1.4);
         let q: Spell = s;
         let power: f64 = (0.32 + self.might() * 0.22) * self.g.foe_damage();
