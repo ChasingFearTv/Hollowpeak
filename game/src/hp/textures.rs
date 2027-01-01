@@ -1186,6 +1186,7 @@ impl Textures {
         let near: i32 = max(Surfaces::RES, S / 2);
         Textures::st().size.set(S);
         if !renderer.is_null() {
+            crate::weather_live::materials::build(renderer,L+if more{Library::PICTURED}else{0});
             renderer.surface_maps.set(Surfaces::upload(&all, &own, lv, &Textures::looks(), near, if more { Library::PICTURED } else { 0 }));
         }
         let steps: i32 = lm - drop;

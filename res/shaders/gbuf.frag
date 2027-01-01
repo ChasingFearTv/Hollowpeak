@@ -4,6 +4,7 @@ in V { vec3 rel; vec3 lp; vec3 nor; vec4 col; vec4 mat; vec4 lt; vec2 uv; flat i
 layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[256]; }; // see trace.glsl
 layout(std430, binding = 13) readonly buffer Looks { uint look[512]; };   // per block texture layer, see Renderer.looks
 layout(binding = 24) uniform sampler2DArray uGround;                      // close-up textures of natural materials: colour factor * .5, height
+layout(binding = 30) uniform sampler2DArray wxSpec;
 layout(binding = 29) uniform sampler2DArray uSurface; // normal XY, roughness, emission
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 /* Textures laid on from three sides. Sides with no weight are not read at all, see the weights in main. */
@@ -101,7 +102,7 @@ float crags(inout vec3 col, inout vec3 N, vec3 wp, vec3 w, vec3 dx, vec3 dy, flo
     col = mix(mix(land, r, bare), sn, ledge); N = bump(G, (t.a * .60 + b.a * .9) * P * .062 * mix(.22, 1., bare * (1. - ledge * .6)), .95); return bare * (1. - ledge);
 }
 void main() {
-    vec3 wp = i.rel + uCam.xyz; float dist = length(i.rel);
+    vec2 filmResponse=vec2(-1.,0.); vec3 wp = i.rel + uCam.xyz; float dist = length(i.rel);
     if (covered(i.rel, i.lod)) discard; // distant tiles give way to finished near geometry
     vec3 N = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), col = i.col.rgb; if (i.flag == 6 && !gl_FrontFacing) N = N; vec4 lt = i.lt; float glow = i.col.a, gloss = 0.; int mat = M_GROUND; float bareRock = 0., rock0 = i.mat.y; vec3 N0 = N;
     vec3 w = pow(abs(N), vec3(6.)); w /= w.x + w.y + w.z; w = max(w - .03, 0.); w /= w.x + w.y + w.z;
@@ -164,6 +165,7 @@ void main() {
         if ((lk & 0x200u) != 0u) { col = mix(t.rgb, t.rgb * col * 1.9, t.a); } else if ((lk & 0x400u) != 0u) col *= t.rgb * 1.9; else col = i.flag == 4 ? t.rgb : (i.col.r + i.col.g + i.col.b > 2.98 ? t.rgb : t.rgb * col * 1.25);
         col *= mix(.93, 1.07, texture(uPaint, (wp.xz + wp.y * .7) * .06).r); col *= 1. - .42 * self * step(.3, lt.x);
         vec4 surface = textureGrad(uSurface, vec3(uv,i.layer), gx, gy);
+        if(dist<38.) filmResponse=textureGrad(wxSpec,vec3(uv,i.layer),gx,gy).rg;
         if (solid) {
             vec2 slope = (surface.rg*2.-1.) * ROUGH;
             float up = sqrt(max(.085,1.-dot(slope,slope)));
@@ -224,6 +226,29 @@ void main() {
     if (uFogR.w > .5 && i.flag == 0 && i.lod > 0) { // land made of blocks, seen from afar
         float px = dist * length(uInv[1].xyz) * 2. * uRes.w, k = smoothstep(1.5, .45, px); if (k > 0.) { float id; vec3 G = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), f = blockFace(G, id); float turf = i.mat.x / (i.mat.x + i.mat.y + i.mat.z + i.mat.w + 1e-4); vec3 c = col * mix(.975, 1.025, id); if (f.y < .5) c = mix(c, c * .5 + vec3(.29, .205, .135) * .5, turf * .8); col = mix(col, c, k); N = normalize(mix(N, f, k * mix(.85, .45, bareRock))); } }
     if (uWind.w > .5 && i.flag == 0) { vec3 f = normalize(cross(dFdx(i.rel), dFdy(i.rel))); N = dot(f, i.rel) > 0. ? -f : f; }
+    // Exterior-only coating. Native packed blue is roughness, not LabPBR porosity.
+    if(i.lod==0 && (mat==M_GROUND || mat==M_BLOCK || mat==M_GLOSS || mat==M_FOLIAGE) && glow<.01){
+        uint data=surfaceAt(wp.xz-N.xz*.03);
+        float h=float(data&1023u);
+        if(data!=0u && wp.y>h-.92 && wp.y<h+1.16 && i.nor.y>-.25){
+            float wet=float((data>>10)&127u)/127., snow=float((data>>17)&127u)/127.;
+            float pool=float((data>>24)&63u)/63.;
+            float top=smoothstep(.45,.92,i.nor.y);
+            float grain=textureLod(uPaint,wp.xz*.27,0.).r;
+            float porous=filmResponse.x>=0.?filmResponse.x:(mat==M_GROUND?.84:.15);
+            // Fade the rolling film buffer at the edge without coating the underside of roofs.
+            float edge=1.-smoothstep(16.,23.,max(abs(i.rel.x),abs(i.rel.z)));
+            snow*=edge;
+            wet*=edge*(1.-step(.5,filmResponse.y));
+            float puddle=smoothstep(.33,.47,pool*.72+.33*(.5-grain)-.12*porous)*smoothstep(.84,.99,i.nor.y)*wet;
+            col*=1.-wet*(.08+.28*porous)*(.38+.62*top);
+            gloss=max(gloss,wxOrigin.z*wet*(.20+.09*top+.47*puddle));
+            N=normalize(mix(N,vec3(0,1,0),.8*puddle));
+            float frost=top*smoothstep(.01,.72,snow*(.62+grain));
+            col=mix(col,vec3(.73,.82,.91)*(.86+grain*.24),frost);
+            gloss=mix(gloss,.12,frost);
+        }
+    }
     // targeted block: soft glowing frame plus spreading cracks
     vec3 q = abs(i.rel - uSel.xyz); float m = max(q.x, max(q.y, q.z)); if (uSel.w >= 0. && m < .515 && i.lod == 0) { float mid = q.x + q.y + q.z - m - min(q.x, min(q.y, q.z)); vec3 an = abs(N); float e = an.y > max(an.x, an.z) ? max(q.x, q.z) : an.x > an.z ? max(q.y, q.z) : max(q.x, q.y); float line = i.flag == 0 ? smoothstep(.43, .48, e) : smoothstep(.44, .49, mid); col = mix(col, vec3(1., .97, .82), line * .55); glow = max(glow, line * .18); if (uSel.w > 0.) { float c = tri(wp * .45, w, dFdx(i.rel) * .45, dFdy(i.rel) * .45).g; float k = smoothstep(.02 + uSel.w * .13, .01, c); col = mix(col, col * .18, k * smoothstep(0., .15, uSel.w)); glow = max(glow, k * uSel.w * .25); } }
     if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0); if (!(luma(col) >= 0.)) col = i.col.rgb; o0 = vec4(sqrt(sat(col)), float(mat) / 255.); o1 = vec4(octE(N), glow, i.lt.a); o2 = vec4(lt.xyz, gloss);

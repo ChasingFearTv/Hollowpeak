@@ -107,7 +107,7 @@ impl Tunes {
         let song: f64 = 0.80 + 0.20 * (self.drift.get() * 0.043 + 1.).sin() + 0.14 * (self.drift.get() * 0.111).sin();
         let bare: bool = b == 4 || b == 7 || b == 9 || b == 17;
         let inside: bool = !self.g.delve.inside.peek().is_null();
-        a.loop_(&s!("wind"), &s!("wind"), if under { 0. } else { out * (0.18 + high * 0.75 + (if bare { 0.15 } else { 0. })) * near * gust }, false);
+        a.loop_(&s!("wind"), &s!("wind"), if under { 0. } else { out * (0.18 + high * 0.75 + (if bare { 0.15 } else { 0. })) * near * gust * crate::weather_live::wind_bed() }, false);
         a.loop_(&s!("life"), &(if morning { s!("dawn") } else if night { s!("night") } else { s!("birds") }),
             if under { 0. } else { out * (if bare { 0.10 } else { 0.55 }) * (1. - high) * near * song }, false);
         a.loop_(&s!("falls"), &s!("falls"), if under { 0.1 } else { min(1., roar * 1.3) }, false);

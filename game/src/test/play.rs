@@ -6,6 +6,7 @@ use crate::prelude::*;
 #[derive(Default)]
 #[repr(C)]
 pub struct Play {}
+include!("../../weather/bench.rs");
 impl rt::Obj for Play { const CLASS: rt::shared::Class = rt::shared::Class { id: 442, name: "Play", above: &[] }; }
 /// What all of `Play` share.
 #[derive(Default)]
@@ -349,6 +350,7 @@ impl Play {
             "nature" => { Play::nature(); }
             "hearts" => { Play::hearts(); }
             "memory" => { Play::memory(); }
+            "weatherproof" => Play::weather_run(),
             "pace" => { Play::pace(); }
             "herd" => { Play::herd(); }
             "stock" => { Play::stock(); }
@@ -430,6 +432,7 @@ impl Play {
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
             s!("mats"), s!("sail"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));

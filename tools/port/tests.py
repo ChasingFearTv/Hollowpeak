@@ -84,3 +84,4 @@ for f in ["gen_test.rs", "river_test.rs"]: fix(f, "cat!(Any::of(sb.clone()))", "
 for f in ["play.rs", "place_test.rs", "town_test.rs", "dungeon_test.rs"]: T[f] = re.sub(r"cat!\(Any::of\((\w)\.clone\(\)\)\)", r"cat!(\1)", text(f))
 fix("dungeon_test.rs", "Any::of(o.clone())", "Any::of(o.to_str())")
 for f, t in T.items(): (D / f).write_text(t, encoding="utf8", newline="\n")
+import weather  # install native Rust hooks after conversion

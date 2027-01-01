@@ -62,49 +62,8 @@ impl Air {
         }
         let cold: bool = self.bio.get() == 7 || self.bio.get() == 9 || c.y.get() > 330.;
         let dry: bool = self.bio.get() == 4 || self.bio.get() == 5 || self.bio.get() == 17;
-        let heavy: f64 = max(0., min(1., (self.g.R.sky.cloud_cover.get() as f64 - 0.70) / 0.12));
-        self.rain.set(if cold || dry { 0. } else { heavy });
-        if cold {
-            if f.has(&s!("Snowflake")) {
-                self.many(dt * (20. + 70. * heavy), &{
-                    let this = me(self);
-                    fun!(move || {
-                        this.drop_(&s!("Snowflake"), 13., 9., -1.1, 0.05 + this.r.next_double() * 0.05, 6., 0xd8ffffff_u32 as i32, 0.3);
-                    })
-                });
-            }
-            return;
-        }
-        if self.rain.get() > 0.02 && f.has(&s!("Raindrop")) {
-            self.many(dt * 260. * self.rain.get(), &{
-                let f = f.clone();
-                let this = me(self);
-                fun!(move || {
-                    let p: Arr<f64> = this.at(11., 8.);
-                    if this.open(&p) {
-                        f.upright(&s!("Raindrop"), p[0], p[1], p[2], 0.30, 0.55, 0x90c8dcec_u32 as i32, 0.3);
-                        f.push(this.g.R.sky.wind.get() as f64 * 0.8, -15., 0.4);
-                    }
-                })
-            });
-        }
-        if self.rain.get() > 0.02 && f.has(&s!("Rain Ring")) {
-            self.many(dt * 40. * self.rain.get(), &{
-                let c = c.clone();
-                let f = f.clone();
-                let this = me(self);
-                fun!(move || {
-                    let p: Arr<f64> = this.at(8., 0.);
-                    let x: i32 = p[0].floor() as i32;
-                    let z: i32 = p[2].floor() as i32;
-                    let l: f32 = this.g.world.peek().level(x, z);
-                    if l > 0. && (l as f64 - c.y.get()).abs() < 14. {
-                        f.floor(&s!("Rain Ring"), p[0], l as f64 + 0.03, p[2], 0.22, this.r.next_double() * 6., 0.5, 0x90ffffff_u32 as i32, 0.3);
-                    }
-                })
-            });
-        }
-        if self.rain.get() > 0.3 { return; }
+        self.rain.set(crate::weather_live::rain());
+        if cold || self.rain.get() > 0.3 { return; }
         if night {
             if !dry && f.has(&s!("Firefly")) {
                 self.many(dt * 5., &{

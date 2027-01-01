@@ -21,8 +21,26 @@ layout(std140, binding = 0) uniform Frame {
     vec4 uAir;      // haze per metre, valley mist per metre, height of the mist, thin near haze that shows sun rays
     vec4 uFogR;     // depth of the fog volume, cloud shadow strength, high thin clouds, land made of blocks
     vec4 uMap;      // mist map: origin x and z, 1 / size, present
-    vec4 uGlowL[16]; // moving lights, uHeldP.w of them: position and reach, colour
+    // Last member of the original layout. Keep renderer.rs and weather_live::uniforms in sync.
+    vec4 uGlowL[16];
+    vec4 wxGrid, wxOrigin, wxFall, wxSky, wxDrift;
+    vec4 wxClimate[289]; // 17 x 17 world cells: cloud, precipitation, extinction, particulate
+    uvec4 wxFilm[576]; // 48 x 48 exterior surfaces, 4 columns per vector
+ // moving lights, uHeldP.w of them: position and reach, colour
 };
+vec4 frontAt(vec2 wp) {
+    if(wxGrid.z<.5) return vec4(uWater.y,0,0,0);
+    vec2 t=clamp((wp-wxGrid.xy)/128.,vec2(0),vec2(15.999));
+    ivec2 p=ivec2(t); vec2 a=fract(t); int k=p.x+p.y*17;
+    return mix(mix(wxClimate[k],wxClimate[k+1],a.x),mix(wxClimate[k+17],wxClimate[k+18],a.x),a.y);
+}
+uint surfaceAt(vec2 wp) {
+    ivec2 q=ivec2(floor(wp-wxOrigin.xy));
+    if(wxGrid.z<.5||any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,ivec2(48))))return 0u;
+    int i=q.x+q.y*48;
+    return wxFilm[i>>2][i&3];
+}
+vec2 stormDrift(){return wxGrid.z>.5 ? -wxDrift.xy : uCam.w * vec2(2.,1.) * 8192. / 3600.;}
 struct Obj { ivec4 org; vec4 scale, bmin, bmax; uvec4 a, b, c; }; // org.w 0 near mesh, 1 mid tile, 2 far tile
 // a: baseVertex firstIndex solid cut | b: water grassOff grassN leafOff | c: leafN dark - -
 const ivec3 WRAP = ivec3(255, 511, 255); const vec3 VOL = vec3(512, 256, 256); // the voxel window around the camera wraps; its textures are stored y, x, z

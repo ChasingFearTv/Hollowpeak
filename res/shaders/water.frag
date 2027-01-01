@@ -21,7 +21,17 @@ void main() {
         vec3 L = uSunCol.rgb * .46 * shadowAt(rel, i.nor, 1., noise) * cloudShade(wp) + uAmb.rgb * i.lt.x * i.lt.x + WARM * i.lt.y * i.lt.y + COOL * i.lt.z * i.lt.z + .01; vec3 c = mix(vec3(.13, .40, .47), vec3(.88, .95, .99), white) * L; float back = pow(sat(dot(rd, uSun.xyz)), 4.) * sat(uSun.w) * .5; c += uSunCol.rgb * back * (1. - white * .5) * .4 * shadowAt(rel, i.nor, 1., noise);
         o = vec4(air(c, rel, wp.y, i.lt.x, uv), al); return; }
     vec2 flow = i.uv.x < .01 ? vec2(0) : (i.uv - 1.) * 5.; float speed = length(flow), run = smoothstep(.12, .6, speed), white = i.col.a;
-    vec2 w = mix(wave(wp.xz, t), run > 0. ? carried(wp.xz, flow, t) * (1. + white * 1.6) : vec2(0), run) * mix(1., .25, sat(dist / 160.)); vec3 N = normalize(vec3(w.x * .34 + i.nor.x, 1., w.y * .34 + i.nor.z)); if (under) N = -N; float zb = textureLod(uDepthC, uv, 0.).r; float bd = zb > 0. ? length(relAt(uv, zb)) : 400.; float th = max(bd - dist, 0.);
+    vec2 w = mix(wave(wp.xz, t), run > 0. ? carried(wp.xz, flow, t) * (1. + white * 1.6) : vec2(0), run) * mix(1., .25, sat(dist / 160.)); uint cover=surfaceAt(wp.xz);
+    if(!under && (cover>>31)!=0u && abs(float(cover&1023u)-wp.y)<1.25){
+        w*=1.+.27*length(wxDrift.zw);
+        vec2 uvRain=wp.xz*2.2;
+        vec2 cell=floor(uvRain);
+        float seed=hash12(cell), age=fract(seed+t*1.9);
+        vec2 r=fract(uvRain)-.5;float ring=length(r)-age*.47;
+        float impulse=sin(ring*57.)*exp(-abs(ring)*22.)*(1.-age);
+        w+=normalize(r+vec2(.0001))*impulse*step(seed,wxFall.x)*.46;
+    }
+    vec3 N = normalize(vec3(w.x * .34 + i.nor.x, 1., w.y * .34 + i.nor.z)); if (under) N = -N; float zb = textureLod(uDepthC, uv, 0.).r; float bd = zb > 0. ? length(relAt(uv, zb)) : 400.; float th = max(bd - dist, 0.);
     vec2 ru = uv + w * .035 * sat(th * .5) / (1. + dist * .03); float z2 = textureLod(uDepthC, ru, 0.).r, d2 = z2 > 0. ? length(relAt(ru, z2)) : 400.; if (d2 < dist) { ru = uv; d2 = bd; } th = max(d2 - dist, 0.); vec3 bed = textureLod(uScene, ru, 0.).rgb;
     if (uWaterLook > 0 && !under && dist < 160. && z2 > 0.) { vec3 bp = relAt(ru, z2) + uCam.xyz; float dp = wp.y - bp.y; if (dp > .02) { float a = textureLod(uPaint, bp.xz * .09 + t * .018, 0.).g, b = textureLod(uPaint, bp.xz * .11 - t * .015 + .4, 0.).g; bed *= 1. + smoothstep(.10, .0, min(a, b) + .02) * exp(-dp * .20) * smoothstep(0., .5, dp) * .9 * cloudShade(wp) * sat(uSun.w); } }
     if (under) { vec3 c = mix(bed, vec3(.10, .50, .62) * (uSun.w * .8 + .1), .35); o = vec4(haze(c, rel, wp.y, 1.), 1.); return; }
