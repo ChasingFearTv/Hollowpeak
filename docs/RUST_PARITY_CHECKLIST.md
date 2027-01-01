@@ -98,3 +98,4 @@ The [70 new cards](PERKS_OF_THE_VEIL.md) follow the original 126 IDs. The deck s
 - `WorldUpgradeCheck` saved and reopened four disposable copies of Frontier worlds and one new world. Startup, Story, Launcher and Installer checks passed.
 - All 28 shader programs compiled. The weather tests passed all 480 forecast vectors. The packaged preview and restart probes passed, as did 240 frames of the installed executable with an isolated profile.
 - The 64 passive effects have not all been exercised individually or tested in every combination. Full balance testing remains open.
+- The guardians have bones since 2027-01-01 (`wraith.rs`, `tools/guardians.py`): `Play guardians` passed 19/19 with arms, hands, cloth and a blow of their own, and the colours of their models. Judged from pictures at 1600 × 900; not yet by eye in motion.

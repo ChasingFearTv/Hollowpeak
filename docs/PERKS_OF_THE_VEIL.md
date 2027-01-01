@@ -74,3 +74,12 @@
 | ![The Sun Jackal](../art/cards/The%20Sun%20Jackal.png) **The Sun Jackal** | Spirit | Legendary | Brands prey with fire and strikes a second foe every 5 s. |
 | ![The Drowned King](../art/cards/The%20Drowned%20King.png) **The Drowned King** | Spirit | Legendary | Sweeps enemies toward his victim in a tidal vortex every 7 s. |
 | ![The Red Oracle](../art/cards/The%20Red%20Oracle.png) **The Red Oracle** | Spirit | Legendary | Judges a foe every 6 s. Wounded enemies suffer triple damage. |
+
+## How the six guardians look and move
+
+They are ghosts: see-through, fading out towards the hem, without a shadow. They keep the colours of their models. Only a thin edge, the eyes and the heartstone shine.
+
+- `tools/guardians.py` builds all six in Blender and writes `art/models/spirits/wraith*.glb` with a `.skin` file each. Change the colours or shapes there, never in the files it writes: `blender -b --factory-startup -P tools/guardians.py -- build/guardians` also saves a `.blend` and two pictures.
+- `game/src/hp/wraith.rs` moves their 56 bones. `REST` holds how each one waits, `BLOWS` how it strikes. Hands are given as places, and the elbows follow. Robes, cloaks and hair trail behind every movement.
+- They draw back during the last 0.35 s of the cooldown, so the blow lands when the power is ready. Only the first blow of a fight, when the power is already there, comes 0.35 s later than before. Damage, effects and cooldowns are the same.
+- `--run Play guardians` films each one from both sides and checks that the arms move and the blow lands with them. `-Donly=THE_RED_ORACLE` shows one.

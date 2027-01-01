@@ -1,5 +1,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
+use super::wraith::{self, Wraith};
+use std::cell::RefCell;
 
 /// The guardian who is bound to the hero by a card: a glowing, half transparent figure that rises in battle and acts by itself.
 /// One stands by the hero at a time. Everyone of them was somebody once, see TALES.
@@ -10,7 +12,14 @@ pub struct Spirit {
     pub p: Fin<Ref<Perks>>,
     pub rnd: Fin<Random>,
     pub body: Var<Ref<Actor>>,
-    pub apparitions: Fin<Arr<Ref<gear::Look>>>,
+    /// The six Veil guardians' skins, and the one who is here with its bones.
+    pub apparitions: Fin<Arr<Ref<bodies::Mesh>>>,
+    pub wraith: RefCell<Option<Wraith>>,
+    /// Seconds since a Veil guardian began to strike, or below 0.
+    pub swing: Var<f64>,
+    /// Turns a Veil guardian towards the camera for the pictures of Play guardians.
+    #[cfg(feature = "tests")]
+    pub shown_from: Var<f64>,
     pub kind: Var<Perk>,
     pub show: Var<f64>,
     pub stay: Var<f64>,
@@ -73,6 +82,7 @@ impl Spirit {
     pub fn construct(&self, g: &Ref<Game>, p: &Ref<Perks>) {
         Fin::init(&self.rnd, Random::fresh());
         self.act.set(-1.);
+        self.swing.set(-1.);
         Fin::init(&self.apparitions, Arr::new(6));
         Fin::init(&self.run, Arr::<f64>::new(4));
         Fin::init(&self.arms, List::new());
@@ -97,7 +107,12 @@ impl Spirit {
         let h = self.p.me_();
         let (x,y,z) = (o.m.x(), o.m.y()+0.65, o.m.z());
         let color = Self::color(k);
-        self.p.line(self.gx.get(), self.gy.get()+1.1, self.gz.get(), x,y,z,color,0.045,0.28);
+        let b = self.body.get();
+        let from = match &*self.wraith.borrow() {
+            Some(w) if self.shown() => w.palm(true, [b.m.x(), b.m.y(), b.m.z()], b.yaw()),
+            _ => [self.gx.get(), self.gy.get()+1.1, self.gz.get()],
+        };
+        self.p.line(from[0], from[1], from[2], x,y,z,color,0.045,0.28);
         let (delay, damage) = match k {
             Perk::VARG_OF_THE_FJORD => {
                 o.set_frozen(max(o.frozen(),2.));
@@ -153,11 +168,12 @@ impl Spirit {
         let b: Ref<Actor> = Actor::new(&self.g, if k == Perk::STAG { actor::Kind::DEER } else if k == Perk::MARROW { actor::Kind::BONELING } else { actor::Kind::FOLK }, h.m.x(), h.m.y(), h.m.z());
         if let Some((i,name,_)) = Self::apparition(k) {
             if self.apparitions[i].is_null() && Models::has(&name) {
-                self.apparitions.set(i, self.g.gear.kit(&name));
+                self.apparitions.set(i, Wraith::mesh(&name));
             }
             b.ghost.set((8+i) as f32);
             b.set_vis(0.);
-            if !self.apparitions[i].is_null() { return b; }
+            *self.wraith.borrow_mut() = if self.apparitions[i].is_null() { None } else { Wraith::new(i as usize, &name) };
+            if self.wraith.borrow().is_some() { return b; }
         }
         b.ghost.set((2 + k.ordinal() - Perk::STAG.ordinal()) as f32);
         b.set_vis(0.);
@@ -224,6 +240,7 @@ impl Spirit {
             self.body.set(self.make(k));
             self.wait.set(1.);
             self.act.set(-1.);
+            self.swing.set(-1.);
             self.hits.set(0);
             self.arms.clear();
             self.show.set(0.);
@@ -239,8 +256,9 @@ impl Spirit {
         if !self.foe.peek().is_null() && self.foe.peek().dead() { self.foe.set(Ref::NULL); }
         let fight: bool = self.g.fighting();
         // A hidden first-person companion must still protect its owner.
-        if fight && self.wait.get() <= 0. && Self::apparition(k).is_some() { self.invoke(k); }
-        let want: f64 = if self.act.get() >= 0. || self.hits.get() > 0 { 0.78 } else if self.g.player.peek().first.get() { 0. } else if fight { 0.42 } else if self.stay.get() > 0. { 0.62 } else { 0. };
+        let veil: bool = Self::apparition(k).is_some();
+        if veil { self.strike(k, fight, dt); }
+        let want: f64 = if veil { if self.g.player.peek().first.get() { 0. } else if self.swing.get() >= 0. { 0.78 } else if fight || self.stay.get() > 0. { 0.68 } else { 0. } } else if self.act.get() >= 0. || self.hits.get() > 0 { 0.78 } else if self.g.player.peek().first.get() { 0. } else if fight { 0.42 } else if self.stay.get() > 0. { 0.62 } else { 0. };
         self.show.add((want - self.show.get()) * min(1., dt * (if self.act.get() >= 0. { 12 } else { 4 }) as f64));
         for i in (0..=self.arms.size() - 1).rev() {
             if self.arms.at(i).put(3, self.arms.at(i)[3] + dt * 6.) > 1. { self.arms.remove_at(i); }
@@ -259,7 +277,19 @@ impl Spirit {
                 if self.act.get() >= 0. { self.gy.add(0.5); }
             }
         }
-        let mut q: f64 = 1. - (-dt * (if self.act.get() >= 0. { 16 } else { 6 }) as f64).exp();
+        if let Some(w) = &*self.wraith.borrow() {
+            // a blow carries it a step towards its foe
+            let o = self.foe.get();
+            if veil && self.swing.get() >= 0. && !o.is_null() {
+                let (x, z) = (o.m.x() - self.gx.get(), o.m.z() - self.gz.get());
+                let l = hypot(x, z).max(0.01);
+                let s = w.step() * 0.9_f64.min((l - 0.8).max(0.));
+                self.face.set(x.atan2(z));
+                self.gx.add(x / l * s);
+                self.gz.add(z / l * s);
+            }
+        }
+        let mut q: f64 = 1. - (-dt * (if self.act.get() >= 0. || veil && self.swing.get() >= 0. { 16 } else { 6 }) as f64).exp();
         let ox: f64 = b.m.x();
         let oy: f64 = b.m.y();
         let oz: f64 = b.m.z();
@@ -276,7 +306,11 @@ impl Spirit {
         b.set_vis(self.show.get());
         if !b.f.peek().is_null() { b.f.peek().stamina.set(1000.); }
         b.set_hurt(0.);
-        if b.ghost.get() < 8. { b.animate(dt); }
+        if b.ghost.get() < 8. { b.animate(dt); } else if let Some(w) = &mut *self.wraith.borrow_mut() {
+            let o = if self.foe.peek().is_null() && fight { self.enemy(13.) } else { self.foe.get() };
+            let o = if fight && !o.is_null() { Some([o.m.x(), o.m.y(), o.m.z()]) } else { None };
+            w.pose([b.m.x(), b.m.y(), b.m.z()], b.yaw(), self.swing.get(), o, dt);
+        }
         let c: i32 = Spirit::color(self.kind.get());
         self.g.light(b.m.x(), b.m.y() + b.m.h() * 0.7, b.m.z(), (c >> 16 & 255) as f64 / 255. * self.show.get() * 1.3,
             (c >> 8 & 255) as f64 / 255. * self.show.get() * 1.3, (c & 255) as f64 / 255. * self.show.get() * 1.3, 7.);
@@ -293,6 +327,26 @@ impl Spirit {
                     0., 0.07, 1., c, 4., 0., 1.);
             }
         }
+    }
+    /// A Veil guardian draws back while its power returns, so that the blow lands at the moment it is ready.
+    fn strike(&self, k: Perk, fight: bool, dt: f64) {
+        if self.swing.get() < 0. {
+            if fight && self.wait.get() <= wraith::WIND {
+                let o = self.enemy(13.);
+                if !o.is_null() && o.fair() {
+                    self.foe.set(o);
+                    self.swing.set(0.);
+                    self.struck.set(false);
+                }
+            }
+            return;
+        }
+        self.swing.add(dt);
+        if !self.struck.get() && self.swing.get() >= wraith::WIND && self.wait.get() <= 0. {
+            self.struck.set(true);
+            if fight { self.invoke(k); }
+        }
+        if self.swing.get() > wraith::END { self.swing.set(-1.); }
     }
     /// The place at the hero's shoulder.
     pub fn rest(&self, h: &Ref<Actor>) {
@@ -528,8 +582,14 @@ impl Spirit {
         if b.ghost.get() >= 8. {
             let i = b.ghost.get() as i32 - 8;
             let cam = &self.g.cam;
-            self.g.gear.hold_9(&self.apparitions[i], b.m.x()-cam.x.get(), b.m.y()-cam.y.get(), b.m.z()-cam.z.get(),
-                &Q::axis(0.,1.,0.,b.yaw()), 1., 0., (1.-self.show.get()) as f32, b.ghost.get());
+            if let Some(w) = &*self.wraith.borrow() {
+                #[cfg(feature = "tests")]
+                let yaw = b.yaw() + self.shown_from.get();
+                #[cfg(not(feature = "tests"))]
+                let yaw = b.yaw();
+                let bones = w.bones([b.m.x()-cam.x.get(), b.m.y()-cam.y.get(), b.m.z()-cam.z.get()], yaw);
+                self.g.R.bodies.draw_15(&self.apparitions[i], bones, -1, 0, 0, &Arr::NULL, 0xffffff, 0xffffff, 0, 0., (1.-self.show.get()) as f32, b.ghost.get(), -1., 0, 0);
+            }
             return;
         }
         self.body.get().draw(false);

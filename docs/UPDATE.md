@@ -1,6 +1,12 @@
 # Hollowpeak update
 
-## New: wolves, towns and a fix
+## New: Perks of the Veil
+
+* 70 new perk cards, each with its own painting. Many work with the weather, food, mining or your other cards.
+* Six new guardian spirits: Varg of the Fjord, the Hollow Prior, the Queen of Thorns, the Sun Jackal, the Drowned King and the Red Oracle. Each ghost has its own colours, moves its arms and hands, and strikes in its own way.
+* A character who owns new cards loses them in version 1.1.3 or older.
+
+## Since 1.1.2: wolves, towns and a fix
 
 * Wolves no longer stop to bite while their prey runs on, so their hunts succeed far more often. Keep your sheep behind a fence. How wolves attack you and villagers has not changed.
 * More people meet on the town square around noon.
