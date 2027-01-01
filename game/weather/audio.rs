@@ -2,7 +2,7 @@
 //! and the preview tour work offline, without a decoder or an ElevenLabs connection.
 use super::*;
 use crate::prelude::{Any, arr};
-const BANK: [(&str, &[u8]); 6] = [
+static BANK: [(&str, &[u8]); 6] = [
     ("wxRain", include_bytes!("audio/rain.wav")),
     ("wxEaves", include_bytes!("audio/eaves.wav")),
     ("wxGust", include_bytes!("audio/wind.wav")),
@@ -33,7 +33,7 @@ const _: () = {
     }
 };
 fn install(g: &Game) {
-    for (name, data) in BANK {
+    for &(name, data) in &BANK {
         let key = Str::lit(name);
         if g.sound.knows(&key) {
             continue;
@@ -94,7 +94,7 @@ mod tests {
     use super::*;
     #[test]
     fn stereo_loops() {
-        for (name, wav) in BANK {
+        for &(name, wav) in &BANK {
             let pcm: Vec<_> = wav[44..]
                 .chunks_exact(2)
                 .map(|s| i16::from_le_bytes([s[0], s[1]]) as f64)
