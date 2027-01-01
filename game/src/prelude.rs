@@ -443,6 +443,7 @@ pub use crate::hp::summit::Summit;
 pub use crate::hp::summit;
 pub use crate::hp::surfaces::Surfaces;
 pub use crate::hp::surfaces;
+pub use crate::hp::labpbr;
 pub use crate::hp::swim::Swim;
 pub use crate::hp::swim;
 pub use crate::hp::tame::Tame;

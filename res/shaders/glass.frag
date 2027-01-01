@@ -2,11 +2,11 @@
 // grates), 1 the light that clear and stained panes let through, multiplied onto the picture, 2 what those panes throw back, added to it.
 #include "common.glsl"
 #include "tex.glsl"
+#include "labpbr.glsl"
 #include "sky.glsl"
 #include "lighting.glsl"
 #include "trace.glsl"
 in V { vec3 rel; vec3 lp; vec3 nor; vec4 col; vec4 mat; vec4 lt; vec2 uv; flat int layer; flat int flag; flat int lod; } i;
-layout(binding = 29) uniform sampler2DArray uSurface; // normal XY, roughness, emission
 uniform int uMode, uSide, uClear, uMirror;
 layout(location = 0) out vec4 o;
 const int CLEAR = 1, STAINED = 2, FROSTED = 3, FROZEN = 4, JEWEL = 5, GRATE = 6, WINDOW = 7;
@@ -23,14 +23,14 @@ void main() {
     int m = int(i.mat.x * 255. + .5), how = m & 7; bool wet = (m & 8) != 0, picture = (m & 16) != 0, body = how >= FROSTED && how <= GRATE;
     if (side(wet) != uSide || body != (uMode == 0)) discard; if (how == WINDOW && uClear < 2) discard;
     vec3 rel = i.rel, wp = rel + uCam.xyz, rd = normalize(rel), N = i.nor; float dist = length(rel), noise = ign(gl_FragCoord.xy); vec2 uv = gl_FragCoord.xy * uRes.zw;
-    vec4 t = picture ? texture(uTex, vec3(i.uv, i.layer)) : vec4(1); vec3 tint = lin(i.col.rgb), alb = picture ? lin(t.rgb) : tint; vec4 sf = picture ? texture(uSurface, vec3(i.uv, i.layer)) : vec4(.5, .5, .05, 0);
+    uint row = labRow(i.layer); vec2 gx = dFdx(i.uv), gy = dFdy(i.uv); vec4 t = picture ? labColour(row, i.uv, gx, gy) : vec4(1); vec3 tint = lin(i.col.rgb), alb = picture ? lin(t.rgb) : tint; vec4 sf = vec4(0, 0, .05, 0); int metal = 10; if (picture) { vec4 s = labSpec(row, i.uv, gx, gy); sf = vec4(labRelief(row, i.uv, gx, gy).xy, 1. - s.r, s.a); metal = int(s.g * 255. + .5); }
     if (how == GRATE) { if (picture && t.a < .42) discard; }
     // the surface: from the normal map where there is one, else the slow waves of glass that was poured, or the grain of frosted glass
-    vec3 tu = abs(N.x) > .5 ? vec3(0, 0, 1) : vec3(1, 0, 0), tv = abs(N.y) > .5 ? vec3(0, 0, 1) : vec3(0, -1, 0); vec2 sl = sf.rg * 2. - 1., wq = vec2(dot(wp, tu), dot(wp, tv)); float rough = how == FROSTED ? .8 : how == FROZEN ? .30 : how == JEWEL ? .12 : how == GRATE ? sf.b : how == STAINED ? .12 : .02;
+    vec3 tu = abs(N.x) > .5 ? vec3(0, 0, 1) : vec3(1, 0, 0), tv = abs(N.y) > .5 ? vec3(0, 0, 1) : vec3(0, -1, 0); vec2 sl = sf.rg, wq = vec2(dot(wp, tu), dot(wp, tv)); float rough = how == FROSTED ? .8 : how == FROZEN ? .30 : how == JEWEL ? .12 : how == GRATE ? sf.b : how == STAINED ? .12 : .02;
     if (!picture) sl = (vec2(texture(uPaint, wq * .043).r, texture(uPaint, wq * .043 + .37).r) - .5) * .05; if (how == FROSTED && !picture) sl += (vec2(texture(uPaint, wq * .71).b, texture(uPaint, wq * .71 + .5).b) - .5) * .5;
     float far = 1. - smoothstep(24., 70., dist); vec3 Np = normalize(N + (tu * sl.x + tv * sl.y) * (how == STAINED ? .35 : how == JEWEL ? 1.1 : .8) * far);
     vec3 a0 = air(vec3(0), rel, wp.y, i.lt.x, uv), k = max(air(vec3(1), rel, wp.y, i.lt.x, uv) - a0, vec3(0)); // the air in front of it: what it adds, and what it lets through
-    if (uMode == 1) { vec3 T = how == STAINED && picture ? stain(alb) : tint; o = vec4(mix(vec3(1), T, k), 1); return; }
+    if (uMode == 1) { vec3 T = how == STAINED && picture ? stain(alb) : tint; T *= metal >= 230 ? 0. : 1.; o = vec4(mix(vec3(1), T, k), 1); return; } /* lead lets nothing through */
     float cs = sat(dot(Np, -rd)), F = .04 + (max(1. - rough, .04) - .04) * pow(1. - cs, 5.); vec3 r = reflect(rd, Np); if (dot(r, N) < 0.) r = reflect(r, N);
     float ndl = dot(Np, uSun.xyz), sh = shadowAt(rel, N, 1., noise) * cloudShade(wp); vec3 amb = mix(uGnd.rgb, uAmb.rgb, Np.y * .5 + .5) * i.lt.x * i.lt.x + WARM * i.lt.y * i.lt.y + COOL * i.lt.z * i.lt.z + .004, L = uSunCol.rgb * max(ndl, 0.) * sh + amb;
     vec3 H = normalize(uSun.xyz - rd); float sp = pow(sat(dot(Np, H)), mix(900., 24., sqrt(rough))) * mix(7., .25, sqrt(rough)) * sh * step(0., ndl);

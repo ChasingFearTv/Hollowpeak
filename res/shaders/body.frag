@@ -5,7 +5,7 @@ in B { vec3 rel; vec3 nor; vec3 rn; vec3 col; vec3 rest; vec2 uv; vec4 lt; vec4 
 #ifdef PORTRAIT
 layout(location = 0) out vec4 o0;
 #elif !defined SHADOW
-layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 #endif
 int lay; vec3 PX, PY; /* how the place changes from pixel to pixel; must be taken before anything is discarded */
 vec3 bump(vec3 N, float h, float k) { vec3 px = PX, py = PY; float hx = dFdx(h), hy = dFdy(h); vec3 r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1); vec3 g = sign(det) * (hx * r1 + hy * r2); return normalize(abs(det) * N - k * g); }
@@ -138,7 +138,7 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     float dl = dot(N, normalize(vec3(-.5, .7, .62))), sp = pow(sat(dot(reflect(-V, N), normalize(vec3(-.45, .75, .5)))), 24.); bool sk = mat == M_SKIN; c *= sk ? mix(vec3(.80, .66, .68), vec3(1.05, 1.02, .98), smoothstep(-.20, .42, dl)) : mix(vec3(.62, .64, .78), vec3(1.12, 1.08, 1.), smoothstep(-.08, .16, dl)); if (sk) c += vec3(1., .95, .9) * pow(sat(dot(N, normalize(vec3(-.45, .75, .5) + V))), 24.) * .10 * eyeLit; c += gloss * smoothstep(.35, .6, sp) * .55 + vec3(.9, .85, 1.) * pow(1. - sat(N.z), 3.5) * .28; c = mix(c, sk ? c * 1.25 : i.col * 1.25 + .12, sat(glow) * .55); o0 = vec4(sat(c), 1.);
 #else
     if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0);
-    o0 = vec4(sqrt(sat(c)), float(mat) / 255.); o1 = vec4(octE(N), sat(glow), 1.); o2 = vec4(sat(i.lt.rgb), gloss);
+    o0 = vec4(sqrt(sat(c)), float(mat) / 255.); o1 = vec4(octE(N), sat(glow), 1.); o2 = vec4(sat(i.lt.rgb), gloss); o3 = vec4(0);
 #endif
 #endif
 }

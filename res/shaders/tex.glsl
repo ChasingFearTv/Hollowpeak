@@ -5,6 +5,7 @@ layout(binding = 3) uniform sampler2D uDepth;
 layout(binding = 4) uniform sampler2D uG0;        // albedo, material
 layout(binding = 5) uniform sampler2D uG1;        // normal (octahedral), glow, occlusion
 layout(binding = 6) uniform sampler2D uG2;        // sky, warm, cool light, gloss
+layout(binding = 41) uniform sampler2D uG3;       // reflectance or metal, porosity or light inside, wetness, whether these count
 layout(binding = 7) uniform sampler2D uAO;
 layout(binding = 8) uniform sampler2D uGI;
 layout(binding = 9) uniform sampler2D uCloud;

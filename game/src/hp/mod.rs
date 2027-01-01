@@ -137,6 +137,7 @@ pub mod startup;
 pub mod styles;
 pub mod suit;
 pub mod summit;
+pub mod labpbr;
 pub mod surfaces;
 pub mod swim;
 pub mod tame;

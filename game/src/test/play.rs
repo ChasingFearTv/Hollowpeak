@@ -367,6 +367,8 @@ impl Play {
             "honey" => { Play::honey(); }
             "mats" => { Play::mats(); }
             "sail" => { Play::sail(); }
+            "labpbr" => { Play::labpbr(); }
+            "waters" => { Play::waters(); }
             "spells" => { Play::spells(); }
             "loot" => { Play::loot(); }
             "ground" => { Play::ground(); }
@@ -429,7 +431,7 @@ impl Play {
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
-            s!("mats"), s!("sail"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("mats"), s!("sail"), s!("waters"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));

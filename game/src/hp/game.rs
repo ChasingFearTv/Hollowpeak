@@ -968,6 +968,8 @@ impl Game {
         self.R.ui.begin(self.win.w.get(), self.win.h.get(), max(0.5, self.win.h.get() as f32 / 1080. * self.opt.ui_scale.get()));
         if !self.no_hud.get() { self.hud.draw(real); }
         self.menu.draw(real);
+        if !self.world.peek().is_null() { labpbr::Labs::tick(&self.R, self.world.peek(), self.cam.x.get(), self.cam.y.get(), self.cam.z.get()); }
+        self.soak(if paused { 0. } else { dt });
         self.R.frame(real);
         self.sound.master.set(self.opt.master.get());
         self.sound.effects.set(self.opt.effects.get());
@@ -2540,3 +2542,16 @@ impl Shot {
     pub fn construct(&self) {}
 }
 
+
+impl Game {
+    /// Rain wets the land within a minute and fills hollows more slowly; afterwards it dries, the hollows last.
+    pub fn soak(&self, dt: f64) {
+        let rain = if self.state.get() == Game::PLAY { self.air.rain.get() } else { 0. };
+        let step = |v: f32, to: f64, up: f64, down: f64| {
+            let d = to - v as f64;
+            (v as f64 + d.clamp(-dt / down, dt / up)).clamp(0., 1.) as f32
+        };
+        self.R.wet.set(step(self.R.wet.get(), (rain * 1.6).min(1.), 25., 150.));
+        self.R.puddles.set(step(self.R.puddles.get(), if rain > 0.15 { rain.min(1.) } else { 0. }, 90., 300.));
+    }
+}

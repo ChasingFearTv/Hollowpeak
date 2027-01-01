@@ -348,43 +348,6 @@ impl Surfaces {
             }
         }
     }
-    /// near: size of the array, RES or twice as much; more: how many materials of the library follow, with maps of their own.
-    pub fn upload(baked: &Arr<Arr<i8>>, overrides: &Arr<Arr<Arr<i8>>>, levels: i32, looks: &Arr<i32>, near: i32, more: i32) -> i32 {
-        let layers: i32 = overrides.len();
-        let id: i32 = Gpu::tex3(glc::GL_TEXTURE_2D_ARRAY, glc::GL_RGBA8, near, near, layers + more, 1 + trailing_zeros(near), glc::GL_LINEAR, glc::GL_REPEAT);
-        let maps: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(layers);
-        List::range(0, layers).parallel().for_each(|&l: &i32| {
-            let rgba: Arr<i8> = if !overrides[l].is_null() { overrides[l].clone()[trailing_zeros(Art::N / Surfaces::RES)].clone() } else { baked[l * levels
-                + 1].clone() };
-            maps.set(l, Surfaces::map(l, &rgba, looks[l]));
-            {
-                let mut s: i32 = Surfaces::RES;
-                while s < near {
-                    maps.set(l, Textures::twice(&maps[l]));
-                    s *= 2;
-                }
-            }
-        });
-        let b: Buf = Buf::new_big(near * near * 4);
-        for l in 0..layers {
-            b.clear();
-            b.put_bytes(&maps[l].clone()).flip();
-            Gl::gl_texture_sub_image3_d(id, 0, 0, 0, l, near, near, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &b);
-        }
-        for from in (0..more).step_by(16) {
-            let o: i32 = from;
-            let some: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(min(16, more - o));
-            List::range(0, some.len()).parallel().for_each(|&k: &i32| { some.set(k, Library::surface(o + k, near)); });
-            for k in 0..some.len() {
-                b.clear();
-                b.put_bytes(&some[k].clone()).flip();
-                Gl::gl_texture_sub_image3_d(id, 0, 0, 0, layers + o + k, near, near, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &b);
-            }
-        }
-        Gl::gl_generate_texture_mipmap(id);
-        Gl::gl_texture_parameterf(id, glc::GL_TEXTURE_MAX_ANISOTROPY, 4.);
-        id
-    }
     pub fn height(d: &Arr<i8>, x: i32, y: i32) -> f32 { (d[4 * ((x & 255) + (y & 255) * Surfaces::RES) + 3] as i32 & 255) as f32 / 255. }
     pub fn map(l: i32, d: &Arr<i8>, look: i32) -> Arr<i8> {
         let out: Arr<i8> = Arr::<i8>::new(d.len());

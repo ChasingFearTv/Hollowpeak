@@ -1134,7 +1134,7 @@ impl Textures {
     }
     /// Paints everything this game's worlds need and hands it to the renderer.
     pub fn install(r: &Ref<Renderer>) {
-        r.block_textures.set(Textures::set_build(r));
+        Textures::set_build(r);
         r.ground_textures.set(Grounds::build());
         r.looks(&Textures::looks());
     }
@@ -1165,68 +1165,38 @@ impl Textures {
             Art::load(&means);
             Textures::st().loaded.set(true);
         }
-        // pictures from the folder art are twice as fine; then everything else is stretched to their size in the largest step and stays as it was in the others
-        let mut fine: bool = false;
-        for q in Art::st().px.slice() { fine |= !q.is_null(); }
-        let up: i32 = if fine { 1 } else { 0 };
         let L: i32 = Art::st().layers.get();
-        let lm: i32 = lv + up;
-        let own: Arr<Arr<Arr<i8>>> = Arr::<Arr<Arr<i8>>>::new(L);
-        List::range(0, L).parallel().for_each(|&l: &i32| {
-            if !Art::st().px[l].is_null() { own.set(l, Textures::mips(&Art::st().px[l].clone(), lm, Art::holes(l))); }
-        });
         let more: bool = L + Library::PICTURED <= 256 && Library::there();
         if more { Library::place(L); }
-        if !renderer.is_null() { renderer.library_layer.set(if more { L } else { 0 }); }
-        // the quality setting leaves out the finest steps; whatever is seen from further away stays the same
-        let want: i32 = if renderer.is_null() { Textures::N << up } else { renderer.q.block_size() };
-        let mut drop: i32 = 0;
-        while Textures::N << up >> drop > want { drop += 1; }
-        let S: i32 = Textures::N << up >> drop;
-        let near: i32 = max(Surfaces::RES, S / 2);
-        Textures::st().size.set(S);
-        if !renderer.is_null() {
-            renderer.surface_maps.set(Surfaces::upload(&all, &own, lv, &Textures::looks(), near, if more { Library::PICTURED } else { 0 }));
-        }
-        let steps: i32 = lm - drop;
-        let id: i32 = Gpu::tex3(glc::GL_TEXTURE_2D_ARRAY, glc::GL_RGBA8, S, S, L + (if more { Library::PICTURED } else { 0 }), steps, glc::GL_LINEAR,
-            glc::GL_REPEAT);
-        let b: Buf = Buf::new_big(S * S * 4);
-        for l in 0..L {
-            for m in drop..lm {
-                b.clear();
-                b.put_bytes(&(if !own[l].is_null() { own[l][m].clone() } else if m < up { Textures::twice(&all[l * lv]) } else { all[l * lv
-                    + m - up].clone() })).flip();
-                let s: i32 = max(1, Textures::N << up >> m);
-                Gl::gl_texture_sub_image3_d(id, m - drop, 0, 0, l, s, s, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &b);
-            }
-        }
+        if renderer.is_null() { return 0; }
+        renderer.library_layer.set(if more { L } else { 0 });
+        // pictures from the folder art are finer than what is painted here
+        let looks: Arr<i32> = Textures::looks();
+        let px: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(L);
+        let maps: Arr<Arr<i8>> = Arr::<Arr<i8>>::new(L);
+        List::range(0, L).parallel().for_each(|&l: &i32| {
+            let own: Arr<i8> = Art::st().px[l].clone();
+            let small: Arr<i8> = if own.is_null() { all[l * lv + 1].clone() } else { Textures::mips(&own, 1 + trailing_zeros(Art::N / Surfaces::RES),
+                Art::holes(l))[trailing_zeros(Art::N / Surfaces::RES)].clone() };
+            px.set(l, if own.is_null() { all[l * lv].clone() } else { own });
+            maps.set(l, Surfaces::map(l, &small, looks[l]));
+        });
+        let want: i32 = renderer.q.block_size();
+        Textures::st().size.set(want);
+        let means: Vec<[u8; 3]> = labpbr::Labs::install(renderer, labpbr::blocks(&px, &maps, if more { Library::PICTURED } else { 0 }), (L + if more {
+            Library::PICTURED } else { 0 }) as usize, want as usize);
         if more {
-            for from in (0..Library::PICTURED).step_by(16) {
-                let o: i32 = from;
-                let some: Arr<Arr<Arr<i8>>> = Arr::<Arr<Arr<i8>>>::new(min(16, Library::PICTURED - o));
-                List::range(0, some.len()).parallel().for_each(|&k: &i32| { some.set(k, Textures::mips(&Library::colour(o + k, S), steps, false)); });
-                for k in 0..some.len() {
-                    for m in 0..steps {
-                        b.clear();
-                        b.put_bytes(&some[k][m].clone()).flip();
-                        let s: i32 = max(1, S >> m);
-                        Gl::gl_texture_sub_image3_d(id, m, 0, 0, L + o + k, s, s, 1, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &b);
-                    }
-                }
+            for m in 0..Library::PICTURED {
+                let c: [u8; 3] = means[(L + m) as usize];
+                Blocks::st().MAT.set(Blocks::LIB0 + m, arr![c[0] as i32, c[1] as i32, c[2] as i32]);
             }
         }
-        Gl::gl_texture_parameterf(id, glc::GL_TEXTURE_MAX_ANISOTROPY, 8.);
-        id
+        renderer.block_textures.get()
     }
     /// Loads the block textures again when the quality setting asks for another size.
     pub fn resize(r: &Ref<Renderer>) {
         if Textures::st().size.get() == 0 || r.q.block_size() == Textures::st().size.get() { return; }
-        let was: i32 = r.block_textures.get();
-        let maps: i32 = r.surface_maps.get();
-        r.block_textures.set(Textures::again(r));
-        Gl::gl_delete_textures(was);
-        Gl::gl_delete_textures(maps);
+        Textures::again(r);
         Log::info(&cat!("block textures: ", Textures::st().size.get(), " px"));
     }
     /// The same picture at twice the size, running on over its border.

@@ -4,6 +4,8 @@ pub mod place_test;
 pub mod tested;
 pub mod town_test;
 pub mod update_check;
+mod labs;
+mod waters;
 pub mod beta_check;
 pub mod door_check;
 pub mod dungeon_test;

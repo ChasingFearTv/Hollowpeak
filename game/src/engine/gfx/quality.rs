@@ -72,6 +72,10 @@ pub struct Quality {
     pub glass_detail: Var<i32>,
     /// What glass mirrors: 0 follows the preset; 1 the sky, 2 what is on the screen, 3 also what is not, by ray tracing.
     pub glass_mirror: Var<i32>,
+    /// Depth of surfaces: 0 by the preset, then flat, close by, everywhere.
+    pub relief: Var<i32>,
+    /// What smooth and wet surfaces mirror: 0 by the preset, then the sky, the picture on the screen, the world by ray tracing.
+    pub shine: Var<i32>,
 }
 impl rt::Obj for Quality {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 108, name: "engine.gfx.Quality", above: &[] };
@@ -157,6 +161,12 @@ impl Quality {
     pub fn mirror_level(&self) -> i32 {
         if self.glass_mirror.get() >= 1 && self.glass_mirror.get() <= 3 { self.glass_mirror.get() } else { clamp_i((self.preset.get() + 1) as i64, 1, 3) }
     }
+    pub fn relief_level(&self) -> i32 {
+        if self.relief.get() >= 1 && self.relief.get() <= 3 { self.relief.get() - 1 } else if self.preset.get() == 0 { 1 } else { 2 }
+    }
+    pub fn shine_level(&self) -> i32 {
+        if self.shine.get() >= 1 && self.shine.get() <= 3 { self.shine.get() - 1 } else { clamp_i(self.preset.get() as i64, 0, 2) }
+    }
     pub fn rt(&self, p: i32) {
         self.rt_preset.set(p);
         self.rt_light.set(p > 0);
@@ -183,7 +193,7 @@ impl Quality {
             ("cloudShade", &self.cloud_shade), ("renderer", &self.renderer), ("frameCap", &self.frame_cap), ("windowWidth", &self.window_width),
             ("windowHeight", &self.window_height), ("sunShadows", &self.sun_shadows), ("filtering", &self.filtering), ("water", &self.water),
             ("materialQuality", &self.material_quality), ("blockTextures", &self.block_textures), ("glassDetail", &self.glass_detail), ("glassMirror",
-            &self.glass_mirror)]
+            &self.glass_mirror), ("surfaceRelief", &self.relief), ("surfaceShine", &self.shine)]
     }
     pub fn load(&self, f: &Path) { crate::hand::load(f, &self.fields(), "could not read settings"); }
 }

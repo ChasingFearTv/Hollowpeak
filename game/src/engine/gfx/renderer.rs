@@ -28,6 +28,11 @@ pub struct Renderer {
     pub block_textures: Var<i32>,
     pub ground_textures: Var<i32>,
     pub surface_maps: Var<i32>,
+    /// Materials: occlusion with height and smoothness with the rest, then all four maps in full size; see labpbr.rs.
+    pub materials: Var<[i32; 6]>,
+    /// How wet the land is from rain, and how full its puddles are, 0 to 1.
+    pub wet: Var<f32>,
+    pub puddles: Var<f32>,
     pub looks_buf: Fin<i32>,
     pub face_rects: Fin<Arr<f32>>,
     pub flat: Var<bool>,
@@ -234,7 +239,7 @@ impl Renderer {
         Fin::init(&self.held_pos, Arr::<f32>::new(3));
         Fin::init(&self.select, arr![0., 0., 0., -1.]);
         Fin::init(&self.player, Arr::<f32>::new(3));
-        Fin::init(&self.looks_buf, Gpu::buffer(2048));
+        Fin::init(&self.looks_buf, Gpu::buffer(6144));
         Fin::init(&self.face_rects, Arr::<f32>::new(64));
         Fin::init(&self.mask, Arr::<i8>::new(64 * 64));
         self.mask_dirty.set(true);
@@ -308,6 +313,21 @@ impl Renderer {
     }
     /// Whatever is painted like fire glows.
     pub fn looks(&self, per_layer: &Arr<i32>) { Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 0, &per_layer.copy_of(512)); }
+    /// The small copies of all materials, and the large ones of those close by: colour, slope, occlusion with height, smoothness with the rest.
+    pub fn set_materials(&self, base: [i32; 4], large: [i32; 4]) {
+        self.block_textures.set(base[0]);
+        self.surface_maps.set(base[1]);
+        self.materials.set([base[2], base[3], large[0], large[1], large[2], large[3]]);
+    }
+    /// Where each material lies: layer of the small copy << 16, how far the large one is faded in << 8, its place plus one.
+    pub fn material_slots(&self, t: &[i32]) { Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 2048, &Arr::from_vec(t.to_vec())); }
+    pub fn material_means(&self, t: &[i32]) { Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 4096, &Arr::from_vec(t.to_vec())); }
+    pub fn bind_materials(&self) {
+        Renderer::tex(0, self.block_textures.get());
+        Renderer::tex(29, self.surface_maps.get());
+        for (i, t) in self.materials.get().into_iter().enumerate() { Renderer::tex(35 + i as i32, t); }
+        Gl::gl_bind_buffer_base(glc::GL_SHADER_STORAGE_BUFFER, 13, self.looks_buf.get());
+    }
     /// Sets how ground and walls are filtered, whenever the option or one of the pictures is another.
     pub fn filter(&self) {
         let now: Arr<i32> = arr![self.q.filtering.get(), self.block_textures.get(), self.ground_textures.get(), self.surface_maps.get(),
@@ -377,8 +397,8 @@ impl Renderer {
     /// things (it reads the copied scene), then the light all clear panes let through, then what they throw back. The last two give the same result in any
     /// order.
     pub fn glass(&self, side: i32) {
-        Renderer::tex(29, self.surface_maps.get());
-        // the fog uses this place too
+        self.bind_materials();
+        // the fog uses one of these places too
         self.scene.peek().bind();
         Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
         Gl::gl_enable(glc::GL_CULL_FACE);
@@ -708,6 +728,7 @@ impl Renderer {
         for i in (0..64).step_by(4) {
             self.v4(self.glow[i] as f64, self.glow[i + 1] as f64, self.glow[i + 2] as f64, self.glow[i + 3] as f64);
         }
+        self.v4(self.wet.get() as f64, self.puddles.get() as f64, self.q.relief_level() as f64, self.q.shine_level() as f64);
         self.glows.set(0);
         self.u.flip();
         Gl::gl_named_buffer_sub_data(self.ubo.get(), 0, &self.u);
@@ -730,8 +751,7 @@ impl Renderer {
             Gl::gl_clear_tex_image_5(self.ground_textures.get(), 0, glc::GL_RGBA, glc::GL_FLOAT, &arr![0.5, 0.5, 0.5, 0.5]);
         }
         Renderer::tex(24, self.ground_textures.get());
-        Renderer::tex(29, self.surface_maps.get());
-        Gl::gl_bind_buffer_base(glc::GL_SHADER_STORAGE_BUFFER, 13, self.looks_buf.get());
+        self.bind_materials();
         Renderer::tex(19, self.cloud_sh.get());
         Renderer::tex(20, self.noise3.get());
         self.vox.bind();
@@ -833,6 +853,7 @@ impl Renderer {
         Renderer::tex(4, T.g0.get());
         Renderer::tex(5, T.g1.get());
         Renderer::tex(6, T.g2.get());
+        Renderer::tex(41, T.g3.get());
         Renderer::tex(12, T.depth_c.get());
         Gpu::time(&s!("sky"));
         if !self.luts_done.get() {
@@ -1333,6 +1354,8 @@ pub struct Targets {
     pub g0: Var<i32>,
     pub g1: Var<i32>,
     pub g2: Var<i32>,
+    /// Reflectance or metal, porosity or light inside, wetness, and whether these count.
+    pub g3: Var<i32>,
     pub hdr: Var<i32>,
     pub hdr_c: Var<i32>,
     pub ao: Var<i32>,
@@ -1374,6 +1397,7 @@ impl Targets {
         self.g0.set(Gpu::tex(glc::GL_RGBA8, w, h, 1, N, C));
         self.g1.set(Gpu::tex(glc::GL_RGBA16F, w, h, 1, N, C));
         self.g2.set(Gpu::tex(glc::GL_RGBA8, w, h, 1, N, C));
+        self.g3.set(Gpu::tex(glc::GL_RGBA8, w, h, 1, N, C));
         self.hdr.set(Gpu::tex(glc::GL_RGBA16F, w, h, 1, L, C));
         self.hdr_c.set(Gpu::tex(glc::GL_RGBA16F, w, h, 1, L, C));
         self.ao.set(Gpu::tex(glc::GL_R8, self.hw.get(), self.hh.get(), 1, L, C));
@@ -1386,12 +1410,12 @@ impl Targets {
             Gl::gl_clear_tex_image(self.sh.peek()[i], 0, glc::GL_RGBA, glc::GL_FLOAT, &Default::default());
         }
         for i in 0..2 { self.cl.get().set(i, Gpu::tex(glc::GL_RGBA16F, self.hw.get(), self.hh.get(), 1, L, C)); }
-        self.f_g.set(Gpu::fbo(self.depth.get(), &arr![self.g0.get(), self.g1.get(), self.g2.get()]));
+        self.f_g.set(Gpu::fbo(self.depth.get(), &arr![self.g0.get(), self.g1.get(), self.g2.get(), self.g3.get()]));
         self.f_l.set(Gpu::fbo(0, &arr![self.hdr.get()]));
         self.f_w.set(Gpu::fbo(self.depth.get(), &arr![self.hdr.get()]));
     }
     pub fn free(&self) {
-        Gl::gl_delete_textures_1(&arr![self.depth.get(), self.depth_c.get(), self.g0.get(), self.g1.get(), self.g2.get(), self.hdr.get(), self.hdr_c.get(),
+        Gl::gl_delete_textures_1(&arr![self.depth.get(), self.depth_c.get(), self.g0.get(), self.g1.get(), self.g2.get(), self.g3.get(), self.hdr.get(), self.hdr_c.get(),
             self.ao.get(), self.ao2.get(), self.cl_low.get(), self.gi.peek()[0], self.gi.peek()[1], self.gi.peek()[2], self.gi.peek()[3], self.sh.peek()[0],
             self.sh.peek()[1], self.sh.peek()[2], self.sh.peek()[3], self.cl.peek()[0], self.cl.peek()[1]]);
         Gl::gl_delete_framebuffers_1(&arr![self.f_g.get(), self.f_l.get(), self.f_w.get()]);

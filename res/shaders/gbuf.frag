@@ -1,11 +1,11 @@
 #include "common.glsl"
 #include "tex.glsl"
+#include "labpbr.glsl"
 in V { vec3 rel; vec3 lp; vec3 nor; vec4 col; vec4 mat; vec4 lt; vec2 uv; flat int layer; flat int flag; flat int lod; } i;
 layout(std430, binding = 9) readonly buffer Palette { uvec2 pal[256]; }; // see trace.glsl
-layout(std430, binding = 13) readonly buffer Looks { uint look[512]; };   // per block texture layer, see Renderer.looks
 layout(binding = 24) uniform sampler2DArray uGround;                      // close-up textures of natural materials: colour factor * .5, height
-layout(binding = 29) uniform sampler2DArray uSurface; // normal XY, roughness, emission
-layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uint row; // of the material, see labRow
 /* Textures laid on from three sides. Sides with no weight are not read at all, see the weights in main. */
 vec4 tri(vec3 p, vec3 w, vec3 gx, vec3 gy) {
     vec4 c = vec4(0);
@@ -79,9 +79,9 @@ float sink(inout vec3 p, vec3 w, float l, vec3 n, float deep, float lod) {
 
 /* Relief of block faces. tu and tv are the ways the texture runs, in metres. Moves uv to where the eye really meets the surface; returns how much the relief shades itself from the sun. */
 float relief(inout vec2 uv, vec2 gx, vec2 gy, vec3 tu, vec3 tv, vec3 n, float deep) {
-    float lod = max(0., log2(max(length(gx), length(gy)) * float(textureSize(uTex, 0).x))), l = float(i.layer); vec3 v = normalize(-i.rel); vec2 e = vec2(dot(v, tu) / dot(tu, tu), dot(v, tv) / dot(tv, tv)); float z = max(dot(v, n), .16); int S = int(mix(18., 7., z) * mix(2., 1., smoothstep(1.5, 5., length(i.rel)))); vec2 st = -e / z * deep / float(S);
-    float was = 1., at = 1., hw = 1., h = textureLod(uTex, vec3(uv, l), lod).a; for (int k = 0; k < S && h < at; k++) { was = at; hw = h; at -= 1. / float(S); uv += st; h = textureLod(uTex, vec3(uv, l), lod).a; } float a = h - at, b = was - hw; if (at < 1.) { float t = a / max(a + b, 1e-4); uv -= st * t; h = mix(h, hw, t); }
-    float s = dot(uSun.xyz, n); if (s < .05) return 0.; e = vec2(dot(uSun.xyz, tu) / dot(tu, tu), dot(uSun.xyz, tv) / dot(tv, tv)) / max(s, .22) * deep; float o = 0.; for (int k = 1; k < 7; k++) { float t = float(k) / 7.; o = max(o, textureLod(uTex, vec3(uv + e * t * (1. - h), l), lod).a - mix(h, 1., t)); } return smoothstep(.02, .22, o);
+    float lod = max(0., log2(max(length(gx), length(gy)) * float(textureSize(uDeep, 0).x))); vec3 v = normalize(-i.rel); vec2 e = vec2(dot(v, tu) / dot(tu, tu), dot(v, tv) / dot(tv, tv)); float z = max(dot(v, n), .16); int S = int(mix(18., 7., z) * mix(2., 1., smoothstep(1.5, 5., length(i.rel)))); vec2 st = -e / z * deep / float(S);
+    float was = 1., at = 1., hw = 1., h = labHeight(row, uv, lod); for (int k = 0; k < S && h < at; k++) { was = at; hw = h; at -= 1. / float(S); uv += st; h = labHeight(row, uv, lod); } float a = h - at, b = was - hw; if (at < 1.) { float t = a / max(a + b, 1e-4); uv -= st * t; h = mix(h, hw, t); }
+    float s = dot(uSun.xyz, n); if (s < .05) return 0.; e = vec2(dot(uSun.xyz, tu) / dot(tu, tu), dot(uSun.xyz, tv) / dot(tv, tv)) / max(s, .22) * deep; float o = 0.; for (int k = 1; k < 7; k++) { float t = float(k) / 7.; o = max(o, labHeight(row, uv + e * t * (1. - h), lod) - mix(h, 1., t)); } return smoothstep(.02, .22, o);
 }
 /* Distant land is a plain surface, but the world is made of blocks: a block is solid when its middle lies below the surface. Walks along the view to the block that would be seen and returns the way its face looks; id is a number of its own. */
 vec3 blockFace(vec3 N, out float id) {
@@ -100,10 +100,12 @@ float crags(inout vec3 col, inout vec3 N, vec3 wp, vec3 w, vec3 dx, vec3 dy, flo
     vec3 land = col; if (snow > .02) { float q = smoothstep(.72, .86, lum) * (1. - white); land = mix(land, vec3(.40, .42, .28) * mix(.8, 1.15, macro), q * .8); } /* the coarse mesh had painted snow here */ land *= mix(.86, 1.10, h);
     col = mix(mix(land, r, bare), sn, ledge); N = bump(G, (t.a * .60 + b.a * .9) * P * .062 * mix(.22, 1., bare * (1. - ledge * .6)), .95); return bare * (1. - ledge);
 }
+/* How much water natural ground takes up, and how much light wanders through it, as in LabPBR */
+float groundInside(float l) { return (l == 9. ? 170. : l == 3. ? 120. : l == 4. || l == 5. || l == 6. || l == 10. ? 20. : l == 2. ? 48. : 50.) / 255.; }
 void main() {
     vec3 wp = i.rel + uCam.xyz; float dist = length(i.rel);
     if (covered(i.rel, i.lod)) discard; // distant tiles give way to finished near geometry
-    vec3 N = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), col = i.col.rgb; if (i.flag == 6 && !gl_FrontFacing) N = N; vec4 lt = i.lt; float glow = i.col.a, gloss = 0.; int mat = M_GROUND; float bareRock = 0., rock0 = i.mat.y; vec3 N0 = N;
+    vec3 N = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), col = i.col.rgb; if (i.flag == 6 && !gl_FrontFacing) N = N; vec4 lt = i.lt; float glow = i.col.a, gloss = 0.; int mat = M_GROUND; float bareRock = 0., rock0 = i.mat.y, occ = 1., f0 = 10. / 255., inside = 40. / 255., lab = 1.; vec3 N0 = N; float near2 = uWet.z * .5; /* how far the relief of surfaces is worked out */
     vec3 w = pow(abs(N), vec3(6.)); w /= w.x + w.y + w.z; w = max(w - .03, 0.); w /= w.x + w.y + w.z;
     if (i.flag == 0 || i.flag == 3 && i.layer == 0) {
         float fd = smoothstep(60., 320., dist); float fb = smoothstep(30., 200., dist); vec3 dx = dFdx(i.rel), dy = dFdy(i.rel); vec4 a = vec4(0), b = vec4(0); if (fd < 1.) a += tri(wp * .0469, w, dx * .0469, dy * .0469) * (1. - fd); if (fd > 0.) a += tri(wp * .0072, w, dx * .0072, dy * .0072) * fd; if (fb < 1.) b += tri(wp * .1875, w, dx * .1875, dy * .1875) * (1. - fb); if (fb > 0.) b += tri(wp * .0237, w, dx * .0237, dy * .0237) * fb; float near = exp(-dist * .012), grass = i.mat.x, rock = i.flag == 3 ? 0. : i.mat.y, soft = i.mat.z, bark = i.lod > 0 ? 0. : i.mat.w;
@@ -125,24 +127,24 @@ void main() {
                 if (v != 0u) {
                     uint px = pal[v].x; float l = float(px >> 27); bool turf = l == 0.; vec3 pc = unpackUnorm4x8(px).rgb, base = i.col.rgb; float same = 1. - smoothstep(.05, .22, length(base / (luma(base) + .05) - pc / (luma(pc) + .05)) * .5 + abs(luma(base) - luma(pc)) * .6); if (!turf) base = mix(pc, base, same); else base = mix(base, base * vec3(1.02, 1.04, .94), .5);
                     vec3 gp = wp * .36 + terrainUV(wp,l), gx = dx * .36, gy = dy * .36; bool rocky = l == 4. || l == 5. || l == 6. || l == 10.; float deep = l == 3. || l == 2. ? .035 : turf ? .06 : l == 9. ? .03 : rocky ? .13 : .085, self = 0.;
-                    if (dist < 20.) self = sink(gp, w, l, N, deep * smoothstep(20., 12., dist), max(0., log2(max(length(gx), length(gy)) * float(textureSize(uGround, 0).x)))); vec4 t = gtriG(gp, w, l, gx, gy), t2 = gtriG(wp * .083 + .31 + terrainUV(wp*.27,l), w, l, dx * .083, dy * .083); if (rocky && dist < 14.) { vec4 t4 = gtriG(wp * 1.31 + .17, w, l, dx * 1.31, dy * 1.31); float d4 = smoothstep(14., 4., dist); t.rgb *= mix(vec3(1), t4.rgb * 2., .45 * d4); t.a += (t4.a - .5) * .22 * d4; } float m = smoothstep(5., 34., dist); vec3 k = mix(t.rgb, t2.rgb, m * .75) * 2.; float hh = mix(t.a, t2.a * 2.2, m * .75); k *= mix(1., mix(.74, 1.16, smoothstep(.1, .85, mix(t.a, t2.a, m * .75))), rocky ? 1. : .6) * (1. - .45 * self * step(.3, lt.x));
+                    if (dist < 20. * near2) self = sink(gp, w, l, N, deep * smoothstep(20. * near2, 12. * near2, dist), max(0., log2(max(length(gx), length(gy)) * float(textureSize(uGround, 0).x)))); vec4 t = gtriG(gp, w, l, gx, gy), t2 = gtriG(wp * .083 + .31 + terrainUV(wp*.27,l), w, l, dx * .083, dy * .083); if (rocky && dist < 14.) { vec4 t4 = gtriG(wp * 1.31 + .17, w, l, dx * 1.31, dy * 1.31); float d4 = smoothstep(14., 4., dist); t.rgb *= mix(vec3(1), t4.rgb * 2., .45 * d4); t.a += (t4.a - .5) * .22 * d4; } float m = smoothstep(5., 34., dist); vec3 k = mix(t.rgb, t2.rgb, m * .75) * 2.; float hh = mix(t.a, t2.a * 2.2, m * .75); k *= mix(1., mix(.74, 1.16, smoothstep(.1, .85, mix(t.a, t2.a, m * .75))), rocky ? 1. : .6) * (1. - .45 * self * step(.3, lt.x));
                     if (turf) { float shade = smoothstep(.93, .62, lt.x) * smoothstep(.40, .62, a.r * .6 + j.r * .4); if (shade > .01) { vec4 t3 = gtriG(wp * .41, w, 13., dx * .41, dy * .41); k = mix(k, t3.rgb * 2., smoothstep(.35, .6, shade + (t3.a - .5) * .5)); } }
-                    float macro = mix(.90, 1.10, a.r) * mix(.96, 1.04, dab); col = mix(col, base * k * macro, cl); gloss = groundShine(l,t.a,t.rgb)*cl; h = mix(h, hh * (l == 3. || l == 2. ? .05 : l == 0. ? .07 : rocky ? .15 : .11) + rock * a.r * .24, cl); N = bump(dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), h * ROUGH, .95);
+                    float macro = mix(.90, 1.10, a.r) * mix(.96, 1.04, dab); col = mix(col, base * k * macro, cl); gloss = groundShine(l,t.a,t.rgb)*cl; inside = groundInside(l); h = mix(h, hh * (l == 3. || l == 2. ? .05 : l == 0. ? .07 : rocky ? .15 : .11) + rock * a.r * .24, cl); N = bump(dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), h * ROUGH, .95);
                 }
             }
             float ug = smoothstep(uWater.x + .4, uWater.x - 1.5, wp.y) * step(.2, lt.x); col = mix(col, col * vec3(.72, .84, .82), ug);
         } else { /* turned, forged and carved parts of furnishings: light ones are polished, dark ones rough, none of them quite even */
-            vec4 f = tri(wp * 1.9, w, dx * 1.9, dy * 1.9), f2 = tri(wp * .62, w, dx * .62, dy * .62); float sat0 = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)); gloss = mix(.10, .30, smoothstep(.35, .7, f2.r)) * mix(.6, 1.15, f.r) * mix(1.5, .8, smoothstep(.0, .3, sat0)); col *= mix(.88, 1.1, b.r) * mix(.94, 1.05, f.b); mat = glow > .1 ? M_GLOW : M_BODY; N = bump(N, (f.r * .010 + f2.r * .014) * near * ROUGH, .7); }
+            vec4 f = tri(wp * 1.9, w, dx * 1.9, dy * 1.9), f2 = tri(wp * .62, w, dx * .62, dy * .62); float sat0 = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)); gloss = mix(.10, .30, smoothstep(.35, .7, f2.r)) * mix(.6, 1.15, f.r) * mix(1.5, .8, smoothstep(.0, .3, sat0)); col *= mix(.88, 1.1, b.r) * mix(.94, 1.05, f.b); mat = glow > .1 ? M_GLOW : M_BODY; lab = 0.; N = bump(N, (f.r * .010 + f2.r * .014) * near * ROUGH, .7); }
     } else if (i.flag == 1 || i.flag == 4) {
-        vec2 uv = i.uv, gx = dFdx(uv), gy = dFdy(uv); mat = M_BLOCK; float bev = 0., self = 0., dt = gx.x * gy.y - gx.y * gy.x; uint lk = look[i.layer & 255]; int land = int(lk >> 24) - 1; vec3 rx = dFdx(i.rel), ry = dFdy(i.rel), tu = vec3(0), tv = vec3(0), n0 = N, wq = wp;
+        vec2 uv = i.uv, gx = dFdx(uv), gy = dFdy(uv); mat = M_BLOCK; float bev = 0., self = 0., dt = gx.x * gy.y - gx.y * gy.x; uint lk = look[i.layer & 255]; row = labRow(i.layer); int land = int(lk >> 24) - 1; vec3 rx = dFdx(i.rel), ry = dFdy(i.rel), tu = vec3(0), tv = vec3(0), n0 = N, wq = wp;
         bool solid = abs(dt) > 1e-14 && (lk & 0x600u) == 0u && dist < 46.; if (solid) { tu = (rx * gy.y - ry * gx.y) / dt; tv = (ry * gx.x - rx * gy.x) / dt; solid = dot(tu, tu) > 1e-6 && dot(tv, tv) > 1e-6 && dot(tu, tu) < 1e4 && dot(tv, tv) < 1e4; }
         if (land >= 0) { /* natural ground runs on from block to block: no joints, no repeated squares, every material as soft or as rough as it is in nature */
             vec3 an = abs(N), w = an.y > .6 ? vec3(0, 1, 0) : an.x > an.z ? vec3(1, 0, 0) : vec3(0, 0, 1), dx = dFdx(i.rel), dy = dFdy(i.rel); float l = float(land), a = tri(wp * .043, w, dx * .043, dy * .043).r; bool rocky = l == 4. || l == 5. || l == 6. || l == 10., softy = l == 2. || l == 3. || l == 0. || l == 9.;
-            vec3 gp = wp * (rocky ? .40 : .34) + terrainUV(wp,l), gx3 = dx * (rocky ? .40 : .34), gy3 = dy * (rocky ? .40 : .34); float deep = l == 2. || l == 3. ? .035 : l == 0. ? .06 : l == 9. ? .02 : rocky ? .15 : .09, sf = 0.; if (dist < 20.) sf = sink(gp, w, l, N, deep * smoothstep(20., 12., dist), max(0., log2(max(length(gx3), length(gy3)) * 512.)));
+            vec3 gp = wp * (rocky ? .40 : .34) + terrainUV(wp,l), gx3 = dx * (rocky ? .40 : .34), gy3 = dy * (rocky ? .40 : .34); float deep = l == 2. || l == 3. ? .035 : l == 0. ? .06 : l == 9. ? .02 : rocky ? .15 : .09, sf = 0.; if (dist < 20. * near2) sf = sink(gp, w, l, N, deep * smoothstep(20. * near2, 12. * near2, dist), max(0., log2(max(length(gx3), length(gy3)) * 512.)));
             vec4 g1 = gtriG(gp, w, l, gx3, gy3), g2 = gtriG(wp * .083 + .31 + terrainUV(wp*.27,l), w, l, dx * .083, dy * .083); if (rocky && dist < 14.) { vec4 g4 = gtriG(wp * 1.31 + .17, w, l, dx * 1.31, dy * 1.31); float d4 = smoothstep(14., 4., dist); g1.rgb *= mix(vec3(1), g4.rgb * 2., .45 * d4); g1.a += (g4.a - .5) * .22 * d4; }
             float m = smoothstep(5., 34., dist), hh = mix(g1.a, g2.a * 2.2, m * .75); vec3 k = mix(g1.rgb, g2.rgb, m * .75) * 2.; k *= mix(1., mix(.76, 1.14, smoothstep(.1, .85, mix(g1.a, g2.a, m * .75))), softy ? .45 : rocky ? 1. : .7) * (1. - (softy ? .30 : .45) * sf * step(.3, lt.x));
             uint e = uint(i.mat.x * 255. + .5); vec2 u = i.uv; vec4 d4 = vec4(u.x, 1. - u.x, 1. - u.y, u.y); float wob = (a - .5) * .10 + (g1.a - .5) * .07, wdt = (softy ? .16 : .10) + fwidth(u.x) * .5; vec4 kk = vec4((e & 1u) != 0u ? smoothstep(wdt, 0., d4.x + wob) : 0., (e & 2u) != 0u ? smoothstep(wdt, 0., d4.y + wob) : 0., (e & 4u) != 0u ? smoothstep(wdt, 0., d4.z + wob) : 0., (e & 8u) != 0u ? smoothstep(wdt, 0., d4.w + wob) : 0.); float rim = max(max(kk.x, kk.y), max(kk.z, kk.w));
-            vec3 base = land == 0 ? col * vec3(1.02, 1.04, .94) : vec3(float(look[256 + (i.layer & 127)] >> 16 & 255u), float(look[256 + (i.layer & 127)] >> 8 & 255u), float(look[256 + (i.layer & 127)] & 255u)) / 255.; col = base * k * mix(.88, 1.12, a) * (1. + .10 * rim); gloss = groundShine(l,g1.a,g1.rgb); int fr = int(lk >> 16 & 255u) - 1; if (fr >= 0 && w.y == 0.) { /* what grows or lies on top hangs over the edge */
+            vec3 base = land == 0 ? col * vec3(1.02, 1.04, .94) : vec3(float(look[256 + (i.layer & 127)] >> 16 & 255u), float(look[256 + (i.layer & 127)] >> 8 & 255u), float(look[256 + (i.layer & 127)] & 255u)) / 255.; col = base * k * mix(.88, 1.12, a) * (1. + .10 * rim); gloss = groundShine(l,g1.a,g1.rgb); inside = groundInside(l); if (l == 9.) f0 = 5. / 255.; int fr = int(lk >> 16 & 255u) - 1; if (fr >= 0 && w.y == 0.) { /* what grows or lies on top hangs over the edge */
                 float s = w.x > 0. ? wp.z : wp.x, hd = 1. - fract(i.rel.y + uCamF.y), n1 = texture(uPaint, vec2(s * .23, .17)).r, edge; if (fr == 0) { float q = s * 7. + n1 * 2., q2 = s * 11.3 + 4.7; edge = max(.07 + .30 * hash12(vec2(floor(q), 3.)) * (1. - abs(fract(q) * 2. - 1.)), .10 + .19 * hash12(vec2(floor(q2), 9.)) * (1. - abs(fract(q2) * 2. - 1.))) + .10 * n1; } else edge = fr == 3 ? .12 + .30 * smoothstep(.25, .75, n1) : .10 + .22 * n1 + .16 * texture(uPaint, vec2(s, wp.y) * .9).b;
                 float aa = max(fwidth(hd), .006), t = smoothstep(edge + aa, edge - aa, hd); vec4 f1 = gtriG(wp * .34, w, float(fr), dx * .34, dy * .34); vec3 fc = fr == 0 ? i.col.rgb : fr == 3 ? vec3(.925, .953, .988) : vec3(.384, .541, .282); col *= mix(1., .62, smoothstep(.09, 0., hd - edge) * (1. - t)); col = mix(col, fc * f1.rgb * 2. * mix(1.06, .86, sat(hd / max(edge, .01))), t); hh = mix(hh, f1.a + .8, t); gloss *= 1. - t; } float rough = l == 2. || l == 3. ? .05 : l == 0. ? .07 : rocky ? .15 : .11; N = bump(N, hh * rough, .95);
             vec3 pu = dFdx(i.rel) * dFdy(u.y) - dFdy(i.rel) * dFdx(u.y), pv = dFdy(i.rel) * dFdx(u.x) - dFdx(i.rel) * dFdy(u.x); if (abs(dt) > 1e-12) { pu = normalize(pu * sign(dt)); pv = normalize(pv * sign(dt)); N = normalize(N + (pu * (kk.y - kk.x) + pv * (kk.z - kk.w)) * (softy ? .75 : .55)); } if (l == 9.) { mat = M_GLOSS; }
@@ -157,15 +159,16 @@ void main() {
         vec2 origin = uv;
         float depth = i.layer==53 || i.layer==36 || i.layer==42 ? .012 :
                       i.layer>=31 && i.layer<=35 || i.layer==54 ? .043 : .025;
-        if (solid && dist < 18.) {
-            self = relief(uv, gx, gy, tu, tv, N, ROUGH * depth * (1.-smoothstep(11.,18.,dist)));
+        if (solid && dist < 18. * near2) {
+            self = relief(uv, gx, gy, tu, tv, N, ROUGH * depth * (1.-smoothstep(11.*near2,18.*near2,dist)));
             wq += tu * (uv.x - origin.x) + tv * (uv.y - origin.y);
-        } vec4 t = textureGrad(uTex, vec3(uv, i.layer), gx, gy);
+        } vec4 t = labColour(row, uv, gx, gy), rel4 = labRelief(row, uv, gx, gy), sp4 = labSpec(row, uv, gx, gy);
         if ((lk & 0x200u) != 0u) { col = mix(t.rgb, t.rgb * col * 1.9, t.a); } else if ((lk & 0x400u) != 0u) col *= t.rgb * 1.9; else col = i.flag == 4 ? t.rgb : (i.col.r + i.col.g + i.col.b > 2.98 ? t.rgb : t.rgb * col * 1.25);
         col *= mix(.93, 1.07, texture(uPaint, (wp.xz + wp.y * .7) * .06).r); col *= 1. - .42 * self * step(.3, lt.x);
-        vec4 surface = textureGrad(uSurface, vec3(uv,i.layer), gx, gy);
+        // crevices lose light from all sides, and a little of the direct light that finds no way in
+        occ = mix(1., rel4.z, .85); col *= mix(.72, 1., rel4.z); f0 = sp4.g; inside = sp4.b;
         if (solid) {
-            vec2 slope = (surface.rg*2.-1.) * ROUGH;
+            vec2 slope = rel4.xy * ROUGH;
             float up = sqrt(max(.085,1.-dot(slope,slope)));
             vec3 perturbed = N*up + normalize(tu)*slope.x + normalize(tv)*slope.y;
             N = normalize(mix(N,perturbed,1.-smoothstep(20.,46.,dist)));
@@ -184,14 +187,14 @@ void main() {
             float weather = textureLod(uPaint,wallPos*.161,2.).r-.5;
             col *= vec3(1.) + vec3(.19,.145,.085)*patina + vec3(.45,.36,.27)*weather;
         }
-        if ((lk & 255u) != 0u) { mat = M_GLOSS; gloss = 1. - surface.b; }
-        if ((lk & 0x8000u) != 0u) glow = max(glow,surface.a*.92);
-        else if ((lk & 0x6800u) != 0u) glow *= surface.a;
+        gloss = sp4.r; if ((lk & 255u) != 0u) mat = M_GLOSS;
+        if ((lk & 0x8000u) != 0u) glow = max(glow,sp4.a*.92);
+        else if ((lk & 0x6800u) != 0u) glow *= sp4.a; else glow = max(glow, sp4.a * .92);
         if (glow > .005) mat = (lk & 0x800u) != 0u ? M_CRYSTAL : M_GLOW;
         }
-    } else if (i.flag == 2) { mat = M_CRYSTAL; gloss = .7; vec3 f = normalize(cross(dFdx(i.rel), dFdy(i.rel))); if (dot(f, i.rel) > 0.) f = -f; N = normalize(mix(N, f, .75)); col *= mix(.85, 1.15, texture(uPaint, wp.xy * .11 + wp.z * .07).r); }
+    } else if (i.flag == 2) { mat = M_CRYSTAL; gloss = .7; lab = 0.; vec3 f = normalize(cross(dFdx(i.rel), dFdy(i.rel))); if (dot(f, i.rel) > 0.) f = -f; N = normalize(mix(N, f, .75)); col *= mix(.85, 1.15, texture(uPaint, wp.xy * .11 + wp.z * .07).r); }
     else if (i.flag == 5) {
-        mat = M_GLOW;
+        mat = M_GLOW; lab = 0.;
         // Shearing eddies pull rafts of cooling slag apart, exposing the hot melt.
         float t=uCam.w;
         vec2 p=wp.xz-vec2(.23,.095)*t;
@@ -220,11 +223,17 @@ void main() {
         col=mix(col,vec3(1.,.83,.26),core*(.58+.42*melt));
         glow=.36+.4*melt+.24*heat;
     }
-    else { vec4 t = texture(uTex, vec3(i.uv, i.layer)); if (t.a < .4 || dist < 1.3 && fract(52.98 * fract(dot(gl_FragCoord.xy + float(uCamI.w & 15) * 5.59, vec2(.0671, .00584)))) > smoothstep(.55, 1.3, dist)) discard; col = t.rgb * (i.col.r + i.col.g + i.col.b > 2.98 ? vec3(1.) : col * 1.7); mat = M_FOLIAGE; uint lk = look[i.layer & 255]; if ((lk & 0x1000u) != 0u) mat = M_BLOCK; if ((lk & 0x2000u) != 0u) glow = smoothstep(.5, .9, t.b) * .55; if (!gl_FrontFacing && mat == M_BLOCK) N = -N; }
+    else { row = labRow(i.layer); vec2 gx = dFdx(i.uv), gy = dFdy(i.uv); vec4 t = labColour(row, i.uv, gx, gy), sp4 = labSpec(row, i.uv, gx, gy); f0 = sp4.g; inside = sp4.b; gloss = sp4.r; if (t.a < .4 || dist < 1.3 && fract(52.98 * fract(dot(gl_FragCoord.xy + float(uCamI.w & 15) * 5.59, vec2(.0671, .00584)))) > smoothstep(.55, 1.3, dist)) discard; col = t.rgb * (i.col.r + i.col.g + i.col.b > 2.98 ? vec3(1.) : col * 1.7); mat = M_FOLIAGE; uint lk = look[i.layer & 255]; if ((lk & 0x1000u) != 0u) mat = M_BLOCK; if ((lk & 0x2000u) != 0u) glow = smoothstep(.5, .9, t.b) * .55; if (!gl_FrontFacing && mat == M_BLOCK) N = -N; }
     if (uFogR.w > .5 && i.flag == 0 && i.lod > 0) { // land made of blocks, seen from afar
         float px = dist * length(uInv[1].xyz) * 2. * uRes.w, k = smoothstep(1.5, .45, px); if (k > 0.) { float id; vec3 G = dot(i.nor, i.nor) > 1e-8 ? normalize(i.nor) : vec3(0, 1, 0), f = blockFace(G, id); float turf = i.mat.x / (i.mat.x + i.mat.y + i.mat.z + i.mat.w + 1e-4); vec3 c = col * mix(.975, 1.025, id); if (f.y < .5) c = mix(c, c * .5 + vec3(.29, .205, .135) * .5, turf * .8); col = mix(col, c, k); N = normalize(mix(N, f, k * mix(.85, .45, bareRock))); } }
     if (uWind.w > .5 && i.flag == 0) { vec3 f = normalize(cross(dFdx(i.rel), dFdy(i.rel))); N = dot(f, i.rel) > 0. ? -f : f; }
+    // rain: what soaks it up gets darker, what does not gets a film of water, and hollows fill
+    float wet = 0.; if (uWet.x > .004 && uFog.z < .5) {
+        float open = smoothstep(.80, .97, lt.x) * smoothstep(-.35, .35, N0.y) * uWet.x, por = labPorous(inside); int q = int(f0 * 255. + .5); wet = open * (q >= 230 ? .6 : 1.);
+        col *= mix(1., mix(.94, .52, sqrt(por)), wet); gloss = mix(gloss, max(gloss, mix(.80, .46, por)), wet);
+        if (N0.y > .93 && lab > .5 && mat != M_FOLIAGE && dist < 90. && i.lod == 0) { float n = texture(uPaint, wp.xz * .061).r * .65 + texture(uPaint, wp.xz * .19 + .4).r * .35, pool = smoothstep(.56, .68, n + uWet.y * .22 - .08) * uWet.y * open * smoothstep(90., 50., dist); col *= mix(1., .62, pool); gloss = mix(gloss, .96, pool); N = normalize(mix(N, N0, pool * .96)); f0 = mix(f0, 5. / 255., step(.5, pool)); wet = max(wet, pool); }
+    }
     // targeted block: soft glowing frame plus spreading cracks
     vec3 q = abs(i.rel - uSel.xyz); float m = max(q.x, max(q.y, q.z)); if (uSel.w >= 0. && m < .515 && i.lod == 0) { float mid = q.x + q.y + q.z - m - min(q.x, min(q.y, q.z)); vec3 an = abs(N); float e = an.y > max(an.x, an.z) ? max(q.x, q.z) : an.x > an.z ? max(q.y, q.z) : max(q.x, q.y); float line = i.flag == 0 ? smoothstep(.43, .48, e) : smoothstep(.44, .49, mid); col = mix(col, vec3(1., .97, .82), line * .55); glow = max(glow, line * .18); if (uSel.w > 0.) { float c = tri(wp * .45, w, dFdx(i.rel) * .45, dFdy(i.rel) * .45).g; float k = smoothstep(.02 + uSel.w * .13, .01, c); col = mix(col, col * .18, k * smoothstep(0., .15, uSel.w)); glow = max(glow, k * uSel.w * .25); } }
-    if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0); if (!(luma(col) >= 0.)) col = i.col.rgb; o0 = vec4(sqrt(sat(col)), float(mat) / 255.); o1 = vec4(octE(N), glow, i.lt.a); o2 = vec4(lt.xyz, gloss);
+    if (!(dot(N, N) > .5 && dot(N, N) < 2.)) N = vec3(0, 1, 0); if (!(luma(col) >= 0.)) col = i.col.rgb; o0 = vec4(sqrt(sat(col)), float(mat) / 255.); o1 = vec4(octE(N), glow, i.lt.a * occ); o2 = vec4(lt.xyz, gloss); o3 = vec4(f0, inside, wet, lab);
 }

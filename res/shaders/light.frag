@@ -3,6 +3,7 @@
 #include "sky.glsl"
 #include "lighting.glsl"
 #include "trace.glsl"
+#include "shine.glsl"
 uniform int uStained; // sunlight takes the colour of the glass it falls through
 in vec2 uv; layout(location = 0) out vec4 o;
 vec3 skyFull(vec3 rd) {
@@ -14,10 +15,17 @@ vec3 skyFull(vec3 rd) {
 vec3 reflectScene(vec3 rel, vec3 N, vec3 r, float sky, float noise) { // ray-traced reflection of the voxel world
     vec3 f = atmos(r) * max(sat(sky * 1.3), .05); if (uOpt.z > .5 && length(rel) < 90.) { vec3 q = rel + uCamF.xyz + N * .22; Hit h = trace(q, r, 90., 72, noise); if (h.hit) { vec3 hr = r * h.t + rel; f = haze(hitLight(q + r * h.t, h.n, h.id, noise), hr, hr.y + uCam.y, sky); } } return f;
 }
+// What a smooth surface shows: the picture of the last moment where the way leads past something visible, then the world by ray tracing, then the sky
+vec3 mirrored(vec3 rel, vec3 N, vec3 r, float dist, float sky, float noise) {
+    float got = 0.; vec3 c = vec3(0);
+    if (uWet.w > .5) { float st = max(dist * .05, .3), q = st * (.4 + noise); for (int k = 0; k < 18; k++) { vec3 s = rel + N * .03 + r * q; vec4 p = uVPn * vec4(s, 1.); if (p.w <= 0.) break; vec2 u = p.xy / p.w * .5 + .5; if (any(lessThan(u, vec2(0))) || any(greaterThan(u, vec2(1)))) break; float zs = textureLod(uDepth, u, 0.).r;
+        if (zs > p.z / p.w && zs > 0.) { vec3 h = relAt(u, zs); if (length(s) - length(h) < st * 2.2 + .3) { vec4 o = uPrev * vec4(h, 1.); vec2 v = o.xy / o.w * .5 + .5, e = min(v, 1. - v); if (o.w > 0. && min(e.x, e.y) > 0.) { c = min(textureLod(uScene, v, 0.).rgb, vec3(20)); got = smoothstep(0., .08, min(e.x, e.y)); if (any(isnan(c))) got = 0.; } } break; } q += st; st *= 1.3; } }
+    return got > .99 ? c : mix(uWet.w > 1.5 ? reflectScene(rel, N, r, sky, noise) : atmos(vec3(r.x, abs(r.y), r.z)) * max(sat(sky * 1.3), .05), c, got);
+}
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy); float z = texelFetch(uDepth, p, 0).r; vec3 rd = dirAt(uv); vec4 cl = textureLod(uCloud, uv, 0.); 
     if (z <= 0.) { vec3 c = skyFull(rd) * cl.a + cl.rgb; float in_ = uFog.y; c = mix(c, vec3(.010, .016, .028), in_ * .6); if (uFog.z > .5) c = vec3(.02, .16, .24) * (uSun.w * .9 + .1); else { vec4 f = textureLod(uFogVol, vec3(uv, 1.), 0.); c = c * f.a + f.rgb; } o = vec4(min(c, vec3(60.)), 1.); return; }
-    vec4 g0 = texelFetch(uG0, p, 0), g1 = texelFetch(uG1, p, 0), g2 = texelFetch(uG2, p, 0); int mat = int(g0.a * 255. + .5); vec3 rel = relAt(uv, z), wp = rel + uCam.xyz, V = -rd, N = octD(g1.xy), alb = lin(g0.rgb * g0.rgb); float dist = length(rel), glow = g1.z, noise = ign(gl_FragCoord.xy); float ao = mix(1., textureLod(uAO, uv, 0.).r, uOpt.w) * g1.w;
+    vec4 g0 = texelFetch(uG0, p, 0), g1 = texelFetch(uG1, p, 0), g2 = texelFetch(uG2, p, 0); int mat = int(g0.a * 255. + .5); vec3 rel = relAt(uv, z), wp = rel + uCam.xyz, V = -rd, N = octD(g1.xy), alb = lin(g0.rgb * g0.rgb); vec4 g3 = texelFetch(uG3, p, 0); bool lab = g3.a > .5; int fq = int(g3.r * 255. + .5); bool metal = lab && fq >= 230; vec3 dif = metal ? alb * .04 : alb; float thin = lab ? labThin(g3.g) : 0.; float dist = length(rel), glow = g1.z, noise = ign(gl_FragCoord.xy); float ao = mix(1., textureLod(uAO, uv, 0.).r, uOpt.w) * g1.w;
     float ndl = dot(N, uSun.xyz), vis = 0.; if (ndl > -.30 || mat == M_FOLIAGE) { bool own = uCamF.w > 0. && z > uCamF.w && (mat == M_BODY || mat == M_SKIN); vis = shadowAt(own ? rel + uSun.xyz * .40 : rel, N, mat == M_FOLIAGE ? 1.5 : 1., noise) * cloudShade(wp); if (dist > 420.) vis *= smoothstep(.02, .3, g2.x); }
     // half-resolution ray results, picked from samples on this same surface
     vec4 gi = vec4(0); float rs = 0., gw = 0.; bool rt = uOpt.x + uOpt.y > .5 && dist < uRT.w; if (rt) { ivec2 S = textureSize(uGI, 0); vec2 q = uv * vec2(S) - .5; ivec2 b = ivec2(floor(q)); vec2 f = q - vec2(b); float vd = (uVPn * vec4(rel, 1.)).w; for (int k = 0; k < 4; k++) { ivec2 t = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), S - 1); vec4 v = texelFetch(uGI, t, 0); if (v.a <= 0.) continue; float w = ((k & 1) == 1 ? f.x : 1. - f.x) * ((k >> 1) == 1 ? f.y : 1. - f.y) + .02; w *= exp(-abs(v.a - vd) / (vd * .03 + .05) * 2.) * pow(sat(dot(octD(textureLod(uG1, (vec2(t) + .5) / vec2(S), 0.).xy), N)) + .01, 8.) + 1e-5; gi += v * w; rs += texelFetch(uRTS, t, 0).r * w; gw += w; } if (gw > 0.) { gi /= gw; rs /= gw; } else rt = false; }
@@ -29,12 +37,19 @@ void main() {
     // light the player carries
     vec3 hv = uHeldP.xyz - rel; float hd = length(hv); if (uHeld.w > 0. && hd < uHeld.w) { float a = 1. - hd / uHeld.w; amb += uHeld.rgb * a * a * (toon(dot(N, hv / max(hd, .01))) * .75 + .25) * ao; }
     for (int i = 0; i < int(uHeldP.w); i++) { vec4 q = uGlowL[i * 2]; vec3 v = q.xyz - rel; float l2 = dot(v, v); if (l2 < q.w * q.w) { float l = sqrt(l2), a = 1. - l / q.w; amb += uGlowL[i * 2 + 1].rgb * a * a * (toon(dot(N, v / max(l, .01))) * .75 + .25) * ao; } }
-    if (body) amb += hemi * .22 + (uAmb.rgb * .16 + uGnd.rgb * .10) * sky; if (skin) amb += (uSunCol.rgb * .045 + uAmb.rgb * .08) * sky * vec3(1.1, .92, .86); amb += vec3(.0045, .0065, .012) * ao; vec3 c = alb * (sun + amb);
+    if (body) amb += hemi * .22 + (uAmb.rgb * .16 + uGnd.rgb * .10) * sky; if (skin) amb += (uSunCol.rgb * .045 + uAmb.rgb * .08) * sky * vec3(1.1, .92, .86); amb += vec3(.0045, .0065, .012) * ao; vec3 c = dif * (sun + amb);
+    /* ice, snow, wax and flesh let light wander past the shade line and through */ if (thin > 0. && mat != M_FOLIAGE) c += dif * uSunCol.rgb * vis * thin * (.34 * smoothstep(-.45, .15, ndl) * (1. - smoothstep(.1, .6, ndl)) + .30 * pow(sat(dot(rd, uSun.xyz)), 4.)) + dif * amb * thin * .14;
     if (skin) { /* porcelain clay: light bleeds warmly through the shade line and a soft satin sheen lies on top */ float edge = smoothstep(-.30, .02, ndl) * smoothstep(.42, .06, ndl); c += alb * vec3(.62, .16, .09) * uSunCol.rgb * edge * vis * .42; float ho = pow(sat(dot(N, normalize(uSun.xyz + V))), 22.); c += uSunCol.rgb * vis * ho * .055 + uAmb.rgb * sky * ao * pow(sat(dot(N, normalize(vec3(0, 1, 0) + V))), 14.) * .10; }
     if (mat == M_FOLIAGE) { float t = pow(sat(dot(rd, uSun.xyz)), 3.) * .9 + .10; c += alb * vec3(1.12, 1.10, .72) * uSunCol.rgb * t * vis * .40; }
-    float fr = pow(1. - sat(dot(N, V)), 4.); if (mat != M_GLOW) c += (uAmb.rgb * .30 * sky + uSunCol.rgb * vis * sat(ndl + .35) * .16) * smoothstep(.25, .55, fr) * (body ? 1.5 : mat == M_FOLIAGE ? .25 : .55) * ao * (alb * .7 + .3);
+    float fr = pow(1. - sat(dot(N, V)), 4.); if (mat != M_GLOW && !metal) c += (uAmb.rgb * .30 * sky + uSunCol.rgb * vis * sat(ndl + .35) * .16) * smoothstep(.25, .55, fr) * (body ? 1.5 : mat == M_FOLIAGE ? .25 : .55) * ao * (alb * .7 + .3);
     /* shine: rough things only get a wide soft light, smooth ones a sharp one and a picture of what is around them */
-    if (g2.a > .02 && dist < 220.) { float g = g2.a, m = smoothstep(.26, .42, g); vec3 H = normalize(uSun.xyz + V); float q = sat(dot(N, H)), sp = pow(q, mix(30., 260., g)); if (mat != M_GLOSS && mat != M_BLOCK && mat != M_GROUND) sp = smoothstep(.25, .45, sp) * .8 + sp * .2; if (m > 0.) { vec3 r = reflect(rd, N); float F = mix(.05, .75, g * g) + (1. - g * .6) * fr * .5; c = mix(c, reflectScene(rel, N, r, g2.x, noise) * mix(vec3(1), alb * 1.6, g), sat(F) * (.35 + .45 * g) * m); }
+    if (lab) {
+        float s = g2.a, rough = clamp(1. - s, .05, 1.), a = max(rough * rough, .006), nv = sat(dot(N, V)); vec3 F0 = labF0(fq, alb), E = shineAll(F0, rough, nv), env = amb; float m = smoothstep(.42, .78, s) * smoothstep(260., 200., dist);
+        if (m * max(E.r, max(E.g, E.b)) > .012) { vec3 r = reflect(rd, N); if (dot(r, octD(g1.xy)) < .0) r = reflect(r, N); env = mix(env, mirrored(rel, N, r, dist, g2.x, noise), m); }
+        c += env * E * mix(ao, 1., m * .5) + min(ggx(N, V, uSun.xyz, F0, a), vec3(24)) * sun / max(d, .05) * step(.01, d);
+        if (uHeld.w > 0. && hd < uHeld.w) { float k = 1. - hd / uHeld.w; c += uHeld.rgb * k * k * min(ggx(N, V, hv / max(hd, .01), F0, max(a, .02)), vec3(8)) * ao; }
+        if (s > .25) for (int i = 0; i < int(uHeldP.w); i++) { vec4 q = uGlowL[i * 2]; vec3 v = q.xyz - rel; float l2 = dot(v, v); if (l2 < q.w * q.w) { float l = sqrt(l2), k = 1. - l / q.w; c += uGlowL[i * 2 + 1].rgb * k * k * min(ggx(N, V, v / max(l, .01), F0, max(a, .02)), vec3(8)) * ao; } }
+    } else if (g2.a > .02 && dist < 220.) { float g = g2.a, m = smoothstep(.26, .42, g); vec3 H = normalize(uSun.xyz + V); float q = sat(dot(N, H)), sp = pow(q, mix(30., 260., g)); if (mat != M_GLOSS && mat != M_BLOCK && mat != M_GROUND) sp = smoothstep(.25, .45, sp) * .8 + sp * .2; if (m > 0.) { vec3 r = reflect(rd, N); float F = mix(.05, .75, g * g) + (1. - g * .6) * fr * .5; c = mix(c, reflectScene(rel, N, r, g2.x, noise) * mix(vec3(1), alb * 1.6, g), sat(F) * (.35 + .45 * g) * m); }
         c += uSunCol.rgb * vis * mix(pow(q, mix(6., 34., sat(g * 2.5))) * g * .85 * (alb * .5 + .5), vec3(sp * (.35 + g)), m) + uAmb.rgb * sky * ao * fr * g * (1. - m) * .9; }
     c += alb * glow * (mat == M_CRYSTAL ? 3.4 : mat == M_FOLIAGE ? 2.2 : 4.6) * (1. + .12 * sin(uCam.w * 1.6 + wp.x + wp.z));
     // gentle caustics on the lake bed

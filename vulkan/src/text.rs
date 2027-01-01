@@ -8,8 +8,10 @@ pub fn format(gl: u32) -> F { match gl {
     0x8058 => F::R8G8B8A8_UNORM, 0x881A => F::R16G16B16A16_SFLOAT, 0x822F => F::R16G16_SFLOAT, 0x822E => F::R32_SFLOAT, 0x8229 => F::R8_UNORM, 0x822B => F::R8G8_UNORM,
     0x8232 => F::R8_UINT, 0x8234 => F::R16_UINT, 0x8236 => F::R32_UINT, 0x8F94 => F::R8_SNORM, 0x8C3A => F::B10G11R11_UFLOAT_PACK32,
     0x8056 => F::R8G8B8A8_UNORM, // four bits a channel, widened on the way in without changing a value
+    0x8E8C => F::BC7_UNORM_BLOCK, 0x8DBD => F::BC5_UNORM_BLOCK, // sixteen texels in sixteen bytes
     0x8CAC | 0x81A6 => F::D32_SFLOAT, _ => panic!("picture format 0x{gl:x}") } }
 pub fn is_depth(f: F) -> bool { f == F::D32_SFLOAT }
+pub fn is_packed(f: F) -> bool { matches!(f, F::BC7_UNORM_BLOCK | F::BC5_UNORM_BLOCK) }
 pub fn is_whole(f: F) -> bool { matches!(f, F::R8_UINT | F::R16_UINT | F::R32_UINT) }
 pub fn texel(f: F) -> usize { match f { F::R8_UNORM | F::R8_UINT | F::R8_SNORM => 1, F::R8G8_UNORM | F::R16_UINT => 2, F::R16G16B16A16_SFLOAT => 8, _ => 4 } }
 pub fn given(fmt: u32, kind: u32) -> usize { let n = match fmt { RED | RED_INTEGER => 1, RG => 2, _ => 4 }; match kind { BYTE | UBYTE => n, USHORT => n * 2, USHORT_4444 => 2, UINT_8888_REV => 4, _ => n * 4 } }

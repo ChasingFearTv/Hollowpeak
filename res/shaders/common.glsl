@@ -22,6 +22,7 @@ layout(std140, binding = 0) uniform Frame {
     vec4 uFogR;     // depth of the fog volume, cloud shadow strength, high thin clouds, land made of blocks
     vec4 uMap;      // mist map: origin x and z, 1 / size, present
     vec4 uGlowL[16]; // moving lights, uHeldP.w of them: position and reach, colour
+    vec4 uWet;      // how wet the land is from rain, how full its puddles are
 };
 struct Obj { ivec4 org; vec4 scale, bmin, bmax; uvec4 a, b, c; }; // org.w 0 near mesh, 1 mid tile, 2 far tile
 // a: baseVertex firstIndex solid cut | b: water grassOff grassN leafOff | c: leafN dark - -

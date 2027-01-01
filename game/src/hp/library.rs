@@ -170,57 +170,6 @@ impl Library {
                 + m }, 0xffffff]);
         }
     }
-    pub fn load(m: i32, map: &Str) -> Ref<pictures::Img> {
-        let a: Ref<pictures::Img> = Pictures::load(&Library::file(m, map));
-        if a.is_null() { Ex::text(ExKind::IllegalState, &cat!("cannot read material ", Library::file(m, map))).throw(); }
-        a
-    }
-    /// Colour with height in the fourth channel, at this size; crevices are a little darker, as the game does with its own. Also notes the mean colour.
-    pub fn colour(m: i32, size: i32) -> Arr<i8> {
-        let c: Ref<pictures::Img> = Pictures::scale(&Library::load(m, &s!("basecolor")), size, size);
-        let h: Ref<pictures::Img> = Pictures::scale(&Library::load(m, &s!("height")), size, size);
-        let o: Ref<pictures::Img> = Pictures::scale(&Library::load(m, &s!("orm")), size, size);
-        let d: Arr<i8> = Arr::<i8>::new(size * size * 4);
-        let sum: Arr<i64> = Arr::<i64>::new(3);
-        {
-            let mut i: i32 = 0;
-            while i < c.p.len() {
-                let ao: f64 = 0.55 + 0.45 * (o.p[i] >> 16 & 255) as f64 / 255.;
-                for k in 0..3 {
-                    let v: i32 = round((c.p[i] >> 16 - 8 * k & 255) as f64 * ao) as i32;
-                    d.set(i * 4 + k, v as i8);
-                    sum.add(k, v as i64);
-                }
-                d.set(i * 4 + 3, (h.p[i] & 255) as i8);
-                i += 1;
-            }
-        }
-        Blocks::st().MAT.set(Blocks::LIB0 + m, arr![(sum[0] / c.p.len() as i64) as i32, (sum[1] / c.p.len() as i64) as i32,
-            (sum[2] / c.p.len() as i64) as i32]);
-        d
-    }
-    /// What Surfaces.map makes for the painted blocks: slope across and down, roughness, glow. The library's normals point up the picture, the game's down.
-    pub fn surface(m: i32, size: i32) -> Arr<i8> {
-        let n: Ref<pictures::Img> = Pictures::scale(&Library::load(m, &s!("normal")), size, size);
-        let o: Ref<pictures::Img> = Pictures::scale(&Library::load(m, &s!("orm")), size, size);
-        let e: Ref<pictures::Img> = if Files::is_regular_file(&Library::file(m, &s!("emissive"))) { Pictures::scale(&Library::load(m, &s!("emissive")), size,
-            size) } else { Ref::NULL };
-        let d: Arr<i8> = Arr::<i8>::new(size * size * 4);
-        {
-            let mut i: i32 = 0;
-            while i < n.p.len() {
-                d.set(i * 4, (n.p[i] >> 16) as i8);
-                d.set(i * 4 + 1, (255 - (n.p[i] >> 8 & 255)) as i8);
-                d.set(i * 4 + 2, (o.p[i] >> 8) as i8);
-                if !e.is_null() {
-                    let q: i32 = e.p[i];
-                    d.set(i * 4 + 3, max(q >> 16 & 255, max(q >> 8 & 255, q & 255)) as i8);
-                }
-                i += 1;
-            }
-        }
-        d
-    }
     pub fn looks(k: &Arr<i32>) {
         {
             let mut m: i32 = 0;
