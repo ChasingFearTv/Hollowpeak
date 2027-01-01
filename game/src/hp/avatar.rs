@@ -1,0 +1,1188 @@
+#[allow(unused_imports)]
+use crate::prelude::*;
+use crate::engine::anim::skinned::{self as k3, mix, mul, Skinned, T, V};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// The new body of the hero (art/player_character): a man and a woman on one skeleton, with their own clips. What happens in the game is still decided by the
+/// old skeleton, which also carries all clothes. Every frame the clips (or, where there are none yet, the old pose) turn the new bones; then the old bones are
+/// laid along the new ones, so that clothes, armour, shields, blows and falling bodies fit what is seen. Options.hero switches back to the old body.
+pub struct Avatar;
+
+/// What a figure in the world does: weights of these add up to one.
+const RELAXED: usize = 0;
+const READY: usize = 1;
+const RUN: usize = 2;
+const CROUCH: usize = 3;
+const SNEAK: usize = 4;
+const JUMP: usize = 5;
+const WORLD: [&str; 6] = ["Idle_Relaxed", "Idle_Ready", "Run_Stride", "Crouch_Idle", "Sneak_Walk", "Jump_Airborne"];
+/// How things are held.
+pub const GRIP: usize = 0;
+const TWO: usize = 1;
+const POLE: usize = 2;
+const STAFF: usize = 3;
+const PALM: usize = 4;
+const HOLDS: [&str; 5] = ["Hold_Grip", "Hold_TwoHanded", "Hold_Polearm", "Hold_Staff", "Hold_PalmUp"];
+const SEEN: [&str; 7] = ["1P_Hold_Grip", "1P_Hold_TwoHanded", "1P_Hold_Polearm", "1P_Hold_Staff", "1P_Hold_PalmUp", "1P_Idle", "1P_Combat_Ready"];
+/// Metres a second at which the ground passes below these clips.
+const RUN_SPEED: f64 = 3.3;
+const SNEAK_SPEED: f64 = 0.85;
+const HEAD_ZONE: i32 = 7;
+/// Zones of the bands, which the old body does not have.
+const BELT: i32 = 12;
+const WRISTS: i32 = 13;
+const ANKLES: i32 = 14;
+/// Count this up when the way the sheet is painted changes: kept sheets are then painted again.
+const PAINTED: i64 = 1;
+/// Side of a picture sheet, as in Models.
+const SHEET: i32 = Models::S;
+
+/// Numbers of the joints that are asked for by name, left and right.
+struct Joints {
+    hips: usize,
+    spine: usize,
+    chest: usize,
+    neck: usize,
+    head: usize,
+    camera: usize,
+    float: usize,
+    second: usize,
+    clav: [usize; 2],
+    arm: [usize; 2],
+    arm_half: [usize; 2],
+    fore: [usize; 2],
+    fore_half: [usize; 2],
+    fore_full: [usize; 2],
+    hand: [usize; 2],
+    grip: [usize; 2],
+    leg: [usize; 2],
+    shin: [usize; 2],
+    foot: [usize; 2],
+    toe: [usize; 2],
+    fingers: [Vec<usize>; 2],
+}
+
+pub struct Kit {
+    sk: Arc<Skinned>,
+    j: Joints,
+    world: [usize; 6],
+    holds: [usize; 5],
+    seen: [usize; 7],
+    reach: usize,
+    seen_reach: usize,
+    /// For the man and the woman: body near and far, hair, and eyes in every colour.
+    body: [[Ref<bodies::Mesh>; 2]; 2],
+    hair: [Ref<bodies::Mesh>; 2],
+    eyes: [Vec<Ref<bodies::Mesh>>; 2],
+    shells: Mutex<HashMap<usize, Arc<Shell>>>,
+}
+
+/// How the old skeleton lies in the new one.
+struct Shell {
+    /// For every old bone its new joint and the turn from the old rest pose (arms hanging at a slant) to the new one (arms stretched out).
+    of: Vec<Option<(usize, T)>>,
+    /// For every new joint the old bone it follows when there is no clip.
+    from: Vec<Option<(usize, T)>>,
+    size: [Arr<Arr<f64>>; 2],
+}
+
+/// The new skeleton of one figure as it is right now.
+pub struct State {
+    begun: bool,
+    /// Turn in the parent and place in the parent, then the same in the body.
+    q: Vec<T>,
+    p: Vec<V>,
+    wq: Vec<T>,
+    wp: Vec<V>,
+    kept: Vec<T>,
+    w: [f64; 6],
+    hold: [f64; 5],
+    seen: [f64; 7],
+    time: f64,
+    /// How much of trunk, right arm, left arm and legs follows the old pose.
+    old: [f64; 4],
+    reach: f64,
+    reach_at: f64,
+    gait: f64,
+    way: f64,
+    back: bool,
+    land: f64,
+    fell: bool,
+    /// Where everything is in the world: turned from the rest pose, and the joint.
+    sq: Vec<T>,
+    sp: Vec<V>,
+    size: f64,
+    hands: [(V, T); 2],
+    woman: bool,
+}
+
+/// Keeps a State next to an old pose.
+#[derive(Default)]
+#[repr(C)]
+pub struct Body {
+    pub s: Mutex<Option<Box<State>>>,
+    /// Hands and bones in there are of this moment.
+    pub live: Var<bool>,
+}
+impl rt::Obj for Body {
+    const CLASS: rt::shared::Class = rt::shared::Class { id: 60004, name: "hp.Avatar$Body", above: &[] };
+}
+
+static KIT: OnceLock<Option<Kit>> = OnceLock::new();
+/// Bones for the next figure that is drawn, see show() and take().
+static NEXT: Mutex<Option<(Arr<f32>, bool)>> = Mutex::new(None);
+
+fn v3(a: &Arr<f64>) -> V { [a[0], a[1], a[2]] }
+fn t4(a: &Arr<f64>) -> T { [a[0], a[1], a[2], a[3]] }
+fn to(a: &T) -> Arr<f64> { arr![a[0], a[1], a[2], a[3]] }
+fn soft(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+fn ease(x: &mut f64, to: f64, rate: f64, dt: f64) { *x += (to - *x) * (1. - (-dt * rate).exp()); }
+fn euler(x: f64, y: f64, z: f64) -> T { t4(&Q::euler(x, y, z)) }
+
+/// Two pictures in a sheet: colours, and relief with shine at half the size.
+struct Sheet {
+    c: Vec<u8>,
+    m: Vec<u8>,
+}
+impl Sheet {
+    /// Puts a picture down at x, y, w by h large, its edge drawn out over g more on all sides. repeat: how often it goes round across.
+    fn lay(&mut self, base: &Ref<pictures::Img>, normal: &Ref<pictures::Img>, orm: &Ref<pictures::Img>, rough: f64, mask: u8, at: [i32; 4], g: i32, repeat: i32,
+        paint: &dyn Fn(i32, i32, [f64; 3]) -> [f64; 3]) {
+        let [x, y, w, h] = at;
+        let one = w / repeat;
+        let b = Pictures::scale(base, one, h);
+        let (n, o) = (if normal.is_null() { Ref::NULL } else { Pictures::scale(normal, one / 2, h / 2) },
+            if orm.is_null() { Ref::NULL } else { Pictures::scale(orm, one / 2, h / 2) });
+        let round = |i: i32, n: i32| if repeat > 1 { i.rem_euclid(n) } else { i.clamp(0, n - 1) };
+        let bp = b.p.slice();
+        for j in (y - g).max(0)..(y + h + g).min(SHEET) {
+            for i in (x - g).max(0)..(x + w + g).min(SHEET) {
+                let (u, v) = (round(i - x, one), (j - y).clamp(0, h - 1));
+                let c = bp[(u + v * one) as usize];
+                let c = paint(u, v, [(c >> 16 & 255) as f64, (c >> 8 & 255) as f64, (c & 255) as f64]);
+                let at = ((i + j * SHEET) * 4) as usize;
+                for k in 0..3 { self.c[at + k] = c[k].clamp(0., 255.) as u8; }
+                self.c[at + 3] = 0;
+            }
+        }
+        let (S, x, y, w, h, one, g) = (SHEET / 2, x / 2, y / 2, w / 2, h / 2, one / 2, g / 2);
+        for j in (y - g).max(0)..(y + h + g).min(S) {
+            for i in (x - g).max(0)..(x + w + g).min(S) {
+                let from = (round(i - x, one) + (j - y).clamp(0, h - 1) * one) as usize;
+                let at = ((i + j * S) * 4) as usize;
+                let (mut sx, mut sy) = (0., 0.);
+                if !n.is_null() {
+                    let c = n.p.slice()[from];
+                    let z = ((c & 255) as f64 / 127.5 - 1.).max(0.25);
+                    sx = -((c >> 16 & 255) as f64 / 127.5 - 1.) / z / 0.75;
+                    sy = ((c >> 8 & 255) as f64 / 127.5 - 1.) / z / 0.75;
+                }
+                let r = rough * if o.is_null() { 1. } else { (o.p.slice()[from] >> 8 & 255) as f64 / 255. };
+                self.m[at] = Models::slope(sx) as u8;
+                self.m[at + 1] = Models::slope(sy) as u8;
+                self.m[at + 2] = mask;
+                self.m[at + 3] = ((1. - r).max(0.).powf(1.1) * 0.75 * 255.) as u8;
+            }
+        }
+    }
+    fn plain(&mut self, colour: [f64; 3], shine: f64, mask: u8, x: i32, y: i32) {
+        let img = pictures::Img::new(4, 4);
+        self.lay(&img, &Ref::NULL, &Ref::NULL, 1., mask, [x, y, 16, 16], 8, 1, &|_, _, _| colour);
+        for j in y / 2 - 4..y / 2 + 12 { for i in (x / 2 - 4).max(0)..x / 2 + 12 { self.m[((i + j * SHEET / 2) * 4 + 3) as usize] = (shine * 255.) as u8; } }
+    }
+}
+/// A linear colour as the sheets have it, 0 to 255.
+fn seen(c: f64) -> f64 { 255. * if c < 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1. / 2.4) - 0.055 } }
+fn bytes(v: Vec<u8>) -> Arr<i8> { Arr::from_vec(v.into_iter().map(|b| b as i8).collect::<Vec<i8>>()) }
+fn lum(c: [f64; 3]) -> f64 { (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255. }
+
+/// Where the pictures lie in the sheet: x, y, width, height.
+const LEATHER: [i32; 4] = [0, 2080, 4096, 176];
+const HAIR: [i32; 4] = [16, 2288, 512, 512];
+const EYE: [i32; 4] = [560, 2288, 256, 256];
+const PLAIN: [i32; 2] = [16, 2840];
+/// Mean brightness of hair, so that the colours of the old hair look alike on it.
+const STRAND: f64 = 0.46;
+
+impl Avatar {
+    /// Reads the body and returns its picture sheet (colours, then relief), or nothing when there is none. sheet: the number it will have.
+    pub fn load(dir: &Path, sheet: i32) -> List<Buf> {
+        let out: List<Buf> = List::new();
+        if rt::text::setting_or(&s!("hp.body"), &s!("new")).equals(&s!("old")) || sheet > 255 { return out; }
+        KIT.get_or_init(|| {
+            let t = std::time::Instant::now();
+            let end = std::cell::RefCell::new(None);
+            let way = attempt(|| -> Flow<()> {
+                match Avatar::build(dir, sheet, &out) {
+                    Ok(k) => { *end.borrow_mut() = Some(k); }
+                    Err(e) => { Ex::text(ExKind::Io, &Str::from(e)).throw(); }
+                }
+                #[allow(unreachable_code)] Flow::On
+            });
+            match way {
+                Ok(_) => {}
+                Err(e) if e.is(Catch::Exception) => { Log::error(&s!("player character"), &e); }
+                Err(e) => e.throw(),
+            }
+            let k: Option<Kit> = end.into_inner();
+            if let Some(k) = &k { println!("player character: {} joints, {} clips, {} ms", k.sk.nodes.len(), k.sk.clips.len(), t.elapsed().as_millis()); }
+            k
+        });
+        out
+    }
+    pub fn kit() -> Option<&'static Kit> { KIT.get().and_then(|k| k.as_ref()) }
+
+    fn build(dir: &Path, sheet: i32, out: &List<Buf>) -> Result<Kit, String> {
+        let sk = Skinned::read(&dir.resolve(&s!("player_character.glb")))?;
+        let far = Skinned::read(&dir.resolve(&s!("player_character_lod1.glb")))?;
+        let need = |n: &str| sk.find(n).ok_or(format!("the joint {} is missing", n));
+        let two = |n: &str| -> Result<[usize; 2], String> { Ok([need(&format!("{}R", n))?, need(&format!("{}L", n))?]) };
+        let digits = |s: &str| -> Result<Vec<usize>, String> {
+            let mut r = Vec::new();
+            for f in ["index", "middle", "ring", "little", "thumb"] { for k in ["A", "B", "C"] { r.push(need(&format!("{}{}{}", f, k, s))?); } }
+            Ok(r)
+        };
+        let j = Joints {
+            hips: need("hips")?,
+            spine: need("spine")?,
+            chest: need("chest")?,
+            neck: need("neck")?,
+            head: need("head")?,
+            camera: need("Camera_1P")?,
+            float: need("float_socket_R")?,
+            second: need("ik_grip_L")?,
+            clav: two("clav")?,
+            arm: two("arm")?,
+            arm_half: two("armHalf")?,
+            fore: two("fore")?,
+            fore_half: two("foreHalf")?,
+            fore_full: two("foreFull")?,
+            hand: two("hand")?,
+            grip: two("grip_socket_")?,
+            leg: two("leg")?,
+            shin: two("shin")?,
+            foot: two("foot")?,
+            toe: two("toe")?,
+            fingers: [digits("R")?, digits("L")?],
+        };
+        let clip = |n: &str| sk.clip(n).ok_or(format!("the clip {} is missing", n));
+        let mut world = [0; 6];
+        for (i, n) in WORLD.iter().enumerate() { world[i] = clip(n)?; }
+        let mut holds = [0; 5];
+        for (i, n) in HOLDS.iter().enumerate() { holds[i] = clip(n)?; }
+        let mut seen = [0; 7];
+        for (i, n) in SEEN.iter().enumerate() { seen[i] = clip(n)?; }
+        let (reach, seen_reach) = (clip("Swing_Reach")?, clip("1P_Reach_Swing")?);
+        // painting takes seconds: kept from one start to the next, like the sheets of all other models
+        let files: Vec<Arr<i8>> = ["basecolor", "normal", "orm"].iter()
+            .map(|n| Files::read_all_bytes(&dir.resolve(&Str::from(format!("textures_female/body_female_{}.png", n))))).collect();
+        let sum: Crc = Crc::new();
+        for i in &sk.images { sum.update(&bytes(i.clone())); }
+        for f in &files { sum.update(f); }
+        for i in 0..8 { sum.update_one(Person::st().EYES[i] & 255); sum.update_one(Person::st().EYES[i] >> 8 & 255); sum.update_one(Person::st().EYES[i] >> 16 & 255); }
+        let wrong = Arc::new(Mutex::new(String::new()));
+        let sk = Arc::new(sk);
+        let z: Arr<Arr<i8>> = Store::get(&s!("player_character"), PAINTED << 32 | sum.get_value(), &{
+            let (wrong, sk) = (wrong.clone(), sk.clone());
+            fun!(move || match Avatar::pictures(&sk, &files) {
+                Ok([c, m]) => arr![bytes(c), bytes(m)],
+                Err(e) => { *wrong.lock().unwrap() = e; Arr::<Arr<i8>>::new(0) }
+            })
+        });
+        if z.len() < 2 { return Err(wrong.lock().unwrap().clone()); }
+        let skins = z[0].clone();
+        for k in 0..2 {
+            let b = Buf::new_big(z[k].len());
+            b.put_bytes_at(0, &z[k], 0, z[k].len());
+            out.add(b);
+        }
+        let body = [0, 1].map(|w| {
+            let m = [Avatar::mesh(&sk, &sk, w == 1, sheet, &skins, -1), Avatar::mesh(&far, &sk, w == 1, sheet, &skins, -1)];
+            m[0].lite.set(m[1].clone());
+            m
+        });
+        let hair = [0, 1].map(|w| Avatar::mesh(&sk, &sk, w == 1, sheet, &skins, -2));
+        let eyes = [0, 1].map(|w| (0..8).map(|e| Avatar::mesh(&sk, &sk, w == 1, sheet, &skins, e)).collect());
+        Ok(Kit { sk, j, world, holds, seen, reach, seen_reach, body, hair, eyes, shells: Mutex::new(HashMap::new()) })
+    }
+
+    /// Paints the sheet: colours, then relief and shine.
+    fn pictures(sk: &Skinned, woman: &[Arr<i8>]) -> Result<[Vec<u8>; 2], String> {
+        let open = |i: i32| -> Result<Ref<pictures::Img>, String> {
+            if i < 0 || i as usize >= sk.images.len() { return Err("a picture is missing".into()); }
+            Ok(Models::picture(&bytes(sk.images[i as usize].clone())))
+        };
+        let mat = |n: &str| sk.materials.iter().find(|m| m.name == n).cloned().ok_or(format!("the material {} is missing", n));
+        let mut s = Sheet { c: vec![0; (SHEET * SHEET * 4) as usize], m: vec![0; (SHEET * SHEET) as usize] };
+        let as_is = |_: i32, _: i32, c: [f64; 3]| c;
+        let skin = mat("body_torso")?;
+        let man = open(skin.base)?;
+        s.lay(&man, &open(skin.normal)?, &open(skin.orm)?, 1., 0, [0, 0, 2048, 2048], 0, 1, &as_is);
+        s.lay(&Models::picture(&woman[0]), &Models::picture(&woman[1]), &Models::picture(&woman[2]), 1., 0, [2048, 0, 2048, 2048], 0, 1, &as_is);
+        let l = mat("HP_Leather")?;
+        s.lay(&open(l.base)?, &open(l.normal)?, &Ref::NULL, l.rough, 0, LEATHER, 8, 6, &as_is);
+        let h = mat("HP_Hair")?;
+        let base = open(h.base)?;
+        let mean: f64 = base.p.slice().iter().map(|c| lum([(c >> 16 & 255) as f64, (c >> 8 & 255) as f64, (c & 255) as f64])).sum::<f64>() / base.p.len() as f64;
+        let k = STRAND / mean.max(0.01);
+        s.lay(&base, &open(h.normal)?, &Ref::NULL, h.rough, 255, HAIR, 8, 1, &|_, _, c| c.map(|x| x * k));
+        // the grey iris takes the colour of the eyes
+        let e = mat("HP_Eye")?;
+        let base = open(e.base)?;
+        let (w, r) = (EYE[2] as f64, EYE[2] as f64 / 512. * 138.);
+        for i in 0..8 {
+            let c = Person::st().EYES[i];
+            let c = [(c >> 16 & 255) as f64, (c >> 8 & 255) as f64, (c & 255) as f64];
+            let at = [EYE[0] + i % 4 * (EYE[2] + 24), EYE[1] + i / 4 * (EYE[3] + 24), EYE[2], EYE[3]];
+            s.lay(&base, &Ref::NULL, &Ref::NULL, e.rough, 0, at, 8, 1, &|u, v, p| {
+                let d = ((u as f64 + 0.5 - w / 2.).powi(2) + (v as f64 + 0.5 - w / 2.).powi(2)).sqrt();
+                let on = soft(r + 2., r - 2., d) * soft(0.92, 0.75, lum(p));
+                let l = lum(p);
+                [0, 1, 2].map(|k| p[k] * (1. - on) + (c[k] * l * 2. + l * l * l * 56.) * on)
+            });
+        }
+        for (i, n) in ["HP_Leather_Dark", "HP_Metal_Buckle", "HP_Brows", "HP_Lashes", "HP_Hair_Under"].iter().enumerate() {
+            let m = mat(n)?;
+            let (c, mask) = match i {
+                2 => ([0.34 * 255.; 3], 255),
+                4 => ([STRAND * 0.80 * 255.; 3], 255),
+                _ => ([seen(m.colour[0]), seen(m.colour[1]), seen(m.colour[2])], 0),
+            };
+            s.plain(c, (1. - m.rough).powf(1.1) * (0.75 + 0.35 * m.metal) + 0.1 * m.metal, mask, PLAIN[0] + i as i32 * 40, PLAIN[1]);
+        }
+        Ok([s.c, s.m])
+    }
+
+    /// what: -1 the body with its bands and brows, -2 the hair, otherwise the eyes of that colour.
+    fn mesh(g: &Skinned, sk: &Skinned, woman: bool, sheet: i32, skin: &Arr<i8>, what: i32) -> Ref<bodies::Mesh> {
+        let mut v: Vec<i32> = Vec::new();
+        let mut t: Vec<i32> = Vec::new();
+        let node: Vec<usize> = g.nodes.iter().map(|n| sk.find(&n.name).unwrap_or(0)).collect();
+        let sh = SHEET as f64;
+        for p in &g.prims {
+            let m = if p.material < 0 { "" } else { g.materials[p.material as usize].name.as_str() };
+            let kind = if p.mesh == "Hair_Short" { -2 } else if p.mesh == "Eyes" { what.max(0) } else { -1 };
+            if kind != what || p.mesh == "Neck_Lid_1P" { continue; }
+            let first = (v.len() / 9) as i32;
+            for c in 0..p.pos.len() {
+                let on = if woman { 1. } else { 0. };
+                let at = k3::add(&p.pos[c], &k3::times(&p.key_pos[c], on));
+                let n = k3::add(&p.nor[c], &k3::times(&p.key_nor[c], on));
+                let (w, j) = (p.weights[c], p.joints[c]);
+                let main = sk.nodes[node[j[(0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap()]]].name.as_str();
+                let left = if at[0] > 0. { 0 } else { 1 };
+                let upper = main.starts_with("arm") || main.starts_with("clav") || main == "chest";
+                let thigh = main.starts_with("leg") || main == "hips";
+                let (part, zone) = match m {
+                    "body_head" => (1, 0),
+                    "body_torso" => (0, 1),
+                    // the round of the shoulder goes with the chest: what covers the one covers the other
+                    "body_arms" => if main.starts_with("clav") || main == "chest" { (2 + left * 2, 1) } else if upper { (2 + left * 2, 2) } else { (3 + left * 2, 3) },
+                    "body_hands" => (3 + left * 2, 8),
+                    "body_legs" => if thigh { (6 + left * 2, 4) } else { (7 + left * 2, 5) },
+                    "body_feet" => (7 + left * 2, 6),
+                    _ => match p.mesh.as_str() {
+                        "Belt_Strap" => (0, BELT),
+                        "Wristbands" => (3 + left * 2, WRISTS),
+                        "Anklebands" => (7 + left * 2, ANKLES),
+                        "Hair_Short" => (1, HEAD_ZONE),
+                        _ => (1, 0),
+                    },
+                };
+                let (u, h) = (p.uv[c][0], p.uv[c][1]);
+                let plain = |i: i32| ((PLAIN[0] + i * 40 + 8) as f64 / sh, (PLAIN[1] + 8) as f64 / sh);
+                let mut tint = 0;
+                let (x, y) = match m {
+                    "HP_Leather" => (u / 6., (LEATHER[1] as f64 + h * LEATHER[3] as f64) / sh),
+                    "HP_Leather_Dark" => plain(0),
+                    "HP_Metal_Buckle" => plain(1),
+                    "HP_Brows" => { tint = 2; plain(2) }
+                    "HP_Lashes" => plain(3),
+                    "HP_Hair_Under" => { tint = 2; plain(4) }
+                    "HP_Hair" => { tint = 2; ((HAIR[0] as f64 + u * HAIR[2] as f64) / sh, (HAIR[1] as f64 + h * HAIR[3] as f64) / sh) }
+                    "HP_Eye" => ((EYE[0] + what % 4 * (EYE[2] + 24)) as f64 / sh + u * EYE[2] as f64 / sh, (EYE[1] + what / 4 * (EYE[3] + 24)) as f64 / sh + h * EYE[3] as f64 / sh),
+                    _ => {
+                        let px = |a: f64| ((a * 2048.) as i32).clamp(0, 2047);
+                        let c = (px(u) + if woman { 2048 } else { 0 } + px(h) * SHEET) as usize * 4;
+                        let c = [0, 1, 2].map(|k| skin.slice()[c + k] as u8 as f64);
+                        // skin is warm, the painted vest and shorts are grey
+                        let (r, b) = (c[0], c[2]);
+                        if r > 90. && r > b * 1.16 || m == "body_head" || m == "body_hands" || m == "body_feet" { tint = 1; }
+                        ((u + on) / 2., h / 2.)
+                    }
+                };
+                // four weights as bytes that add up to 255
+                let mut pull = w.map(|x| (x * 255.).round() as i32);
+                let most = (0..4).max_by_key(|k| pull[*k]).unwrap();
+                pull[most] += 255 - pull.iter().sum::<i32>();
+                let pack = |a: [i32; 4]| a[0] | a[1] << 8 | a[2] << 16 | a[3] << 24;
+                v.extend([(at[0] as f32).to_bits() as i32, (at[1] as f32).to_bits() as i32, (at[2] as f32).to_bits() as i32, Sculpt::oct(n[0], n[1], n[2]), 0xffffff,
+                    pack([0, 1, 2, 3].map(|k| node[j[k]] as i32)), pack(pull), part | tint << 10 | zone << 12 | Sculpt::PAINTED << 16 | sheet << 24,
+                    (x * 16384.).round() as i32 & 0xffff | ((y * 16384.).round() as i32 & 0xffff) << 16]);
+            }
+            t.extend(p.tri.iter().map(|i| *i as i32 + first));
+        }
+        bodies::Mesh::new(&Arr::from_vec(v), &Arr::from_vec(t), sk.nodes.len() as i32)
+    }
+
+    /// Whether this one wears the new body right now.
+    pub fn on(a: &Actor) -> bool {
+        a.kind.get() == actor::Kind::HERO && !a.person.peek().is_null() && !a.person.peek().child.get() && a.g.opt.hero.get() && Avatar::kit().is_some()
+    }
+    /// Call before something moves the old skeleton: gives its pose the new body, or takes it away.
+    pub fn begin(a: &Actor, p: &Ref<Pose>) -> bool {
+        let on = Avatar::on(a);
+        if on && p.body.peek().is_null() { p.body.set(Ref::<Body>::alloc()); } else if !on && !p.body.peek().is_null() {
+            p.body.set(Ref::NULL);
+            p.stretch.set(Arr::NULL);
+            a.person.peek().into_(p);
+        }
+        on
+    }
+    /// The next figure is drawn with this body, seen from cx, cy, cz.
+    pub fn show(p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, s: f64, woman: bool) {
+        let Some(kit) = Avatar::kit() else { return; };
+        let n = kit.sk.nodes.len();
+        let body = p.body.get();
+        let m = Arr::<f32>::new(n as i32 * 12);
+        let put = |i: usize, q: &T, at: &V| {
+            let b = k3::times(&kit.sk.nodes[i].wp, s);
+            let c = [k3::rot(q, &[1., 0., 0.]), k3::rot(q, &[0., 1., 0.]), k3::rot(q, &[0., 0., 1.])];
+            let o = i as i32 * 12;
+            for r in 0..3 {
+                for k in 0..3 { m.set(o + r as i32 * 4 + k as i32, (c[k][r] * s) as f32); }
+                m.set(o + r as i32 * 4 + 3, (at[r] - [cx, cy, cz][r] - c[0][r] * b[0] - c[1][r] * b[1] - c[2][r] * b[2]) as f32);
+            }
+        };
+        let state = if body.is_null() || !body.live.get() { None } else { Some(body.s.lock().unwrap()) };
+        match state.as_ref().and_then(|s| s.as_ref()) {
+            Some(st) => { for i in 0..n { put(i, &st.sq[i], &st.sp[i]); } kit.first(&m); }
+            None => {
+                let (q, at) = kit.follow(p, s);
+                for i in 0..n { put(i, &q[i], &at[i]); }
+                kit.first(&m);
+            }
+        }
+        *NEXT.lock().unwrap() = Some((m, woman));
+    }
+    pub fn shown() -> Arr<f32> { NEXT.lock().unwrap().as_ref().map(|n| n.0.clone()).unwrap_or(Arr::NULL) }
+    pub fn take() -> Option<(Arr<f32>, bool)> { NEXT.lock().unwrap().take() }
+
+    /// Draws body, eyes and hair. hide: zones below clothes.
+    pub fn draw(B: &Ref<Bodies>, n: &(Arr<f32>, bool), p: &Ref<Person>, mask: i32, hurt: f32, gone: f32, glow: f32, light: f32, mut hide: i32, near: bool,
+        own_hair: bool) {
+        let Some(kit) = Avatar::kit() else { return; };
+        let w = n.1 as usize;
+        if hide & (Dress::TORSO | Dress::THIGH) != 0 { hide |= 1 << BELT; }
+        if hide & (Dress::FORE | Dress::HAND) != 0 { hide |= 1 << WRISTS; }
+        if hide & (Dress::SHIN | Dress::FOOT) != 0 { hide |= 1 << ANKLES; }
+        let base = Person::st().SKINS[1];
+        let mut skin = 0xfe000000_u32 as i32;
+        for s in [0, 8, 16] {
+            let k = (p.skin.get() >> s & 255) as f64 / (base >> s & 255) as f64 / (1.02 * 1.12);
+            skin |= ((k * 255.).round().clamp(0., 255.) as i32) << s;
+        }
+        B.head_set.set(0);
+        let none: Arr<i32> = Arr::NULL;
+        B.draw_15(&kit.body[w][if near { 0 } else { 1 }], &n.0, mask, 0, 0, &none, skin, p.hair_color.get(), 0, hurt, gone, glow, light, hide, 0);
+        if mask & 2 == 0 { return; }
+        let mut e = 0;
+        let want = p.eyes.get();
+        let far = |c: i32| [0, 8, 16].iter().map(|s| ((c >> s & 255) - (want >> s & 255)).pow(2)).sum::<i32>();
+        for i in 1..Person::st().EYES.len() { if far(Person::st().EYES[i]) < far(Person::st().EYES[e]) { e = i; } }
+        B.draw_15(&kit.eyes[w][e as usize], &n.0, mask, 0, 0, &none, 0xffffff, 0xffffff, 0, hurt, gone, glow, light, 0, 0);
+        if own_hair { B.draw_15(&kit.hair[w], &n.0, mask, 0, 0, &none, 0xffffff, p.hair_color.get(), 0, hurt, gone, glow, light, hide, 0); }
+    }
+
+    /// Where a hand of this pose holds things and how they are turned, when the new body has hands of its own there.
+    pub fn hand(p: &Pose, side: i32) -> Option<(V, T)> {
+        let b = p.body.peek();
+        if b.is_null() || !b.live.get() { return None; }
+        b.s.lock().unwrap().as_ref().map(|s| s.hands[side as usize])
+    }
+}
+
+/// What the body is asked to do in this frame, apart from what the old pose says.
+struct Ask {
+    dt: f64,
+    size: f64,
+    at: V,
+    face: T,
+    woman: bool,
+    /// How much trunk, right arm, left arm and legs should follow the old pose, and how things are held (5: nothing).
+    old: [f64; 4],
+    hold: usize,
+    /// Seconds of a reach or a stroke with a tool, from 0 to 1 over the whole of it, 0.5 when it meets something; below 0 none.
+    reach: f64,
+    /// Fingers close around something, right and left.
+    closed: [bool; 2],
+    /// Seen with the own eyes.
+    own: bool,
+}
+
+/// The pose that is being put together.
+struct Work<'a> {
+    k: &'a Kit,
+    q: Vec<T>,
+    p: Vec<V>,
+    wq: Vec<T>,
+    wp: Vec<V>,
+}
+impl<'a> Work<'a> {
+    fn new(k: &'a Kit) -> Work<'a> {
+        let n = &k.sk.nodes;
+        Work { k, q: n.iter().map(|n| n.q).collect(), p: n.iter().map(|n| n.t).collect(), wq: n.iter().map(|n| n.wq).collect(), wp: n.iter().map(|n| n.wp).collect() }
+    }
+    /// Lays clips over each other, each with its time and weight.
+    fn layers(&mut self, of: &[(usize, f64, f64)]) {
+        let all: f64 = of.iter().map(|c| c.2).sum();
+        if all < 1e-6 { return; }
+        let n = self.q.len();
+        let (mut q, mut p) = (vec![[0.; 4]; n], vec![[0.; 3]; n]);
+        let (mut a, mut b) = (self.q.clone(), self.p.clone());
+        for (c, t, w) in of {
+            if *w < 1e-4 { continue; }
+            for (i, n) in self.k.sk.nodes.iter().enumerate() {
+                a[i] = n.q;
+                b[i] = n.t;
+            }
+            self.k.sk.clips[*c].sample(*t, &mut a, &mut b);
+            for i in 0..n {
+                let d: f64 = (0..4).map(|k| q[i][k] * a[i][k]).sum();
+                let s = if d < 0. { -*w } else { *w };
+                for k in 0..4 { q[i][k] += a[i][k] * s; }
+                for k in 0..3 { p[i][k] += b[i][k] * w / all; }
+            }
+        }
+        self.q = q.into_iter().map(k3::unit).collect();
+        self.p = p;
+    }
+    /// Lays one clip over the joints that are in it, or only over some of them.
+    fn over(&mut self, c: usize, t: f64, w: f64, only: &dyn Fn(usize) -> bool) {
+        if w < 1e-4 { return; }
+        let (mut a, mut b) = (self.q.clone(), self.p.clone());
+        self.k.sk.clips[c].sample(t, &mut a, &mut b);
+        for i in 0..a.len() {
+            if !only(i) { continue; }
+            self.q[i] = mix(&self.q[i], &a[i], w);
+            self.p[i] = k3::lerp(&self.p[i], &b[i], w);
+        }
+    }
+    fn place(&mut self, from: usize) { self.k.sk.place_from(from, &self.q, &self.p, &mut self.wq, &mut self.wp); }
+    /// Turns a joint in the body, as far as w says.
+    fn turn(&mut self, i: usize, to: &T, w: f64) {
+        if w < 1e-4 { return; }
+        let up = self.k.sk.nodes[i].parent;
+        let t = if up < 0 { *to } else { mul(&k3::inv(&self.wq[up as usize]), to) };
+        self.q[i] = if w > 0.9999 { t } else { mix(&self.q[i], &t, w) };
+        self.place(i);
+    }
+    /// How a joint is turned from its rest pose.
+    fn skin(&self, i: usize) -> T { mul(&self.wq[i], &k3::inv(&self.k.sk.nodes[i].wq)) }
+    fn skin_to(&mut self, i: usize, to: &T, w: f64) {
+        let t = mul(to, &self.k.sk.nodes[i].wq);
+        self.turn(i, &t, w);
+    }
+    /// Bends a limb of two bones so that its end lies at goal; the middle stays on the side it is on. Keeps the turn of the end.
+    fn limb(&mut self, a: usize, b: usize, c: usize, goal: &V, w: f64) {
+        if w < 1e-4 { return; }
+        let goal = k3::lerp(&self.wp[c], goal, w);
+        let end = self.wq[c];
+        let (l1, l2) = (k3::len(&k3::sub(&self.wp[b], &self.wp[a])), k3::len(&k3::sub(&self.wp[c], &self.wp[b])));
+        let way = k3::sub(&goal, &self.wp[a]);
+        let d = k3::len(&way).clamp((l1 - l2).abs() + 1e-4, (l1 + l2) * 0.9998);
+        let u = k3::times(&way, 1. / k3::len(&way).max(1e-9));
+        let knee = k3::sub(&self.wp[b], &self.wp[a]);
+        let mut side = k3::sub(&knee, &k3::times(&u, k3::dot(&knee, &u)));
+        if k3::len(&side) < 1e-5 { side = k3::rot(&self.wq[a], &[0., 0., 1.]); }
+        let side = k3::times(&side, 1. / k3::len(&side).max(1e-9));
+        let along = (l1 * l1 + d * d - l2 * l2) / (2. * d);
+        let out = (l1 * l1 - along * along).max(0.).sqrt();
+        let to = k3::add(&k3::times(&u, along), &k3::times(&side, out));
+        let t = mul(&k3::arc(&knee, &to), &self.wq[a]);
+        self.turn(a, &t, 1.);
+        let lower = k3::sub(&self.wp[c], &self.wp[b]);
+        let to = k3::sub(&k3::add(&self.wp[a], &k3::times(&u, d)), &self.wp[b]);
+        let t = mul(&k3::arc(&lower, &to), &self.wq[b]);
+        self.turn(b, &t, 1.);
+        self.turn(c, &end, 1.);
+    }
+    /// Brings the fists to where those of the old pose are, as far as it leads each arm.
+    fn grips(&mut self, p: &Ref<Pose>, a: &Ask, on: [f64; 2]) {
+        let back = k3::inv(&a.face);
+        let j = &self.k.j;
+        for s in 0..2 {
+            if on[s] < 1e-3 { continue; }
+            let was = k3::times(&k3::rot(&back, &k3::sub(&v3(&p.grip_old(s as i32, a.size)), &a.at)), 1. / a.size);
+            let goal = k3::add(&self.wp[j.hand[s]], &k3::sub(&was, &self.wp[j.grip[s]]));
+            self.limb(j.arm[s], j.fore[s], j.hand[s], &goal, on[s]);
+        }
+    }
+    /// The small bones that share the turning of upper arm and hand.
+    fn shares(&mut self) {
+        for s in 0..2 {
+            let j = &self.k.j;
+            let (cl, arm, half, fore, hand, fh, ff) = (j.clav[s], j.arm[s], j.arm_half[s], j.fore[s], j.hand[s], j.fore_half[s], j.fore_full[s]);
+            let n = &self.k.sk.nodes;
+            let d = k3::sub(&n[fore].wp, &n[arm].wp);
+            let r = mul(&k3::inv(&self.skin(cl)), &self.skin(arm));
+            let t = mul(&self.skin(cl), &mul(&r, &k3::axis(d[0], d[1], d[2], -k3::twist(&r, &d) / 2.)));
+            self.skin_to(half, &t, 1.);
+            let n = &self.k.sk.nodes;
+            let d = k3::sub(&n[hand].wp, &n[fore].wp);
+            let f = self.skin(fore);
+            let a = k3::twist(&mul(&k3::inv(&f), &self.skin(hand)), &d);
+            self.skin_to(fh, &mul(&f, &k3::axis(d[0], d[1], d[2], a * 0.5)), 1.);
+            self.skin_to(ff, &mul(&f, &k3::axis(d[0], d[1], d[2], a * 0.96)), 1.);
+        }
+    }
+}
+
+/// The old pose seen from the body itself: turns from its rest pose and joints, in the size of the new body.
+struct Past<'a> {
+    shell: &'a Shell,
+    q: Vec<T>,
+    p: Vec<V>,
+}
+impl Past<'_> {
+    /// How the new joint i would be turned from rest.
+    fn of(&self, i: usize) -> Option<T> { self.shell.from[i].map(|(o, a)| mul(&self.q[o], &k3::inv(&a))) }
+}
+
+impl Kit {
+    fn first(&self, m: &Arr<f32>) { for k in 0..12 { m.set(k, m[self.j.hips as i32 * 12 + k]); } }
+    fn shell(&self, r: &Ref<Rig>) -> Arc<Shell> {
+        self.shells.lock().unwrap().entry(r.ref_id()).or_insert_with(|| Arc::new(self.fit(r))).clone()
+    }
+    /// Finds for every old bone the joint of the same name, and how wide old clothes must be to lie around the new body.
+    fn fit(&self, r: &Ref<Rig>) -> Shell {
+        let n = r.size() as usize;
+        let j = &self.j;
+        let mut of = vec![None; n];
+        let mut from = vec![None; self.sk.nodes.len()];
+        let way = |a: usize, b: usize| k3::sub(&self.sk.nodes[b].wp, &self.sk.nodes[a].wp);
+        for i in 0..n {
+            let b = r.get(i as i32);
+            let name = b.name.as_str().to_string();
+            let Some(k) = self.sk.find(&name) else { continue; };
+            let s = if name.ends_with('R') { 0 } else { 1 };
+            let old = [b.tx.get() - b.x.get(), b.ty.get() - b.y.get(), b.tz.get() - b.z.get()];
+            let side = if s == 0 { -1. } else { 1. };
+            let a = if name.starts_with("arm") { k3::arc(&old, &way(j.arm[s], j.fore[s])) } else if name.starts_with("fore") {
+                k3::arc(&old, &way(j.fore[s], j.hand[s]))
+            } else if name.starts_with("hand") || b.digit.get() > 0 { k3::axis(0., 0., side, std::f64::consts::PI / 3.) } else if name.starts_with("leg") {
+                k3::arc(&old, &way(j.leg[s], j.shin[s]))
+            } else if name.starts_with("shin") { k3::arc(&old, &way(j.shin[s], j.foot[s])) } else { k3::STILL };
+            of[i] = Some((k, a));
+            from[k] = Some((i, a));
+        }
+        let size = [0, 1].map(|w| {
+            let g: Arr<Arr<f64>> = Arr::<Arr<f64>>::new(n as i32);
+            for i in 0..n {
+                let b = r.get(i as i32);
+                let name = b.name.as_str();
+                let long = |a: usize, c: usize| k3::len(&way(a, c));
+                let own = k3::len(&[b.tx.get() - b.x.get(), b.ty.get() - b.y.get(), b.tz.get() - b.z.get()]).max(1e-6);
+                let s = if name.ends_with('R') { 0 } else { 1 };
+                let k = if name == "hips" { [WIDE[w][0][0], 1., WIDE[w][0][1]] } else if name == "spine" { [WIDE[w][1][0], 1., WIDE[w][1][1]] } else if name == "chest" {
+                    [WIDE[w][2][0], 1.10, WIDE[w][2][1]]
+                } else if name == "head" { [WIDE[w][3][0], 1.06, WIDE[w][3][1]] } else if name.starts_with("arm") {
+                    [long(j.arm[s], j.fore[s]) / own, WIDE[w][4][0], WIDE[w][4][1]]
+                } else if name.starts_with("fore") && name != "forearmL" && name != "forearmR" {
+                    [long(j.fore[s], j.hand[s]) / own, WIDE[w][5][0], WIDE[w][5][1]]
+                } else if name.starts_with("leg") { [WIDE[w][6][0], long(j.leg[s], j.shin[s]) / own, WIDE[w][6][1]] } else if name.starts_with("shin") {
+                    [WIDE[w][7][0], long(j.shin[s], j.foot[s]) / own, WIDE[w][7][1]]
+                } else if name.starts_with("foot") { [WIDE[w][8][0], 1., WIDE[w][8][1]] } else { [1.; 3] };
+                g.set(i as i32, arr![k[0], k[1], k[2]]);
+            }
+            // joints between joints are as wide as the two bones they lie between
+            for i in 0..n {
+                let b = r.get(i as i32);
+                if b.mid.get() > 0 {
+                    let (x, y) = (g[b.parent.get()].clone(), g[b.mid.get()].clone());
+                    g.set(i as i32, arr![(x[0] + y[0]) / 2., (x[1] + y[1]) / 2., (x[2] + y[2]) / 2.]);
+                }
+            }
+            g
+        });
+        Shell { of, from, size }
+    }
+    /// The new bones of an old pose that something else moves, such as a falling body.
+    fn follow(&self, p: &Ref<Pose>, s: f64) -> (Vec<T>, Vec<V>) {
+        let sh = self.shell(&p.rig);
+        let n = &self.sk.nodes;
+        let (mut q, mut at) = (vec![k3::STILL; n.len()], vec![[0.; 3]; n.len()]);
+        let hips = sh.from[self.j.hips].unwrap().0 as i32;
+        for i in 0..n.len() {
+            if let Some((o, a)) = sh.from[i] {
+                q[i] = mul(&t4(&p.wq[o as i32]), &k3::inv(&a));
+                at[i] = v3(&p.wp[o as i32]);
+                if i == self.j.head { at[i] = k3::sub(&at[i], &k3::rot(&q[i], &[0., 0., FACE * s])); }
+            } else if n[i].parent < 0 || i < self.j.hips {
+                q[i] = t4(&p.wq[hips]);
+                at[i] = k3::add(&v3(&p.wp[hips]), &k3::rot(&q[i], &k3::times(&k3::sub(&n[i].wp, &n[self.j.hips].wp), s)));
+            } else {
+                let u = n[i].parent as usize;
+                q[i] = q[u];
+                at[i] = k3::add(&at[u], &k3::rot(&q[u], &k3::times(&k3::sub(&n[i].wp, &n[u].wp), s)));
+            }
+        }
+        (q, at)
+    }
+}
+/// How much wider and deeper old clothes are on the man and the woman: hips, waist, chest, head, upper arm, forearm, thigh, shin, foot.
+const WIDE: [[[f64; 2]; 9]; 2] = [
+    [[1.10, 1.22], [1.10, 1.22], [1.10, 1.24], [1.15, 1.08], [1.06, 1.06], [1.06, 1.06], [1.08, 1.16], [1.04, 1.10], [1.04, 1.02]],
+    [[1.10, 1.22], [1.10, 1.22], [1.06, 1.24], [1.15, 1.08], [1.04, 1.04], [1.04, 1.04], [1.08, 1.16], [1.04, 1.10], [1.02, 1.00]],
+];
+
+/// How far the face of the new head is before that of the old one, and the back behind: helmets and capes move by this much.
+const FACE: f64 = 0.040;
+const BACK: f64 = 0.055;
+
+impl State {
+    fn new(k: &Kit) -> State {
+        let n = k.sk.nodes.len();
+        State {
+            begun: false, q: k.sk.nodes.iter().map(|n| n.q).collect(), p: k.sk.nodes.iter().map(|n| n.t).collect(), wq: vec![k3::STILL; n], wp: vec![[0.; 3]; n],
+            kept: Vec::new(), w: [1., 0., 0., 0., 0., 0.], hold: [0.; 5], seen: [0., 0., 0., 0., 0., 1., 0.], time: 0., old: [0.; 4], reach: 0., reach_at: 0.,
+            gait: 0., way: 0., back: false, land: 9., fell: false, sq: vec![k3::STILL; n], sp: vec![[0.; 3]; n], size: 1., hands: [([0.; 3], k3::STILL); 2],
+            woman: false,
+        }
+    }
+    fn past<'a>(&self, sh: &'a Shell, p: &Ref<Pose>, a: &Ask) -> Past<'a> {
+        let back = k3::inv(&a.face);
+        Past {
+            shell: sh,
+            q: (0..p.wq.len()).map(|i| mul(&back, &t4(&p.wq[i]))).collect(),
+            p: (0..p.wp.len()).map(|i| k3::times(&k3::rot(&back, &k3::sub(&v3(&p.wp[i]), &a.at)), 1. / a.size)).collect(),
+        }
+    }
+    fn weights(&mut self, a: &Ask) {
+        let dt = if self.begun { a.dt } else { 9. };
+        for i in 0..4 { let rate = if a.old[i] > self.old[i] { 30. } else { 13. }; ease(&mut self.old[i], a.old[i], rate, dt); if self.old[i] < 0.002 { self.old[i] = 0.; } }
+        for i in 0..5 { ease(&mut self.hold[i], if a.hold == i { 1. } else { 0. }, 14., dt); if self.hold[i] < 0.002 { self.hold[i] = 0.; } }
+        ease(&mut self.reach, if a.reach >= 0. { 1. } else { 0. }, if a.reach >= 0. { 30. } else { 12. }, dt);
+        if a.reach >= 0. { self.reach_at = a.reach; }
+        self.time += a.dt;
+    }
+    /// Trunk, arms and fingers as the old pose has them, where there is no clip for what happens.
+    fn upper(&self, w: &mut Work, past: &Past, a: &Ask) {
+        let j = &w.k.j;
+        let [trunk, right, left, _] = self.old;
+        for i in [j.spine, j.chest] { if let Some(t) = past.of(i) { w.skin_to(i, &t, trunk); } }
+        if let (Some(c), Some(h)) = (past.of(j.chest), past.of(j.head)) {
+            w.skin_to(j.neck, &mix(&c, &h, 0.45), trunk);
+            w.skin_to(j.head, &h, trunk);
+        }
+        for s in 0..2 {
+            let on = if s == 0 { right } else { left };
+            if on < 1e-4 { continue; }
+            let n = &w.k.sk.nodes;
+            let (Some(c), Some(arm)) = (past.of(j.chest), past.of(j.arm[s])) else { continue; };
+            // the shoulder goes a part of the way with the arm
+            let d = k3::sub(&n[j.fore[s]].wp, &n[j.arm[s]].wp);
+            let to = k3::rot(&mul(&k3::inv(&c), &arm), &d);
+            let lift = mix(&k3::STILL, &k3::arc(&d, &to), 0.16);
+            let own = w.skin(j.chest);
+            w.skin_to(j.clav[s], &mul(&own, &lift), on);
+            for i in [j.arm[s], j.fore[s], j.hand[s]] { if let Some(t) = past.of(i) { w.skin_to(i, &t, on); } }
+            if a.closed[s] { continue; }
+            for i in &j.fingers[s] { if let Some(t) = past.of(*i) { w.skin_to(*i, &t, on); } }
+        }
+    }
+    /// Fingers around a handle are always those of the clips.
+    fn fists(&self, w: &mut Work, a: &Ask) {
+        for s in 0..2 {
+            if !a.closed[s] { continue; }
+            let c = if s == 0 { w.k.holds[GRIP] } else { w.k.holds[TWO] };
+            let j = w.k.j.fingers[s].clone();
+            w.over(c, 0., 1., &|i| j.contains(&i));
+        }
+        w.place(0);
+    }
+    /// The left hand stays where it belongs on a weapon for two hands.
+    fn second(&self, w: &mut Work) {
+        let on = (self.hold[TWO] + self.hold[POLE]) * (1. - self.old[2]) * (1. - self.old[1]);
+        if on < 1e-3 { return; }
+        let j = &w.k.j;
+        let (goal, turn) = (w.wp[j.second], w.wq[j.second]);
+        w.limb(j.arm[1], j.fore[1], j.hand[1], &goal, on);
+        w.turn(j.hand[1], &turn, on);
+    }
+    /// No joint jumps, except when all of it starts anew.
+    fn calm(&mut self, w: &mut Work, a: &Ask, from: usize) {
+        if self.begun && self.kept.len() == w.q.len() && a.dt > 0. {
+            let most = (22. + 23. * self.old[1].max(self.old[2])) * a.dt;
+            for i in from..w.q.len() {
+                let d = k3::between(&self.kept[i], &w.q[i]);
+                if d > most { w.q[i] = mix(&self.kept[i], &w.q[i], most / d); }
+            }
+            w.place(0);
+        }
+        self.kept = w.q.clone();
+    }
+    /// What the hands hold: for handles the edge looks along the fingers.
+    fn holding(&mut self, w: &Work, p: &Ref<Pose>, a: &Ask) {
+        let j = &w.k.j;
+        for s in 0..2 {
+            let on = self.old[1 + s];
+            let edge = if s == 0 { 1. } else { -1. };
+            let g = j.grip[s];
+            let mut at = w.wp[g];
+            let mut q = mul(&w.wq[g], &k3::axis(0., 0., edge, std::f64::consts::FRAC_PI_2));
+            if s == 0 && self.hold[PALM] > 0. {
+                // things lie above the open hand, upright on it
+                let level = w.wq[j.float];
+                let up = k3::rot(&level, &[0., 1., 0.]);
+                let f = k3::rot(&level, &[0., 0., 1.]);
+                let t = self.hold[PALM];
+                q = mix(&q, &level, t);
+                // what draws them goes a little up and forward from here, see Game and Hands
+                let (high, ahead) = if a.own { (-0.055, 0.) } else { (0.08, -0.13) };
+                at = k3::lerp(&at, &k3::add(&w.wp[j.float], &k3::add(&k3::times(&up, high), &k3::times(&f, ahead))), t);
+            }
+            let was = mul(&k3::inv(&a.face), &t4(&p.held_old(s as i32)));
+            self.hands[s] = (k3::add(&a.at, &k3::rot(&a.face, &k3::times(&at, a.size))), mul(&a.face, &mix(&q, &was, on)));
+        }
+    }
+    /// Puts the body into the world and lays the old bones along it.
+    fn settle(&mut self, w: Work, sh: &Shell, p: &Ref<Pose>, a: &Ask) {
+        let n = &w.k.sk.nodes;
+        let w_head = w.k.j.head;
+        for i in 0..n.len() {
+            self.sq[i] = mul(&a.face, &w.skin(i));
+            self.sp[i] = k3::add(&a.at, &k3::rot(&a.face, &k3::times(&w.wp[i], a.size)));
+        }
+        self.q = w.q;
+        self.p = w.p;
+        self.wq = w.wq;
+        self.wp = w.wp;
+        self.size = a.size;
+        self.woman = a.woman;
+        self.begun = true;
+        p.girth.set(sh.size[a.woman as usize].clone());
+        p.shape.set(Arr::NULL);
+        p.joint.set(Arr::NULL);
+        for i in 0..p.q.len() {
+            let b = p.rig.get(i);
+            if let Some((k, t)) = sh.of[i as usize] {
+                p.wq.set(i, to(&mul(&self.sq[k], &t)));
+                let fore = if k == w_head { k3::rot(&self.sq[k], &[0., 0., FACE * a.size]) } else { [0.; 3] };
+                for c in 0..3 { p.wp[i].set(c, self.sp[k][c as usize] + fore[c as usize]); }
+            } else if b.mid.get() > 0 { p.half(i); } else if b.parent.get() >= 0 {
+                let u = b.parent.get();
+                let o = p.rig.get(u);
+                let g = p.girth.peek()[u].clone();
+                let v = k3::rot(&t4(&p.wq[u]), &[(b.x.get() - o.x.get()) * a.size * g[0], (b.y.get() - o.y.get()) * a.size * g[1], (b.z.get() - o.z.get()) * a.size * g[2] - if b.name.as_str().starts_with("cape") && !o.name.as_str().starts_with("cape") { BACK * a.size } else { 0. }]);
+                for c in 0..3 { p.wp[i].set(c, p.wp[u][c] + v[c as usize]); }
+                p.wq.set(i, Q::mul(&p.wq[u], &p.q[i]));
+            }
+        }
+    }
+}
+
+/// What a figure does besides what its clips are for.
+struct Doing {
+    hold: usize,
+    old: [f64; 4],
+    reach: f64,
+    closed: [bool; 2],
+}
+
+impl Avatar {
+    /// Chooses between clips and the old pose. seen: for the own eyes.
+    fn doing(a: &Actor, f: &Ref<Fighter>, seen: bool) -> Doing {
+        let p: Ref<Player> = a.g.player.get();
+        let own = !p.is_null() && me(a) == p.a;
+        let t = &f.travel;
+        let kind = f.weapon.peek().kind.get();
+        let tool = a.tool.get();
+        let item = if own && tool.is_null() && !a.g.build.on.get() { p.held() } else { Ref::NULL };
+        let bow = !item.is_null() && item.id.get() == Items::BOW;
+        let moving = hypot(t.left.get(), t.forward.get()) > 0.4;
+        let mut hold = 5;
+        if !tool.is_null() {
+            // a shovel counts as a staff in a fight, but it is held with both hands
+            hold = if tool.type_.get() == items::Type::SHOVEL { POLE } else if kind == weapon::Kind::STAFF { STAFF } else if kind == weapon::Kind::SPEAR || kind == weapon::Kind::HALBERD || kind == weapon::Kind::SCYTHE { POLE } else if kind.gun()
+                || kind == weapon::Kind::FISTS { 5 } else if kind.two.get() { TWO } else { GRIP };
+        } else if !item.is_null() && item.tool.peek().is_null() && !bow { hold = PALM; }
+        let pair = kind == weapon::Kind::DAGGERS || !a.second.peek().is_null();
+        // the reach is a movement of the open hand: a tool would lie across it, so tools keep the stroke that was made for them
+        let work = f.playing(&s!("dig")) && tool.is_null() || f.playing(&s!("place"));
+        let free = f.act().is_null() || work;
+        let whole = own && (p.riding.mounted() || !p.boat.peek().is_null() || p.climbing.get() || p.gliding.get()) || t.swim.get() || t.climb.get() || t.glide.get()
+            || t.seat.get() > 0.01 || f.dodge.get() >= 0. || !a.seat.peek().is_null() && !seen;
+        let fight = !f.attack.peek().is_null();
+        let aims = f.guard.get() || f.aiming.get() || !tool.is_null() && kind.gun() || bow || pair && !tool.is_null();
+        let all = if whole || fight || aims || !free { 1. } else { 0. };
+        let legs = if whole || fight || !free && !moving || aims && !moving { 1. } else { 0. };
+        let shield = !a.worn[wear::Slot::SHIELD.ordinal()].is_null() && kind.one_hand();
+        let reach = if work && all < 0.5 {
+            // both halves of a stroke are stretched so that it meets the block when the game says so
+            let s = f.play_time();
+            let (hit, end) = if f.playing(&s!("place")) { (0.10, 0.24) } else { (0.26, 0.52) };
+            if s < hit { 0.5 * s / hit } else { 0.5 + 0.5 * ((s - hit) / (end - hit)).min(1.) }
+        } else { -1. };
+        let armed = !tool.is_null() && !kind.gun();
+        Doing {
+            hold,
+            old: [all, all, if shield { 1. } else { all }, legs],
+            reach,
+            closed: [armed, armed && (pair || kind.two.get() && (hold != STAFF || all > 0.5) && (all < 0.5 || a.last_chan.peek().is_null() || a.last_chan.peek()[Motion::LON] > 0.5))],
+        }
+    }
+    /// A moment in a reach: starts a little late and ends early, so that the arm is where it belongs at once.
+    fn stroke(x: f64, hit: f64, long: f64, from: f64) -> f64 {
+        if x < 0.5 { from + (hit - from) * x * 2. } else { hit + (long - 0.06 - hit) * (x - 0.5) * 2. }
+    }
+
+    /// The figure in the world. Call after the old pose was solved with the same place, turn and size.
+    pub fn world(a: &Actor, p: &Ref<Pose>, f: &Ref<Fighter>, dt: f64, at: V, face: &Arr<f64>, size: f64, lift: &Arr<f64>, alone: bool) {
+        let Some(kit) = Avatar::kit() else { return; };
+        let body = p.body.get();
+        if body.is_null() { return; }
+        let mut lock = body.s.lock().unwrap();
+        let st = lock.get_or_insert_with(|| Box::new(State::new(kit)));
+        let sh = kit.shell(&p.rig);
+        let d = Avatar::doing(a, f, false);
+        let ask = Ask { dt, size, at, face: t4(face), woman: a.person.peek().female.get(), old: d.old, hold: d.hold, reach: d.reach, closed: d.closed, own: false };
+        let past = st.past(&sh, p, &ask);
+        st.weights(&ask);
+        let t = &f.travel;
+        let first = !st.begun;
+        let quick = if first { 9. } else { dt };
+        // ---------------------------------------------------- which clips
+        let (left, ahead) = if alone { (0., 0.) } else { (t.left.get(), t.forward.get()) };
+        let v = hypot(left, ahead);
+        let go = soft(0.05, 0.7, v);
+        let low = if alone { 0. } else { t.crouch.get().clamp(0., 1.) };
+        let air = !t.ground.get() && !alone;
+        let ready = if f.ready.get() > 0. || f.guard.get() || d.reach >= 0. { 1. } else { 0. };
+        if air { st.fell = true; st.land = 9.; } else if st.fell { st.fell = false; st.land = 0.; }
+        st.land += dt;
+        let landing = !air && st.land < 0.30 && v < 1.2 && low < 0.3;
+        let jump = if air || landing { 1. } else { 0. };
+        let want = [(1. - low) * (1. - go) * (1. - ready), (1. - low) * (1. - go) * ready, (1. - low) * go, low * (1. - go), low * go];
+        ease(&mut st.w[JUMP], jump, if air { 16. } else { 11. }, quick);
+        for i in 0..5 { ease(&mut st.w[i], want[i] * (1. - jump), 13., quick); }
+        let all: f64 = st.w.iter().sum();
+        for x in st.w.iter_mut() { *x /= all.max(1e-6); if *x < 0.002 { *x = 0.; } }
+        // ---------------------------------------------------- stride: the ground passes as fast as the feet go back
+        let on = st.w[RUN] + st.w[SNEAK];
+        let slow = if on > 1e-4 { (st.w[RUN] * RUN_SPEED + st.w[SNEAK] * SNEAK_SPEED) / on } else { RUN_SPEED };
+        let x = v / slow;
+        let long = if x < 1. { x.max(0.02).sqrt() } else { x / (1. + (x - 1.) * 0.55) };
+        let mut way = left.atan2(ahead);
+        if v > 0.3 { st.back = way.abs() > if st.back { 1.50 } else { 1.72 }; }
+        if st.back { way += if way > 0. { -PI } else { PI }; }
+        if v < 0.2 { way = 0.; }
+        if first || (way - st.way).abs() > 2.4 { st.way = way; } else { ease(&mut st.way, way, 14., dt); }
+        let (run, sneak) = (&kit.sk.clips[kit.world[RUN]], &kit.sk.clips[kit.world[SNEAK]]);
+        let cycle = if on > 1e-4 { (st.w[RUN] * RUN_SPEED * run.seconds + st.w[SNEAK] * SNEAK_SPEED * sneak.seconds) / on } else { RUN_SPEED * run.seconds };
+        if v > 0.05 { st.gait = (st.gait + dt * v / (cycle * long) * if st.back { -1. } else { 1. }).rem_euclid(1.); }
+        let gait = st.gait;
+        // rising and falling choose the picture of the jump, landing plays its end
+        let leap = if air { let y = t.vy.get() / size; if y > 0. { 0.64 - 0.20 * (y / 7.).min(1.) } else { 0.64 + 0.22 * (-y / 7.).min(1.) } } else { 0.93 + st.land * 1.55 };
+        let time = |c: usize| st.time % kit.sk.clips[c].seconds;
+        let mut w = Work::new(kit);
+        w.layers(&[(kit.world[RELAXED], time(kit.world[RELAXED]), st.w[RELAXED]), (kit.world[READY], time(kit.world[READY]), st.w[READY]),
+            (kit.world[RUN], gait * run.seconds, st.w[RUN]), (kit.world[CROUCH], time(kit.world[CROUCH]), st.w[CROUCH]),
+            (kit.world[SNEAK], gait * sneak.seconds, st.w[SNEAK]), (kit.world[JUMP], leap, st.w[JUMP])]);
+        let j = &kit.j;
+        // ---------------------------------------------------- arms: reaching, then what they hold
+        let strike = Avatar::stroke(st.reach_at, 0.433, 0.933, 0.14);
+        let still = (1. - go) * (1. - low) * (1. - st.w[JUMP]);
+        let high = j.spine;
+        let legs: Vec<usize> = (0..2).flat_map(|s| [j.leg[s], j.shin[s], j.foot[s], j.toe[s]]).chain([j.hips]).collect();
+        w.over(kit.reach, strike, st.reach, &|i| i >= high && !legs.contains(&i));
+        w.over(kit.reach, strike, st.reach * still, &|i| legs.contains(&i));
+        let arm = [j.clav[0], j.arm[0], j.arm_half[0], j.fore[0], j.fore_half[0], j.fore_full[0], j.hand[0]];
+        for h in 0..5 {
+            let c = kit.holds[h];
+            w.over(c, 0., st.hold[h] * (1. - st.reach), &|i| arm.contains(&i));
+            w.over(c, 0., st.hold[h], &|i| !arm.contains(&i) && kit.sk.clips[c].moves(i) && (h > GRIP && h != PALM || i != j.arm[1]));
+        }
+        w.place(0);
+        // ---------------------------------------------------- legs
+        let mut feet = [0, 1].map(|s| (w.wp[j.foot[s]], w.wq[j.foot[s]]));
+        // the ball of the foot is what stands still, the heel rises early
+        let balls = [0, 1].map(|s| w.wp[j.toe[s]]);
+        let gone = st.way * on;
+        let (turn, path) = (k3::axis(0., 1., 0., gone * 0.5), k3::axis(0., 1., 0., st.way));
+        if gone.abs() > 1e-3 {
+            let (sp, ch) = (w.wq[j.spine], w.wq[j.chest]);
+            let t = mul(&turn, &w.wq[j.hips]);
+            w.turn(j.hips, &t, 1.);
+            w.turn(j.spine, &mul(&k3::axis(0., 1., 0., gone * 0.22), &sp), 1.);
+            w.turn(j.chest, &ch, 1.);
+        }
+        for s in 0..2 {
+            let (p, q) = &mut feet[s];
+            let b = balls[s];
+            let to = k3::lerp(&b, &k3::rot(&path, &[b[0], b[1], b[2] * long]), on);
+            let twist = k3::axis(0., 1., 0., gone * 0.8);
+            *p = k3::sub(&to, &k3::rot(&twist, &k3::sub(&b, p)));
+            *q = mul(&twist, q);
+            if !lift.is_null() { p[1] += lift[if s == 0 { 1 } else { 0 }]; }
+        }
+        let o = st.old[3];
+        let old_hips = sh.from[j.hips].unwrap().0;
+        let mut root = w.wp[j.hips];
+        if !lift.is_null() { root[1] += lift[0].min(lift[1]).min(0.) * 0.92; }
+        if o > 0. {
+            let h = past.p[old_hips];
+            root = k3::lerp(&root, &[h[0] * 0.93, h[1] * 0.925, h[2] * 0.93], o);
+            if let Some(t) = past.of(j.hips) { w.skin_to(j.hips, &t, o); }
+            for s in 0..2 {
+                for i in [j.leg[s], j.shin[s]] { if let Some(t) = past.of(i) { w.skin_to(i, &t, o); } }
+                let k = sh.from[j.foot[s]].unwrap().0;
+                let to = past.p[k];
+                feet[s].0 = k3::lerp(&feet[s].0, &[to[0], to[1], to[2] * 0.96], o);
+                if let Some(t) = past.of(j.foot[s]) { feet[s].1 = mix(&feet[s].1, &mul(&t, &kit.sk.nodes[j.foot[s]].wq), o); }
+                w.q[j.toe[s]] = mix(&w.q[j.toe[s]], &kit.sk.nodes[j.toe[s]].q, o);
+            }
+        }
+        // a long step is paid for with the height of the hips
+        let reach = k3::len(&kit.sk.nodes[j.shin[0]].t) + k3::len(&kit.sk.nodes[j.foot[0]].t);
+        let mut drop: f64 = 0.;
+        for s in 0..2 {
+            let hip = k3::add(&root, &k3::sub(&w.wp[j.leg[s]], &w.wp[j.hips]));
+            let (dx, dz) = (feet[s].0[0] - hip[0], feet[s].0[2] - hip[2]);
+            let most = (reach * reach * 0.997 - dx * dx - dz * dz).max(0.).sqrt() + feet[s].0[1];
+            drop = drop.max(hip[1] - most);
+        }
+        root[1] -= drop.min(0.16) * (1. - st.w[JUMP]);
+        let up = kit.sk.nodes[j.hips].parent as usize;
+        w.p[j.hips] = k3::rot(&k3::inv(&w.wq[up]), &k3::sub(&root, &w.wp[up]));
+        w.place(0);
+        for s in 0..2 {
+            w.limb(j.leg[s], j.shin[s], j.foot[s], &feet[s].0, 1.);
+            w.turn(j.foot[s], &feet[s].1, 1.);
+        }
+        // ---------------------------------------------------- the rest
+        st.upper(&mut w, &past, &ask);
+        st.fists(&mut w, &ask);
+        if !a.face.peek().is_null() {
+            let c = a.face.peek();
+            let k = (1. - st.old[0]) * (1. - st.w[JUMP] * 0.5);
+            let (x, y, z) = (c.nod.get() * k, c.turn.get() * k, c.lean.get() * k);
+            let t = mul(&euler(x * 0.4, y * 0.4, z * 0.4), &w.wq[j.neck]);
+            w.turn(j.neck, &t, 1.);
+            let t = mul(&euler(x * 0.6, y * 0.6, z * 0.6), &w.wq[j.head]);
+            w.turn(j.head, &t, 1.);
+        }
+        st.calm(&mut w, &ask, high);
+        for s in 0..2 {
+            w.limb(j.leg[s], j.shin[s], j.foot[s], &feet[s].0, 1.);
+            w.turn(j.foot[s], &feet[s].1, 1.);
+        }
+        st.second(&mut w);
+        // both hands stay on a weapon for two
+        if d.closed[1] || !a.tool.peek().is_null() && f.weapon.peek().kind.get().gun() { w.grips(p, &ask, [st.old[1], st.old[2]]); }
+        w.shares();
+        st.holding(&w, p, &ask);
+        st.settle(w, &sh, p, &ask);
+        std::mem::drop(lock);
+        body.live.set(true);
+    }
+
+    /// The own arms as the eyes see them. at and q: where the old arms were put, view: the way the camera looks.
+    pub fn eyes(h: &Hands, a: &Actor, p: &Ref<Pose>, dt: f64) {
+        let Some(kit) = Avatar::kit() else { return; };
+        let body = p.body.get();
+        if body.is_null() { return; }
+        let mut lock = body.s.lock().unwrap();
+        let st = lock.get_or_insert_with(|| Box::new(State::new(kit)));
+        let sh = kit.shell(&p.rig);
+        let f = a.f.get();
+        let d = Avatar::doing(a, &f, true);
+        let size = h.size();
+        let t = &f.travel;
+        let mut old = d.old;
+        // sprinting arms come from the old pose, which knows that
+        if h.f.run.get() > 0.5 && d.reach < 0. && d.hold == 5 { old[1] = 1.; old[2] = 1.; }
+        let look = h.q.get();
+        let mut ask = Ask { dt, size, at: v3(h.at.peek()), face: t4(&look), woman: a.person.peek().female.get(), old, hold: d.hold, reach: d.reach, closed: d.closed, own: true };
+        let past = st.past(&sh, p, &ask);
+        st.weights(&ask);
+        let quick = if st.begun { dt } else { 9. };
+        let base = if d.hold < 5 { d.hold } else if f.ready.get() > 0. && a.tool.peek().is_null() { 6 } else { 5 };
+        for i in 0..7 { ease(&mut st.seen[i], if i == base { 1. } else { 0. }, 13., quick); if st.seen[i] < 0.002 { st.seen[i] = 0.; } }
+        let mut w = Work::new(kit);
+        let list: Vec<(usize, f64, f64)> = (0..7).map(|i| (kit.seen[i], st.time % kit.sk.clips[kit.seen[i]].seconds, st.seen[i])).collect();
+        w.layers(&list);
+        let j = &kit.j;
+        let strike = Avatar::stroke(st.reach_at, 0.333, 0.8, 0.10);
+        let fingers = &j.fingers[0];
+        let held = d.hold < 5;
+        w.over(kit.seen_reach, strike, st.reach, &|i| !(held && fingers.contains(&i)));
+        w.place(0);
+        // the camera of the clip comes to the eyes
+        let cam = mul(&kit.sk.nodes[j.camera].wq, &k3::inv(&w.wq[j.camera]));
+        let eye = w.wp[j.camera];
+        st.upper(&mut w, &past, &ask);
+        st.fists(&mut w, &ask);
+        st.calm(&mut w, &ask, j.hips);
+        st.second(&mut w);
+        w.shares();
+        let on = st.old[1];
+        let clip_face = mul(&t4(&look), &cam);
+        let face = mix(&clip_face, &t4(&look), on);
+        // steps, landing and taking something new in hand
+        let ph = t.phase.get() * std::f64::consts::TAU;
+        let step = h.f.on.get() * (0.009 + 0.011 * h.f.run.get());
+        let fresh = h.f.fresh.get();
+        let mut sway = [-ph.sin() * step * 1.2, (2. * ph + 0.5).cos() * step * 0.8 - 0.34 * fresh * fresh - 0.03 * h.f.run.get(), 0.];
+        for k in 0..3 { sway[k] += h.f.push[k as i32]; }
+        let clip_at = k3::add(&k3::times(&k3::rot(&clip_face, &eye), -size), &k3::times(&k3::rot(&t4(&look), &sway), size));
+        // where the old pose leads, the shoulders stay where the old ones were and the hands hold things exactly where they always did
+        let mut off = [0.; 3];
+        for s in 0..2 { if let Some((o, _)) = sh.from[j.arm[s]] { off = k3::add(&off, &k3::times(&k3::sub(&past.p[o], &w.wp[j.arm[s]]), 0.5)); } }
+        // behind sights the shoulders would stand in the picture
+        if f.aiming.get() { off = k3::add(&off, &k3::times(&[0., -0.10, -0.10], h.f.aim.get())); }
+        let old_at = k3::add(&ask.at, &k3::times(&k3::rot(&t4(&look), &off), size));
+        ask.face = face;
+        ask.at = k3::lerp(&clip_at, &old_at, on);
+        w.grips(p, &ask, [st.old[1], st.old[2]]);
+        w.shares();
+        st.holding(&w, p, &ask);
+        st.settle(w, &sh, p, &ask);
+        std::mem::drop(lock);
+        body.live.set(true);
+    }
+    /// From where to where a part of an old model goes in its rest pose; for the checks.
+    pub fn span(m: &Ref<cast::Model>, part: i32) -> String {
+        if m.is_null() { return "not there".into(); }
+        let b = m.bounds();
+        let mut t = if b.is_null() { String::new() } else { format!("all {:?}", b.slice()) };
+        let v = m.near.peek().v.get();
+        if v.is_null() { return t + ", corners are gone"; }
+        let (mut lo, mut hi) = ([9f32; 3], [-9f32; 3]);
+        for c in v.slice().chunks(9).filter(|c| c[7] & 15 == part) {
+            for k in 0..3 { let x = f32::from_bits(c[k] as u32); lo[k] = lo[k].min(x); hi[k] = hi[k].max(x); }
+        }
+        t += &format!(", part {:?} {:?}", lo, hi);
+        t
+    }
+    /// Where the ball of a foot is in the world, 0 right, 1 left; for the checks.
+    pub fn foot(p: &Ref<Pose>, side: usize) -> V {
+        let b = p.body.get();
+        if b.is_null() { return [0.; 3]; }
+        let s = b.s.lock().unwrap();
+        match (s.as_ref(), Avatar::kit()) { (Some(s), Some(k)) => s.sp[k.j.toe[side]], _ => [0.; 3] }
+    }
+    /// The step the hero is in, 0 to 1, for the sound of the feet; below 0 when the old body walks.
+    pub fn gait(a: &Actor) -> f64 {
+        let b = a.pose.peek().body.get();
+        if b.is_null() || !b.live.get() { return -1.; }
+        b.s.lock().unwrap().as_ref().map(|s| if s.old[3] > 0.5 { -1. } else if s.back {
+            // going backwards the clip runs the other way, and a foot lands where it lifted off
+            (0.32 - s.gait).rem_euclid(1.)
+        } else { s.gait }).unwrap_or(-1.)
+    }
+}

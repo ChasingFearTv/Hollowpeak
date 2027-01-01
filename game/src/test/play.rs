@@ -377,6 +377,7 @@ impl Play {
             "armor" => { Play::armor(); }
             "faces" => { Play::faces(); }
             "styles" => { Play::styles(); }
+            "newbody" => { Play::newbody(); }
             _ => {}
         }
     }
@@ -432,7 +433,7 @@ impl Play {
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
-            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles"), s!("newbody")].iter() {
             if want.is_empty() || want.contains(&s) {
                 println!("{}", &s);
                 Play::st().g.peek().road.quiet.set(!rt::text::setting_is(&s!("chance")));
@@ -463,6 +464,286 @@ impl Play {
         p.bag.s.set(0, s.clone());
         p.slot.set(0);
         Play::step(2);
+    }
+    /// The new body of the hero from all sides, in all it does. -Dsex: man or woman alone, -Dpart: some of stand, move, hold, work, suit, first, fall. -Dbefore=true: the old body.
+    pub fn newbody() {
+        let only: Str = rt::text::setting_or(&s!("part"), &s!("stand move hold work suit first fall"));
+        let part = |n: &str| only.as_str().contains(n);
+        Play::ok(&s!("the new body was read"), Avatar::kit().is_some());
+        if Avatar::kit().is_none() { return; }
+        Play::arena();
+        let g: Ref<Game> = Play::st().g.get();
+        let p: Ref<Player> = g.player.get();
+        let a: Ref<Actor> = p.a.clone();
+        g.hud(false);
+        g.opt.show_fps.set(false);
+        g.opt.view.set(2.6);
+        let before: bool = rt::text::setting_is(&s!("before"));
+        g.opt.hero.set(!before);
+        g.peaceful.set(true);
+        g.creative.set(false);
+        let worn: Arr<Ref<Wear>> = a.worn.copy();
+        let (x0, z0) = (a.m.x(), a.m.z());
+        let w = Play::st().w.get();
+        let keys = [keyc::GLFW_KEY_W, keyc::GLFW_KEY_S, keyc::GLFW_KEY_A, keyc::GLFW_KEY_D, keyc::GLFW_KEY_LEFT_SHIFT, keyc::GLFW_KEY_LEFT_CONTROL];
+        let home = || {
+            g.mobs.clear();
+            a.m.set_x(x0);
+            a.m.set_z(z0);
+            a.m.set_y(g.world.peek().floor(x0, a.m.y() + 4., z0) + 0.02);
+            a.set_hp(a.max());
+            a.f.peek().stamina.set(100.);
+            p.first.set(false);
+            g.opt.first.set(false);
+            p.pitch.set(-0.12);
+            p.yaw.set(0.);
+            Play::step(30);
+        };
+        // pictures with the body turned towards the camera
+        let turned = |n: &Str, by: f64| {
+            let was: f64 = a.yaw();
+            a.set_yaw(was + by);
+            Play::shot(n);
+            a.set_yaw(was);
+        };
+        // walks with these keys and measures how far a standing foot goes along
+        let walk = |n: &Str, down: &[i32], by: f64, shots: i32| {
+            home();
+            let mut slide: Vec<f64> = Vec::new();
+            let mut last: [Option<[f64; 3]>; 2] = [None, None];
+            let mut speed: f64 = 0.;
+            for i in 0..90 + shots * 5 {
+                for k in down { w.fake(*k, true); }
+                Play::step(1);
+                a.f.peek().stamina.set(100.);
+                if i < 60 { continue; }
+                speed = hypot(a.m.vx(), a.m.vz());
+                for s in 0..2 {
+                    let f = Avatar::foot(&a.pose.get(), s);
+                    let low = f[1] - a.m.y() < 0.032;
+                    if let (Some(l), true) = (last[s], low) { slide.push(hypot(f[0] - l[0], f[2] - l[2]) * 60.); }
+                    last[s] = if low { Some(f) } else { None };
+                }
+                if i >= 90 && (i - 90) % 5 == 0 { turned(&cat!(n, (i - 90) / 5), 0.); }
+            }
+            for k in keys { w.fake(k, false); }
+            slide.sort_by(|a, b| a.total_cmp(b));
+            let mid: f64 = if slide.is_empty() { 9. } else { slide[slide.len() / 2] };
+            let _ = by;
+            print!("{}", say!(&s!("        %s: %.2f m/s, standing feet go %.2f m/s (middle of %d)%n"), n, speed, mid, slide.len() as i32));
+            Play::ok(&cat!(n, ": feet stay where they stand"), mid < 0.25 + speed * 0.06);
+        };
+        let tool = |t: items::Type| { Play::give(&items::Stack::new(&items::Tool::new(t, 3, 2, 0))); };
+        let sexes: Str = rt::text::setting_or(&s!("sex"), &s!("man woman"));
+        for sex in sexes.split(&s!(" ")).iter() {
+            a.person.peek().female.set(sex.equals(&s!("woman")));
+            a.looks(&a.person.get());
+            Play::until(30., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+            p.bag.clear();
+            for i in 0..6 { a.worn.set(i, Ref::NULL); }
+            home();
+            let t = |n: &str| cat!(sex, "_", n);
+            if part("stand") {
+                Play::step(40);
+                turned(&t("front"), 3.14);
+                turned(&t("front2"), 2.4);
+                turned(&t("side"), 1.57);
+                turned(&t("back"), 0.);
+                a.f.peek().ready.set(5.);
+                Play::step(40);
+                turned(&t("ready"), 2.5);
+                g.menu.open(Menu::CRAFT, false);
+                Play::step(30);
+                Play::shot(&t("bag"));
+                g.menu.close();
+                g.opt.view.set(1.4);
+                p.pitch.set(0.0);
+                Play::step(30);
+                turned(&t("face"), 2.7);
+                g.opt.view.set(2.6);
+            }
+            if part("move") {
+                walk(&t("run"), &[keyc::GLFW_KEY_W], 1.57, 4);
+                walk(&t("sprint"), &[keyc::GLFW_KEY_W, keyc::GLFW_KEY_LEFT_SHIFT], 1.57, 2);
+                walk(&t("left"), &[keyc::GLFW_KEY_A], 0., 2);
+                walk(&t("backward"), &[keyc::GLFW_KEY_S], 1.57, 2);
+                walk(&t("sneak"), &[keyc::GLFW_KEY_W, keyc::GLFW_KEY_LEFT_CONTROL], 1.57, 3);
+                home();
+                Play::hold(keyc::GLFW_KEY_LEFT_CONTROL, 40);
+                turned(&t("crouch"), 2.2);
+                home();
+                Play::tap(keyc::GLFW_KEY_SPACE);
+                for i in 0..4 { Play::step(9); turned(&cat!(sex, "_jump", i), 1.9); }
+            }
+            if part("hold") {
+                home();
+                for k in items::Type::values().iter() {
+                    tool(k);
+                    Play::step(40);
+                    turned(&cat!(sex, "_hold_", k), 2.5);
+                }
+                Play::give(&items::Stack::new_2(Blocks::P_OAK, 20));
+                Play::step(40);
+                turned(&t("hold_block"), 2.5);
+                Play::give(&items::Stack::new_2(Items::BOW, 1));
+                Play::step(40);
+                turned(&t("hold_bow"), 2.5);
+                tool(items::Type::SWORD);
+                let r: Random = Random::new(5);
+                let _ = &r;
+                a.worn.set(5, Wear::new(wear::Slot::SHIELD, 9, Rarity::at(1), wear::Boon::at(0)));
+                Play::step(40);
+                turned(&t("hold_shield"), 2.5);
+                Play::press(1, 20);
+                w.fake_mouse(1, true);
+                Play::step(20);
+                turned(&t("guard"), 2.5);
+                w.fake_mouse(1, false);
+                a.worn.set(5, Ref::NULL);
+            }
+            if part("work") {
+                home();
+                for k in [items::Type::SWORD, items::Type::GREATSWORD, items::Type::SPEAR] {
+                    tool(k);
+                    Play::step(30);
+                    w.fake_mouse(0, true);
+                    Play::step(1);
+                    w.fake_mouse(0, false);
+                    for i in 0..3 { Play::step(8); turned(&cat!(sex, "_blow_", k, i), 2.2); }
+                    Play::step(40);
+                }
+                for k in [items::Type::PICK, items::Type::SHOVEL] {
+                    tool(k);
+                    p.pitch.set(-1.0);
+                    Play::step(30);
+                    w.fake_mouse(0, true);
+                    for i in 0..4 { for _ in 0..8 { w.fake_mouse(0, true); Play::step(1); } turned(&cat!(sex, "_dig_", k, i), 2.2); }
+                    w.fake_mouse(0, false);
+                    Play::step(30);
+                    home();
+                }
+            }
+            if part("suit") {
+                home();
+                // how large the old head and what is worn on it are, measured from the joint
+                let rig = a.pose.peek().rig.clone();
+                let h = rig.get(rig.id(&s!("head")));
+                println!("        head joint {:.3} {:.3} {:.3}", h.x.get(), h.y.get(), h.z.get());
+                println!("        old body, part 1: {}", Avatar::span(&g.cast.part(&s!("body"), &a.person.get()), 1));
+                for (k, made) in [5, 9, 10, 14].iter().enumerate() {
+                    let q = Wear::new(wear::Slot::HEAD, *made, Rarity::at(k as i32 + 1), wear::Boon::at(0));
+                    g.cast.wearable_3(a.fit(), &q, !a.person.peek().female.get());
+                    Play::until(40., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                    println!("        helmet {}: {}", k, Avatar::span(&g.cast.wearable_3(a.fit(), &q, !a.person.peek().female.get()), 1));
+                }
+                for i in 0..5 { a.worn.set(i, worn[i].clone()); }
+                p.bag.clear();
+                Play::step(40);
+                turned(&t("clothes_front"), 2.6);
+                turned(&t("clothes_back"), 0.3);
+                for (k, made) in [5, 9, 10, 14].iter().enumerate() {
+                    for s in wear::Slot::values().iter() {
+                        a.worn.set(s.ordinal(), Wear::new(s, *made, Rarity::at(k as i32 + 1), wear::Boon::at(0)));
+                    }
+                    Play::step(10);
+                    Play::until(40., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                    Play::step(60);
+                    turned(&cat!(sex, "_suit", k as i32, "_front"), 2.6);
+                    turned(&cat!(sex, "_suit", k as i32, "_back"), 0.3);
+                }
+                walk(&t("suit_run"), &[keyc::GLFW_KEY_W], 1.57, 2);
+                for i in 0..6 { a.worn.set(i, Ref::NULL); }
+            }
+            if part("first") {
+                home();
+                let eye = |pitch: f64| {
+                    p.first.set(true);
+                    g.opt.first.set(true);
+                    p.pitch.set(pitch);
+                    Play::step(50);
+                };
+                p.bag.clear();
+                eye(-0.05);
+                Play::shot(&t("1p_empty"));
+                eye(-1.0);
+                for i in 0..4 { for _ in 0..8 { w.fake_mouse(0, true); Play::step(1); } Play::shot(&cat!(sex, "_1p_punch", i)); }
+                w.fake_mouse(0, false);
+                Play::step(30);
+                home();
+                for k in items::Type::values().iter() {
+                    tool(k);
+                    eye(-0.05);
+                    Play::shot(&cat!(sex, "_1p_", k));
+                }
+                tool(items::Type::RIFLE);
+                eye(-0.05);
+                w.fake_mouse(1, true);
+                Play::step(30);
+                Play::shot(&t("1p_aim"));
+                w.fake_mouse(1, false);
+                Play::give(&items::Stack::new_2(Blocks::P_OAK, 20));
+                eye(-0.05);
+                Play::shot(&t("1p_block"));
+                Play::give(&items::Stack::new_2(Items::BOW, 1));
+                eye(-0.05);
+                Play::shot(&t("1p_bow"));
+                for k in [items::Type::PICK, items::Type::SHOVEL] {
+                    tool(k);
+                    eye(-1.0);
+                    for i in 0..4 { for _ in 0..8 { w.fake_mouse(0, true); Play::step(1); } Play::shot(&cat!(sex, "_1p_dig_", k, i)); }
+                    w.fake_mouse(0, false);
+                    Play::step(30);
+                    home();
+                }
+                tool(items::Type::SWORD);
+                eye(-0.05);
+                w.fake_mouse(0, true);
+                Play::step(1);
+                w.fake_mouse(0, false);
+                for i in 0..3 { Play::step(8); Play::shot(&cat!(sex, "_1p_blow", i)); }
+                Play::step(40);
+                // on open ground, away from the hole of the digging
+                for (n, tl) in [("sprint", items::Type::SWORD), ("sprint_long", items::Type::SPEAR)] {
+                    home();
+                    tool(tl);
+                    p.yaw.set(1.57);
+                    eye(-0.05);
+                    for i in 0..3 {
+                        for _ in 0..(if i == 0 { 50 } else { 7 }) { for k in [keyc::GLFW_KEY_W, keyc::GLFW_KEY_LEFT_SHIFT] { w.fake(k, true); } Play::step(1); }
+                        Play::shot(&cat!(sex, "_1p_", n, i));
+                    }
+                    for k in keys { w.fake(k, false); }
+                }
+                home();
+                tool(items::Type::SWORD);
+                // the eyes look down at the chest pieces of the arms
+                for s in wear::Slot::values().iter() { if s != wear::Slot::SHIELD { a.worn.set(s.ordinal(), Wear::new(s, 10, Rarity::at(2), wear::Boon::at(0))); } }
+                Play::step(10);
+                Play::until(40., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                eye(-0.05);
+                Play::shot(&t("1p_armour"));
+                for i in 0..6 { a.worn.set(i, Ref::NULL); }
+            }
+            if before { continue; }
+            g.opt.hero.set(false);
+            home();
+            Play::step(20);
+            turned(&t("old"), 2.6);
+            Play::ok(&cat!(sex, ": the old body comes back"), a.pose.peek().body.peek().is_null());
+            g.opt.hero.set(true);
+            Play::step(20);
+            Play::ok(&cat!(sex, ": and the new one again"), !a.pose.peek().body.peek().is_null());
+            if part("fall") && sex.equals(&sexes.split(&s!(" ")).iter().last().unwrap()) {
+                home();
+                let b: Ref<actor::Blow> = actor::Blow::new();
+                b.damage.set(900.);
+                a.die(&b);
+                Play::step(12);
+                Play::shot(&t("fall0"));
+                Play::step(50);
+                Play::shot(&t("fall1"));
+            }
+        }
     }
     /// The camera from far away to the eyes of the hero, and the arms seen there.
     pub fn eyes() {

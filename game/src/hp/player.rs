@@ -2368,7 +2368,8 @@ impl Player {
         self.drawing();
         let t: Ref<motion::Travel> = self.a.f.peek().travel.clone();
         let v: f64 = hypot(self.a.m.vx(), self.a.m.vz());
-        let p: f64 = t.phase.get();
+        let own: f64 = Avatar::gait(&self.a);
+        let p: f64 = if own < 0. { t.phase.get() } else { own };
         let land: bool = p < self.last_phase.get() && self.last_phase.get() - p > 0.5 || p >= 0.5 && self.last_phase.get() < 0.5;
         self.last_phase.set(p);
         if !land || v < 0.8 && !self.climbing.get() || t.glide.get() || !self.a.m.ground() && !t.swim.get() && !self.climbing.get() { return; }

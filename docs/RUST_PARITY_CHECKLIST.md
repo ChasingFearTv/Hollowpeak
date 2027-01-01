@@ -36,6 +36,7 @@ As of 2026-12-31, branch `feature/rust-game`. The converter has no gaps left in 
 | The six puzzles | Proven to be solvable | `RealmPlay vault` for all six families, with saving and loading in the middle |
 | Saves | Proven | `WorldUpgradeCheck`: four old worlds and a new one open, save and load again, originals unchanged |
 | Movement, animation, grips | Proven | `StrideTest`, `GripCheck`, `LegTest`: no differing line. `ArmTest`: four lines differ by 0.1 mm |
+| New player character | Runs, open until the owner has played it | Not in the Java game. `Play newbody`, both bodies. The old body is the reference and stays behind a switch. See [Player character](PLAYER_CHARACTER.md) |
 | Models from files | Proven | `ModelTest`: same shapes. The pictures inside the files are packed differently |
 | Story and quests | Proven | `StoryCheck`, scene group `quests` |
 | Combat, magic, creatures, people, building, crafting, menus | Proven by scenes | See below |

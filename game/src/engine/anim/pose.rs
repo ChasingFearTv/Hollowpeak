@@ -46,6 +46,8 @@ pub struct Pose {
     /// Half the width of the handle in the right and left hand, for a hand of size 1.
     pub thick: Fin<Arr<f64>>,
     pub leans: Var<Arr<Arr<f64>>>,
+    /// The new body of the hero that moves with this pose, or null, see Avatar. While it is live, its hands hold things.
+    pub body: Var<Ref<avatar::Body>>,
 }
 impl rt::Obj for Pose {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 33, name: "engine.anim.Pose", above: &[] };
@@ -78,6 +80,7 @@ impl rt::Obj for Pose {
         rt::cycles::see(&self.slant, to);
         rt::cycles::see(&self.thick, to);
         rt::cycles::see(&self.leans, to);
+        rt::cycles::see(&self.body, to);
     }
 }
 /// What all of `Pose` share.
@@ -412,6 +415,11 @@ impl Pose {
     pub fn gy(thick: f64) -> f64 { -0.0554 - 0.5 * (0.0115 + thick) }
     /// The middle of what a closed hand (0 right, 1 left) holds.
     pub fn grip(&self, side: i32, s: f64) -> Arr<f64> {
+        if !self.body.peek().is_null() { if let Some((p, _)) = Avatar::hand(self, side) { return arr![p[0], p[1], p[2]]; } }
+        self.grip_old(side, s)
+    }
+    /// The same for the hands of this skeleton itself.
+    pub fn grip_old(&self, side: i32, s: f64) -> Arr<f64> {
         let h: i32 = self.rig.id(&(if side == 0 { s!("handR") } else { s!("handL") }));
         let g: Arr<f64> = if self.girth.peek().is_null() { Arr::NULL } else { self.girth.peek()[h].clone() };
         let o: Arr<f64> = Q::rot(&self.wq[h], (if side == 0 { -1 } else { 1 }) as f64 * Pose::gx(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[0] }), Pose::gy(self.thick[side]) * self.rig.hand.get() * s * (if g.is_null() { 1. } else { g[1] }), 0.);
@@ -419,6 +427,10 @@ impl Pose {
     }
     /// The turn of what a hand holds.
     pub fn held(&self, side: i32) -> Arr<f64> {
+        if !self.body.peek().is_null() { if let Some((_, q)) = Avatar::hand(self, side) { return arr![q[0], q[1], q[2], q[3]]; } }
+        self.held_old(side)
+    }
+    pub fn held_old(&self, side: i32) -> Arr<f64> {
         Q::mul(&self.wq[self.rig.id(&(if side == 0 { s!("handR") } else { s!("handL") }))].clone(), &self.slant[side])
     }
     pub fn tip(&self, i: i32, s: f64) -> Arr<f64> {

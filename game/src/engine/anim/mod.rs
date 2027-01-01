@@ -20,6 +20,7 @@ pub mod rig;
 pub mod sculpt;
 pub mod shape;
 pub mod soft;
+pub mod skinned;
 pub mod solver;
 pub mod strand;
 pub mod visage;

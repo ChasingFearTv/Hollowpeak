@@ -5,6 +5,7 @@ pub mod arms;
 pub mod art;
 pub mod ask;
 pub mod atlas;
+pub mod avatar;
 pub mod backend;
 pub mod bag;
 pub mod bare;

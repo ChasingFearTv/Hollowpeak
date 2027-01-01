@@ -70,6 +70,7 @@ impl Hands {
         let r: Ref<Rig> = a.model.peek().rig.get();
         if self.pose.peek().is_null() || self.pose.peek().rig != r { self.pose.set(Pose::new(&r)); }
         self.pose.peek().like(a.pose.peek());
+        let new: bool = Avatar::begin(&a, &self.pose.get());
         let c: Ref<Camera> = self.g.cam.clone();
         self.age.add(dt);
         let h: Ref<items::Stack> = self.p.held();
@@ -113,6 +114,8 @@ impl Hands {
         } else if id == Items::BOW { self.pose.peek().thick.mul(0, 0.80); }
         Motion::solve(self.pose.peek(), &ch, a.support() * Hands::hand_scale(a.tool.peek()), &Arr::NULL, self.f.edge.peek());
         self.room(dt);
+        // from here to the end of this the old hands count
+        if new { self.pose.peek().body.peek().live.set(false); }
         self.q.set(Q::mul(&Q::mul(&Q::axis(0., 1., 0., PI - c.yaw.get() + self.f.yaw.get()), &Q::axis(1., 0., 0., -c.pitch.get() - self.f.pitch.get())),
             &Q::axis(0., 0., 1., self.f.roll.get())));
         let e: Arr<f64> = Q::rot(self.q.peek(), if staff { 0.12 } else { 0. }, Hands::eye(&r) + (if staff { 0.155 } else if !a.tool.peek().is_null()
@@ -147,12 +150,13 @@ impl Hands {
                 self.pose.peek().solve(self.at.peek()[0] + (goal[0] - hand[0]) * blend, self.at.peek()[1] + (goal[1] - hand[1]) * blend, self.at.peek()[2]
                     + (goal[2] - hand[2]) * blend, &rot, s);
             }
+            if new { Avatar::eyes(&me(self), &a, &self.pose.get(), dt); }
             let m: Arr<f64> = self.grip(0);
             let o: Arr<f64> = Q::rot(&self.pose.peek().held(0), 0., l.muzzle_y.get(), l.muzzle_z.get());
             a.muzzle.set(0, c.x.get() + m[0] / self.S.get() + o[0]);
             a.muzzle.set(1, c.y.get() + m[1] / self.S.get() + o[1]);
             a.muzzle.set(2, c.z.get() + m[2] / self.S.get() + o[2]);
-        }
+        } else if new { Avatar::eyes(&me(self), &a, &self.pose.get(), dt); }
     }
     /// Finds out how much room there is towards the hands and the tip of what they hold.
     pub fn room(&self, dt: f64) {
@@ -217,6 +221,7 @@ impl Hands {
         let gone: f32 = (1. - a.vis()) as f32;
         let hurt: f32 = (if a.hurt() > 0.35 { 1. } else { a.hurt() * 1.5 }) as f32;
         let arms: i32 = 1_i32 << 2 | 1_i32 << 3 | 1_i32 << 4 | 1_i32 << 5;
+        if !self.pose.peek().body.peek().is_null() { Avatar::show(&self.pose.get(), 0., 0., 0., self.size(), a.person.peek().female.get()); }
         Figure::draw(&B, &self.g.cast, &a.model.get(), a.fit(), &a.person.get(), &a.worn, &a.wear.get(), &self.pose.peek().matrices(0., 0., 0., self.size()),
             arms, 0, &a.looks, a.tint_a.get(), a.tint_b.get(), hurt, gone, a.ghost.get(), -1., true);
         let t: Ref<items::Tool> = a.tool.get();
@@ -261,6 +266,10 @@ impl Hands {
             let block: bool = Blocks::block(h.id.get()) && Hands::solid(h.id.get());
             let up: Arr<f64> = Q::rot(&w, 0., if block { 0.125 } else { 0.082 }, if block { 0.03 } else if Blocks::block(h.id.get()) { 0.11 } else { 0.075 });
             let z: f64 = if block { 0.19 } else if Blocks::block(h.id.get()) { 0.30 } else { 0.165 };
+            // the new body carries things on the open palm, closer to the eyes
+            let new: bool = !self.pose.peek().body.peek().is_null();
+            let z: f64 = if new { z * 0.66 } else { z };
+            let up: Arr<f64> = if new { Q::rot(&w, 0., z * 0.5 + 0.008, 0.) } else { up };
             self.g.gear.draw(&(if block && self.p.shape.get() != 0 && Build::building(h.id.get()) { self.g.gear.form(h.id.get(),
                 self.p.shape.get()) } else { self.g.gear.of(&h) }), o[0] + up[0] * self.S.get(), o[1] + up[1] * self.S.get(), o[2] + up[2] * self.S.get(),
                 &(if block { Q::mul(self.q.peek(), &Q::euler(-0.12, 0.62, 0.)) } else if h.id.get() == Items::JELLY { Q::mul(&self.view(), &Q::euler(0.3, 0.,

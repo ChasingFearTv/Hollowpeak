@@ -175,6 +175,8 @@ pub use crate::hp::art::Art;
 pub use crate::hp::art;
 pub use crate::hp::ask::Ask;
 pub use crate::hp::ask;
+pub use crate::hp::avatar::Avatar;
+pub use crate::hp::avatar;
 pub use crate::hp::atlas::Atlas;
 pub use crate::hp::atlas;
 pub use crate::hp::backend::Backend;

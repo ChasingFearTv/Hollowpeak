@@ -286,6 +286,10 @@ impl Settings {
         r += Settings::ROW;
         g.opt.shake.set(self.m.toggle(&s!("Camera shake"), g.opt.shake.get(), b, r, cw));
         r += Settings::ROW;
+        if Avatar::kit().is_some() {
+            g.opt.hero.set(self.m.toggle(&s!("New character"), g.opt.hero.get(), b, r, cw));
+            r += Settings::ROW;
+        }
         self.m.interface_size(&s!("Interface size"), b, r, cw);
         r + Settings::ROW
     }
