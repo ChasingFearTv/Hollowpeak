@@ -702,6 +702,23 @@ impl Play {
                 w.fake_mouse(0, false);
                 for i in 0..3 { Play::step(8); Play::shot(&cat!(sex, "_1p_blow", i)); }
                 Play::step(40);
+                // the empty left hand stays out of the picture; with a shield it is needed
+                w.fake_mouse(1, true);
+                Play::step(25);
+                Play::shot(&t("1p_guard"));
+                w.fake_mouse(1, false);
+                Play::step(25);
+                a.worn.set(5, Wear::new(wear::Slot::SHIELD, 9, Rarity::at(1), wear::Boon::at(0)));
+                Play::step(10);
+                Play::until(40., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                Play::step(30);
+                Play::shot(&t("1p_shield"));
+                w.fake_mouse(1, true);
+                Play::step(25);
+                Play::shot(&t("1p_shield_up"));
+                w.fake_mouse(1, false);
+                a.worn.set(5, Ref::NULL);
+                Play::step(30);
                 // on open ground, away from the hole of the digging
                 for (n, tl) in [("sprint", items::Type::SWORD), ("sprint_long", items::Type::SPEAR)] {
                     home();

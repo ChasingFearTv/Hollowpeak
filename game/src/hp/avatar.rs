@@ -115,6 +115,8 @@ pub struct State {
     size: f64,
     hands: [(V, T); 2],
     woman: bool,
+    /// How far the empty left hand is out of the own view, 0 to 1.
+    away: f64,
 }
 
 /// Keeps a State next to an old pose.
@@ -751,7 +753,7 @@ impl State {
             begun: false, q: k.sk.nodes.iter().map(|n| n.q).collect(), p: k.sk.nodes.iter().map(|n| n.t).collect(), wq: vec![k3::STILL; n], wp: vec![[0.; 3]; n],
             kept: Vec::new(), w: [1., 0., 0., 0., 0., 0.], hold: [0.; 5], seen: [0., 0., 0., 0., 0., 1., 0.], time: 0., old: [0.; 4], reach: 0., reach_at: 0.,
             gait: 0., way: 0., back: false, land: 9., fell: false, sq: vec![k3::STILL; n], sp: vec![[0.; 3]; n], size: 1., hands: [([0.; 3], k3::STILL); 2],
-            woman: false,
+            woman: false, away: 0.,
         }
     }
     fn past<'a>(&self, sh: &'a Shell, p: &Ref<Pose>, a: &Ask) -> Past<'a> {
@@ -888,6 +890,8 @@ impl State {
 
 /// What a figure does besides what its clips are for.
 struct Doing {
+    /// The left hand has nothing to do.
+    spare: bool,
     hold: usize,
     old: [f64; 4],
     reach: f64,
@@ -929,7 +933,10 @@ impl Avatar {
             if s < hit { 0.5 * s / hit } else { 0.5 + 0.5 * ((s - hit) / (end - hit)).min(1.) }
         } else { -1. };
         let armed = !tool.is_null() && !kind.gun();
+        // blows and guarding with one weapon, and digging with a tool, leave the other hand empty too
+        let spare = hold == GRIP && !shield && !pair && !whole && reach < 0. && (f.act().is_null() || fight || f.playing(&s!("dig")));
         Doing {
+            spare,
             hold,
             old: [all, all, if shield { 1. } else { all }, legs],
             reach,
@@ -1150,6 +1157,17 @@ impl Avatar {
         ask.at = k3::lerp(&clip_at, &old_at, on);
         w.grips(p, &ask, [st.old[1], st.old[2]]);
         w.shares();
+        // an empty left hand beside a weapon for one hand only stands in the picture
+        ease(&mut st.away, if d.spare { 1. } else { 0. }, 12., quick);
+        if st.away > 1e-3 {
+            let down = k3::rot(&k3::inv(&face), &k3::rot(&t4(&look), &[0., -0.6 * st.away, 0.]));
+            let mut arm = vec![false; w.wp.len()];
+            for i in 0..arm.len() {
+                let u = kit.sk.nodes[i].parent;
+                arm[i] = i == j.clav[1] || u >= 0 && arm[u as usize];
+                if arm[i] { w.wp[i] = k3::add(&w.wp[i], &down); }
+            }
+        }
         st.holding(&w, p, &ask);
         st.settle(w, &sh, p, &ask);
         std::mem::drop(lock);

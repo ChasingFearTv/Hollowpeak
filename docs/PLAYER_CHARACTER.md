@@ -18,6 +18,8 @@ The art and its rules are in [art/player_character](../art/player_character/READ
 | Blows, guarding, aiming, guns, bow, daggers, digging with a tool, magic, eating, rolling | The old movements on the new body: there are no clips for them |
 | Swimming, climbing, gliding, riding, boats, sitting, sleeping, falling down | The same |
 
+In first person an empty left hand stays out of view while the right one holds something meant for one hand. It comes back for shields, two-handed things, pairs of daggers, guns and casting.
+
 `Swing_Reach` is a reach of the open hand. A tool lies across the view in it, so tools keep their own stroke. A shovel is held like a polearm.
 
 ## Not working on the new body yet
