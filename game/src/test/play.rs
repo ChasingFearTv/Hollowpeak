@@ -461,7 +461,7 @@ impl Play {
         println!("{}", &cat!(Play::st().checks.get() - Play::st().failed.get(), " of ", Play::st().checks.get(), " checks passed, errors logged ",
             Log::st().errors.get()));
         Play::st().w.peek().destroy();
-        std::process::exit(if Play::st().failed.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
+        rt::quit(if Play::st().failed.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
     }
     pub fn give(s: &Ref<items::Stack>) {
         let p: Ref<Player> = Play::st().g.peek().player.get();

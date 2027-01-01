@@ -118,7 +118,7 @@ impl Main {
                     {
                         if !w.is_null() { w.destroy(); }
                     }
-                    if !hidden && Backend::again(args, &settings) { std::process::exit(0); }
+                    if !hidden && Backend::again(args, &settings) { rt::quit(0); }
                     if !hidden {
                         crate::launcher::message(&cat!("Hollowpeak had to stop.\n", t, "\n\n",
                             if safe { s!("") } else { s!("Try Hollowpeak Safe Mode in the game folder.\n") }, "Details are in ", log));
@@ -126,7 +126,7 @@ impl Main {
                 }
             }
         }
-        std::process::exit(result);
+        rt::quit(result);
     }
     pub fn play(g: &Ref<Game>, w: &Ref<Window>) {
         let mut last: i64 = nano_time();

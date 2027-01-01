@@ -116,7 +116,7 @@ impl RealmPlay {
         println!("{}", &cat!(RealmPlay::st().bad.get(), " problems, errors logged ", Log::st().errors.get()));
         RealmPlay::st().g.get().close();
         RealmPlay::st().w.peek().destroy();
-        std::process::exit(if RealmPlay::st().bad.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
+        rt::quit(if RealmPlay::st().bad.get() + Log::st().errors.get() > 0 { 1 } else { 0 });
     }
     pub fn open() {
         RealmPlay::st().g.get().open_5(&RealmPlay::NAME, rt::text::setting_int(&s!("seed"), 1), Lands::of(rt::text::setting_int(&s!("style"), 0)), false,

@@ -21,7 +21,7 @@ impl DungeonTest {
         let bad: i32 = List::of_arr(&Lands::values()).filter(|&l: &Lands| only < 0 || l.ordinal() == only).parallel().map(|&l: &Lands| DungeonTest::world(seed,
             l, n)).sum();
         println!("{}", &cat!(bad, " problems"));
-        if bad > 0 { std::process::exit(1); }
+        if bad > 0 { rt::quit(1); }
     }
     pub fn world(seed: i32, land: Lands, n: i32) -> i32 {
         let g: Ref<Gen> = Gen::new(&gen_::Shared::new_2(seed, land));

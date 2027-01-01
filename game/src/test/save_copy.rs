@@ -39,7 +39,7 @@ impl SaveCopy {
         g.sound.close();
         g.jobs.close();
         win.destroy();
-        std::process::exit(if Log::st().errors.get() > 0 { 1 } else { 0 });
+        rt::quit(if Log::st().errors.get() > 0 { 1 } else { 0 });
     }
 }
 
