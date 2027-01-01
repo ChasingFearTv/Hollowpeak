@@ -1,6 +1,12 @@
 # Hollowpeak update
 
-## New: living weather
+## New: wolves, towns and a fix
+
+* Wolves no longer stop to bite while their prey runs on, so their hunts succeed far more often. Keep your sheep behind a fence. How wolves attack you and villagers has not changed.
+* More people meet on the town square around noon.
+* **Fixed:** Options crashed for players who had chosen OpenGL in version 1.0.6.
+
+## Since 1.1.1: living weather
 
 * The weather now changes by itself in every world, old and new: clear and broken skies, drizzle, rain, downpours, thunderstorms, mist, fog, gusts, sleet, snow and blizzards. Dry lands have dust, volcanic land has ash, enchanted land has its own lights.
 * It moves across the land. You can see rain coming, and mountains can have snow while it rains in the valley.

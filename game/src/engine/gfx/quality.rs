@@ -195,6 +195,10 @@ impl Quality {
             ("materialQuality", &self.material_quality), ("blockTextures", &self.block_textures), ("glassDetail", &self.glass_detail), ("glassMirror",
             &self.glass_mirror), ("surfaceRelief", &self.relief), ("surfaceShine", &self.shine)]
     }
-    pub fn load(&self, f: &Path) { crate::hand::load(f, &self.fields(), "could not read settings"); }
+    pub fn load(&self, f: &Path) {
+        crate::hand::load(f, &self.fields(), "could not read settings");
+        // 1.0.6 let people choose Vulkan (1) or OpenGL (2). Only Vulkan is left, and the options would look for a name that is gone.
+        self.renderer.set(0);
+    }
 }
 

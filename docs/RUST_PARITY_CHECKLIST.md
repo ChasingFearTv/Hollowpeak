@@ -60,6 +60,8 @@ All 53 groups of `playtest.sh` were played in Rust with Vulkan at 960 x 540: 602
 | `herd stock` | Chance: Java fails it too now and then. Counted (`Play honey`): the same 12 of 12 and 6 of 12 bears take the honey in both |
 | `habitat` | The same check fails in Java, with other numbers of animals |
 
+Most checks that failed in both versions were faults of the tests and are corrected since. See [Gameplay checks](REGRESSION_TEST_RESULTS.md#gameplay-checks-2027-01-01). Two things differ from Java on purpose, as the owner decided: wolves catch fleeing prey more often, and more people meet on the square at noon.
+
 ### Speed
 
 GeForce RTX 4070 Ti, 2560 x 1440, High, full resolution, Vulkan in both, seed 1337, three runs each in turns with nothing else running:
