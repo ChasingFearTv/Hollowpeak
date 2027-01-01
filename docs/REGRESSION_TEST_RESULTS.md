@@ -150,7 +150,7 @@ All 53 groups with the materials and the weather together: **591 of 614 checks p
 | Check | Result |
 | --- | --- |
 | Weather unit tests | 9 of 9 |
-| `-DweatherProbe=true`, then `=again`, with the **packaged game** | Passed. Rain, snow and melting snow are the same after saving and opening, and after a new start of the program: at most 0.0036 apart in 4,893 to 9,885 columns |
+| `-DweatherProbe=true`, then `=again`, with the **packaged game** | Passed. Rain, snow and melting snow are the same after saving and opening, and after a new start of the program: at most 0.0036 apart in 4,893 to 10,077 columns |
 | `weatherproof`: `storm`, `shelter`, `thaw`, `pages`, `survey` | Passed: 1 of 1, 7 of 7, 3 of 3, 22 of 22, 1 of 1 |
 | `labpbr`, `beds`, `waters`, `glass`, `library` | 4 of 4, 6 of 6, 8 of 8, 5 of 5, 11 of 11 |
 | `settings` | 22 of 25. The three look for the OpenGL button that is gone, as before |
