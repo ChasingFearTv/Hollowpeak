@@ -127,8 +127,9 @@ void main() { // material: 0 skin, 1 glossy, 2 glowing, 3 face, 4 fur, 5 texture
     if (i.mat == 8) { float r = length(i.uv - .5) * 2.; c = r < .30 ? vec3(.93, .90, .80) : r < .40 ? vec3(.80, .60, .52) : mix(c, c * .62, smoothstep(.6, 1., r)); }
     if (i.fx.y > 0.) glow = max(glow, smoothstep(.12, 0., hash13(floor(i.rest * 38.)) - i.fx.y) * .8); c = mix(c, vec3(1., .82, .78), i.fx.x * .75); glow = max(glow, i.fx.x * .35) + (ghost ? 0. : i.fx.z);
     if (ghost) { /* guardian spirits: light in their own colour, brightest along the edges, with slow veins */
-        const vec3 GH[6] = vec3[6](vec3(1., .46, .16), vec3(.70, .48, 1.), vec3(.32, 1., .48), vec3(1., .38, .12), vec3(1., .36, .56), vec3(.28, .62, 1.));
-        vec3 gc = GH[clamp(int(i.fx.z + .5) - 2, 0, 5)]; float rim = pow(sat(1. - abs(dot(N, normalize(-i.rel)))), 1.7), vein = noi(s * 1.3 + vec3(0., -uCam.w * .05, 0.)).r; c = gc * (.16 + .55 * luma(c)) * mix(.7, 1.3, vein) + mix(gc, vec3(1.), .45) * rim * .75; mat = M_GLOW; glow = .22 + .75 * rim + .25 * vein; gloss = 0.; }
+        const vec3 GH[12] = vec3[12](vec3(1., .46, .16), vec3(.70, .48, 1.), vec3(.32, 1., .48), vec3(1., .38, .12), vec3(1., .36, .56), vec3(.28, .62, 1.),
+            vec3(.24,.59,1.), vec3(.62,.26,1.), vec3(.23,.92,.42), vec3(1.,.65,.12), vec3(.12,.87,.81), vec3(1.,.1,.19));
+        vec3 gc = GH[clamp(int(i.fx.z + .5) - 2, 0, 11)]; float rim = pow(sat(1. - abs(dot(N, normalize(-i.rel)))), 1.7), vein = noi(s * 1.3 + vec3(0., -uCam.w * .05, 0.)).r; c = gc * (.16 + .55 * luma(c)) * mix(.7, 1.3, vein) + mix(gc, vec3(1.), .45) * rim * .75; mat = M_GLOW; glow = .22 + .75 * rim + .25 * vein; gloss = 0.; }
     uint au = i.marks >> 8 & 7u; vec3 V = normalize(-i.rel);
 #ifdef PORTRAIT
     V = vec3(0, 0, 1);

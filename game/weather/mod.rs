@@ -104,6 +104,14 @@ pub fn save(g: &Game) {
 pub fn invalidate(x: i32, z: i32) {
     LOCAL.with_borrow_mut(|s| s.screen.invalidate(x, z))
 }
+/// Local, shelter-adjusted conditions for the equipped weather cards.
+pub fn outdoors() -> (Channels, f64, f64) {
+    LOCAL.with_borrow(|s| {
+        let mut c = s.channels;
+        for channel in &mut c { *channel *= s.exposure; }
+        (c, s.liquid * s.exposure, s.ice * s.exposure)
+    })
+}
 pub fn rain() -> f64 {
     LOCAL.with_borrow(|s| s.liquid)
 }

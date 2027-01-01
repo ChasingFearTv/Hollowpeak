@@ -1,6 +1,9 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+#[path = "veil.rs"]
+mod veil;
+
 /// The cards the hero owns and everything they do. Plain bonuses are summed up; special effects are called from fights, kills, dodges and so on.
 #[derive(Default)]
 #[repr(C)]
@@ -345,6 +348,7 @@ impl Perks {
         let mut k: f64 = 0.;
         if o.marked() > 0. { k += 0.08 * self.n(Perk::MARKED) as f64; }
         if b.aid.get() { return 1. + k; }
+        k += self.veil_damage(o, b);
         let gun: bool = b.bullet.get();
         let melee: bool = !gun && !b.magic.get();
         let d: f64 = o.dist(&self.me_());
@@ -390,6 +394,7 @@ impl Perks {
     /// What follows a blow that did d damage.
     pub fn dealt(&self, o: &Ref<Mob>, b: &Ref<actor::Blow>, d: f64) {
         if b.aid.get() || b.echo.get() || d <= 0. { return; }
+        self.veil_hit(o, b);
         let a: Ref<Actor> = self.me_();
         let gun: bool = b.bullet.get();
         let melee: bool = !gun && !b.magic.get();
@@ -506,6 +511,7 @@ impl Perks {
     /// Share of any harm that the hero feels.
     pub fn felt(&self, b: &Ref<actor::Blow>) -> f64 {
         let mut k: f64 = self.less(perk::Bonus::HARM);
+        if b.magic.get() && self.has(Perk::SALT_CIRCLE) && self.me_().m.ground() { k *= 0.82; }
         if b.gem.get() == 2 || b.gem.get() == 3 { k *= max(0.2, 1. - 0.2 * self.n(Perk::WARM) as f64); }
         if self.weak() { k *= 1. - 0.22 * self.n(Perk::LAST_STAND) as f64; }
         if self.has(Perk::DEEP_MINER) && self.below() { k *= 1. - 0.04 * self.n(Perk::DEEP_MINER) as f64; }
@@ -521,6 +527,7 @@ impl Perks {
     /// The hero was struck.
     pub fn struck(&self, b: &Ref<actor::Blow>, d: f64) {
         if d <= 0. || b.by.peek().is_null() || b.by.get() == self.me_() { return; }
+        self.veil_struck(b);
         if self.has(Perk::ADRENALINE) { self.fast.set(4.); }
         let mut o: Ref<Mob> = Default::default();
         if self.has(Perk::THORNY) && !b.bullet.get() && !b.magic.get() && b.by.peek().bind_to(&mut o) && !o.dead() {
@@ -563,6 +570,7 @@ impl Perks {
     }
     pub fn killed(&self, m: &Ref<Mob>) {
         if !m.foe() { return; }
+        self.veil_kill(m);
         self.heal(1.5 * self.n(Perk::VICTOR) as f64);
         let p: Ref<Player> = self.g.player.get();
         p.mana.set(min(p.max_mana(), p.mana.get() + (6 * self.n(Perk::THIEF)) as f64));
@@ -575,13 +583,16 @@ impl Perks {
         }
     }
     pub fn parried(&self) {
+        self.veil_parry();
         if self.has(Perk::COUNTER) { self.counter.set(5.); }
     }
     pub fn dodged(&self) {
+        self.veil_dodge();
         if self.has(Perk::PERFECT) { self.perfect.set(3.); }
         self.spirit.hush();
     }
     pub fn landed(&self, v: f64) {
+        if v > 10. && self.ready_card(Perk::CLIFF_BLOOM, 15.) { self.heal(4.); self.me_().set_poison(0.); }
         if v > 10. && self.has(Perk::COMET) {
             let a: Ref<Actor> = self.me_();
             self.shock(a.m.x(), a.m.y() + 0.5, a.m.z(), 4.5, (10 * self.n(Perk::COMET)) as f64 * min(2., v / 14.), 6., 3., &Ref::NULL, 0xffffc070_u32 as i32);
@@ -591,6 +602,7 @@ impl Perks {
     /// After every spell.
     pub fn casted(&self, s: Spell, at: &Arr<f64>, power: f64) {
         self.spells.add(1);
+        self.veil_cast();
         if self.has(Perk::RUNIC) { self.runic.set(6.); }
         if self.roll((10 * self.n(Perk::ECHO)) as f64) {
             self.g.later(0.35, &{
@@ -623,7 +635,7 @@ impl Perks {
     }
     // ------------------------------------------------------------ getting around
     pub fn feet(&self) -> f64 {
-        1. + self.of(perk::Bonus::SPEED) + (if self.fast.get() > 0. { 0.12 * self.n(Perk::ADRENALINE) as f64 } else { 0. }) + (if self.has(Perk::MOONBORN)
+        1. + self.veil_steps() + self.of(perk::Bonus::SPEED) + (if self.fast.get() > 0. { 0.12 * self.n(Perk::ADRENALINE) as f64 } else { 0. }) + (if self.has(Perk::MOONBORN)
             && self.night() { 0.03 * self.n(Perk::MOONBORN) as f64 } else { 0. })
     }
     pub fn dig(&self, tool: i32) -> f64 {
@@ -635,6 +647,7 @@ impl Perks {
         let natural: bool = v & Blocks::PLACED == 0;
         let b: i32 = v & 255;
         if !natural { return 0; }
+        self.veil_mine(b);
         if (b == Blocks::PESO_ORE || b == Blocks::PESO_DEEP) && self.roll((60 * self.n(Perk::GEM_EYES)) as f64) { return 1; }
         if Growth::ore(b) > 0. && self.roll(100. * self.of(perk::Bonus::ORE)) { return 1; }
         if Blocks::st().KIND[b] as i32 == Blocks::K_PLANT as i32 && self.roll(100. * self.of(perk::Bonus::PLANT)) { return 1; }
@@ -749,6 +762,7 @@ impl Perks {
         if a.dead() { return; }
         let p: Ref<Player> = self.g.player.get();
         for i in 0..self.rest.len() { self.rest.set(i, max(0., self.rest[i] - dt)); }
+        self.veil_tick(dt);
         self.counter.sub(dt);
         self.runic.sub(dt);
         self.perfect.sub(dt);

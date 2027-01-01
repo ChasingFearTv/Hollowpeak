@@ -10,6 +10,7 @@ pub struct Spirit {
     pub p: Fin<Ref<Perks>>,
     pub rnd: Fin<Random>,
     pub body: Var<Ref<Actor>>,
+    pub apparitions: Fin<Arr<Ref<gear::Look>>>,
     pub kind: Var<Perk>,
     pub show: Var<f64>,
     pub stay: Var<f64>,
@@ -35,6 +36,7 @@ impl rt::Obj for Spirit {
         rt::cycles::see(&self.p, to);
         rt::cycles::see(&self.rnd, to);
         rt::cycles::see(&self.body, to);
+        rt::cycles::see(&self.apparitions, to);
         rt::cycles::see(&self.kind, to);
         rt::cycles::see(&self.foe, to);
         rt::cycles::see(&self.run, to);
@@ -57,7 +59,13 @@ impl Spirit {
     fn begin_statics(st: &'static SpiritStatics) {
         Fin::init(&st.COLORS, arr![0xffffa05c_u32 as i32, 0xffd0a8ff_u32 as i32, 0xff8cf0a8_u32 as i32, 0xffff8c4a_u32 as i32, 0xffff8ab4_u32 as i32,
             0xff7cc4ff_u32 as i32]);
-        Fin::init(&st.TALES, Map::of([(Perk::STAG, s!("He was the oldest stag of a wood that burned in a single night. He stood between the fire and the herd until they had all crossed the river.")), (Perk::VEILED, s!("Sister Veil kept the lamp of a mountain hospice for forty winters. Nobody who slept under her roof was ever harmed.")), (Perk::MARROW, s!("Marrow never missed, and never forgave himself for the one shot he should not have fired. He is making up for it.")), (Perk::ANVIL, s!("Kolvar forged a hammer too heavy for any living hand. When raiders came to his town he lifted it once.")), (Perk::HANDS, s!("A hundred masons raised the first wall of the first town. What they built stands no more, but the hands remember working together.")), (Perk::QUIET_HOUR, s!("It is told that one hour was left over when the days were made. It has wandered since, looking for someone who needs it."))]).copy_sorted());
+        Fin::init(&st.TALES, Map::of([(Perk::STAG, s!("He was the oldest stag of a wood that burned in a single night. He stood between the fire and the herd until they had all crossed the river.")), (Perk::VEILED, s!("Sister Veil kept the lamp of a mountain hospice for forty winters. Nobody who slept under her roof was ever harmed.")), (Perk::MARROW, s!("Marrow never missed, and never forgave himself for the one shot he should not have fired. He is making up for it.")), (Perk::ANVIL, s!("Kolvar forged a hammer too heavy for any living hand. When raiders came to his town he lifted it once.")), (Perk::HANDS, s!("A hundred masons raised the first wall of the first town. What they built stands no more, but the hands remember working together.")), (Perk::QUIET_HOUR, s!("It is told that one hour was left over when the days were made. It has wandered since, looking for someone who needs it.")),
+            (Perk::VARG_OF_THE_FJORD, s!("Varg froze the fjord with his last battle cry. The children of the village crossed on foot before the longships came.")),
+            (Perk::THE_HOLLOW_PRIOR, s!("He nursed the plague ward alone. On the morning the last patient woke, his robe lay empty beside the bell.")),
+            (Perk::QUEEN_OF_THORNS, s!("Where her crown fell, a hedge grew over the graves of an entire court. Every spring the thorns remember their names.")),
+            (Perk::THE_SUN_JACKAL, s!("Once a guide to the dead, he stole an ember from the sun to light the road back.")),
+            (Perk::THE_DROWNED_KING, s!("When the tide broke the city gates he gave his last breath to the sea. It still answers his summons.")),
+            (Perk::THE_RED_ORACLE, s!("She traded two eyes for one glimpse of the end. Now she sees the instant a life begins to fray."))]).copy_sorted());
     }
     pub fn new(g: &Ref<Game>, p: &Ref<Perks>) -> Ref<Spirit> {
         let it = Ref::<Spirit>::alloc(); it.construct(g, p); it
@@ -65,13 +73,74 @@ impl Spirit {
     pub fn construct(&self, g: &Ref<Game>, p: &Ref<Perks>) {
         Fin::init(&self.rnd, Random::fresh());
         self.act.set(-1.);
+        Fin::init(&self.apparitions, Arr::new(6));
         Fin::init(&self.run, Arr::<f64>::new(4));
         Fin::init(&self.arms, List::new());
         Fin::init(&self.passed, Set::new());
         Fin::init(&self.g, g.clone());
         Fin::init(&self.p, p.clone());
     }
-    pub fn color(k: Perk) -> i32 { Spirit::st().COLORS[k.ordinal() - Perk::STAG.ordinal()] }
+    fn apparition(k: Perk) -> Option<(i32, Str, i32)> {
+        Some(match k {
+            Perk::VARG_OF_THE_FJORD => (0, s!("wraithvarg"), 0x78bdff),
+            Perk::THE_HOLLOW_PRIOR => (1, s!("wraithprior"), 0xb89aff),
+            Perk::QUEEN_OF_THORNS => (2, s!("wraiththornqueen"), 0x77ef96),
+            Perk::THE_SUN_JACKAL => (3, s!("wraithjackal"), 0xffc255),
+            Perk::THE_DROWNED_KING => (4, s!("wraithdrowned"), 0x40e2dc),
+            Perk::THE_RED_ORACLE => (5, s!("wraithoracle"), 0xff4057),
+            _ => return None,
+        })
+    }
+    fn invoke(&self, k: Perk) {
+        let o = self.enemy(13.);
+        if o.is_null() || !o.fair() { return; }
+        let h = self.p.me_();
+        let (x,y,z) = (o.m.x(), o.m.y()+0.65, o.m.z());
+        let color = Self::color(k);
+        self.p.line(self.gx.get(), self.gy.get()+1.1, self.gz.get(), x,y,z,color,0.045,0.28);
+        let (delay, damage) = match k {
+            Perk::VARG_OF_THE_FJORD => {
+                o.set_frozen(max(o.frozen(),2.));
+                self.p.shock(x,y,z,4.,6.,5.,1.8,&o,color);
+                (7.,8.)
+            }
+            Perk::THE_HOLLOW_PRIOR => {
+                self.p.heal(3.);
+                h.set_poison(0.);
+                self.p.line(x,y,z,h.m.x(),h.m.y()+1.,h.m.z(),color,0.035,0.38);
+                (8.,6.)
+            }
+            Perk::QUEEN_OF_THORNS => {
+                o.set_poison(max(o.poison(),3.));
+                o.set_bleeding(max(o.bleeding(),3.));
+                o.stagger(0.65);
+                (6.,5.)
+            }
+            Perk::THE_SUN_JACKAL => {
+                o.set_burning(max(o.burning(),3.));
+                let q = self.p.closest(x,y,z,7.,&o);
+                if !q.is_null() {
+                    self.p.line(x,y,z,q.m.x(),q.m.y()+0.7,q.m.z(),color,0.05,0.22);
+                    self.p.hurt(&q,5.,q.m.x()-x,q.m.z()-z,2.,0.,0);
+                }
+                (5.,6.)
+            }
+            Perk::THE_DROWNED_KING => {
+                self.p.shock(x,y,z,6.,5.,-7.,1.,&o,color);
+                o.set_burning(0.);
+                (7.,9.)
+            }
+            Perk::THE_RED_ORACLE => (6., if o.hp() < o.max()/3. { 21. } else { 7. }),
+            _ => return,
+        };
+        self.wait.set(delay);
+        self.stay.set(1.65);
+        self.p.hurt(&o,damage,x-h.m.x(),z-h.m.z(),0.,0.,0);
+    }
+    pub fn color(k: Perk) -> i32 {
+        if let Some((_,_,c)) = Self::apparition(k) { return c | 0xff000000u32 as i32; }
+        Spirit::st().COLORS[k.ordinal() - Perk::STAG.ordinal()]
+    }
     /// Seconds until this one acts again.
     pub fn waits(&self) -> f64 { max(0., self.wait.get()) }
     pub fn shown(&self) -> bool { self.show.get() > 0.1 }
@@ -82,6 +151,14 @@ impl Spirit {
     pub fn make(&self, k: Perk) -> Ref<Actor> {
         let h: Ref<Actor> = self.g.player.peek().a.clone();
         let b: Ref<Actor> = Actor::new(&self.g, if k == Perk::STAG { actor::Kind::DEER } else if k == Perk::MARROW { actor::Kind::BONELING } else { actor::Kind::FOLK }, h.m.x(), h.m.y(), h.m.z());
+        if let Some((i,name,_)) = Self::apparition(k) {
+            if self.apparitions[i].is_null() && Models::has(&name) {
+                self.apparitions.set(i, self.g.gear.kit(&name));
+            }
+            b.ghost.set((8+i) as f32);
+            b.set_vis(0.);
+            if !self.apparitions[i].is_null() { return b; }
+        }
         b.ghost.set((2 + k.ordinal() - Perk::STAG.ordinal()) as f32);
         b.set_vis(0.);
         let w: Ref<Person> = Person::new();
@@ -161,6 +238,8 @@ impl Spirit {
         self.hit_t.sub(dt);
         if !self.foe.peek().is_null() && self.foe.peek().dead() { self.foe.set(Ref::NULL); }
         let fight: bool = self.g.fighting();
+        // A hidden first-person companion must still protect its owner.
+        if fight && self.wait.get() <= 0. && Self::apparition(k).is_some() { self.invoke(k); }
         let want: f64 = if self.act.get() >= 0. || self.hits.get() > 0 { 0.78 } else if self.g.player.peek().first.get() { 0. } else if fight { 0.42 } else if self.stay.get() > 0. { 0.62 } else { 0. };
         self.show.add((want - self.show.get()) * min(1., dt * (if self.act.get() >= 0. { 12 } else { 4 }) as f64));
         for i in (0..=self.arms.size() - 1).rev() {
@@ -197,7 +276,7 @@ impl Spirit {
         b.set_vis(self.show.get());
         if !b.f.peek().is_null() { b.f.peek().stamina.set(1000.); }
         b.set_hurt(0.);
-        b.animate(dt);
+        if b.ghost.get() < 8. { b.animate(dt); }
         let c: i32 = Spirit::color(self.kind.get());
         self.g.light(b.m.x(), b.m.y() + b.m.h() * 0.7, b.m.z(), (c >> 16 & 255) as f64 / 255. * self.show.get() * 1.3,
             (c >> 8 & 255) as f64 / 255. * self.show.get() * 1.3, (c & 255) as f64 / 255. * self.show.get() * 1.3, 7.);
@@ -445,6 +524,14 @@ impl Spirit {
     }
     pub fn draw(&self) {
         if self.body.peek().is_null() || self.p.guardian.get() != self.kind.get() || self.show.get() < 0.015 { return; }
+        let b = self.body.get();
+        if b.ghost.get() >= 8. {
+            let i = b.ghost.get() as i32 - 8;
+            let cam = &self.g.cam;
+            self.g.gear.hold_9(&self.apparitions[i], b.m.x()-cam.x.get(), b.m.y()-cam.y.get(), b.m.z()-cam.z.get(),
+                &Q::axis(0.,1.,0.,b.yaw()), 1., 0., (1.-self.show.get()) as f32, b.ghost.get());
+            return;
+        }
         self.body.get().draw(false);
         for a in self.arms.iter() {
             let k: f64 = 1. - (1. - min(1., a[3] * 1.6)).powf(3.);
