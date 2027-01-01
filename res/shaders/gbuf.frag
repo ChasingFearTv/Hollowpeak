@@ -247,7 +247,7 @@ void main() {
         vec3 film = filmOn(wp, N0, smoothstep(.80, .97, lt.x)) * (1. - smoothstep(0., .05, glow));
         float open = smoothstep(-.35, .35, N0.y) * film.x, por = labPorous(inside), shine = wxOrigin.z; int q = int(f0 * 255. + .5); wet = open * (q >= 230 ? .6 : 1.);
         col *= mix(1., mix(.94, .52, sqrt(por)), wet); gloss = mix(gloss, max(gloss, mix(.80, .46, por)), wet * shine);
-        if (N0.y > .93 && lab > .5 && mat != M_FOLIAGE && dist < 90. && i.lod == 0) { float n = texture(uPaint, wp.xz * .061).r * .65 + texture(uPaint, wp.xz * .19 + .4).r * .35, pool = smoothstep(.56, .68, n + film.y * .22 - .08 - .05 * por) * film.y * open * smoothstep(90., 50., dist); col *= mix(1., .62, pool); gloss = mix(gloss, .96, pool * shine); N = normalize(mix(N, N0, pool * .96)); f0 = mix(f0, 5. / 255., step(.5, pool)); wet = max(wet, pool); }
+        if (N0.y > .93 && lab > .5 && mat != M_FOLIAGE && dist < 90. && i.lod == 0) { float n = texture(uPaint, wp.xz * .061).r * .65 + texture(uPaint, wp.xz * .19 + .4).r * .35, pool = smoothstep(.56, .68, n + film.y * .34 - .10 - .05 * por) * smoothstep(.03, .25, film.y) * open * smoothstep(90., 50., dist); col *= mix(1., .62, pool); gloss = mix(gloss, .96, pool * shine); N = normalize(mix(N, N0, pool * .96)); f0 = mix(f0, 5. / 255., step(.5, pool)); wet = max(wet, pool); }
         if (film.z > .01) { float grain = textureLod(uPaint, wp.xz * .27, 0.).r, frost = smoothstep(.45, .92, N0.y) * smoothstep(.01, .72, film.z * (.62 + grain));
             col = mix(col, vec3(.73, .82, .91) * (.86 + grain * .24), frost); gloss = mix(gloss, .16, frost); N = normalize(mix(N, N0, frost * .6)); wet *= 1. - frost; if (frost > .5) { f0 = 5. / 255.; inside = 170. / 255.; } }
     }
