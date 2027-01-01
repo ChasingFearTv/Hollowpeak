@@ -7518,10 +7518,11 @@ impl Play {
         q.forget();
         g.mobs.clear();
     }
-    /// Every Veil guardian from both sides: at rest, carried along and in the middle of a blow. -Donly=NAME for one.
+    /// Every Veil guardian from both sides: at rest, carried along and in the middle of a blow. -Donly=NAME for one, -Dclock=.98 for the night.
     pub fn guardians() {
         Play::arena();
         let g = Play::st().g.get();
+        g.time.set(parse_double(&rt::text::setting_or(&s!("clock"), &s!(".42"))));
         let p = g.player.get();
         let (q, a) = (&p.perks, &p.a);
         p.first.set(false);
