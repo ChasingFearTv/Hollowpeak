@@ -2,7 +2,7 @@
 
 One body for the man and the woman, one skeleton, 23 clips, sockets, and a script that fits clothes and armour to both bodies. Drawn after the sheets in `refs/`.
 
-**In the game, waiting for the owner's review.** `game/src/hp/avatar.rs` loads `export/player_character.glb`, the lighter body and the woman's textures (`game/src/engine/anim/skinned.rs` reads weights, shape key and clips). Settings, Graphics, "New character" switches back to the old body. Nothing here replaces a file of the old one. What does not work on this body yet is listed in `docs/PLAYER_CHARACTER.md`.
+**In the game since 2027-01-01.** `game/src/hp/avatar.rs` loads `export/player_character.glb`, the lighter body and the woman's textures (`game/src/engine/anim/skinned.rs` reads weights, shape key and clips). Settings, Graphics, "New character" switches back to the old body. Nothing here replaces a file of the old one. What does not work on this body yet is listed in `docs/PLAYER_CHARACTER.md`.
 
 | File | What it is |
 | --- | --- |
