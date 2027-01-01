@@ -1,0 +1,4 @@
+# The Microsoft C runtime goes into the program: a PC without it could not start the game,
+# and right after an update from a Java version it would be taken from the old folder, which then cannot be removed.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -130,6 +130,8 @@ def build(out, version, previous):
     try:
         shutil.copyfile(cargo(target, "--features", "tests"), tests)
         shutil.copyfile(cargo(target), game / "Hollowpeak.exe")
+        if b"VCRUNTIME140" in (game / "Hollowpeak.exe").read_bytes():
+            raise SystemExit("The game needs the Microsoft C runtime, see game/.cargo/config.toml")
     finally:
         stamp.write_bytes(before)
     libraries(game)
