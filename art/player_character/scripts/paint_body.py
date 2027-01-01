@@ -1,4 +1,4 @@
-"""Paints the textures of a body: python paint_body.py <body.npz from build_mannequins.py> <folder> <male|female>   (Python with numpy, numba and Pillow)
+"""Paints the textures of a body: python paint_body.py <body.npz from build_character.py> <folder> <male|female>   (Python with numpy, numba and Pillow)
 Every texel knows its place on the body, so lines, seams and cloth are drawn where they belong, whatever the layout of the texture. Writes basecolor, normal
 (glTF way: green is up) and orm (occlusion, roughness, metal)."""
 import sys, os, numpy as np, numba as nb

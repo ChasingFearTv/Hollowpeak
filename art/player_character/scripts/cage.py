@@ -2,7 +2,7 @@
 
 One definition gives both bodies: same vertices in the same order, only their places differ. A point is (x, f, h): x to the side (+ is the character's
 left), f forward from the body's axis (x = 684 in the LEFT SIDE view), h up from the lowest line of the grid (y = 668). The
-soles are drawn 13 pixels below that line in every view, so the ground is h = -13. See build_mannequins.py for what follows."""
+soles are drawn 13 pixels below that line in every view, so the ground is h = -13. See build_character.py for what follows."""
 import numpy as np
 
 LIFT = 13.0                  # from the ground to the lowest line of the grid

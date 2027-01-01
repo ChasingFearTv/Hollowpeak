@@ -1,0 +1,47 @@
+{
+ "name": "helmet",
+ "file": "helmet.glb",
+ "mode": "rigid",
+ "socket": "Head",
+ "bone": "head",
+ "attach": "weights",
+ "hide": [
+  "Hair_Short"
+ ],
+ "shape_keys": [],
+ "meshes": [
+  "helmet"
+ ],
+ "triangles": 2560,
+ "corners": 1282,
+ "bounds_m": {
+  "min": [
+   -0.143,
+   1.517,
+   -0.141
+  ],
+  "max": [
+   0.143,
+   1.763,
+   0.167
+  ]
+ },
+ "skeleton": "Player_Rig",
+ "bind_pose": "T-pose of player_character.glb",
+ "axes": "Y up, looking along +Z, metres",
+ "notes": [],
+ "clipping": {
+  "male": {
+   "covered": 2611,
+   "worst_pose": "T-pose",
+   "corners_through": 0,
+   "deepest_mm": 0.0
+  },
+  "female": {
+   "covered": 2599,
+   "worst_pose": "T-pose",
+   "corners_through": 0,
+   "deepest_mm": 0.0
+  }
+ }
+}

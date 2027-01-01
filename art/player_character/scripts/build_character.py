@@ -1,20 +1,22 @@
-"""Builds both Hollowpeak mannequins in Blender:
-   blender --background --factory-startup --python art/player_character/scripts/build_mannequins.py -- <folder for the .npz the painter reads>
-Writes art/player_character/hollowpeak_mannequins.blend; then run paint_body.py and paint_gear.py (see make.sh), which fill art/player_character/textures.
+"""Builds the player character in Blender:
+   blender --background --factory-startup --python art/player_character/scripts/build_character.py -- <folder for the .npz the painter reads>
+Writes art/player_character/player_character.blend: ONE body in the shape of the man, the shape key Body_Female turns it into the woman (same corners, same order), six
+materials for the six regions that can be hidden, hair, eyes, belt and bands with the same shape key, and the skeleton of rig.py with the weights. make.sh then paints
+the textures and adds the animations.
 Blender axes: Z up, the character looks along -Y, its left is +X, soles on Z = 0, metres. The glTF export (+Y up) turns that into the axes of the game: Y up,
-looking along +Z, left at +X. The bodies stand in the T-pose of sheet 2; the shape key Relaxed_Stance is the stance of sheet 1."""
+looking along +Z, left at +X. The body stands in the T-pose of sheet 2."""
 import bpy, bmesh, os, sys, math, importlib, random, json
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import cage, forms; G = cage; F = forms
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import cage, forms, rig; G = cage; F = forms
 ART = os.path.dirname(HERE); PX = cage.PX; TEX = os.path.join(ART, 'textures')
 def B(p): p = np.asarray(p, float); return np.stack([p[..., 0], -p[..., 1], p[..., 2] + G.LIFT], -1) * PX      # sheet to Blender
 def U(v): return np.stack([v[..., 0] / PX, -v[..., 1] / PX, v[..., 2] / PX - G.LIFT], -1)                      # and back
 
-SLOTS = ['Skin_Head', 'Skin_Neck', 'Skin_Chest', 'Skin_Arms', 'Skin_Hands', 'Skin_Legs', 'Skin_Feet', 'Cloth_Tank', 'Cloth_Shorts', 'Lips', 'Mouth_Inside']
-SLOT = {G.HEAD: 0, G.SCALP: 0, G.EAR: 0, G.LIPS: 9, G.MOUTH: 10, G.NECK: 1, G.CHEST: 2, G.TANK: 7, G.SHORTS: 8, G.ARM: 3, G.HAND: 4, G.LEG: 5, G.FOOT: 6}
+SLOTS = ['body_head', 'body_torso', 'body_arms', 'body_hands', 'body_legs', 'body_feet']      # cut at the neck, the shoulders, the waist belt, the wrist bands and the ankle bands
+SLOT = {G.HEAD: 0, G.SCALP: 0, G.EAR: 0, G.LIPS: 0, G.MOUTH: 0, G.NECK: 0, G.CHEST: 1, G.TANK: 1, G.SHORTS: 4, G.ARM: 2, G.HAND: 3, G.LEG: 4, G.FOOT: 5}
 HEADS = (G.HEAD, G.SCALP, G.EAR, G.LIPS, G.MOUTH)
 PARTS = {'Part_Head': HEADS, 'Part_Neck': (G.NECK,), 'Hide_1P_Head': HEADS + (G.NECK,), 'Part_Scalp': (G.SCALP,), 'Part_Torso': (G.CHEST, G.TANK), 'Part_Hips': (G.SHORTS,), 'Part_Arm': (G.ARM,), 'Part_Hand': (G.HAND,), 'Part_Leg': (G.LEG,), 'Part_Foot': (G.FOOT,)}
 FAMILY = {G.HEAD: 0, G.SCALP: 0, G.EAR: 0, G.LIPS: 0, G.MOUTH: 0, G.NECK: 0, G.CHEST: 1, G.TANK: 1, G.SHORTS: 2, G.ARM: 3, G.HAND: 4, G.LEG: 5, G.FOOT: 6}
@@ -62,12 +64,6 @@ def normals(v, q):
     for k in range(4): np.add.at(o, q[:, k], n)
     return o / (np.linalg.norm(o, axis=1)[:, None] + 1e-12)
 
-def relaxed(o, rest):
-    """The second pose as a shape: the same corners in the stance of the drawing."""
-    o.shape_key_add(name='T_Pose', from_mix=False); k = o.shape_key_add(name='Relaxed_Stance', from_mix=False); k.data.foreach_set('co', np.asarray(rest, np.float32).ravel()); k.value = 0
-def carried(a, b):
-    """The turn and shift that bring the points a to b."""
-    ca, cb = a.mean(0), b.mean(0); u, _, vt = np.linalg.svd((a - ca).T @ (b - cb)); d = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))]); R = vt.T @ d @ u.T; return lambda p: (p - ca) @ R.T + cb
 def layout(P, Q, chart, names):
     """One place on the texture for every piece of the surface. Both bodies use the layout of the man, so that clothes and paint fit either."""
     o = mesh('layout', P, Q, [], 0, bpy.context.scene.collection); m = o.data; m.uv_layers.new(name='UVMap'); seen = {}
@@ -112,9 +108,8 @@ def body(who, col, uv0, Q0, levels, name):
             a, e, a2, e2 = t[k], t[(k + 1) % 4], t[(k + 3) % 4], t[(k + 2) % 4]; hem.append((i, j, new[j], new[i])); hr.append(x); hc.append(cc); hu.append((a + (a - a2) * .3, e + (e - e2) * .3, e, a)); rims.append(np.concatenate([sh[i], sh[j], [0 if s == G.CHEST else 1 if s == G.ARM else 2]]))
     f = np.concatenate([q2, np.array(hem)]); r = np.concatenate([r, hr]); uv = np.concatenate([uv, np.array(hu)]); ch = np.concatenate([ch, hc]); dg = np.concatenate([dg, np.zeros(len(hem), int)])
     for z in ('sh', 'ns', 'loc', 'fin'): pass
-    sh, ns, loc, fin = (np.concatenate([z, z[rim]]) for z in (sh, ns, loc, fin)); W = who.capitalize(); tex = ['body_%s_%s.png' % (who, k) for k in ('basecolor', 'normal', 'orm')]
-    o = mesh(name, w, f, [material('HP_%s_%s' % (W, s), *tex) for s in SLOTS], [SLOT[x] for x in r], col, uv=uv, crease=[(a, b) for a, b, *_ in hem]); m = o.data; m.attributes.new('region', 'INT', 'FACE').data.foreach_set('value', r.astype(np.int32)); x = w[:, 0]
-    relaxed(o, rest)
+    sh, ns, loc, fin = (np.concatenate([z, z[rim]]) for z in (sh, ns, loc, fin)); tex = ['body_%s_%s.png' % (who, k) for k in ('basecolor', 'normal', 'orm')]
+    o = mesh(name, w, f, [material(s, *tex) for s in SLOTS], [SLOT[x] for x in r], col, uv=uv, crease=[(a, b) for a, b, *_ in hem]); m = o.data; m.attributes.new('region', 'INT', 'FACE').data.foreach_set('value', r.astype(np.int32)); x = w[:, 0]
     def group(g, ids): g = o.vertex_groups.new(name=g); g.add([int(i) for i in ids], 1, 'REPLACE')
     def sides(g, ids): group(g + '_L', ids[x[ids] > 0]); group(g + '_R', ids[x[ids] < 0])
     for g, regs in PARTS.items(): (sides if g in ('Part_Arm', 'Part_Hand', 'Part_Leg', 'Part_Foot') else group)(g, np.unique(f[np.isin(r, regs)]))
@@ -127,7 +122,7 @@ def body(who, col, uv0, Q0, levels, name):
         if len(k) == 2: flag[e.index] = True; got.setdefault(SEAMS[k], set()).update(e.vertices)
     at.data.foreach_set('value', flag)
     for g in sorted(got): (group if g in ('Seam_Neck', 'Seam_Waist') else sides)(g, np.array(sorted(got[g])))
-    return dict(o=o, v=w, q=f, r=r, uv=uv, chart=ch, digit=dg, sheet=sh, normal=ns, loc=loc, fin=fin, rims=np.array(rims), under=(base, q), cage=b, place=P, stance=D), uv0, Q0
+    return dict(o=o, v=w, q=f, r=r, uv=uv, chart=ch, digit=dg, sheet=sh, normal=ns, loc=loc, fin=fin, rims=np.array(rims), rest=rest, rim=rim, under=(base, q), cage=b, place=P, stance=D), uv0, Q0
 
 def hair(who, body, col):
     """Short cropped hair in layers of pointed clumps that follow the head from the crown. The scalp below stays whole and round, for other hair and for helmets."""
@@ -244,12 +239,10 @@ def leather(who, body, col):
     for x in (-13.5, -20.5, -27.5):                  # holes
         b0 = len(M.v); M.v += [place(x + .95 * math.cos(a * math.pi / 4), .95 * math.sin(a * math.pi / 4), .10) for a in range(8)]
         for q in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)): M.face([b0 + i for i in q], ((0, 0),) * 4, 1)
-    o = [mesh('Belt_' + W, M.v, M.f, mats, M.m, col, uv=M.t, sharp=50, fix=True)]; L = body['cage']; P = body['place']; M = Made()
+    o = [mesh('Belt_Strap_' + W, M.v, M.f, mats, M.m, col, uv=M.t, sharp=50, fix=True)]; L = body['cage']; P = body['place']; M = Made()
     for s, k in ((1, 'left'), (-1, 'right')):
         a, c = P[L[k]['arm10']].mean(0), P[L[k]['wrist']].mean(0); ax = B(a) - B(c); strap(M, sub((G.ARM, G.HAND), s), B(c + (a - c) * .12), ax, 5.4 * PX, .55 * PX, .8 * PX, 36, 0, wraps=2)
-    bands = mesh('Wristbands_' + W, M.v, M.f, mats[:1], 0, col, uv=M.t, sharp=50, fix=True); o.append(bands); p = np.array(M.v); rest = p.copy()
-    for s, k in ((1, 'left'), (-1, 'right')): i = np.concatenate([L[k][z] for z in ('arm9', 'arm10', 'wrist')]); m = p[:, 0] * s > 0; rest[m] = carried(B(P[i]), B(body['stance'][i]))(p[m])
-    relaxed(bands, rest); M = Made()
+    o.append(mesh('Wristbands_' + W, M.v, M.f, mats[:1], 0, col, uv=M.t, sharp=50, fix=True)); M = Made()
     for s in (1, -1): strap(M, sub((G.LEG, G.FOOT), s), B((s * 43.7, -6.8, 34)), up, 5.6 * PX, .55 * PX, .8 * PX, 40, 0, wraps=2)
     o.append(mesh('Anklebands_' + W, M.v, M.f, mats[:1], 0, col, uv=M.t, sharp=50, fix=True))
     for b, g in zip(o, ('Cover_Waist', 'Cover_Wrist', 'Cover_Ankle')):
@@ -270,7 +263,7 @@ def neck_lid(who, body, col):
     while near[i[-1]] != i[0]: i.append(near[i[-1]])
     p = v[i]; c = p.mean(0); rows = [c + (p - c) * k + np.array([0, 0, z]) for k, z in ((1.012, -.0045), (.72, .004), (.36, .009))]; n = len(i); V = np.concatenate(rows + [[c + [0, 0, .010]]]); F = [(a_ * n + j, a_ * n + (j + 1) % n, (a_ + 1) * n + (j + 1) % n, (a_ + 1) * n + j) for a_ in range(2) for j in range(n)] + [(2 * n + j, 2 * n + (j + 1) % n, 2 * n + (j + 2) % n, 3 * n) for j in range(0, n, 2)]
     at = {int(x): t for q, u, k in zip(f, body['uv'], fam) if k == 1 for x, t in zip(q, u)}; u0 = np.mean([at[j] for j in i], 0); s = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][3]] - V[F[0][0]]); F = F if s[2] > 0 else [x[::-1] for x in F]
-    u0 = at[i[int(np.argmin(p[:, 1]))]]; o = mesh('Neck_Lid_1P_' + who.capitalize(), V, F, [bpy.data.materials['HP_%s_Skin_Chest' % who.capitalize()]], 0, col, uv=[u0] * (4 * len(F))); return o
+    u0 = at[i[int(np.argmin(p[:, 1]))]]; o = mesh('Neck_Lid_1P_' + who.capitalize(), V, F, [bpy.data.materials['body_torso']], 0, col, uv=[u0] * (4 * len(F))); return o
 def openness(body, others):
     """How much of the sky each corner sees, for the soft shadows that are painted in."""
     v, f = [tuple(p) for p in body['v']], body['q'].tolist()
@@ -298,13 +291,67 @@ def references():
             im = bpy.data.images.load(os.path.join(R, file), check_existing=True); im.name = who + '_' + file; e = bpy.data.objects.new('%s_%s' % (name, who), None); e.empty_display_type = 'IMAGE'; e.data = im; w, h = im.size; e.empty_display_size = w * k * PX; e.empty_image_offset = (-mid / w, -(h - ground) / h); e.rotation_euler = rot; e.location = at; e.use_empty_image_alpha = True; e.color[3] = .6; e.empty_image_side = 'FRONT'; c.objects.link(e)
     top.hide_render = True
 
+def follow_shape(m):
+    """In the file the paint changes with the body: the textures of the man at Body_Female = 0, those of the woman at 1. The export uses one of them."""
+    t = m.node_tree; L = t.links
+    for n in [x for x in t.nodes if x.type == 'TEX_IMAGE' and x.image.name.startswith('body_male')]:
+        w = t.nodes.new('ShaderNodeTexImage'); w.image = picture(n.image.name.replace('male', 'female'), 'basecolor' not in n.image.name); w.location = (n.location[0], n.location[1] - 140); w.name = 'woman'; x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.location = (-420, n.location[1]); x.name = 'shape'; to = [l.to_socket for l in n.outputs['Color'].links]
+        L.new(n.outputs['Color'], x.inputs[6]); L.new(w.outputs['Color'], x.inputs[7]); [L.new(x.outputs[2], s) for s in to]; d = x.inputs[0].driver_add('default_value').driver; d.type = 'AVERAGE'; v = d.variables.new(); v.targets[0].id_type = 'KEY'; v.targets[0].id = bpy.data.objects['Body'].data.shape_keys; v.targets[0].data_path = 'key_blocks["Body_Female"].value'
+def shape(o, v):
+    """The woman as a shape key: every corner keeps its number, only its place changes."""
+    if not o.data.shape_keys: o.shape_key_add(name='Basis', from_mix=False)
+    k = o.shape_key_add(name='Body_Female', from_mix=False); assert len(k.data) == len(v), o.name; k.data.foreach_set('co', np.asarray(v, np.float32).ravel()); k.value = 0; k.slider_min, k.slider_max = 0, 1
+def points(o): v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', v); return v.reshape(-1, 3)
+def nearby(v, q, p):
+    """The corners of the nearest face of a body for every point and how much each counts."""
+    t = BVHTree.FromPolygons([tuple(x) for x in v], q.tolist()); idx, w = np.empty((len(p), 4), int), np.empty((len(p), 4))
+    for i, x in enumerate(p): hit, _, f, _ = t.find_nearest(Vector(x)); idx[i] = q[f]; d = np.linalg.norm(v[q[f]] - np.array(hit), axis=1); w[i] = 1 / (d + 1e-5) ** 2
+    return idx, w / w.sum(1, keepdims=True)
+def joints_meet(man, woman):
+    """Both shapes bend around the same bones, but the sheets draw the arm of the woman a centimetre shorter, and then her fingers would fold beside their joints. Gives a function that moves
+    the woman along the arm so that elbow, wrist and every knuckle lie where the man has them. How slender she is does not change."""
+    arm = lambda p: (p[:, 2] > 380) & (np.abs(p[:, 0]) > 56); i = arm(man) & (man[:, 0] > 0); x = man[i, 0]; d = x - woman[i, 0]; at = np.arange(58, x.max() + 4, 4.); near = [np.abs(x - a) < 5 for a in at]; ok = np.array([n.sum() > 8 for n in near]); mean = np.array([d[n].mean() for n, k in zip(near, ok) if k]); at = at[ok]
+    for _ in range(3): mean[1:-1] = (mean[:-2] + 2 * mean[1:-1] + mean[2:]) / 4
+    mean *= np.clip((at - 58) / 50, 0, 1) ** 2 * (3 - 2 * np.clip((at - 58) / 50, 0, 1))
+    def move(m, w): w = w.copy(); j = arm(m); w[j, 0] += np.sign(m[j, 0]) * np.interp(np.abs(m[j, 0]), at, mean); return w
+    return move
 def main(out_dir):
-    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.name = 'Hollowpeak_Mannequins'; sc.unit_settings.system = 'METRIC'; out = {}; references(); uv0 = Q0 = None; os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.name = 'Player_Character'; sc.unit_settings.system = 'METRIC'; out = {}; references(); uv0 = Q0 = None; os.makedirs(out_dir, exist_ok=True); made = {}
     for who in ('male', 'female'):
-        W = who.capitalize(); col = bpy.data.collections.new('Mannequin_' + W); sc.collection.children.link(col); low = bpy.data.collections.new('LOD1_' + W); sc.collection.children.link(low)
-        b, uv0, Q0 = body(who, col, uv0, Q0, 2, 'Body_' + W); body(who, low, uv0, Q0, 1, 'Body_%s_LOD1' % W); hair(who, b, col); neck_lid(who, b, col); eyes(who, col); face_lines(who, BVHTree.FromPolygons([tuple(p) for p in b['v']], b['q'].tolist()), col); straps = leather(who, b, col)
-        np.savez(os.path.join(out_dir, 'body_%s.npz' % who), q=b['q'], uv=b['uv'], region=b['r'], digit=b['digit'], chart=b['chart'], sheet=b['sheet'], normal=b['normal'], loc=b['loc'], fin=b['fin'], rims=b['rims'], ao=openness(b, straps)); out[who] = {}
-        for ob in list(col.objects) + list(low.objects): ob['hollowpeak_variant'] = who; out[who][ob.name] = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-        low.hide_render = True; bpy.context.view_layer.layer_collection.children[low.name].exclude = True
-    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ART, 'hollowpeak_mannequins.blend'), relative_remap=True); bpy.ops.file.make_paths_relative(); bpy.ops.wm.save_mainfile(); return out
+        W = who.capitalize(); col = bpy.data.collections.new('Character' if who == 'male' else 'tmp'); sc.collection.children.link(col); low = bpy.data.collections.new('LOD1' if who == 'male' else 'tmp1'); sc.collection.children.link(low)
+        b, uv0, Q0 = body(who, col, uv0, Q0, 2, 'Body_' + W); b1 = body(who, low, uv0, Q0, 1, 'Body_LOD1_' + W)[0]
+        if who == 'male': hair(who, b, col)
+        neck_lid(who, b, col); eyes(who, col); face_lines(who, BVHTree.FromPolygons([tuple(p) for p in b['v']], b['q'].tolist()), col); straps = leather(who, b, col); made[who] = b, b1, {o.name.replace('_' + W, ''): o for o in list(col.objects) + list(low.objects)}
+        np.savez(os.path.join(out_dir, 'body_%s.npz' % who), v=b['v'], rest=b['rest'], q=b['q'], uv=b['uv'], region=b['r'], digit=b['digit'], chart=b['chart'], sheet=b['sheet'], normal=b['normal'], loc=b['loc'], fin=b['fin'], rims=b['rims'], ao=openness(b, straps))
+    (b, b1, ob), (f, f1, of) = made['male'], made['female']
+    for n, o in ob.items():
+        if n in of: assert np.array_equal([p.vertices[:] for p in o.data.polygons if len(p.vertices) == 4], [p.vertices[:] for p in of[n].data.polygons if len(p.vertices) == 4]), n; shape(o, points(of[n]))
+    o = ob['Hair_Short']; p = points(o); i, w = nearby(b['v'], b['q'], p); shape(o, p + ((f['v'] - b['v'])[i] * w[..., None]).sum(1))      # the hair moves with the scalp below it
+    for c in ('tmp', 'tmp1'):
+        for x in list(bpy.data.collections[c].objects): bpy.data.objects.remove(x)
+        bpy.data.collections.remove(bpy.data.collections[c])
+    col = bpy.data.collections['Character']; arm = rig.armature('Player_Rig', col, B)
+    def table(b):
+        n = len(b['v']); r, d = np.zeros(n, int), np.zeros(n, int)
+        for k in range(4): np.maximum.at(r, b['q'][:, k], b['r']); np.maximum.at(d, b['q'][:, k], b['digit'])
+        # the borders of regions count for the piece further out: wrist to the hand, ankle to the foot, collar to the neck
+        names, T = rig.weights(U(b['v']), r, d, b['loc'], b['fin']); T[n - len(b['rim']):] = T[b['rim']]; return names, T       # the edge of the cloth moves with the skin it ends on
+    names, T = table(b); rig.skin(ob['Body'], names, T, arm); rig.skin(ob['Body_LOD1'], *table(b1), arm); rigid = {'Hair_Short': 'head', 'Eyes': 'head', 'Brows_Lashes': 'head', 'Wristbands': 'foreFull', 'Anklebands': 'shin'}
+    for n, o in ob.items():
+        o.name = n; o.data.name = n
+        if n.startswith('Body'): continue
+        p = points(o)
+        if n in rigid: one = [rigid[n]] if n in ('Hair_Short', 'Eyes', 'Brows_Lashes') else [rigid[n] + 'L', rigid[n] + 'R']; w = np.ones((len(p), 1)) if len(one) == 1 else np.stack([p[:, 0] > 0, p[:, 0] < 0], 1).astype(float); rig.skin(o, one, w, arm)
+        else:
+            i, w = nearby(b['v'], b['q'], p); w = (T[i] * w[..., None]).sum(1)
+            if n == 'Belt_Strap': metal = np.unique([v for q in o.data.polygons if q.material_index == 2 for v in q.vertices]); w[metal] = w[metal].mean(0)                # the buckle stays stiff
+            np.put_along_axis(w, np.argsort(-w, 1)[:, 4:], 0, 1); rig.skin(o, names, w / w.sum(1, keepdims=True), arm)
+    full = lambda d: (lambda v: d.foreach_get('co', v) or rig.longer(U(v.reshape(-1, 3))))(np.empty(len(d) * 3, np.float32)); K = lambda o: o.data.shape_keys.key_blocks; along = joints_meet(full(K(ob['Body'])['Basis'].data), full(K(ob['Body'])['Body_Female'].data))
+    for o in ob.values():                                                         # the arms to their full length, in both shapes
+        man, woman = full(K(o)['Basis'].data), full(K(o)['Body_Female'].data); woman = along(man, woman); [d.foreach_set('co', B(p).astype(np.float32).ravel()) for d, p in ((o.data.vertices, man), (K(o)['Basis'].data, man), (K(o)['Body_Female'].data, woman))]
+        o.data.update()
+    bpy.context.view_layer.update(); [follow_shape(bpy.data.materials[s]) for s in SLOTS]
+    for o in ob.values(): out[o.name] = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    low = bpy.data.collections['LOD1']; low.hide_render = True; bpy.context.view_layer.layer_collection.children['LOD1'].exclude = True; out['bones'] = len(arm.data.bones); out['deforming'] = sum(x.use_deform for x in arm.data.bones)
+    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ART, 'player_character.blend'), relative_remap=True); bpy.ops.file.make_paths_relative(); bpy.ops.wm.save_mainfile(); return out
 if __name__ == '__main__': print('RESULT', json.dumps(main(sys.argv[sys.argv.index('--') + 1])))

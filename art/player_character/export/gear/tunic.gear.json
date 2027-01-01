@@ -1,0 +1,54 @@
+{
+ "name": "tunic",
+ "file": "tunic.glb",
+ "mode": "soft",
+ "socket": null,
+ "bone": null,
+ "attach": "skin",
+ "hide": [
+  "body_torso",
+  "Belt_Strap"
+ ],
+ "shape_keys": [
+  "Body_Female"
+ ],
+ "meshes": [
+  "tunic"
+ ],
+ "triangles": 8016,
+ "corners": 4004,
+ "bounds_m": {
+  "min": [
+   -0.299,
+   0.735,
+   -0.118
+  ],
+  "max": [
+   0.298,
+   1.438,
+   0.163
+  ]
+ },
+ "skeleton": "Player_Rig",
+ "bind_pose": "T-pose of player_character.glb",
+ "axes": "Y up, looking along +Z, metres",
+ "notes": [
+  "tunic: 39 corners moved off the skin",
+  "tunic: 36 corners moved off the skin at Body_Female",
+  "weights settled over the test poses: 1198 places where skin came through, now 1119"
+ ],
+ "clipping": {
+  "male": {
+   "covered": 3356,
+   "worst_pose": "Jump_Airborne@8",
+   "corners_through": 176,
+   "deepest_mm": 29.9
+  },
+  "female": {
+   "covered": 3362,
+   "worst_pose": "Jump_Airborne@8",
+   "corners_through": 193,
+   "deepest_mm": 29.2
+  }
+ }
+}

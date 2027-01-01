@@ -1,0 +1,260 @@
+{
+ "axes": "Y up, looking along +Z, left at +X, metres, soles at 0",
+ "shape_key": "Body_Female: 0 man, 1 woman",
+ "regions": {
+  "body_head": 13632,
+  "body_torso": 6048,
+  "body_arms": 7680,
+  "body_hands": 12800,
+  "body_legs": 12992,
+  "body_feet": 10816
+ },
+ "worn": {
+  "Hair_Short": 10740,
+  "Neck_Lid_1P": 320,
+  "Eyes": 256,
+  "Brows_Lashes": 312,
+  "Belt_Strap": 2552,
+  "Wristbands": 1008,
+  "Anklebands": 1120
+ },
+ "first_person": {
+  "hide": [
+   "body_head",
+   "Hair_Short",
+   "Eyes",
+   "Brows_Lashes"
+  ],
+  "show": [
+   "Neck_Lid_1P"
+  ],
+  "camera": "Camera_1P"
+ },
+ "sockets": {
+  "grip_socket_L": {
+   "parent": "handL"
+  },
+  "grip_socket_R": {
+   "parent": "handR"
+  },
+  "float_socket_R": {
+   "parent": "handR"
+  },
+  "Head": {
+   "parent": "head"
+  },
+  "Chest": {
+   "parent": "chest"
+  },
+  "Back": {
+   "parent": "chest"
+  },
+  "Belt": {
+   "parent": "hips"
+  },
+  "Hip_L": {
+   "parent": "hips"
+  },
+  "Hip_R": {
+   "parent": "hips"
+  },
+  "Wrist_L": {
+   "parent": "foreFullL"
+  },
+  "Wrist_R": {
+   "parent": "foreFullR"
+  },
+  "Camera_1P": {
+   "parent": "head"
+  }
+ },
+ "second_hand": "ik_grip_L below grip_socket_R: where the bone handL belongs in Hold_TwoHanded and Hold_Polearm. Aim the left arm at it (two bones) to keep the hand on the weapon.",
+ "clips": {
+  "1P_Combat_Ready": {
+   "seconds": 1.6,
+   "pictures": 48,
+   "loop": true,
+   "marks": {},
+   "first_person": true
+  },
+  "1P_Hold_Grip": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true,
+   "holds": "one hand"
+  },
+  "1P_Hold_PalmUp": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true,
+   "holds": "floating thing"
+  },
+  "1P_Hold_Polearm": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true,
+   "holds": "halberd",
+   "two_hands": 0.24000000000000002
+  },
+  "1P_Hold_Staff": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true,
+   "holds": "staff"
+  },
+  "1P_Hold_TwoHanded": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true,
+   "holds": "greatsword",
+   "two_hands": 0.14
+  },
+  "1P_Idle": {
+   "seconds": 2.5,
+   "pictures": 75,
+   "loop": true,
+   "marks": {},
+   "first_person": true
+  },
+  "1P_Reach_Swing": {
+   "seconds": 0.8,
+   "pictures": 24,
+   "loop": false,
+   "marks": {
+    "hit": 0.333
+   },
+   "first_person": true
+  },
+  "Crouch_Idle": {
+   "seconds": 2.0,
+   "pictures": 60,
+   "loop": true,
+   "marks": {}
+  },
+  "Hold_Grip": {
+   "seconds": 0.033,
+   "pictures": 1,
+   "loop": true,
+   "marks": {},
+   "layer": "upper body: arms only",
+   "holds": "one hand"
+  },
+  "Hold_PalmUp": {
+   "seconds": 0.033,
+   "pictures": 1,
+   "loop": true,
+   "marks": {},
+   "layer": "upper body: arms only",
+   "holds": "floating thing"
+  },
+  "Hold_Polearm": {
+   "seconds": 0.033,
+   "pictures": 1,
+   "loop": true,
+   "marks": {},
+   "layer": "upper body: arms only",
+   "holds": "halberd",
+   "two_hands": 0.5246903848937963
+  },
+  "Hold_Staff": {
+   "seconds": 0.033,
+   "pictures": 1,
+   "loop": true,
+   "marks": {},
+   "layer": "upper body: arms only",
+   "holds": "staff"
+  },
+  "Hold_TwoHanded": {
+   "seconds": 0.033,
+   "pictures": 1,
+   "loop": true,
+   "marks": {},
+   "layer": "upper body: arms only",
+   "holds": "greatsword",
+   "two_hands": 0.14
+  },
+  "Idle_Ready": {
+   "seconds": 1.6,
+   "pictures": 48,
+   "loop": true,
+   "marks": {}
+  },
+  "Idle_Relaxed": {
+   "seconds": 3.0,
+   "pictures": 90,
+   "loop": true,
+   "marks": {}
+  },
+  "Jump_Airborne": {
+   "seconds": 1.4,
+   "pictures": 42,
+   "loop": false,
+   "marks": {
+    "takeoff": 0.4,
+    "apex": 0.667,
+    "land": 0.933
+   }
+  },
+  "Jump_Airborne_RM": {
+   "seconds": 1.4,
+   "pictures": 42,
+   "loop": false,
+   "marks": {
+    "takeoff": 0.4,
+    "apex": 0.667,
+    "land": 0.933
+   },
+   "root_motion": true
+  },
+  "Run_Stride": {
+   "seconds": 0.667,
+   "pictures": 20,
+   "loop": true,
+   "marks": {},
+   "ground_speed": 3.3
+  },
+  "Run_Stride_RM": {
+   "seconds": 0.667,
+   "pictures": 20,
+   "loop": false,
+   "marks": {},
+   "ground_speed": 3.3,
+   "root_motion": true
+  },
+  "Sneak_Walk": {
+   "seconds": 1.133,
+   "pictures": 34,
+   "loop": true,
+   "marks": {},
+   "ground_speed": 0.85
+  },
+  "Sneak_Walk_RM": {
+   "seconds": 1.133,
+   "pictures": 34,
+   "loop": false,
+   "marks": {},
+   "ground_speed": 0.85,
+   "root_motion": true
+  },
+  "Swing_Reach": {
+   "seconds": 0.933,
+   "pictures": 28,
+   "loop": false,
+   "marks": {
+    "hit": 0.433
+   }
+  }
+ },
+ "bones": 71,
+ "deforming": 57
+}
