@@ -9,3 +9,5 @@ Created for Hollowpeak in the owner's ElevenLabs account using Sound Effects v2,
 | thunder.wav | 4ppLxTGvBPxcPOFFLXBt | Single thunderclap over a broad valley, crisp onset then deep rolling echoes rumbling away to silence, isolated natural thunder. |
 
 Prepared offline as 44.1 kHz stereo signed PCM16. Rain variants use layered drops, filtered room tone and isolated impacts. Wind and rain have equal-power loop joins. The one-shot thunder has a tapered tail. The executable needs no network service or API keys.
+
+These recordings are Git LFS files and the compiler puts them into the program. A build needs the real files: `git lfs pull --include="game/weather/audio/*.wav"`. `tools/windows_release.py` and the team checks fetch them.
