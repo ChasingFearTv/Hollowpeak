@@ -11390,6 +11390,14 @@ impl Play {
                 Play::tap(keyc::GLFW_KEY_P);
                 Play::step(2);
             }
+            if crate::test::tested::Tested::decor(Play::st().g.peek()) != n + 1 {
+                let (d, r) = (&Play::st().g.peek().decor, p.look.get());
+                println!("DECOR {} missed: player {:.2} {:.2} {:.2}, meant {:?} {:?} {:?}, sees {}, placing {}, ghost {}, fits {}, held {}", s.name().as_str(), a.m.x(), a.m.y(), a.m.z(),
+                    o[1].clone().number(), o[2].clone().number(), o[3].clone().number(),
+                    if r.is_null() { "nothing".to_string() } else { format!("{} at {:.2} {:.2} {:.2}", r.v.get() & 255, r.px.get(), r.py.get(), r.pz.get()) },
+                    d.on.get(), !d.ghost.peek().is_null(), d.fits.get(), !p.held().is_null());
+                Play::shot(&cat!("decor_missed"));
+            }
             n += 1;
             Play::ok(&cat!(s.name(), " stands or hangs there"), crate::test::tested::Tested::decor(Play::st().g.peek()) == n);
         }

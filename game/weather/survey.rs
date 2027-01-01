@@ -45,6 +45,17 @@ pub fn survey(g: &Ref<Game>) {
             }
         });
         let (_, t, x, z) = pick;
+        // the best forecast can be 22 blocks from where the height was taken: stand on the ground there, above what is near, and look where the land is lowest
+        Play::put(x, z);
+        let height = |x: f64, z: f64| {
+            let c = gen_::Col::new();
+            w.main.column(x, z, &c);
+            c.h.get()
+        };
+        let near = (0..49).map(|i| height(x + (i % 7 - 3) as f64 * 2., z + (i / 7 - 3) as f64 * 2.)).fold(p.a.m.y(), f64::max);
+        let y = near + if bio == 10 { 9. } else { 7. };
+        let rise = |k: i32| (1..12).map(|n| height(x + (k as f64 * 0.5236).sin() * n as f64 * 9., z - (k as f64 * 0.5236).cos() * n as f64 * 9.)).sum::<f64>();
+        let out = (0..12).min_by(|&a, &b| rise(a).total_cmp(&rise(b))).unwrap() as f64 * 0.5236;
         let show = |t: f64, label: &str, yaw: f64| {
             p.yaw.set(yaw);
             for _ in 0..80 {
@@ -68,13 +79,13 @@ pub fn survey(g: &Ref<Game>) {
             Play::shot(&Str::from(format!("front_{label}").as_str()));
         };
         if bio == 10 {
-            show(t - 131., "approach", -1.88);
-            show(t - 87., "arriving", -1.88);
-            show(t - 1., "overhead", -1.88);
-            show((t / 1200.).floor() * 1200. + 18., "night", -1.88);
-            show((t / 1200.).floor() * 1200. + 315., "sunrise", 1.25);
+            show(t - 131., "approach", out);
+            show(t - 87., "arriving", out);
+            show(t - 1., "overhead", out);
+            show((t / 1200.).floor() * 1200. + 18., "night", out);
+            show((t / 1200.).floor() * 1200. + 315., "sunrise", 1.57);
         } else {
-            show(t, tag, 1.25);
+            show(t, tag, out);
         }
     }
 }

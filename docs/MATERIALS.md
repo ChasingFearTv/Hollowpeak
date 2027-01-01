@@ -36,6 +36,8 @@ Put the three pictures into any folder under `art/packs`, named like one of the 
 
 ## Settings
 
+Rain, wetness, puddles and snow come from the [weather](WEATHER.md) alone. A material only says how it reacts.
+
 **Surface depth** is how far away stone and soil still have real depth. **Surface shine** is what metal and wet ground reflect: the sky, the picture on screen, or traced rays. Both follow the quality setting on Auto.
 
 ## Checks
