@@ -23,7 +23,7 @@ impl Bounds {
             print!("{}", say!(&s!("%s %s x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f  %d vertices%n"), s, wear::Line::values()[k % 3], b[0], b[3], b[1], b[4], b[2],
                 b[5], m.near.peek().v.peek().len() / 9));
         });
-        std::process::exit(0);
+        rt::quit(0);
     }
 }
 

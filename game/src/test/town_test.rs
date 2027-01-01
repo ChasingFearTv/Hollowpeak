@@ -30,7 +30,7 @@ impl TownTest {
         let bad: i32 = List::of_arr(&Lands::values()).filter(|&l: &Lands| only < 0 || l.ordinal() == only).parallel().map(|&l: &Lands| TownTest::world(seed, l,
             want)).sum();
         println!("{}", &cat!(bad, " villages incomplete"));
-        std::process::exit(if bad > 0 { 1 } else { 0 });
+        rt::quit(if bad > 0 { 1 } else { 0 });
     }
     /// Marks the lair of a town as read or as beaten.
     pub fn flags(g: &Ref<Game>, q: &Ref<town::Site>, read: bool) {
