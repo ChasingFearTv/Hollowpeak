@@ -143,6 +143,7 @@ impl Facts {
             Blocks::REDROCK => { s!("Sunscar Desert and the Painted Badlands") }
             Blocks::CLAY => { s!("Beds of lakes and rivers, marshes") }
             Blocks::SLATE => { s!("Dark rock deep underground") }
+            Blocks::OBSIDIAN => { s!("Deep down, where water runs into lava") }
             Blocks::MOSS => { s!("Wet rock in woods, jungle and old places") }
             Blocks::ICE => { s!("Frozen lakes and ice caves") }
             Blocks::SKYSTONE => { s!("Floating isles") }
