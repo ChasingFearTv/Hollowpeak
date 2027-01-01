@@ -129,6 +129,14 @@ The other failures are the known ones above.
 | Speed at 1440p, High, one run | Town 124 fps, land 179 fps, slowest 1% above 11.0 and 11.5 ms |
 | `tools/windows_release.py --version 1.0.6`, on this PC | ZIP of 1,947,670,162 bytes, below the limit of 2 GiB. The game from it passed `--check` with Vulkan |
 
+## LabPBR and the waters, 2026-12-31
+
+- All 53 groups: **612 checks passed, 20 failed.** 1.1.0 had 605 and 24. 18 of the 20 failed in 1.1.0 as well. The other two belong to the dungeon keeper of type 10, which passed three times when repeated, while 1.1.0 failed once in three.
+- New scenes `labpbr` 4 of 4, `beds` 6 of 6, `waters` 8 of 8 on seeds 1 and 5. `glass` 5 of 5, `library` 11 of 11. `settings` 22 of 25: the three look for the OpenGL button that is gone, as in 1.1.0.
+- `LegacyTerrainCheck`: 290 chunks of the five released generators are unchanged. The numbers of the two newer ones come from a build of the untouched 1.1.0 source.
+- `WorldUpgradeCheck`: one world of each kind of save (35, 36, 38, 39, 41) opened, saved and opened again as a copy. The originals did not change.
+- A pack dropped into `art/packs` replaced a block without code. The smooth land shows the new grounds too.
+
 ## Damaged villager voices, 2026-12-30
 
 The owner heard villagers that were far too loud and distorted. `res/voices/m3.qoa` and `w3.qoa`, used by about two in five villagers, were 15 dB louder than all others and full of samples at the limit. They were already so in 1.0.5. The files had been packed wrongly. The unpacking is right.

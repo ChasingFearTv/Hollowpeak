@@ -83,6 +83,21 @@ Saving a world with 20,000 changed blocks (`-Dtime=true Play save`), middle of n
 
 `hp.RustCheck` prints averages that include Java's warm-up and flatter Rust. Use `MeshTest` to judge speed.
 
+## LabPBR and the waters against 1.1.0, 2026-12-31
+
+2560 x 1440, High, ray tracing Low, 100% size, same seed and places, versions in turns, two runs each, nothing else running. Mean frames a second:
+
+| Place | 1.1.0 | Now |
+| --- | --- | --- |
+| Town (seed 1) | 120, 120 | 115, 114 |
+| Open land (seed 1) | 117, 116 | 116, 118 |
+| Lake from above, under water (seed 5) | 146, 146 and 172, 172 | 128, 129 and 150, 149 |
+| River | 129, 128 and 159, 155 | 114, 114 and 135, 139 |
+| Lagoon | 127, 119 and 152, 145 | 100, 104 and 124, 125 |
+| Tall fall | 132, 133 and 166, 159 | 121, 114 and 155, 145 |
+
+Graphics memory of the town and land run fell from 6.6 to 5.6 GB, because every material is compressed and only those near the player are there in full size. The waters cost more because they now show plants, real grounds, rings and light on the bed.
+
 ## What this means
 
 1. **Drawing is already efficient.** The graphics card culls and issues its own draws. Drawing surfaces and tracing light take most of its time. That shader work should cost about the same in Vulkan, which the trial must confirm. **Do not promise a large frame rate gain from Vulkan alone.**
