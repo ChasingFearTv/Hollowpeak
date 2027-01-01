@@ -39,7 +39,7 @@ As of 2026-12-31, branch `feature/rust-game`. The converter has no gaps left in 
 | Models from files | Proven | `ModelTest`: same shapes. The pictures inside the files are packed differently |
 | Story and quests | Proven | `StoryCheck`, scene group `quests` |
 | Combat, magic, creatures, people, building, crafting, menus | Proven by scenes | See below |
-| Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. A real update from start to end was not tried |
+| Start window, update check, installer | Runs | `StartupCheck`, `LauncherCheck`, `InstallerCheck`. On 2026-12-31 a copy labelled 1.1.0 was offered 1.1.1 by GitHub, then updated itself from a rebuilt 1.1.1 ZIP read from disk: verified, unpacked, swapped, restarted to the menu, a file of the player kept. The download from GitHub itself was not tried |
 | Memory | Proven | Closed worlds are let go. Objects after five worlds: 1,562 MB, Java 1,502 MB |
 | Packaged game without Java | Runs | `tools/rust_package.sh`. It passed its own check |
 | Pictures of the same place | Compared | 233 pairs from the scenes, average brightness 130.3 and 131.0. The 20 pairs that differ most or show most were looked at: clouds, chance and loading differ, nothing else was seen |
@@ -79,7 +79,7 @@ The graphics card sets the pace in both, so the move alone does not raise the fr
 
 - Vulkan only. OpenGL ended with the Java version.
 - Two tables count as equal when they hold the same, as in Java. Until 2026-12-31 the Rust game compared them by identity.
-- Regional voices (`m3`, `w3`) have no songs in `res/sing`, so these people do not sing. The original has the same fault.
+- Regional voices (`m3`, `w3`) have no songs in `res/sing`. These people sing and hum with the voices of `m1` and `w1` (`Choir::tune`, checked by `StoryCheck`). The original asks for the missing files: these people stay silent, and a village song that one of them should begin never starts.
 - An emoji splits into one sign in Rust and two halves in Java.
 
 ## Left

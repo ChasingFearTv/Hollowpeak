@@ -124,9 +124,14 @@ impl Choir {
         }
         0.
     }
+    /// The voice somebody sings with when they speak with this one. The two regional voices of the townsfolk have no songs in `res/sing`, so these people
+    /// borrow the singing voice of a man or woman of their age.
+    pub fn tune(v: &Str) -> Str {
+        if s!("m3").equals(v) { s!("m1") } else if s!("w3").equals(v) { s!("w1") } else { v.clone() }
+    }
     /// A voice nobody else in the group has yet.
     pub fn voice(&self, m: &Ref<Mob>) -> Str {
-        let v: Str = self.g.voices.of(m);
+        let v: Str = Choir::tune(&self.g.voices.of(m));
         if v.is_null() { return Str::NULL; }
         let l: Arr<Str> = if m.lizard() >= 0 { arr![v.clone(), s!("l3"), s!("l1"), s!("l2"), s!("h_l2"), s!("h_l1"),
             s!("h_l3")] } else if m.person.peek().female.get() { arr![v.clone(), s!("w1"), s!("w2"), s!("h_w1"), s!("h_w2")] } else { arr![v.clone(), s!("m1"),
@@ -339,7 +344,7 @@ impl Choir {
         let m: Ref<Mob> = l.get(self.g.rnd.next_int_below(l.size()));
         let all: Arr<Arr<Str>> = if m.lizard() >= 0 { Choir::st().DEEP.clone() } else { Choir::st().TOWN.clone() };
         let s: Arr<Str> = all[floor_mod_l(m.npc_key() + self.g.day.get() as i64 * 3 + self.hummed.get() as i64, all.len() as i64) as i32].clone();
-        let n: Str = cat!("h_", self.g.voices.of(&m), "_", s[0].clone());
+        let n: Str = cat!("h_", Choir::tune(&self.g.voices.of(&m)), "_", s[0].clone());
         let d: f64 = self.need(&n);
         if d <= 0. {
             self.hum_t.set(1.);
