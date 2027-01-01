@@ -85,18 +85,18 @@ Saving a world with 20,000 changed blocks (`-Dtime=true Play save`), middle of n
 
 ## LabPBR and the waters against 1.1.0, 2026-12-31
 
-2560 x 1440, High, ray tracing Low, 100% size, same seed and places, versions in turns, two runs each, nothing else running. Mean frames a second:
+2560 x 1440, High, ray tracing Low, 100% size, same seed and places, versions in turns, two runs each at the waters and three elsewhere, nothing else running. Mean frames a second:
 
 | Place | 1.1.0 | Now |
 | --- | --- | --- |
-| Town (seed 1) | 120, 120 | 115, 114 |
-| Open land (seed 1) | 117, 116 | 116, 118 |
+| Town (seed 1) | 120, 120, 115 | 115, 114, 113 |
+| Open land (seed 1) | 117, 116, 111 | 116, 118, 110 |
 | Lake from above, under water (seed 5) | 146, 146 and 172, 172 | 128, 129 and 150, 149 |
 | River | 129, 128 and 159, 155 | 114, 114 and 135, 139 |
 | Lagoon | 127, 119 and 152, 145 | 100, 104 and 124, 125 |
 | Tall fall | 132, 133 and 166, 159 | 121, 114 and 155, 145 |
 
-Graphics memory of the town and land run fell from 6.6 to 5.6 GB, because every material is compressed and only those near the player are there in full size. The waters cost more because they now show plants, real grounds, rings and light on the bed.
+Graphics memory of the town and land run fell from 6.6 to 5.6 GB, because every material is compressed and only those near the player are there in full size. The waters cost more because they now show plants, real grounds, rings and light on the bed. The first start after an update prepares 266 materials and takes about 31 instead of 16 seconds.
 
 ## What this means
 
