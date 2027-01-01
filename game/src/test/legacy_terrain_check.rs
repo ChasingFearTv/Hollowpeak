@@ -8,6 +8,19 @@ pub struct LegacyTerrainCheck {}
 impl rt::Obj for LegacyTerrainCheck {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 480, name: "hp.LegacyTerrainCheck", above: &[] };
 }
+/// As the published 1.1.0 makes them.
+const SINCE: [&str; 10] = [
+    "25473855 c416f038 c07c25fa 1870f7cb",
+    "11a8571b da534181 d716e243 d94a8d84",
+    "250756e7 c378b559 e9fe9472 500ad164",
+    "ac2eaed2 74f040b2 b970cf12 516d9dda",
+    "eadfdcb1 3b55eb53 4bcfcaca 5769159e",
+    "ac51683f 504dd269 8b18c9d3 f13425be",
+    "ce536c1b ba9c9b93 794caa81 370eac18",
+    "e68b8b1a 0ff5193a 63b3ab64 6b208072",
+    "bc53dbb0 93ac9048 087b666e 9e1cee90",
+    "3f401b1f 4a671ab2 c10a8bb8 e5ab2f6f",
+];
 /// What all of `LegacyTerrainCheck` share.
 #[derive(Default)]
 pub struct LegacyTerrainCheckStatics { pub EXPECTED: Fin<Arr<Str>>, }
@@ -50,7 +63,44 @@ impl LegacyTerrainCheck {
         sum.update(&c.foam);
         sum.get_value()
     }
+    /// The two generators that came with 1.1.0: five chunks in every number, some of them far out. "numbers" prints them instead.
+    fn since(numbers: bool) {
+        let pool: Pool = Pool::new(10);
+        let rows: List<Task<Str>> = List::new();
+        for made in [gen_::Generation::REALMS, gen_::Generation::VAST] {
+            for preset in Lands::values().iter() {
+                let row = Task::of(fun!(move || {
+                let g: Ref<Gen> = Gen::new(&gen_::Shared::new_3(1337 - 911 * preset.ordinal(), preset, made));
+                let one = |p: &[i32; 2]| {
+                    let sum = Crc::new();
+                    for (x, z) in [(0, 0), (3, 5), (-11, 7), (40, -33), (-60, -51)] {
+                        let c: Ref<Chunk> = Chunk::new(p[0] + x, p[1] + z);
+                        g.generate(&c);
+                        let v = LegacyTerrainCheck::checksum(&c);
+                        (0..4).for_each(|k| sum.update_one((v >> (k * 8)) as i32 & 255));
+                    }
+                    format!("{:08x}", sum.get_value())
+                };
+                let row = [[-1, -1], [0, 0], [-92, 148], [107, -69]].iter().map(one).collect::<Vec<_>>().join(" ");
+                Str::from(row.as_str())
+                }));
+                pool.execute(&{ let row = row.clone(); fun!(move || row.run()) });
+                rows.add(row);
+            }
+        }
+        let all: Vec<String> = (0..rows.size()).map(|k| rows.at(k).get().as_str().to_string()).collect();
+        if numbers {
+            all.iter().for_each(|l| println!("    \"{l}\","));
+        } else if let Some(k) = (0..all.len()).find(|&k| all[k] != SINCE[k]) {
+            Ex::text(ExKind::Error, &cat!("Row ", k as i32, " of the 1.1.0 generators: ", &*all[k])).throw();
+        } else {
+            println!("200 chunks of the two generators since then matched 1.1.0");
+        }
+    }
     pub fn main(args: &Arr<Str>) {
+        let numbers = args.len() > 0;
+        LegacyTerrainCheck::since(numbers);
+        if numbers { return; }
         let mut row: i32 = 0;
         for made in arr![gen_::Generation::CLASSIC, gen_::Generation::FRONTIER, gen_::Generation::ECOLOGY].iter() {
             for preset in Lands::values().iter() {

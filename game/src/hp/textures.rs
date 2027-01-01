@@ -15,6 +15,8 @@ pub struct TexturesStatics {
     pub loaded: Var<bool>,
     /// Pixels along one block in the textures in use.
     pub size: Var<i32>,
+    /// Layer of the first bed of the waters, 0 without them.
+    pub beds: Var<i32>,
 }
 static TEXTURES_STATICS: rt::shared::Statics<TexturesStatics> = rt::shared::Statics::new();
 #[allow(dead_code)]
@@ -1129,6 +1131,7 @@ impl Textures {
         if pictures {
             Art::looks(&k);
             Library::looks(&k);
+            if Textures::st().beds.get() > 0 { waterbeds::looks(&k, Textures::st().beds.get()); }
         }
         k
     }
@@ -1168,6 +1171,10 @@ impl Textures {
         let L: i32 = Art::st().layers.get();
         let more: bool = L + Library::PICTURED <= 256 && Library::there();
         if more { Library::place(L); }
+        let first_bed: i32 = L + if more { Library::PICTURED } else { 0 };
+        let waters: bool = first_bed + waterbeds::COUNT <= 256 && waterbeds::there();
+        if waters { waterbeds::place(first_bed); }
+        Textures::st().beds.set(if waters { first_bed } else { 0 });
         if renderer.is_null() { return 0; }
         renderer.library_layer.set(if more { L } else { 0 });
         // pictures from the folder art are finer than what is painted here
@@ -1183,8 +1190,15 @@ impl Textures {
         });
         let want: i32 = renderer.q.block_size();
         Textures::st().size.set(want);
-        let means: Vec<[u8; 3]> = labpbr::Labs::install(renderer, labpbr::blocks(&px, &maps, if more { Library::PICTURED } else { 0 }), (L + if more {
-            Library::PICTURED } else { 0 }) as usize, want as usize);
+        let means: Vec<[u8; 3]> = labpbr::Labs::install(renderer, labpbr::blocks(&px, &maps, if more { Library::PICTURED } else { 0 }, waters),
+            first_bed as usize, (first_bed + if waters { waterbeds::COUNT } else { 0 }) as usize, want as usize);
+        if waters {
+            for m in 0..waterbeds::COUNT {
+                let c: [u8; 3] = means[(first_bed + m) as usize];
+                Blocks::st().MAT.set(waterbeds::FIRST + m, arr![c[0] as i32, c[1] as i32, c[2] as i32]);
+            }
+            if renderer.water_pictures.get()[0] == 0 { labpbr::Labs::effects(renderer); }
+        }
         if more {
             for m in 0..Library::PICTURED {
                 let c: [u8; 3] = means[(L + m) as usize];

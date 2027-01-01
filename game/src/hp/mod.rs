@@ -151,6 +151,7 @@ pub mod updates;
 pub mod voices;
 pub mod ward;
 pub mod watch;
+pub mod waterbeds;
 pub mod wear;
 pub mod weather;
 pub mod wild;

@@ -93,6 +93,7 @@ impl Harvest {
             Blocks::WOOL | Blocks::WOOL_RED | Blocks::WOOL_BLUE | Blocks::WOOL_GOLD | Blocks::BED | Props::RUG => { s!("step_cloth") }
             Blocks::M_IRON | Blocks::M_GOLD | Blocks::M_COPPER | Blocks::M_DIAMOND | Blocks::HOARD => { s!("step_metal") }
             Blocks::AIR => { s!("step_grass") }
+            _ if waterbeds::is(id) => { Harvest::step_sound(waterbeds::family(id), wet) }
             _ => {
                 if Items::tool_for(id) == 2 { s!("step_wood") } else if Items::tool_for(id) == 3 { s!("step_dirt") } else { s!("step_stone") }
             }
@@ -187,6 +188,8 @@ impl Harvest {
         let u: i32 = self.g.world.peek().get(x, y + 1, z);
         let id: i32 = u & 255;
         let k: i32 = Blocks::st().KIND[id] as i32;
+        // a water plant goes with the bed it stands on
+        if id == Blocks::WATER && u >> 8 & 127 != 0 { self.g.world.get().set(x, y + 1, z, Blocks::WATER, 0); }
         if k == Blocks::K_PLANT as i32 && id != Blocks::STALAC && id != Blocks::GLOWFRUIT && id != Blocks::PALMTOP || id == Blocks::TORCH
             || id == Blocks::LANTERN || Props::is(id) && !Props::hangs(id) {
             self.remove(x, y + 1, z, u);

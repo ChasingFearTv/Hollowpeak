@@ -321,6 +321,12 @@ impl Settings {
         q.material_quality.set(self.m.choice(&s!("Model materials"), &arr![auto.clone(), s!("1K"), s!("2K"), s!("4K")],
             clamp_i(q.material_quality.get() as i64, 0, 3), a, r, cw));
         r += Settings::ROW;
+        q.relief.set(self.m.choice(&s!("Surface depth"), &arr![s!("Auto"), s!("Flat"), s!("Close by"), s!("Further")], clamp_i(q.relief.get() as i64, 0, 3),
+            a, r, cw));
+        r += Settings::ROW;
+        q.shine.set(self.m.choice(&s!("Surface shine"), &arr![s!("Auto"), s!("Sky"), s!("Screen"), s!("Ray traced")], clamp_i(q.shine.get() as i64, 0, 3),
+            a, r, cw));
+        r += Settings::ROW;
         q.grass_distance.set(self.m.slider(&s!("Grass distance"), q.grass_distance.get(), 0., 175., &s!("%.0f m"), a, r, cw));
         r += Settings::ROW;
         q.grass_density.set(self.m.slider(&s!("Grass thickness"), q.grass_density.get(), 0.2, 1., &s!("%.2f"), a, r, cw));

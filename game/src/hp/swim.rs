@@ -205,6 +205,7 @@ impl Swim {
     pub fn splashes(&self) {
         let m: Ref<Mover> = self.o.m.clone();
         self.o.g.sound.at(&s!("splash"), m.x(), m.y() + m.h() * 0.6, m.z(), min(0.8, 0.25 + m.w()), 1.);
+        self.o.g.ring(m.x(), m.y() + m.h() * 0.5, m.z(), min(1.4, 0.7 + m.w()));
         self.o.g.fx.upright(&s!("Splash"), m.x(), m.y() + m.h() * 0.75, m.z(), 0.5 + m.w(), 0.7, 0xe0e4f4fa_u32 as i32, 0.6);
         self.o.g.fx.burst(Fx::SPARK, 18, m.x(), m.y() + m.h() * 0.7, m.z(), m.w(), 2.6, 0.11, 0.6, 0xffcfeef8_u32 as i32, 0.7, 9.);
     }

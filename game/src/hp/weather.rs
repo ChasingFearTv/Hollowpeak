@@ -9,6 +9,8 @@ pub struct Weather {
     pub R: Fin<Ref<Renderer>>,
     pub N: Fin<Ref<Noise>>,
     pub ready: Vol<Arr<f32>>,
+    /// What the waters hold at the same places.
+    pub tints: Vol<Arr<i8>>,
     pub rx: Vol<f64>,
     pub rz: Vol<f64>,
     pub ax: Var<f64>,
@@ -33,6 +35,7 @@ impl rt::Obj for Weather {
         rt::cycles::see(&self.R, to);
         rt::cycles::see(&self.N, to);
         self.ready.see(to);
+        self.tints.see(to);
         rt::cycles::see(&self.falls, to);
         rt::cycles::see(&self.nearest, to);
         rt::cycles::see(&self.deep, to);
@@ -82,7 +85,7 @@ impl Weather {
         let m: Arr<f32> = self.ready.get();
         if !m.is_null() {
             self.ready.set(Arr::NULL);
-            self.R.mist(&m, self.rx.get(), self.rz.get(), Weather::SIZE);
+            self.R.mist(&m, &self.tints.get(), self.rx.get(), self.rz.get(), Weather::SIZE);
         }
         if self.busy.get() || (x - self.ax.get()).abs() < 380. && (z - self.az.get()).abs() < 380. { return; }
         self.busy.set(true);
@@ -101,10 +104,12 @@ impl Weather {
                         let h: Arr<f32> = Arr::<f32>::new(n * n);
                         let mut wet: Arr<f32> = Arr::<f32>::new(n * n);
                         let out: Arr<f32> = Arr::<f32>::new(n * n * 2);
+                        let tint: Arr<i8> = Arr::<i8>::new(n * n * 4);
                         for j in 0..n {
                             for i in 0..n {
                                 g.column(X + (i as f64 + 0.5) * Weather::STEP, Z + (j as f64 + 0.5) * Weather::STEP, &o);
                                 let k: i32 = i + j * n;
+                                for (c, v) in (0..).zip(Weather::holds(&o)) { tint.set(k * 4 + c, (v.clamp(0., 1.) * 255.) as i32 as i8); }
                                 h.set(k, max(o.h.get(), Blocks::SEA as f64) as f32);
                                 let mut q: f64 = if !o.habitat.peek().is_null() { o.habitat.peek().mist } else {
                                     match o.bio.get() {
@@ -133,6 +138,7 @@ impl Weather {
                         }
                         this.rx.set(X);
                         this.rz.set(Z);
+                        this.tints.set(tint.clone());
                         this.ready.set(out.clone());
                         #[allow(unreachable_code)] Flow::On
                     });
@@ -141,6 +147,14 @@ impl Weather {
                 }
             })
         });
+    }
+    /// What the water of a place holds: nothing but light in a warm shallow sea, brown from peat and leaves, flour that glaciers ground.
+    pub fn holds(o: &Ref<gen_::Col>) -> [f64; 3] {
+        let sea = 1. - Noise::ss(0.4, 1., o.land.get());
+        let warm = Noise::ss(0.05, 0.35, o.T.get());
+        let cold = Noise::ss(-0.15, -0.45, o.T.get()).max(Noise::ss(0.15, 0.4, o.mm.get()));
+        let brown = if o.bio.get() == Gen::MARSH { 1. } else { 0.42 * Noise::ss(0.1, 0.6, o.Hu.get()) };
+        [sea * warm + (1. - sea) * warm * 0.15, (1. - sea) * (1. - cold) * brown, (1. - sea) * cold * 0.75]
     }
     pub fn least(a: &Arr<f32>, n: i32, r: i32) -> Arr<f32> {
         let o: Arr<f32> = Arr::<f32>::new(a.len());
@@ -253,6 +267,7 @@ impl Weather {
         self.drop_t.add(dt);
         if self.drop_t.get() < 0.03 { return; }
         self.drop_t.set(0.);
+        let painted: bool = self.R.water_pictures.get()[0] != 0;
         {
             let mut i: i32 = 0;
             while i < min(4, self.falls.size()) {
@@ -262,11 +277,20 @@ impl Weather {
                     if d > 70. { break 'c1; }
                     let H0: f64 = (f[5] - f[6]) as f64;
                     let n: i32 = 1 + min(5., f[4] as f64 * (0.5 + H0 * 0.03)) as i32;
+                    if painted && d < 45. {
+                        // a handful of drops thrown up where it lands, and rings that run from there
+                        let q: f64 = (self.rnd.next_double() * 2. - 1.) * f[4] as f64;
+                        let out: f64 = 1. + self.rnd.next_double() * 0.8;
+                        let at = [f[0] as f64 + f[2] as f64 * out - f[3] as f64 * q, f[1] as f64 + f[3] as f64 * out + f[2] as f64 * q];
+                        self.R.fx.add(Fx::DROPS, at[0], f[6] as f64 + 0.25, at[1], f[2] as f64 * 0.7, 1.1 + H0 * 0.05, f[3] as f64 * 0.7, 0.35 + self.rnd.next_double() * 0.35
+                            + H0 * 0.012, 0.5, 0xb0f2faff_u32 as i32, 0., 5., 0.4);
+                        if self.rnd.next_int_below(9) == 0 { self.R.ripple(at[0] + f[2] as f64, f[6] as f64, at[1] + f[3] as f64, 0.9); }
+                    }
                     for k in 0..n {
                         let q: f64 = (self.rnd.next_double() * 2. - 1.) * f[4] as f64;
                         let out: f64 = 1.2 + self.rnd.next_double();
                         let v: f64 = min(5.5, 1.4 + H0 * 0.09);
-                        self.R.fx.add(if k % 3 == 0 { self.R.fx.or(&s!("Mist"), Fx::PUFF) } else { Fx::SPARK }, f[0] as f64
+                        self.R.fx.add(if k % 3 == 0 { if painted { Fx::SPRAY } else { self.R.fx.or(&s!("Mist"), Fx::PUFF) } } else { Fx::SPARK }, f[0] as f64
                             + f[2] as f64 * out - f[3] as f64 * q, f[6] as f64 + 0.15, f[1] as f64 + f[3] as f64 * out + f[2] as f64 * q, f[2] as f64 * v * 0.5
                             + (self.rnd.next_double() - 0.5) * v, (0.4 + self.rnd.next_double()) * v * 0.8, f[3] as f64 * v * 0.5
                             + (self.rnd.next_double() - 0.5) * v, if k % 3 == 0 { 0.5 + self.rnd.next_double() * 0.7 + H0 * 0.02 } else { 0.05

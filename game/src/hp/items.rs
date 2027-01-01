@@ -276,6 +276,7 @@ impl Items {
             for i in 0..Library::st().COUNT.get() {
                 Items::d_4(Blocks::LIB0 + i, &Library::name(Blocks::LIB0 + i), &s!("Comes as a block, a slab and stairs."), 99);
             }
+            waterbeds::items();
             for br in Brew::st().ALL.iter() {
                 Items::d_4(br.item(), &br.title, &cat!(br.about, if br.lasts.get() > 0. { cat!(" for ", br.time()) } else { s!("") }, ". [Use.] to drink."),
                     12);
@@ -443,6 +444,7 @@ impl Items {
     /// 0 anything, 1 pickaxe, 2 axe, 3 shovel
     pub fn tool_for(id: i32) -> i32 {
         if id >= Blocks::LIB0 { Library::tool(id) } else {
+            let id: i32 = waterbeds::family(id);
             match id {
                 Blocks::GRASS | Blocks::DIRT | Blocks::SAND | Blocks::SNOW | Blocks::CLAY | Blocks::COMB | Blocks::HOARD => { 3 }
                 Blocks::CAPFLESH | Blocks::STEMFLESH => { 2 }
@@ -460,6 +462,7 @@ impl Items {
     /// Hidden strength: how long a material holds out. Every kind of wood, stone, brick and ore has its own; see Player.time.
     pub fn hardness(id: i32) -> f64 {
         if id >= Blocks::LIB0 { Library::hardness(id) } else {
+            let id: i32 = waterbeds::family(id);
             match id {
                 Blocks::SNOW => { 0.3 }
                 Blocks::SAND => { 0.45 }
@@ -524,6 +527,7 @@ impl Items {
     /// Lowest head tier that yields the drop.
     pub fn tier(id: i32) -> i32 {
         if id >= Blocks::LIB0 { Library::tier(id) } else {
+            let id: i32 = waterbeds::family(id);
             match id {
                 Blocks::STONE | Blocks::REDROCK | Blocks::SKYSTONE | Blocks::MOSS | Blocks::COAL | Blocks::PESO_ORE | Blocks::COBBLE | Blocks::BR_STONE | Blocks::BR_CLAY | Blocks::BR_SAND | Blocks::BR_MOSSY | Blocks::FURNACE | Blocks::MARBLE => { 1 }
                 Blocks::SLATE | Blocks::COPPER | Blocks::IRON | Blocks::BR_SLATE | Blocks::AMBER => { 2 }
@@ -540,6 +544,10 @@ impl Items {
         let id: i32 = v & 255;
         let placed: bool = v & Blocks::PLACED != 0;
         let more: i32 = if luck > 0 && r.next_int_below(3) == 0 { 1 } else { 0 };
+        // what a river or the sea laid down is clay, sand or stone to whoever digs it up; laid by hand it stays what it is
+        if waterbeds::is(id) {
+            return arr![arr![if placed { id } else if waterbeds::family(id) == Blocks::STONE { Blocks::COBBLE } else { waterbeds::family(id) }, 1]];
+        }
         match id {
             Blocks::GRASS => { arr![arr![if placed { Blocks::GRASS } else { Blocks::DIRT }, 1]] }
             Blocks::PATH | Blocks::TILTH => { arr![arr![if placed { id } else { Blocks::DIRT }, 1]] }

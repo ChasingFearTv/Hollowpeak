@@ -65,6 +65,8 @@ pub struct Game {
     pub save_t: Var<f64>,
     pub echo: Var<f64>,
     pub cave_now: Var<f64>,
+    /// Until the next rings of those who wade.
+    pub wake: Var<f64>,
     /// Seconds the fight around the hero still counts.
     pub battle: Var<f64>,
     pub at_fade: Var<Fun<dyn Fn()>>,
@@ -260,6 +262,8 @@ impl Game {
     pub const REALMS: i32 = 0x48505038;
     /// The same with broad regions.
     pub const VAST: i32 = 0x48505039;
+    /// The same with beds and plants of its own under water.
+    pub const TIDES: i32 = 0x48505041;
     /// At this standing a town's guards attack on sight.
     pub const OUTLAW: i32 = -6;
     #[inline]
@@ -441,7 +445,7 @@ impl Game {
                     if kind == Game::LIBRARY { kind = in_.read_int(); }
                     self.worn_places.set(if kind == 0x48505032 { 5 } else { 6 });
                     self.counted.set(kind >= 0x48505034);
-                    if kind < 0x48505032 || kind > 0x48505036 && kind != Game::REALMS && kind != Game::VAST { Ex::text(ExKind::Io,
+                    if kind < 0x48505032 || kind > 0x48505036 && kind != Game::REALMS && kind != Game::VAST && kind != Game::TIDES { Ex::text(ExKind::Io,
                         &s!("unknown save format")).throw(); }
                     self.seed.set(in_.read_int());
                     self.lands.set(Lands::of(in_.read_int()));
@@ -449,7 +453,7 @@ impl Game {
                     if kind < 0x48505035 {
                         generation = if Files::exists(&f.resolve(&s!("frontier.v1"))) { gen_::Generation::FRONTIER } else { gen_::Generation::CLASSIC };
                     } else if kind == 0x48505035 { generation = gen_::Generation::ECOLOGY; } else {
-                        generation = if kind == Game::VAST { gen_::Generation::VAST } else if kind == Game::REALMS { gen_::Generation::REALMS } else { gen_::Generation::WILDS };
+                        generation = if kind == Game::TIDES { gen_::Generation::TIDES } else if kind == Game::VAST { gen_::Generation::VAST } else if kind == Game::REALMS { gen_::Generation::REALMS } else { gen_::Generation::WILDS };
                     }
                     if kind >= Game::REALMS && !Core::st().on.get() {
                         Ex::text(ExKind::Io, &s!("this world needs hpcore.dll, which is missing or cannot be used; the world itself is unharmed")).throw();
@@ -714,7 +718,7 @@ impl Game {
     }
     pub fn content(&self, o: &Output) {
         let a: Ref<Actor> = self.player.peek().a.clone();
-        o.write_int(if self.world.peek().shared.vast.get() { Game::VAST } else if self.world.peek().shared.realms.get() { Game::REALMS } else if self.world.peek().shared.wilds.get() { 0x48505036 } else if self.world.peek().shared.ecology.get() { 0x48505035 } else { 0x48505034 });
+        o.write_int(if self.world.peek().shared.tides.get() { Game::TIDES } else if self.world.peek().shared.vast.get() { Game::VAST } else if self.world.peek().shared.realms.get() { Game::REALMS } else if self.world.peek().shared.wilds.get() { 0x48505036 } else if self.world.peek().shared.ecology.get() { 0x48505035 } else { 0x48505034 });
         o.write_int(self.seed.get());
         o.write_int(self.lands.get().ordinal());
         o.write_boolean(self.creative.get());
@@ -970,6 +974,7 @@ impl Game {
         self.menu.draw(real);
         if !self.world.peek().is_null() { labpbr::Labs::tick(&self.R, self.world.peek(), self.cam.x.get(), self.cam.y.get(), self.cam.z.get()); }
         self.soak(if paused { 0. } else { dt });
+        if !paused { self.wakes(dt); }
         self.R.frame(real);
         self.sound.master.set(self.opt.master.get());
         self.sound.effects.set(self.opt.effects.get());
@@ -1484,6 +1489,7 @@ impl Game {
                 d.set_vy(d.vy() - 18. * dt);
                 let m: i32 = self.space.peek().medium(d.x(), d.y() + 0.1, d.z());
                 if m == 1 {
+                    if d.vy() < -2.5 { self.ring(d.x(), d.y(), d.z(), 0.5); }
                     d.set_vy(d.vy() + 26. * dt);
                     d.set_vy(d.vy() * 0.92);
                     d.set_vx(d.vx() * 0.97);
@@ -1843,6 +1849,7 @@ impl Game {
             }
             if self.space.peek().medium(q[0], q[1], q[2]) == 1 {
                 self.fx.burst(Fx::SPARK, 8, q[0], q[1] + 0.3, q[2], 0.05, 2.5, 0.08, 0.4, 0xffcfeef8_u32 as i32, 0.7, 9.);
+                self.ring(q[0], q[1], q[2], 0.8);
                 self.shots.remove_at(i);
                 continue;
             }
@@ -2544,6 +2551,40 @@ impl Shot {
 
 
 impl Game {
+    /// A ring spreads where the water around this place has its surface.
+    pub fn ring(&self, x: f64, y: f64, z: f64, size: f64) {
+        let (i, j) = (x.floor() as i32, z.floor() as i32);
+        let mut level = self.world.peek().level(i, j) as f64;
+        if level <= 0. {
+            // water that somebody poured has no level of its own
+            let wet = |k: i32| self.world.peek().id(i, k, j) == Blocks::WATER;
+            let y = y.floor() as i32;
+            level = (y - 2..y + 3).rev().find(|&k| wet(k) && !wet(k + 1)).map_or(0., |k| k as f64 + 0.88);
+        }
+        if level > 0. && (y - level).abs() < 2.5 {
+            self.R.ripple(x, level, z, size);
+        }
+    }
+    /// Whoever wades or swims close by leaves rings behind: the faster and the bigger, the stronger.
+    pub fn wakes(&self, dt: f64) {
+        let t = self.wake.get() - dt;
+        self.wake.set(if t > 0. { t } else { 0.26 });
+        if t > 0. || self.state.get() != Game::PLAY {
+            return;
+        }
+        let c = [self.cam.x.get(), self.cam.z.get()];
+        let one = |a: &Ref<Actor>| {
+            let m = &a.m;
+            let v = hypot(m.vx(), m.vz());
+            if m.wet() > 0.03 && m.wet() < 0.98 && v > 0.35 && hypot(m.x() - c[0], m.z() - c[1]) < 32. {
+                self.ring(m.x() + m.vx() / v * m.w() * 0.6, m.y() + m.h() * m.wet(), m.z() + m.vz() / v * m.w() * 0.6, ((0.14 + v * 0.07) * (0.6 + m.w())).min(0.8));
+            }
+        };
+        one(&self.player.peek().a);
+        for a in self.mobs.iter() {
+            one(&a.up_to::<Actor>());
+        }
+    }
     /// Rain wets the land within a minute and fills hollows more slowly; afterwards it dries, the hollows last.
     pub fn soak(&self, dt: f64) {
         let rain = if self.state.get() == Game::PLAY { self.air.rain.get() } else { 0. };
@@ -2552,6 +2593,7 @@ impl Game {
             (v as f64 + d.clamp(-dt / down, dt / up)).clamp(0., 1.) as f32
         };
         self.R.wet.set(step(self.R.wet.get(), (rain * 1.6).min(1.), 25., 150.));
+        self.R.rain.set(rain as f32);
         self.R.puddles.set(step(self.R.puddles.get(), if rain > 0.15 { rain.min(1.) } else { 0. }, 90., 300.));
     }
 }

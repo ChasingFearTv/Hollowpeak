@@ -488,6 +488,9 @@ impl Job<'_> {
                     if id == WATER_ && self.a.water[0][c] == 0. {
                         self.spill(at);
                     }
+                    if id == WATER_ && v >> 8 & 127 != 0 {
+                        self.weed(at, v >> 8 & 127, false);
+                    }
                     match kind {
                         SMOOTH => {
                             if self.cubic {
@@ -522,11 +525,11 @@ impl Job<'_> {
                 continue;
             }
             let id = if f == 1 { WATER_ } else { LAVA };
-            let mut there = v == id && self.b(i + 1) != id && !(f == 1 && self.open(i / H, y));
+            let mut there = v & 255 == id && self.b(i + 1) & 255 != id && !(f == 1 && self.open(i / H, y));
             if !there && kind == SMOOTH && !self.cubic {
                 for q in 0..49isize {
                     let j = i.wrapping_add_signed((q % 7 - 3) * N6[0] + (q / 7 - 3) * N6[4]);
-                    if self.b(j) == id && self.b(j + 1) != id && !self.solid(j + 1) && !(f == 1 && self.open(j / H, y)) {
+                    if self.b(j) & 255 == id && self.b(j + 1) & 255 != id && !self.solid(j + 1) && !(f == 1 && self.open(j / H, y)) {
                         there = true;
                         break;
                     }
@@ -582,6 +585,8 @@ impl Job<'_> {
         let v0 = ((1.45 + tall * 0.012) / te).min(2.3);
         let n = ((w * 2. / 0.7).ceil() as i32).max(3);
         let m = 5 + (tall / 1.4).ceil() as i32;
+        // threads for a narrow one, a curtain for a wide one that falls far, see water.frag
+        let look = if w < 1.9 { 1 } else if w > 3.4 && tall > 6. { 2 } else { 0 };
         let keep = std::mem::replace(&mut self.w.cur, WATER);
         for lay in 0..2 {
             for i in 0..n {
@@ -612,7 +617,7 @@ impl Job<'_> {
                         self.light_at(xx + dx * 0.7, y.max(lo + 0.6) + 0.3, zz + dz * 0.7);
                         let ny = 1. / (1. + 3. * t);
                         let white = if k == 0 { 0. } else { 1. } * if lay == 0 { 1. } else { 0.75 } * (0.25 + 0.75 * edge);
-                        self.w.at(xx, y, zz, dx * (1. - ny), ny + 0.05, dz * (1. - ny), F_FALL, WHITE, white, 0, 255, 1., (s + 16.) / 16. + lay as f64 * 0.37, len / 40.);
+                        self.w.at(xx, y, zz, dx * (1. - ny), ny + 0.05, dz * (1. - ny), F_FALL, WHITE, white, look, 255, 1., (s + 16.) / 16. + lay as f64 * 0.37, len / 40.);
                     }
                 }
                 let m = m as u32;
@@ -623,11 +628,33 @@ impl Job<'_> {
         }
         self.w.cur = keep;
     }
+    /// A plant of the waters, or one beside a fall: two cards that cross, rooted a little way in the ground and never higher than the water.
+    fn weed(&mut self, at: Spot, k: usize, dry: bool) {
+        let Some(&[wide, high, sway]) = crate::waters::SIZE.get(k - 1) else { return };
+        let Spot { x, y, z, i, rb, wx, wz } = at;
+        let (r, r2) = (self.hash(wx, wz, 77), self.hash(wx, wz, 78));
+        let gy = self.ground_y(rb, y);
+        let (mut s, mut lean) = (0.78 + 0.40 * r2, [0.; 2]);
+        if !dry {
+            let c = i / H;
+            let level = self.a.water[0][c] as f64;
+            let top = if level > 0. { level } else { y as f64 + (1..48).find(|q| self.b(i + q) & 255 != WATER_).unwrap_or(1) as f64 - 0.12 };
+            s = s.min((top - 0.14 - gy) / high);
+            if s < 0.25 {
+                return;
+            }
+            // the current lays it down
+            lean = [1, 2].map(|q| (self.a.water[q][c] as f64 * 0.16).clamp(-0.5, 0.5) * sway);
+        }
+        self.light_at(x as f64 + 0.5, y as f64 + 0.7, z as f64 + 0.5);
+        let (cx, cz) = (x as f64 + 0.5 + (r - 0.5) * 0.34, z as f64 + 0.5 + (r2 - 0.5) * 0.34);
+        self.w.weed([cx, gy - 0.07 * high * s, cz], wide * s, high * s, k as u32 - 1, sway, lean, r * 3.1, dry);
+    }
     /// Sides of water that somebody poured out.
     fn spill(&mut self, at: Spot) {
         let Spot { x, y, z, i, .. } = at;
         let (x, y, z) = (x as f64, y as f64, z as f64);
-        let hh = if self.b(i + 1) == WATER_ { 1. } else { 0.88 };
+        let hh = if self.b(i + 1) & 255 == WATER_ { 1. } else { 0.88 };
         let mut lit = false;
         for f in [0, 1, 4, 5] {
             let n = self.t.kind[self.near(i, f)];
@@ -954,6 +981,7 @@ impl Job<'_> {
                     }
                 }
             }
+            70..=72 => self.weed(at, id - 48, true),
             // a giant one
             66 => {
                 let h = 2.6 + r2 * 1.6;

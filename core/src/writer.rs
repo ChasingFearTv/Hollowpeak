@@ -15,6 +15,8 @@ pub const F_CUT: u32 = 6;
 pub const F_WATER: u32 = 7;
 pub const F_FALL: u32 = 8;
 pub const F_GLASS: u32 = 9;
+/// Plants of the waters, whose layer counts from the first of them; second number of the material: stands in the air.
+pub const F_WEED: u32 = 10;
 /// the ends of a sawn log
 const LOGTOP: u32 = 24;
 pub const DIR: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -234,6 +236,29 @@ impl Writer {
             let v1 = self.at(x - s * (lean - bend), y + high * 1.045, z + c * (lean - bend), s * 0.28, 1., -c * 0.28, F_CUT, col, 0., layer, m, 1., 0.5, 0.);
             self.quad(l, v0, v1, u);
             self.quad(v0, e, t, v1);
+        }
+        self.cur = o;
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn weed(&mut self, [x, y, z]: [f64; 3], w: f64, h: f64, layer: u32, sway: f64, lean: [f64; 2], rot: f64, dry: bool) {
+        let o = std::mem::replace(&mut self.cur, CUT);
+        let (air, m) = (if dry { 255 << 8 } else { 0 }, u8_(sway));
+        for k in 0..2 {
+            let a = rot + k as f64 * std::f64::consts::PI / 2.;
+            let (c, s, r) = (a.cos() * w * 0.5, a.sin() * w * 0.5, 0.35);
+            // three rows, so that it bends like something alive
+            let row: [[u32; 2]; 3] = std::array::from_fn(|q| {
+                let t = q as f64 / 2.;
+                let (px, pz, py) = (x + lean[0] * t * t * h, z + lean[1] * t * t * h, y + h * t);
+                let mat = (m as f64 * t * t) as u32 | air;
+                let side = |e: f64| (px + c * e, pz + s * e);
+                let ((ax, az), (bx, bz)) = (side(-1.), side(1.));
+                let ao = 0.62 + 0.38 * t;
+                [self.at(ax, py, az, -c * r, 1., -s * r, F_WEED, 0xffffff, 0., layer, mat, ao, 0., 1. - t), self.at(bx, py, bz, c * r, 1., s * r, F_WEED, 0xffffff, 0., layer, mat, ao, 1., 1. - t)]
+            });
+            for q in 0..2 {
+                self.quad(row[q][0], row[q][1], row[q + 1][1], row[q + 1][0]);
+            }
         }
         self.cur = o;
     }

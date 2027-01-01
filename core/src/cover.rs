@@ -59,6 +59,11 @@ impl World {
         let n = &self.n;
         let nn = n.n2(x * 0.09, z * 0.09);
         if self.style.ecology {
+            if self.style.tides && o.scar <= 0.5 && ny >= 0.53 + 0.07 * nn {
+                if let Some(v) = crate::waters::bed(o, n, x, y, z) {
+                    return v;
+                }
+            }
             return ecology::surface(o, ny, y, nn, self.style.wilds);
         }
         let snow = SEA + 172. + o.t * 62. + nn * 12.;

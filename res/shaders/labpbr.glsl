@@ -33,4 +33,14 @@ vec4 labSpec(uint r, vec2 uv, vec2 gx, vec2 gy) {
     float k = labFade(r); vec4 c = k < 1. ? labPick(uSpec, vec3(uv, float(r >> 16)), gx, gy) : vec4(0); if (k <= 0.) return c;
     vec4 h = labPick(uSpecH, vec3(uv, float(r & 255u) - 1.), gx, gy); return vec4(mix(c.r, h.r, k), k < .5 ? c.gb : h.gb, mix(c.a, h.a, k));
 }
+/* The beds of rivers, lakes and the sea are natural ground with numbers from 16 on. Their colour is given like that of the painted ground: as a factor of the mean around one half, with the height next to it. */
+bool isBed(float l) { return l > 15.5; }
+int bedOf(float l) { return int(look[1535]) + int(l + .5) - 16; }
+float bedHigh(float h) { return clamp((h - .40) * 1.65, 0., 1.); }
+vec4 bedColour(float l, vec2 uv, vec2 gx, vec2 gy) {
+    int m = bedOf(l); uint r = labRow(m), c = look[1024 + m]; vec3 mean = max(vec3(c >> 16 & 255u, c >> 8 & 255u, c & 255u) / 255., .03);
+    return vec4(labColour(r, uv, gx, gy).rgb / mean * .5, bedHigh(labRelief(r, uv, gx, gy).w));
+}
+// Painted ground that behaves most like it: sand, gravel or stone
+float bedLike(float l) { if (!isBed(l)) return l; int k = int(l + .5) - 16; return (0x989463 >> k & 1) != 0 ? 2. : (0x62211C >> k & 1) != 0 ? 4. : 11.; }
 float labPorous(float inside) { int q = int(inside * 255. + .5); return q < 65 ? float(q) / 64. : 0.; }

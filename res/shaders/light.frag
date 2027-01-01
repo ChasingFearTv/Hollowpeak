@@ -4,6 +4,7 @@
 #include "lighting.glsl"
 #include "trace.glsl"
 #include "shine.glsl"
+#include "ripple.glsl"
 uniform int uStained; // sunlight takes the colour of the glass it falls through
 in vec2 uv; layout(location = 0) out vec4 o;
 vec3 skyFull(vec3 rd) {
@@ -53,7 +54,8 @@ void main() {
         c += uSunCol.rgb * vis * mix(pow(q, mix(6., 34., sat(g * 2.5))) * g * .85 * (alb * .5 + .5), vec3(sp * (.35 + g)), m) + uAmb.rgb * sky * ao * fr * g * (1. - m) * .9; }
     c += alb * glow * (mat == M_CRYSTAL ? 3.4 : mat == M_FOLIAGE ? 2.2 : 4.6) * (1. + .12 * sin(uCam.w * 1.6 + wp.x + wp.z));
     // gentle caustics on the lake bed
-    if (uFog.z > .5 && wp.y < uWater.x && g2.x > .1) { float a = textureLod(uPaint, wp.xz * .09 + uCam.w * .018, 0.).g, b = textureLod(uPaint, wp.xz * .11 - uCam.w * .015 + .4, 0.).g; float k = smoothstep(.10, .0, min(a, b) + .02) * exp(-(uWater.x - wp.y) * .16); c += alb * uSunCol.rgb * k * vis * .8; }
+    if (uFog.z > .5 && wp.y < uWater.x && g2.x > .1 && uRings.z > .5) c += alb * uSunCol.rgb * caustics(wp.xz, uWater.x - wp.y, uCam.w) * vis * sat(N.y + .3) * 1.1;
+    else if (uFog.z > .5 && wp.y < uWater.x && g2.x > .1) { float a = textureLod(uPaint, wp.xz * .09 + uCam.w * .018, 0.).g, b = textureLod(uPaint, wp.xz * .11 - uCam.w * .015 + .4, 0.).g; float k = smoothstep(.10, .0, min(a, b) + .02) * exp(-(uWater.x - wp.y) * .16); c += alb * uSunCol.rgb * k * vis * .8; }
     // thin ink line around characters and nearby silhouettes
     if (uPost.w > 0. && dist < 70.) { vec2 e = uRes.zw; float zz = 0.; float k = body ? 1. : .32; vec3 nn = vec3(0); for (int i = 0; i < 4; i++) { vec2 q = vec2(i < 2 ? (i * 2 - 1) : 0, i > 1 ? ((i - 2) * 2 - 1) : 0) * e; float a = textureLod(uDepth, uv + q, 0.).r; zz = max(zz, (z - a) / z); } float l = smoothstep(.05, .14, zz) * k * uPost.w * smoothstep(70., 20., dist); if (mat != M_FOLIAGE) c *= mix(vec3(1), vec3(.30, .26, .34), l); }
     c = air(c, rel, wp.y, g2.x, uv); if (uCam.y > uWater.z && wp.y < uWater.z) c = c * cl.a + cl.rgb; if (any(isnan(c))) c = vec3(0); o = vec4(min(c, vec3(40.)), 1.);

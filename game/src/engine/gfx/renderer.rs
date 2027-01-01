@@ -30,6 +30,13 @@ pub struct Renderer {
     pub surface_maps: Var<i32>,
     /// Materials: occlusion with height and smoothness with the rest, then all four maps in full size; see labpbr.rs.
     pub materials: Var<[i32; 6]>,
+    /// What water, falls and foam are drawn with: colour with opacity, slope.
+    pub water_pictures: Var<[i32; 2]>,
+    /// Rings on water, newest last: place, time, size. And how hard it rains.
+    pub rings: std::cell::RefCell<Vec<[f32; 8]>>,
+    pub rain: Var<f32>,
+    /// What the water holds, for the same places as mist_tex.
+    pub tint_tex: Fin<i32>,
     /// How wet the land is from rain, and how full its puddles are, 0 to 1.
     pub wet: Var<f32>,
     pub puddles: Var<f32>,
@@ -239,7 +246,7 @@ impl Renderer {
         Fin::init(&self.held_pos, Arr::<f32>::new(3));
         Fin::init(&self.select, arr![0., 0., 0., -1.]);
         Fin::init(&self.player, Arr::<f32>::new(3));
-        Fin::init(&self.looks_buf, Gpu::buffer(6144));
+        Fin::init(&self.looks_buf, Gpu::buffer(6144 + 24 * 32));
         Fin::init(&self.face_rects, Arr::<f32>::new(64));
         Fin::init(&self.mask, Arr::<i8>::new(64 * 64));
         self.mask_dirty.set(true);
@@ -272,6 +279,7 @@ impl Renderer {
         Fin::init(&self.lut_s, Gpu::tex(glc::GL_RGBA16F, 192, 128, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Fin::init(&self.clear, Gpu::tex3(glc::GL_TEXTURE_3D, glc::GL_RGBA16F, 1, 1, 1, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Gl::gl_clear_tex_image_5(self.clear.get(), 0, glc::GL_RGBA, glc::GL_FLOAT, &arr![0., 0., 0., 1.]);
+        Fin::init(&self.tint_tex, Gpu::tex(glc::GL_RGBA8, Renderer::MIST, Renderer::MIST, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Fin::init(&self.mist_tex, Gpu::tex(glc::GL_RG16F, Renderer::MIST, Renderer::MIST, 1, glc::GL_LINEAR, glc::GL_CLAMP_TO_EDGE));
         Fin::init(&self.air_lut, Gpu::prog(&s!(""), &arr![s!("airlut.comp")]));
         Fin::init(&self.fog_vol, Gpu::prog(&s!(""), &arr![s!("fogvol.comp")]));
@@ -321,11 +329,32 @@ impl Renderer {
     }
     /// Where each material lies: layer of the small copy << 16, how far the large one is faded in << 8, its place plus one.
     pub fn material_slots(&self, t: &[i32]) { Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 2048, &Arr::from_vec(t.to_vec())); }
+    /// A ring spreads on the water at a place: 0.2 for a hand, 1 for somebody who jumps in.
+    pub fn ripple(&self, x: f64, y: f64, z: f64, size: f64) {
+        let mut r = self.rings.borrow_mut();
+        if r.len() >= 24 {
+            r.remove(0);
+        }
+        r.push([x as f32, y as f32, z as f32, (self.sky.clock.get() as f64 % 3600.) as f32, size as f32, 0., 0., 0.]);
+    }
+    /// Gives the rings that still spread to the shaders; returns what they want to know as well.
+    fn spread(&self) -> Arr<f64> {
+        let now = (self.sky.clock.get() as f64 % 3600.) as f32;
+        let mut r = self.rings.borrow_mut();
+        r.retain(|q| now >= q[3] && now - q[3] < 1.6 + q[4]);
+        if !r.is_empty() {
+            let bits: Vec<i32> = r.iter().flatten().map(|v| v.to_bits() as i32).collect();
+            Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 6144, &Arr::from_vec(bits));
+        }
+        arr![r.len() as f64, self.rain.get() as f64, if self.water_pictures.get()[0] != 0 { 1. } else { 0. }, 0.]
+    }
     pub fn material_means(&self, t: &[i32]) { Gl::gl_named_buffer_sub_data_3(self.looks_buf.get(), 4096, &Arr::from_vec(t.to_vec())); }
     pub fn bind_materials(&self) {
         Renderer::tex(0, self.block_textures.get());
         Renderer::tex(29, self.surface_maps.get());
         for (i, t) in self.materials.get().into_iter().enumerate() { Renderer::tex(35 + i as i32, t); }
+        let w = self.water_pictures.get();
+        for i in 0..2 { Renderer::tex(42 + i, if w[0] != 0 { w[i as usize] } else { self.surface_maps.get() }); }
         Gl::gl_bind_buffer_base(glc::GL_SHADER_STORAGE_BUFFER, 13, self.looks_buf.get());
     }
     /// Sets how ground and walls are filtered, whenever the option or one of the pictures is another.
@@ -419,7 +448,8 @@ impl Renderer {
     }
     /// Tells the fog where valleys and damp places are: height of the valley floor and dampness (0 to 1) for MIST x MIST points of a square with the given
     /// corner and size.
-    pub fn mist(&self, floor_and_damp: &Arr<f32>, x: f64, z: f64, size: f64) {
+    pub fn mist(&self, floor_and_damp: &Arr<f32>, tint: &Arr<i8>, x: f64, z: f64, size: f64) {
+        Gl::gl_texture_sub_image2_d(self.tint_tex.get(), 0, 0, 0, Renderer::MIST, Renderer::MIST, glc::GL_RGBA, glc::GL_UNSIGNED_BYTE, &Buf::of(tint));
         let b: Floats = Floats::of(&Buf::new_big(floor_and_damp.len() * 4).little()).write(floor_and_damp).flip();
         Gl::gl_texture_sub_image2_d_9(self.mist_tex.get(), 0, 0, 0, Renderer::MIST, Renderer::MIST, glc::GL_RG, glc::GL_FLOAT, &b);
         self.mist_at.set(0, x);
@@ -956,7 +986,8 @@ impl Renderer {
         Gl::gl_disable(glc::GL_DEPTH_TEST);
         Gl::gl_bind_framebuffer(glc::GL_FRAMEBUFFER, T.f_l.get());
         Gl::gl_viewport(0, 0, T.w.get(), T.h.get());
-        self.light.use_().i(&s!("uStained"), if self.scene.peek().glass.get() && self.q.glass_level() > 2 { 1 } else { 0 });
+        let rings = self.spread();
+        self.light.use_().f(&s!("uRings"), &rings).i(&s!("uStained"), if self.scene.peek().glass.get() && self.q.glass_level() > 2 { 1 } else { 0 });
         Gl::gl_draw_arrays(glc::GL_TRIANGLES, 0, 3);
         Gpu::time(&s!("water"));
         Gl::gl_copy_image_sub_data(T.hdr.get(), glc::GL_TEXTURE_2D, 0, 0, 0, 0, T.hdr_c.get(), glc::GL_TEXTURE_2D, 0, 0, 0, 0, T.w.get(), T.h.get(), 1);
@@ -973,7 +1004,8 @@ impl Renderer {
         Gl::gl_blend_func(glc::GL_SRC_ALPHA, glc::GL_ONE_MINUS_SRC_ALPHA);
         self.scene.peek().bind();
         Gl::gl_vertex_array_element_buffer(self.vao.get(), self.scene.peek().index.id.get());
-        self.water.use_().i(&s!("uWaterLook"), self.q.water.get());
+        Renderer::tex(44, self.tint_tex.get());
+        self.water.use_().i(&s!("uWaterLook"), self.q.water.get()).f(&s!("uRings"), &rings);
         self.scene.peek().draw_indexed(0, 2);
         self.scene.peek().draw_indexed(1, 2);
         Gpu::time(&s!("glass"));

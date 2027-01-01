@@ -452,6 +452,7 @@ impl Blocks {
             Blocks::face_6(Blocks::MOSS, Blocks::X_MOSS, Blocks::X_MOSS_SIDE, Blocks::X_STONE, 0xffffff, 0x628a48);
             Blocks::face(Blocks::ICE, Blocks::X_ICE, 0xb2def0);
             Blocks::face(Blocks::SKYSTONE, Blocks::X_SKYSTONE, 0xd8cfae);
+            waterbeds::blocks();
             Blocks::face(Blocks::BEDROCK, Blocks::X_BEDROCK, 0x302e3a);
             let ores: Arr<i32> = arr![Blocks::COAL, Blocks::COPPER, Blocks::IRON, Blocks::GOLD, Blocks::RUBY, Blocks::SAPPHIRE, Blocks::DIAMOND,
                 Blocks::LUMINITE, Blocks::AMBER, Blocks::FROSTSTEEL, Blocks::MOONSILVER, Blocks::SKYSILVER, Blocks::PESO_ORE];
@@ -582,6 +583,10 @@ impl Blocks {
             Blocks::st().SURF.set(Blocks::MOSS, arr![0.6, 0.3, 0.1, 0.]);
             Blocks::st().SURF.set(Blocks::ICE, arr![0., 0.25, 0.3, 0.]);
             Blocks::st().SURF.set(Blocks::ANCIENTWOOD, arr![0., 0., 0., 1.]);
+            for i in waterbeds::FIRST..=waterbeds::LAST {
+                let kin: Arr<f32> = Blocks::st().SURF[waterbeds::family(i)].clone();
+                Blocks::st().SURF.set(i, kin);
+            }
             Blocks::st().SURF.set(Blocks::CAPFLESH, Blocks::st().SURF.put(Blocks::STEMFLESH, arr![0., 0.1, 0.5, 0.]));
         }
         Fin::init(&st.FULL, arr![arr![0., 0., 0., 1., 1., 1.]]);

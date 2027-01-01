@@ -23,8 +23,14 @@ void main() {
               +.012*sin(dot(wp.xz,vec2(-.93,1.54))-uCam.w*.78);
     }
     if (o.flag == 6 && o.mat.x > 0.) { float g = textureLod(uPaint, wp.xz * .012 - uWind.xy * uCam.w * .035, 0.).r; rel.xz += uWind.xy * o.mat.x * (g - .3) * .5 * uWind.z + o.mat.x * .04 * vec2(sin(uCam.w * 2.1 + wp.x), cos(uCam.w * 1.8 + wp.z)); vec2 q = rel.xz - uPl.xz; float e = length(vec3(q, rel.y - uPl.y)); if (e < 1.1) rel.xz += normalize(q + 1e-4) * (1.1 - e) * .5 * o.mat.x; }
+    float weed = 1.;
+    if (o.flag == 10) { // plants of the waters: rooted, slow and never in step; those beside falls shiver in the draught
+        o.layer += 256; float t = uCam.w, far = length(rel), ph = dot(wp.xz, vec2(.73, .58)); weed = 74. - far;
+        if (o.mat.y > .5) rel.xz += o.mat.x * (.05 * vec2(sin(t * 3.1 + ph * 2.), cos(t * 2.7 + ph * 1.7)) + uWind.xy * .05 * uWind.z);
+        else rel.xz += o.mat.x * vec2(.13 * sin(t * .83 + ph) + .05 * sin(t * 1.61 + ph * 2.3 + lp.y * .9), .11 * cos(t * .71 + ph * 1.3) + .04 * sin(t * 1.9 + lp.y * 1.1));
+    }
     if (b.bmin.w > 0.) rel.y -= b.bmin.w; // new chunks settle into place
-    gl_CullDistance[0] = (w1 >> 23 & 1u) != 0u ? length(rel) - 48. : 1.; /* stands in for a model that is drawn up to here, see Furniture.NEAR */
+    gl_CullDistance[0] = (w1 >> 23 & 1u) != 0u ? length(rel) - 48. : weed; /* stands in for a model that is drawn up to here, see Furniture.NEAR */
 #ifdef GLASS
     if (o.flag != 9) gl_CullDistance[0] = -1.; // water shares the list, see water.frag
 #endif

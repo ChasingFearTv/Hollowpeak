@@ -54,6 +54,9 @@ impl Fx {
     pub const STAR: i32 = 7;
     pub const SMOKE: i32 = 8;
     pub const DROP: i32 = 9;
+    /// Mist and drops thrown up by falling water, painted for it.
+    pub const SPRAY: i32 = 10;
+    pub const DROPS: i32 = 11;
     pub const PAINTED: i32 = 16;
     #[inline]
     pub fn st() -> &'static FxStatics { FX_STATICS.get(Self::begin_statics) }
@@ -276,8 +279,8 @@ impl Fx {
         p.drag.set(drag as f32);
         p.rot.set(self.r.next_float() * 6.28);
         p.spin.set(if p.plain.get() == Fx::LEAF || kind == Fx::CHUNK { (self.r.next_float() - 0.5) * 9. } else { self.r.next_float() - 0.5 });
-        p.grow.set(if p.plain.get() == Fx::PUFF { size as f32 * 1.8 } else { (if p.plain.get() == Fx::RING { 5 } else { 0 }) as f32 });
-        if kind == Fx::DROP || kind >= Fx::PAINTED && Fx::st().SHEETS[kind - Fx::PAINTED].name.equals(&s!("Fire")) {
+        p.grow.set(if p.plain.get() == Fx::PUFF || kind == Fx::SPRAY { size as f32 * 1.8 } else if kind == Fx::DROPS { size as f32 * 2.2 } else { (if p.plain.get() == Fx::RING { 5 } else { 0 }) as f32 });
+        if kind == Fx::DROP || kind == Fx::DROPS || kind >= Fx::PAINTED && Fx::st().SHEETS[kind - Fx::PAINTED].name.equals(&s!("Fire")) {
             p.rot.set(0.);
             p.spin.set(0.);
         }

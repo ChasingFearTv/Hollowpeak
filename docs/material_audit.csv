@@ -1,0 +1,757 @@
+kind,archive,material,source_px,source_maps,state,remarks
+archive,Hollowpeak_01_Wildlands,alpine_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,ancient_forest_floor,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,ancient_oak_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,aquamarine_ore,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_01_Wildlands,blue_ice_crystals,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review opacity or holes; review SSS
+archive,Hollowpeak_01_Wildlands,bridge_deck,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_01_Wildlands,compressed_snow,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review SSS
+archive,Hollowpeak_01_Wildlands,crystal_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_01_Wildlands,darkwood_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,decaying_heartwood,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,forest_moss,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review SSS
+archive,Hollowpeak_01_Wildlands,fractured_ice,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review opacity or holes; review SSS
+archive,Hollowpeak_01_Wildlands,frosted_granite,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,frostveil_ice,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review opacity or holes; review SSS
+archive,Hollowpeak_01_Wildlands,frozen_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,glassroot_bedrock,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_01_Wildlands,glassroot_loam,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,luminous_root_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_01_Wildlands,mineral_sediment,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,permafrost,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,polished_glassroot,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,shelf_fungus,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss; review SSS
+archive,Hollowpeak_01_Wildlands,silverwood_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,tangled_roots,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_01_Wildlands,turquoise_moss,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review SSS
+archive,Hollowpeak_02_Settlements,aether_glass,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,blue_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,carved_silverwood,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,cathedral_tracery,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,darkwood_panels,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,enchanted_masonry,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_02_Settlements,fieldstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,gargoyle_relief,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,gold_inlaid_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_02_Settlements,gothic_ashlar,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,hewn_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,lane_cobblestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,lime_plaster,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,market_herringbone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,midnight_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,pearl_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,polished_granite,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,runic_tiles,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_02_Settlements,scalloped_black_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,smoked_oak_beams,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,stained_glass,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask; review opacity or holes
+archive,Hollowpeak_02_Settlements,sunburst_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,terracotta_pantiles,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,trefoil_frieze,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_02_Settlements,weathered_oak,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,black_tuff,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,blacksmith_hearth,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,broken_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,columnar_basalt,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,cracked_flagstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,crumbling_masonry,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,crypt_relief,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,damp_dungeon_wall,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,diamond_tread,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_03_Depths,emberstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_03_Depths,fallen_rubble,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,hazard_plating,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_03_Depths,lava_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,check glow mask and color loss
+archive,Hollowpeak_03_Depths,mossbound_ruins,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review SSS
+archive,Hollowpeak_03_Depths,obsidian,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,oxidized_copper,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_03_Depths,red_scoria,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,reinforced_concrete,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,riveted_steel,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_03_Depths,service_panel,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask; review SSS
+archive,Hollowpeak_03_Depths,signal_lights,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask; check glow mask and color loss
+archive,Hollowpeak_03_Depths,sulfur_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,sunworn_inscriptions,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_03_Depths,ventilation_slats,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask; review opacity or holes
+archive,Hollowpeak_03_Depths,volcanic_ash,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,adobe_brick,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,algal_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,banded_sandstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,blue_glazed_roof,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,bronze_grate,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask; review opacity or holes
+archive,Hollowpeak_04_Trade_Routes,carved_sandstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,coastal_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,driftwood,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,dune_sand,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,emerald_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,gilded_trim,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,assign metal ID by material and mask
+archive,Hollowpeak_04_Trade_Routes,ivory_fan_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,jade_ceramic,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,oasis_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,ochre_gravel,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,ornate_walnut,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,polished_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,red_badlands_clay,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,reed_thatch,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,review SSS
+archive,Hollowpeak_04_Trade_Routes,river_gravel,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,rose_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,salt_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,shell_sand,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,tidal_mud,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_04_Trade_Routes,wetland_peat,1024,"colour, normal, roughness, metal, occlusion, height, glow",converted,
+archive,Hollowpeak_Foundations,ancient_forest_floor,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,
+archive,Hollowpeak_Foundations,blue_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,
+archive,Hollowpeak_Foundations,cathedral_tracery,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,
+archive,Hollowpeak_Foundations,frostveil_ice,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,review opacity or holes; review SSS
+archive,Hollowpeak_Foundations,glassroot_bedrock,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,check glow mask and color loss
+archive,Hollowpeak_Foundations,hewn_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,
+archive,Hollowpeak_Foundations,mossbound_ruins,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,review SSS
+archive,Hollowpeak_Foundations,weathered_oak,1024,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,
+archive,Hollowpeak_PBR_Blocks,ancient_root_bark,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,bunker_concrete,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,cobblestone_road,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,dark_gothic_brick,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,darkwood_planks,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,desert_sandstone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,dungeon_flagstone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,emberstone,256,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,check glow mask and color loss; low resolution
+archive,Hollowpeak_PBR_Blocks,frostveil_ice,256,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,review opacity or holes; review SSS; low resolution
+archive,Hollowpeak_PBR_Blocks,frostveil_snowstone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,review SSS; low resolution
+archive,Hollowpeak_PBR_Blocks,glassroot_crystal_stone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,check glow mask and color loss; low resolution
+archive,Hollowpeak_PBR_Blocks,glassroot_soil,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,glowmoss_stone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,check glow mask and color loss; review SSS; low resolution
+archive,Hollowpeak_PBR_Blocks,granite_fortress_brick,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,limestone_ashlar,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,market_square_pavers,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,mooncap_fungal_block,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,check glow mask and color loss; review SSS; low resolution
+archive,Hollowpeak_PBR_Blocks,mossy_forest_stone,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,review SSS; low resolution
+archive,Hollowpeak_PBR_Blocks,oak_planks,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,oxidized_copper_panel,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,assign metal ID by material and mask; low resolution
+archive,Hollowpeak_PBR_Blocks,red_badlands_clay,256,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,low resolution
+archive,Hollowpeak_PBR_Blocks,riveted_iron_panel,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,assign metal ID by material and mask; low resolution
+archive,Hollowpeak_PBR_Blocks,runic_sanctuary_tile,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,check glow mask and color loss; low resolution
+archive,Hollowpeak_PBR_Blocks,sandstone_carved_tile,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,silverwood_bark,256,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,low resolution
+archive,Hollowpeak_PBR_Blocks,silverwood_planks,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,slate_roof_tile,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,terracotta_roof_tile,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,timber_frame_plaster,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,volcanic_basalt,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,weathered_ruin_brick,256,"colour, normal, roughness, metal, occlusion, height, glow",not in the game,low resolution
+archive,Hollowpeak_PBR_Blocks,wetland_peat,256,"colour, normal, roughness, metal, occlusion, height, glow",duplicate,low resolution
+archive,Hollowpeak_V2_01,glassroot_crystal_encrusted_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_01,glassroot_crystal_ore,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_01,glassroot_crystalline_bedrock,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_01,glassroot_luminous_root_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_01,glassroot_mineral_sediment,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_01,glassroot_polished_crystal,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_01,glassroot_soil,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_01,glassroot_turquoise_moss,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_02,frostveil_alpine_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_02,frostveil_blue_ice_crystals,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss; review opacity or holes; review SSS
+archive,Hollowpeak_V2_02,frostveil_compressed_snow,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_02,frostveil_fractured_ice,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review opacity or holes; review SSS
+archive,Hollowpeak_V2_02,frostveil_frost_granite,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_02,frostveil_frozen_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_02,frostveil_glacial_ice,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review opacity or holes; review SSS
+archive,Hollowpeak_V2_02,frostveil_permafrost,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_ancient_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_damp_forest_soil,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_darkwood_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_decaying_wood,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_dense_moss,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_03,ancient_forest_fungal_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_03,ancient_forest_silverwood_bark,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_03,ancient_forest_tangled_roots,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_aged_plaster,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_cobblestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_fieldstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_hewn_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_market_pavers,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_oak_beams,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_oak_planks,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_04,medieval_terracotta_roofing,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_black_slate,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_carved_cathedral_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_dark_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_darkwood_panels,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_gargoyle_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_gothic_ashlar,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_ornamental_trim,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_05,gothic_stained_glass,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review opacity or holes
+archive,Hollowpeak_V2_06,high_fantasy_carved_silverwood,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_06,high_fantasy_decorative_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_06,high_fantasy_enchanted_masonry,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_06,high_fantasy_gold_inlaid_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_06,high_fantasy_magical_glass,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review opacity or holes
+archive,Hollowpeak_V2_06,high_fantasy_polished_granite,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_06,high_fantasy_runic_tiles,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_06,high_fantasy_white_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_ancient_inscriptions,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_07,ruins_cracked_flagstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_crumbling_masonry,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_crypt_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_damaged_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_damp_dungeon_walls,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_07,ruins_mossy_bricks,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_07,ruins_rubble,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_08,bunker_hazard_plating,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,assign metal ID by material and mask
+archive,Hollowpeak_V2_08,bunker_industrial_flooring,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_08,bunker_luminous_panels,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_08,bunker_machinery_panels,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,assign metal ID by material and mask
+archive,Hollowpeak_V2_08,bunker_oxidized_copper,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,assign metal ID by material and mask
+archive,Hollowpeak_V2_08,bunker_reinforced_concrete,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_08,bunker_riveted_steel,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,assign metal ID by material and mask
+archive,Hollowpeak_V2_08,bunker_ventilation_panels,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,assign metal ID by material and mask; review opacity or holes
+archive,Hollowpeak_V2_09,volcanic_ash,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_09,volcanic_basalt,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_09,volcanic_black_tuff,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_09,volcanic_emberstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_09,volcanic_lava_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,check glow mask and color loss
+archive,Hollowpeak_V2_09,volcanic_obsidian,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_09,volcanic_scoria,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_09,volcanic_sulfur_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_banded_sandstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_carved_sandstone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_desert_adobe,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_desert_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_dune_sand,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_ochre_gravel,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_red_clay,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_10,desert_salt_crust,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_algal_stone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_coastal_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_driftwood,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_mud,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_peat,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_reed_thatch,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,review SSS
+archive,Hollowpeak_V2_11,wetland_river_gravel,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_11,wetland_shell_sand,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_blue_glazed_roof,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_ceramic_tile,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_gilded_trim,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_green_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_ivory_mosaic,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_ornate_walnut,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_polished_limestone,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+archive,Hollowpeak_V2_12,luxury_rose_marble,1024,"colour, normal, roughness, metal, occlusion, height, glow",not imported,
+painted layer,art/blocks,dirt,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,stone,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,sand,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,snow,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,redrock,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,clay,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,slate,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,moss,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,ice,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; opacity by hand"
+painted layer,art/blocks,skystone,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,turf_top,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,turf_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,snow_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bedrock,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,crystal,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; glow by hand"
+painted layer,art/blocks,ore,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; metal mask by hand"
+painted layer,art/blocks,leafcube,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,bark_oak,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bark_birch,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bark_pine,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bark_palm,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bark_cherry,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bark_ancient,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,logtop,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,cactus,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,p_oak,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,p_birch,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,p_pine,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,p_palm,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,p_cherry,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,br_stone,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,br_clay,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,br_sand,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,br_mossy,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,br_slate,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,marble,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,rune,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; glow by hand"
+painted layer,art/blocks,plaster,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,timber,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,roof,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,thatch,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,wool,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bench_top,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bench_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,furn_front,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,furn_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,chest_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,chest_top,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bed_top,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,bed_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,lamp,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; glow by hand"
+painted layer,art/blocks,shelf,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,metal,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; metal mask by hand"
+painted layer,art/blocks,cobble,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,moss_side,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,comb,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,coins,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; metal mask by hand"
+painted layer,art/blocks,glass,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; opacity by hand"
+painted layer,art/blocks,leaf,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,needle,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,blossom,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,tallgrass,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,fl_red,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,fl_yellow,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,fl_blue,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,fl_white,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,reed,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,fern,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,deadbush,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,frond,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,sapling,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,lily,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,door_lo,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,door_hi,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,ladder,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,moonbloom,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,heather,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,leafb,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,needleb,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,blossomb,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; light through leaves by hand"
+painted layer,art/blocks,path,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,tilth,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,cap,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,stem,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand"
+painted layer,art/blocks,deepore,1024,colour only,"converted, maps derived from the painting","normal, height and roughness by hand; metal mask by hand"
+aquatic,Hollowpeak_Aquatic_V2,dune_sand,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,shell_grit,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,basalt_shingle,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,green_reef,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,iron_lava,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,abyss_silt,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,pearl_sand,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,coral_rubble,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,lime_shelf,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,turquoise_gravel,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,peat,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,leaf_litter,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,blue_clay,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,glacial_cobbles,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,pond_moss,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,reed_sand,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,washed_pebbles,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,slate,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,ochre_gravel,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,ripple_sand,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,red_clay,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,wet_granite,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,moss_cobbles,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,plunge_grit,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,ribbon_kelp,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,red_dulse,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,sea_fan,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,eelgrass,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,golden_wrack,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,violet_coral,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,turtle_grass,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,sea_lettuce,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,staghorn,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,pink_fan,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,hornwort,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,pondweed,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,water_milfoil,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,tape_grass,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,quillwort,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,purple_pondweed,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,stream_moss,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,water_starwort,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,slender_reed,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,water_crowfoot,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,current_grass,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,spray_fern,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,rock_tuft,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,cascade_moss,1024,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,fall_sheet,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,fall_threads,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,fall_curtain,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,crest_froth,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,plunge_foam,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,shore_lace,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,spray_mist,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,splash_droplets,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,ripple_ring,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,caustic_net,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,calm_surface,512,LabPBR,in the game,
+aquatic,Hollowpeak_Aquatic_V2,wind_surface,512,LabPBR,in the game,
+model,art/models,Acorn Warden,,"colour, normal, roughness and metal",full,
+model,art/models,Alligator,,"colour, normal, roughness and metal",full,
+model,art/models,Amber Sapling,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Anvil Crawler,,"colour, normal, roughness and metal",full,
+model,art/models,Anvil,,"colour, normal, roughness and metal",full,
+model,art/models,Apothecary Drawers,,"colour, normal, roughness and metal",full,
+model,art/models,Apple Arbor,,"colour, normal, roughness and metal",full,
+model,art/models,Ash Novice,,"colour, normal, roughness and metal",full,
+model,art/models,Ashen Rope,,"colour, normal, roughness and metal",full,
+model,art/models,Ashwood Wand,,"colour, normal, roughness and metal",full,
+model,art/models,Axe,,"colour, normal, roughness and metal",full,
+model,art/models,BRACE_L,,"colour, normal, roughness and metal",full,
+model,art/models,BRACE_R,,"colour, normal, roughness and metal",full,
+model,art/models,Bakers Island,,"colour, normal, roughness and metal",full,
+model,art/models,Banner,,"colour, normal, roughness and metal",full,
+model,art/models,Bark Knocker,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Barnacle Mate,,"colour, normal, roughness and metal",full,
+model,art/models,Barrel,,"colour, normal, roughness and metal",full,
+model,art/models,Barrow Boar,,"colour, normal, roughness and metal",full,
+model,art/models,Basalt Mason,,"colour, normal, roughness and metal",full,
+model,art/models,Battle Axe,,"colour, normal, roughness and metal",full,
+model,art/models,Bead Chest,,"colour, normal, roughness and metal",full,
+model,art/models,Bead Exchange,,"colour, normal, roughness and metal",full,
+model,art/models,Bear,,"colour, normal, roughness and metal",full,
+model,art/models,Bed,,"colour, normal, roughness and metal",full,
+model,art/models,Bee Bath,,"colour, normal, roughness and metal",full,
+model,art/models,Beehive,,"colour, normal, roughness and metal",full,
+model,art/models,Belfry Drake,,"colour, normal, roughness and metal",full,
+model,art/models,Berry Barrow,,"colour, normal, roughness and metal",full,
+model,art/models,Bilge Lurker,,"colour, normal, roughness and metal",full,
+model,art/models,Black Parish,,"colour, normal, roughness and metal",full,
+model,art/models,Blue Hail,,"colour, normal, roughness and metal",full,
+model,art/models,Boar,,"colour, normal, roughness and metal",full,
+model,art/models,Boat,,"colour, normal, roughness and metal",full,
+model,art/models,Bog Gulp,,"colour, normal, roughness and metal",full,
+model,art/models,Bone Altar,,"colour, normal, roughness and metal",full,
+model,art/models,Boneling,,"colour, normal, roughness and metal",full,
+model,art/models,Book Nook,,"colour, normal, roughness and metal",full,
+model,art/models,Bookmark Owl,,"colour, normal, roughness and metal",full,
+model,art/models,Bottleback,,"colour, normal, roughness and metal",full,
+model,art/models,Braided Footstool,,"colour, normal, roughness and metal",full,
+model,art/models,Brass Roost,,"colour, normal, roughness and metal",full,
+model,art/models,Brazier,,"colour, normal, roughness and metal",full,
+model,art/models,Bread Counter,,"colour, normal, roughness and metal",full,
+model,art/models,Briar Barb,,"colour, normal, roughness and metal",full,
+model,art/models,Briar Hag,,"colour, normal, roughness and metal",full,
+model,art/models,Brine Deckhand,,"colour, normal, roughness and metal",full,
+model,art/models,Brook Otter,,"colour, normal, roughness and metal",full,
+model,art/models,Burr Sister,,"colour, normal, roughness and metal",full,
+model,art/models,Butter Churn,,"colour, normal, roughness and metal",full,
+model,art/models,Button Croaker,,"colour, normal, roughness and metal",full,
+model,art/models,Button Dormouse,,"colour, normal, roughness and metal",full,
+model,art/models,Caged Ember Lamp,,"colour, normal, roughness and metal",full,
+model,art/models,Cairn Charger,,"colour, normal, roughness and metal",full,
+model,art/models,Cairn Deacon,,"colour, normal, roughness and metal",full,
+model,art/models,Camel,,"colour, normal, roughness and metal",full,
+model,art/models,Candle Thief,,"colour, normal, roughness and metal",full,
+model,art/models,Candles,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Cartographers Compass,,"colour, normal, roughness and metal",full,
+model,art/models,Carved Bracket,,"colour, normal, roughness and metal",full,
+model,art/models,Carved Roof Boards,,"colour, normal, roughness and metal",full,
+model,art/models,Cat Hearth Basket,,"colour, normal, roughness and metal",full,
+model,art/models,Catacomb Hydra,,"colour, normal, roughness and metal",full,
+model,art/models,Cauldron,,"colour, normal, roughness and metal",full,
+model,art/models,Cave Chimes,,"colour, normal, roughness and metal",full,
+model,art/models,Cave Manticore,,"colour, normal, roughness and metal",full,
+model,art/models,Cellar Sneak,,"colour, normal, roughness and metal",full,
+model,art/models,Censer Flail,,"colour, normal, roughness and metal",full,
+model,art/models,Chain Winch,,"colour, normal, roughness and metal",full,
+model,art/models,Chain,,"colour, normal, roughness and metal",full,
+model,art/models,Chair,,"colour, normal, roughness and metal",full,
+model,art/models,Chapel Chime,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Chapel Cur,,"colour, normal, roughness and metal",full,
+model,art/models,Chest,,"colour, normal, roughness and metal",full,
+model,art/models,Chimney Pot,,"colour, normal, roughness and metal",full,
+model,art/models,Cinder Brood,,"colour, normal, roughness and metal",full,
+model,art/models,Cinder Chalice,,"colour, normal, roughness and metal",full,
+model,art/models,Cistern Fountain,,"colour, normal, roughness and metal",full,
+model,art/models,Cistern Keeper,,"colour, normal, roughness and metal",full,
+model,art/models,Clay Pantry,,"colour, normal, roughness and metal",full,
+model,art/models,Climbing Ivy,,"colour, normal, roughness and metal",full,
+model,art/models,Clover Desk,,"colour, normal, roughness and metal",full,
+model,art/models,Cobweb,,"colour, normal, roughness and metal",full,
+model,art/models,Copper Soaking Tub,,"colour, normal, roughness and metal",full,
+model,art/models,Cottage Clock,,"colour, normal, roughness and metal",full,
+model,art/models,Cow,,"colour, normal, roughness and metal",full,
+model,art/models,Crag Brute,,"colour, normal, roughness and metal",full,
+model,art/models,Crate,,"colour, normal, roughness and metal",full,
+model,art/models,Crossed Timber Brace,,"colour, normal, roughness and metal",full,
+model,art/models,Crown Shard,,"colour, normal, roughness and metal",full,
+model,art/models,Crypt Hound,,"colour, normal, roughness and metal",full,
+model,art/models,Crypt Mirror,,"colour, normal, roughness and metal",full,
+model,art/models,Deepwell Commons Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Commons Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Commons Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Council Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Council Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Council Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Kiln Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Kiln Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Kiln Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Nursery Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Nursery Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Nursery Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Quarry Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Quarry Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Quarry Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Spring Banner,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Spring Carpet,,colour,colour only,shared model materials fill in
+model,art/models,Deepwell Spring Painting,,colour,colour only,shared model materials fill in
+model,art/models,Deer,,"colour, normal, roughness and metal",full,
+model,art/models,Delvers Satchel,,"colour, normal, roughness and metal",full,
+model,art/models,Dew Gecko,,"colour, normal, roughness and metal",full,
+model,art/models,Ditch Rooter,,"colour, normal, roughness and metal",full,
+model,art/models,Donkey,,"colour, normal, roughness and metal",full,
+model,art/models,Door,,"colour, normal, roughness and metal",full,
+model,art/models,Dragon,,"colour, normal, roughness and metal",full,
+model,art/models,Drain Runner,,"colour, normal, roughness and metal",full,
+model,art/models,Duck House,,"colour, normal, roughness and metal",full,
+model,art/models,Dune Pouncer,,"colour, normal, roughness and metal",full,
+model,art/models,Dusk Acolyte,,"colour, normal, roughness and metal",full,
+model,art/models,Dusk Falchion,,"colour, normal, roughness and metal",full,
+model,art/models,Duskmote,,"colour, normal, roughness and metal",full,
+model,art/models,Dust Clerk,,"colour, normal, roughness and metal",full,
+model,art/models,Dust Pup,,"colour, normal, roughness and metal",full,
+model,art/models,Echo Elder,,"colour, normal, roughness and metal",full,
+model,art/models,Echo Seat,,"colour, normal, roughness and metal",full,
+model,art/models,Eclipse Moth,,"colour, normal, roughness and metal",full,
+model,art/models,Ember Potter,,"colour, normal, roughness and metal",full,
+model,art/models,Emberhide Drum,,colour,colour only,shared model materials fill in
+model,art/models,Enchanter,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Fish Rack,,"colour, normal, roughness and metal",full,
+model,art/models,Fletchers Rack,,"colour, normal, roughness and metal",full,
+model,art/models,Flour Mouse,,"colour, normal, roughness and metal",full,
+model,art/models,Flower Box,,"colour, normal, roughness and metal",full,
+model,art/models,Founder's Statue,,"colour, normal, roughness and metal",full,
+model,art/models,Foundry Knell,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Framed,,"colour, normal, roughness and metal",full,
+model,art/models,Frost Kit,,"colour, normal, roughness and metal",full,
+model,art/models,Frost Reliquary,,"colour, normal, roughness and metal",full,
+model,art/models,Furnace,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Garden Swing,,"colour, normal, roughness and metal",full,
+model,art/models,Gargoyle,,"colour, normal, roughness and metal",full,
+model,art/models,Garnet Triad,,"colour, normal, roughness and metal",full,
+model,art/models,Gem Watcher,,"colour, normal, roughness and metal",full,
+model,art/models,Glass Basilisk,,"colour, normal, roughness and metal",full,
+model,art/models,Glob,,"colour, normal, roughness and metal",full,
+model,art/models,Glowcap Nursery,,"colour, normal, roughness and metal",full,
+model,art/models,Glowcap Sconce,,"colour, normal, roughness and metal",full,
+model,art/models,Glowcap Tender,,"colour, normal, roughness and metal",full,
+model,art/models,Golem,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Gravebell,,"colour, normal, roughness and metal",full,
+model,art/models,Gravel Mastiff,,"colour, normal, roughness and metal",full,
+model,art/models,Great Hammer,,"colour, normal, roughness and metal",full,
+model,art/models,Greatsword,,"colour, normal, roughness and metal",full,
+model,art/models,Grindstone,,"colour, normal, roughness and metal",full,
+model,art/models,Grotto Stalker,,"colour, normal, roughness and metal",full,
+model,art/models,Gruk,,"colour, normal, roughness and metal",full,
+model,art/models,Gutter Drake,,"colour, normal, roughness and metal",full,
+model,art/models,Gutterkin,,"colour, normal, roughness and metal",full,
+model,art/models,Halberd,,"colour, normal, roughness and metal",full,
+model,art/models,Hanging Sign,,"colour, normal, roughness and metal",full,
+model,art/models,Harp,,"colour, normal, roughness and metal",full,
+model,art/models,Hay Bale,,"colour, normal, roughness and metal",full,
+model,art/models,Hearth Corgi,,"colour, normal, roughness and metal",full,
+model,art/models,Hearth Table,,"colour, normal, roughness and metal",full,
+model,art/models,Hearthstring Cittern,,colour,colour only,shared model materials fill in
+model,art/models,Heat Basin,,"colour, normal, roughness and metal",full,
+model,art/models,Hen,,"colour, normal, roughness and metal",full,
+model,art/models,Herbalists Table,,"colour, normal, roughness and metal",full,
+model,art/models,Hoarfang,,"colour, normal, roughness and metal",full,
+model,art/models,Hollow Crown,,"colour, normal, roughness and metal",full,
+model,art/models,Honey Puff,,"colour, normal, roughness and metal",full,
+model,art/models,Honeycomb Hutch,,"colour, normal, roughness and metal",full,
+model,art/models,Honeycomb Walker,,"colour, normal, roughness and metal",full,
+model,art/models,Horse,,"colour, normal, roughness and metal",full,
+model,art/models,Hush Lantern,,"colour, normal, roughness and metal",full,
+model,art/models,Inglenook Hearth,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Ink Hexer,,"colour, normal, roughness and metal",full,
+model,art/models,Iron Bars,,"colour, normal, roughness and metal",full,
+model,art/models,Iron Cookstove,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Iron Widow,,"colour, normal, roughness and metal",full,
+model,art/models,Jailers Cage,,"colour, normal, roughness and metal",full,
+model,art/models,Kettle Sprite,,"colour, normal, roughness and metal",full,
+model,art/models,Ladder,,"colour, normal, roughness and metal",full,
+model,art/models,Lamp Post,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Lantern Toad,,"colour, normal, roughness and metal",full,
+model,art/models,Lantern,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Latch Skitter,,"colour, normal, roughness and metal",full,
+model,art/models,Lavender Press,,"colour, normal, roughness and metal",full,
+model,art/models,Lectern,,"colour, normal, roughness and metal",full,
+model,art/models,Lichen Tusk,,"colour, normal, roughness and metal",full,
+model,art/models,Loaf Cat,,"colour, normal, roughness and metal",full,
+model,art/models,Longtail Bench,,"colour, normal, roughness and metal",full,
+model,art/models,Loom,,"colour, normal, roughness and metal",full,
+model,art/models,Mace,,"colour, normal, roughness and metal",full,
+model,art/models,Map Table,,"colour, normal, roughness and metal",full,
+model,art/models,Market Crate,,"colour, normal, roughness and metal",full,
+model,art/models,Marrow Sniffer,,"colour, normal, roughness and metal",full,
+model,art/models,Marsh Aunt,,"colour, normal, roughness and metal",full,
+model,art/models,Masons Block,,"colour, normal, roughness and metal",full,
+model,art/models,Meadow Bed,,"colour, normal, roughness and metal",full,
+model,art/models,Memory Arch,,"colour, normal, roughness and metal",full,
+model,art/models,Mending Basket,,"colour, normal, roughness and metal",full,
+model,art/models,Mimic,,"colour, normal, roughness and metal",full,
+model,art/models,Mineral Loom,,"colour, normal, roughness and metal",full,
+model,art/models,Minotaur,,"colour, normal, roughness and metal",full,
+model,art/models,Mire Fork,,"colour, normal, roughness and metal",full,
+model,art/models,Mire Toad,,"colour, normal, roughness and metal",full,
+model,art/models,Mirror Frill,,"colour, normal, roughness and metal",full,
+model,art/models,Moon Eater,,"colour, normal, roughness and metal",full,
+model,art/models,Moonflower Lantern,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Moss Hauler,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Mosscap Hopper,,"colour, normal, roughness and metal",full,
+model,art/models,Mossy Washstand,,"colour, normal, roughness and metal",full,
+model,art/models,Moth Grimoire,,"colour, normal, roughness and metal",full,
+model,art/models,Mothwing Concertina,,colour,colour only,shared model materials fill in
+model,art/models,Mountain Cat,,"colour, normal, roughness and metal",full,
+model,art/models,Mourning Settee,,"colour, normal, roughness and metal",full,
+model,art/models,Mouse Pantry,,"colour, normal, roughness and metal",full,
+model,art/models,Mushroom Stall,,"colour, normal, roughness and metal",full,
+model,art/models,Needle Paw,,"colour, normal, roughness and metal",full,
+model,art/models,Ogre,,"colour, normal, roughness and metal",full,
+model,art/models,Orchard Sideboard,,"colour, normal, roughness and metal",full,
+model,art/models,Ossuary Urn,,"colour, normal, roughness and metal",full,
+model,art/models,Otter Dock,,"colour, normal, roughness and metal",full,
+model,art/models,Painted Vases,,"colour, normal, roughness and metal",full,
+model,art/models,Painting,,"colour, normal, roughness and metal",full,
+model,art/models,Pale Sexton,,"colour, normal, roughness and metal",full,
+model,art/models,Palisade Log,,"colour, normal, roughness and metal",full,
+model,art/models,Pantry Cupboard,,"colour, normal, roughness and metal",full,
+model,art/models,Pebble Piglet,,"colour, normal, roughness and metal",full,
+model,art/models,Pennant,,"colour, normal, roughness and metal",full,
+model,art/models,Pew Tender,,"colour, normal, roughness and metal",full,
+model,art/models,Pickaxe,,"colour, normal, roughness and metal",full,
+model,art/models,Pig,,"colour, normal, roughness and metal",full,
+model,art/models,Pigeon Loft,,"colour, normal, roughness and metal",full,
+model,art/models,Pile of Bones,,"colour, normal, roughness and metal",full,
+model,art/models,Pilgrim Cot,,"colour, normal, roughness and metal",full,
+model,art/models,Pin Walker,,"colour, normal, roughness and metal",full,
+model,art/models,Pine Cradle,,"colour, normal, roughness and metal",full,
+model,art/models,Pistol,,"colour, normal, roughness and metal",full,
+model,art/models,Pitch Matron,,"colour, normal, roughness and metal",full,
+model,art/models,Pointed Palisade Log,,"colour, normal, roughness and metal",full,
+model,art/models,Pollen Veil,,"colour, normal, roughness and metal",full,
+model,art/models,Pond Duck,,"colour, normal, roughness and metal",full,
+model,art/models,Pool Striker,,"colour, normal, roughness and metal",full,
+model,art/models,Porridge Bench,,"colour, normal, roughness and metal",full,
+model,art/models,Potted Shrub,,"colour, normal, roughness and metal",full,
+model,art/models,Potter's Wheel,,"colour, normal, roughness and metal",full,
+model,art/models,Potters Kiln,,"colour, normal, roughness and metal",full,
+model,art/models,Prism Newt,,"colour, normal, roughness and metal",full,
+model,art/models,Pumpkin Chair,,"colour, normal, roughness and metal",full,
+model,art/models,Quartz Creeper,,"colour, normal, roughness and metal",full,
+model,art/models,Queen,,"colour, normal, roughness and metal",full,
+model,art/models,Quilt Ladder,,"colour, normal, roughness and metal",full,
+model,art/models,Quilt Moth,,"colour, normal, roughness and metal",full,
+model,art/models,Quilted Rocker,,"colour, normal, roughness and metal",full,
+model,art/models,Rabbit,,"colour, normal, roughness and metal",full,
+model,art/models,Rafter Imp,,"colour, normal, roughness and metal",full,
+model,art/models,Railing,,"colour, normal, roughness and metal",full,
+model,art/models,Rain Peeper,,"colour, normal, roughness and metal",full,
+model,art/models,Rapier,,"colour, normal, roughness and metal",full,
+model,art/models,Raven Bureau,,"colour, normal, roughness and metal",full,
+model,art/models,Reed Partition,,"colour, normal, roughness and metal",full,
+model,art/models,Reed Wall,,"colour, normal, roughness and metal",full,
+model,art/models,Reef Diver,,"colour, normal, roughness and metal",full,
+model,art/models,Resting Pool,,"colour, normal, roughness and metal",full,
+model,art/models,Rifle,,"colour, normal, roughness and metal",full,
+model,art/models,Rime Lynx,,"colour, normal, roughness and metal",full,
+model,art/models,Rind Gnawer,,"colour, normal, roughness and metal",full,
+model,art/models,Root Colossus,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Root Stub,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Rootsong Bass,,colour,colour only,shared model materials fill in
+model,art/models,Rope Ringer,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Rose Crone,,"colour, normal, roughness and metal",full,
+model,art/models,Rosehip Range,,"colour, normal, roughness and metal",full,
+model,art/models,Rosewood Vanity,,"colour, normal, roughness and metal",full,
+model,art/models,Round Tea Table,,"colour, normal, roughness and metal",full,
+model,art/models,Rug,,"colour, normal, roughness and metal",full,
+model,art/models,Rust Cub,,"colour, normal, roughness and metal",full,
+model,art/models,Sacks of Grain,,"colour, normal, roughness and metal",full,
+model,art/models,Saint Reliquary,,"colour, normal, roughness and metal",full,
+model,art/models,Saltbound,,"colour, normal, roughness and metal",full,
+model,art/models,Scarecrow,,"colour, normal, roughness and metal",full,
+model,art/models,Scattergun,,"colour, normal, roughness and metal",full,
+model,art/models,Scrap Foreman,,"colour, normal, roughness and metal",full,
+model,art/models,Scythe,,"colour, normal, roughness and metal",full,
+model,art/models,Shackle Wader,,"colour, normal, roughness and metal",full,
+model,art/models,Shard Skink,,"colour, normal, roughness and metal",full,
+model,art/models,Sheep,,"colour, normal, roughness and metal",full,
+model,art/models,Shelf of Clay Dolls,,"colour, normal, roughness and metal",full,
+model,art/models,Shelf of Potions,,"colour, normal, roughness and metal",full,
+model,art/models,Shepherds Rest,,"colour, normal, roughness and metal",full,
+model,art/models,Shovel,,"colour, normal, roughness and metal",full,
+model,art/models,Shrike Helm,,"colour, normal, roughness and metal",full,
+model,art/models,Shrine Sprout,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Shroud Singer,,"colour, normal, roughness and metal",full,
+model,art/models,Sign Bracket,,"colour, normal, roughness and metal",full,
+model,art/models,Silver Glint,,"colour, normal, roughness and metal",full,
+model,art/models,Skitter,,"colour, normal, roughness and metal",full,
+model,art/models,Slateback,,"colour, normal, roughness and metal",full,
+model,art/models,Sleepdust,,"colour, normal, roughness and metal",full,
+model,art/models,Slipper Bench,,"colour, normal, roughness and metal",full,
+model,art/models,Snowdrift Prowler,,"colour, normal, roughness and metal",full,
+model,art/models,Soot Apostle,,"colour, normal, roughness and metal",full,
+model,art/models,Soot Glider,,"colour, normal, roughness and metal",full,
+model,art/models,Sour Puff,,"colour, normal, roughness and metal",full,
+model,art/models,Spear,,"colour, normal, roughness and metal",full,
+model,art/models,Spikes,,"colour, normal, roughness and metal",full,
+model,art/models,Spindle Wheel,,"colour, normal, roughness and metal",full,
+model,art/models,Splitback Chair,,"colour, normal, roughness and metal",full,
+model,art/models,Spool Spinner,,"colour, normal, roughness and metal",full,
+model,art/models,Spring Reservoir,,"colour, normal, roughness and metal",full,
+model,art/models,Springreed Pipe,,colour,colour only,shared model materials fill in
+model,art/models,Stacked Firewood,,"colour, normal, roughness and metal",full,
+model,art/models,Staff,,"colour, normal, roughness and metal",full,
+model,art/models,Stillroom Bench,,"colour, normal, roughness and metal",full,
+model,art/models,Stitch Beetle,,"colour, normal, roughness and metal",full,
+model,art/models,Stone Coffin,,"colour, normal, roughness and metal",full,
+model,art/models,Sunbeam Screen,,"colour, normal, roughness and metal",full,
+model,art/models,Sword,,"colour, normal, roughness and metal",full,
+model,art/models,Table,,"colour, normal, roughness and metal",full,
+model,art/models,Tailor's Dummy,,"colour, normal, roughness and metal",full,
+model,art/models,Tallow Drip,,"colour, normal, roughness and metal",full,
+model,art/models,Tanners Frame,,"colour, normal, roughness and metal",full,
+model,art/models,Tavern Tap,,"colour, normal, roughness and metal",full,
+model,art/models,Teacup Shelf,,"colour, normal, roughness and metal",full,
+model,art/models,Teacup Wyrm,,"colour, normal, roughness and metal",full,
+model,art/models,Telescope,,"colour, normal, roughness and metal",full,
+model,art/models,Thimble Hedgehog,,"colour, normal, roughness and metal",full,
+model,art/models,Throne,,"colour, normal, roughness and metal",full,
+model,art/models,Tile Skipper,,"colour, normal, roughness and metal",full,
+model,art/models,Timber Stud,,"colour, normal, roughness and metal",full,
+model,art/models,Tin Toller,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Tithe Coffer,,"colour, normal, roughness and metal",full,
+model,art/models,Tollkeeper,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Tombstone,,"colour, normal, roughness and metal",full,
+model,art/models,Torch,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Troll,,"colour, normal, roughness and metal",full,
+model,art/models,Trough,,"colour, normal, roughness and metal",full,
+model,art/models,Truffle Pig,,"colour, normal, roughness and metal",full,
+model,art/models,Twig Knuckle,,"colour, normal, roughness and metal",full,
+model,art/models,Twin Daggers,,"colour, normal, roughness and metal",full,
+model,art/models,Twin Snapper,,"colour, normal, roughness and metal",full,
+model,art/models,Vault Key,,"colour, normal, roughness and metal",full,
+model,art/models,Vault Portcullis,,"colour, normal, roughness and metal",full,
+model,art/models,Vent Crown,,"colour, normal, roughness and metal",full,
+model,art/models,Verdigris Watch,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Vesper Lich,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Vesper Wardrobe,,"colour, normal, roughness and metal",full,
+model,art/models,Vigil Kneeler,,"colour, normal, roughness and metal",full,
+model,art/models,Village Bell,,"colour, normal, roughness and metal",full,
+model,art/models,Violet Cantor,,"colour, normal, roughness and metal",full,
+model,art/models,Votive Cluster,,"colour, normal, roughness and metal",full,
+model,art/models,Votive Keeper,,"colour, normal, roughness and metal",full,
+model,art/models,Vow Ring,,"colour, normal, roughness and metal",full,
+model,art/models,Waking Draught,,"colour, normal, roughness and metal",full,
+model,art/models,Wall Lantern,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Wardens Buckler,,"colour, normal, roughness and metal",full,
+model,art/models,Warmstone Bed,,"colour, normal, roughness and metal",full,
+model,art/models,Wax Pilgrim,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Weapon Rack,,"colour, normal, roughness and metal",full,
+model,art/models,Weather Vane,,"colour, normal, roughness and metal",full,
+model,art/models,Weaver,,"colour, normal, roughness and metal",full,
+model,art/models,Well Beacon,,"colour, normal, roughness and metal",full,
+model,art/models,Wickling,,"colour, normal, roughness and metal",full,
+model,art/models,Willow Loveseat,,"colour, normal, roughness and metal",full,
+model,art/models,Window Flower Box,,"colour, normal, roughness and metal",full,
+model,art/models,Window Shutters,,"colour, normal, roughness and metal",full,
+model,art/models,Wishing Well,,"colour, normal, roughness and metal",full,
+model,art/models,Wolf,,"colour, normal, roughness and metal",full,
+model,art/models,Woolly Lamb,,"colour, normal, roughness and metal",full,
+model,art/models,Workbench,,"colour, glow, normal, roughness and metal",full,
+model,art/models,Wraith,,"colour, glow, normal, roughness and metal",full,

@@ -329,8 +329,8 @@ fn bytes(k: usize, w: usize) -> usize {
     if k == 3 { w * w * 4 } else { w.div_ceil(4).pow(2) * 16 }
 }
 
-fn upload(t: [i32; 4], layer: usize, r: &Ready) {
-    for (t, c) in t.into_iter().zip(r) {
+fn upload(t: &[i32], layer: usize, r: &Ready) {
+    for (&t, c) in t.iter().zip(r) {
         let w = c.len();
         for (l, p) in c.iter().enumerate() {
             let n = 1i32 << (w - 1 - l);
@@ -497,11 +497,11 @@ fn cut_up(r: &[u8]) -> Ready {
 
 impl Labs {
     /// Hands all materials to the renderer and returns their mean colours. Those from `plants` on are only used in water.
-    pub fn install(r: &Ref<Renderer>, list: Vec<Source>, plants: usize, want: usize) -> Vec<[u8; 3]> {
+    pub fn install(r: &Ref<Renderer>, list: Vec<Source>, beds: usize, plants: usize, want: usize) -> Vec<[u8; 3]> {
         let all = small(&list);
         let base = arrays(BASE, BASE, list.len());
         for (i, (px, _)) in all.iter().enumerate() {
-            upload(base, i, &cut_up(px));
+            upload(&base, i, &cut_up(px));
         }
         let mut keep = LABS.lock().unwrap();
         let turn = keep.as_ref().map_or(0, |l| l.turn) + 1;
@@ -540,9 +540,29 @@ impl Labs {
         for (i, (_, c)) in all.iter().enumerate() {
             means[if i < plants { i } else { PLANTS + i - plants }] = (c[0] as i32) << 16 | (c[1] as i32) << 8 | c[2] as i32;
         }
+        // the last one says where the beds of the waters start
+        means[511] = beds as i32;
         r.material_means(&means);
         *keep = Some(Labs { turn, list: Arc::new(list), large, half, base, hi, slots: vec![Slot::default(); SLOTS], asked: HashMap::new(), close: vec![], ask, answer, table, first_plant: plants, beat: 0, faces: vec![], loaded: 0 });
         all.into_iter().map(|(_, m)| m).collect()
+    }
+
+    /// The pictures the water itself is drawn with: colour with opacity, and slope.
+    pub fn effects(r: &Ref<Renderer>) {
+        let list = waterbeds::effects();
+        let all = each(list.len(), |i| list[i].maps(512, 512).map(|m| pack(&m)));
+        let t = [BC7, BC5].map(|f| {
+            let t = Gpu::tex3(glc::GL_TEXTURE_2D_ARRAY, f, 512, 512, list.len() as i32, 10, glc::GL_LINEAR, glc::GL_REPEAT);
+            Gl::gl_texture_parameterf(t, glc::GL_TEXTURE_MAX_ANISOTROPY, 8.);
+            t
+        });
+        for (i, m) in all.iter().enumerate() {
+            match m {
+                Ok(m) => upload(&t, i, m),
+                Err(e) => Log::info(&cat!("waters: ", &**e)),
+            }
+        }
+        r.water_pictures.set(t);
     }
 
     /// Which layers a block can show, by the number of Blocks.what.
@@ -596,7 +616,7 @@ impl Labs {
                         Ok(a) => {
                             let free = l.slots.iter().position(|s| s.of == 0).or_else(|| l.slots.iter().position(|s| !l.close.contains(&(s.of - 1))));
                             if let Some(k) = free.filter(|_| l.close.contains(&m)) {
-                                upload(hi, k, &a);
+                                upload(&hi, k, &a);
                                 l.slots[k] = Slot { of: m + 1, fade: 1 };
                                 l.loaded += 1;
                                 changed = true;
@@ -638,7 +658,7 @@ impl Labs {
                     let v = w.get(bx + dx, by + dy, bz + dz);
                     if v != 0 {
                         let d = dx * dx + dy * dy + dz * dz;
-                        let e = ids.entry(if v & 255 == Blocks::WATER as i32 { -(v >> 8 & 127) } else { Blocks::what(v) }).or_insert(d);
+                        let e = ids.entry(if v & 255 == Blocks::WATER as i32 { -(v >> 8 & 127) } else if (70..=72).contains(&(v & 255)) { 48 - (v & 255) } else { Blocks::what(v) }).or_insert(d);
                         *e = d.min(*e);
                     }
                 }
@@ -830,8 +850,8 @@ fn library_body(name: &str, kind: u8) -> Body {
     Body { holes: name == "bronze_grate", mask: false, f0, inside }
 }
 
-/// All materials the blocks use: the painted layers with their slopes, then the library from layer `first` on.
-pub fn blocks(px: &Arr<Arr<i8>>, maps: &Arr<Arr<i8>>, library: i32) -> Vec<Source> {
+/// All materials the blocks use: the painted layers with their slopes, then the library, then the beds of the waters and their plants.
+pub fn blocks(px: &Arr<Arr<i8>>, maps: &Arr<Arr<i8>>, library: i32, waters: bool) -> Vec<Source> {
     let packs = packs();
     let mut o: Vec<Source> = vec![];
     for l in 0..px.len() {
@@ -851,6 +871,10 @@ pub fn blocks(px: &Arr<Arr<i8>>, maps: &Arr<Arr<i8>>, library: i32) -> Vec<Sourc
             Some(f) => Source::Lab(f.clone(), b),
             None => Source::Library(Library::file(m, &s!("basecolor")).real().parent().unwrap().to_path_buf(), b),
         });
+    }
+    if waters {
+        o.extend(waterbeds::beds());
+        o.extend(waterbeds::plants());
     }
     o
 }

@@ -468,6 +468,7 @@ pub use crate::hp::ward::Ward;
 pub use crate::hp::ward;
 pub use crate::hp::watch::Watch;
 pub use crate::hp::watch;
+pub use crate::hp::waterbeds;
 pub use crate::hp::wear::Wear;
 pub use crate::hp::wear;
 pub use crate::hp::weather::Weather;

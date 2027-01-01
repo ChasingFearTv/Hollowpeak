@@ -330,7 +330,7 @@ pub fn layer(o: &Col, slope: f64, top: u16, y: i32, depth: i32, dip: f64) -> u16
         match top {
             GRASS | MOSS => return if o.bank > 0.66 && depth >= 2 { CLAY } else { DIRT },
             SNOW => return if depth == 1 && slope < 0.36 { SNOW } else { DIRT },
-            SAND | CLAY => return top,
+            SAND | CLAY | crate::waters::BED..=crate::waters::LAST => return top,
             _ => {}
         }
     }
@@ -351,6 +351,11 @@ pub fn layer(o: &Col, slope: f64, top: u16, y: i32, depth: i32, dip: f64) -> u16
         return if seam < 5 { STONE } else { SLATE };
     }
     o.profile().stone
+}
+
+/// The first whose limit lies above v, or the last.
+pub fn pick_between(v: f64, steps: &[(f64, u16)], last: u16) -> u16 {
+    steps.iter().find(|s| v < s.0).map_or(last, |s| s.1)
 }
 
 /// The plant on a piece of ground, or air.

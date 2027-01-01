@@ -52,7 +52,7 @@ impl Region<'_> {
 
 /// Output per center column: four [height, current_x, current_z, foam]
 /// tuples in original corner order. Zero height denotes no surface. Fluid
-/// mask preserves original exact-word WATER/LAVA checks (not low-byte IDs).
+/// mask looks at the low byte of water and at all of lava.
 pub(crate) fn prepare(cubic: bool, blocks: &[u16], density: &[i8], kind: &[u8], top: &[i32], water: [&[f32];4], surfaces: &mut [f64], fluid: &mut [u8]) -> bool {
     if blocks.len()!=REGION || density.len()!=REGION || kind.len()!=65536 || top.len()!=COLS
         || water.iter().any(|v| v.len()!=COLS || v.iter().any(|x| !x.is_finite()))
@@ -76,8 +76,10 @@ pub(crate) fn prepare(cubic: bool, blocks: &[u16], density: &[i8], kind: &[u8], 
         if t<0 {continue;}
         for y in 0..=t as usize {
             let q=blocks[b+y];
-            if (q==LAVA || q==WATER && y<open_y[c]) && blocks[b+y+1]!=q {
-                fluid[y] |= if q==WATER {1} else {2};
+            // the upper half of water names the plant in it
+            let water=q&255==WATER;
+            if (q==LAVA && blocks[b+y+1]!=q) || water && y<open_y[c] && blocks[b+y+1]&255!=WATER {
+                fluid[y] |= if water {1} else {2};
             }
         }
     }}

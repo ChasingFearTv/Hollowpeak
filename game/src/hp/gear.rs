@@ -1019,6 +1019,7 @@ impl Gear {
                 Blocks::LILY => { Blocks::X_LILY }
                 Blocks::MOONBLOOM => { Blocks::X_MOONBLOOM }
                 Blocks::HEATHER => { Blocks::X_HEATHER }
+                waterbeds::SPRAY_FERN..=waterbeds::CASCADE_MOSS if Textures::st().beds.get() > 0 => { labpbr::PLANTS as i32 + id - 49 }
                 _ => { 0 }
             };
             if Props::crop(id) {

@@ -3,6 +3,7 @@ use crate::blocks::*;
 use crate::build::facts::Facts;
 use crate::build::plan::{About, FOLK, NONE, Plan, Vol};
 use crate::build::settle::{Soil, target};
+use crate::waters;
 use crate::chasms::{halls, reach};
 use crate::cover::{BADLANDS, ELDER, GLADE, MARSH, MOOR};
 use crate::craters::Crater;
@@ -738,6 +739,13 @@ impl Chunk {
                 {
                     self.t[i + 2] = LILY;
                 }
+                if w.style.tides && (o.h - fy).abs() < 3. + lie.a && !isle {
+                    if self.t[i + 1] == WATER {
+                        self.weed(w, &o, i, x, z, yi);
+                    } else if fy >= SEA - 1. && matches!(self.t[i + 1], AIR | TALLGRASS | FERN | FL_RED..=FL_WHITE) && self.t[i + 2] == AIR {
+                        self.spray(w, i, wx, wz, yi, t);
+                    }
+                }
                 if o.h - fy <= 7. + lie.a {
                     continue;
                 }
@@ -771,6 +779,62 @@ impl Chunk {
                 if self.t[i - 1] == AIR && self.t[i - 2] == AIR && n.hash(wx, wz.wrapping_mul(3).wrapping_add(yi), 52) < 0.035 {
                     self.t[i - 1] = STALAC;
                 }
+            }
+        }
+    }
+
+    /// A plant on the bed of open water, away from everything that was built.
+    fn weed(&mut self, w: &World, o: &Col, i: usize, x: usize, z: usize, y: i32) {
+        let cells = (1..64).find(|k| self.t[i + k] & 255 != WATER).unwrap_or(0);
+        if cells < 2 || !matches!(self.t[i + cells], AIR | LILY | ICE) || !(waters::BED..=waters::LAST).contains(&self.t[i]) {
+            return;
+        }
+        let (wx, wz) = (self.cx * 32 + x as i32, self.cz * 32 + z as i32);
+        let v = waters::weed(o, &w.n, self.t[i], wx, y as f64 + 0.5, wz, cells as i32 - 1);
+        if v == 0 {
+            return;
+        }
+        for dz in -2isize..=2 {
+            for dx in -2isize..=2 {
+                let (a, b) = (x as isize + dx, z as isize + dz);
+                if a < 0 || b < 0 || a > 31 || b > 31 {
+                    continue;
+                }
+                let c = (a as usize + CS * b as usize) * H + y as usize;
+                if (0..cells + 2).any(|k| self.t[c + k] & PLACED != 0 || matches!(self.kind(c + k), K_CUBE | K_FIX)) {
+                    return;
+                }
+            }
+        }
+        self.t[i + 1] = WATER | v << 8;
+    }
+
+    /// Ferns and mosses on the ledges that a fall keeps damp.
+    fn spray(&mut self, w: &World, i: usize, x: i32, z: i32, y: i32, soil: u16) {
+        let rock = matches!(soil, STONE | SLATE | REDROCK | waters::GRANITE);
+        if !rock && !matches!(soil, MOSS | GRASS | DIRT | CLAY | SAND) {
+            return;
+        }
+        let (fx, fy, fz) = (x as f64 + 0.5, y as f64 + 1., z as f64 + 0.5);
+        let mut near = 0f64;
+        for f in &self.falls {
+            let [lx, lz, dx, dz, wide, up, lo, _] = f.map(f64::from);
+            if fy > up + 2. || fy < lo - 1. || up - lo < 1.5 {
+                continue;
+            }
+            // distance to the sheet, which stands across the stream
+            let (qx, qz) = (fx - lx, fz - lz);
+            let (along, across) = (qx * dx + qz * dz, (qz * dx - qx * dz).abs() - wide);
+            let d = hypot(along - 1., across.max(0.));
+            if d < 1.3 {
+                return; // nothing keeps its roots under the falling water
+            }
+            near = near.max(1. - d / (3.5 + (up - lo).min(14.) * 0.35));
+        }
+        if near > 0. {
+            let v = waters::spray(&w.n, x, z, near, rock);
+            if v != 0 {
+                self.t[i + 1] = v;
             }
         }
     }

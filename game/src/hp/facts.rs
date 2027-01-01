@@ -135,6 +135,7 @@ impl Facts {
     pub fn where_(id: i32) -> Str {
         if !Trinket::of(id).is_null() { return cat!("Kept by ", Trinket::of(id).where_, ". Vaults and peddlers have one now and then"); }
         let mut s: Str = match id {
+            _ if waterbeds::found(id).is_some() => { s!(waterbeds::found(id).unwrap()) }
             Blocks::DIRT | Blocks::GRASS => { s!("Everywhere under meadows and woods") }
             Blocks::STONE | Blocks::COBBLE => { s!("Rock anywhere. Broken stone becomes cobble; smelt cobble to get smooth stone back") }
             Blocks::SAND => { s!("Beaches, deserts, river banks") }
@@ -230,6 +231,7 @@ impl Facts {
             Items::COPPER_BAR | Items::IRON_BAR | Items::GOLD_BAR | Items::EMBER_BAR | Items::FROST_BAR | Items::MOON_BAR | Items::SKY_BAR | Items::STAR_BAR | Items::NIGHTSHARD | Items::RUBY_GEM | Items::SAPPHIRE_GEM | Items::DIAMOND_GEM | Items::LUMINITE_GEM | Items::AMBER_GEM | Items::PESO => { 3 }
             Items::BONES | Items::HIDE | Items::FEATHER | Items::JELLY | Items::FANG | Items::ANTLER | Items::CORE | Blocks::WOOL | Items::OGREBONE | Items::SINEW | Items::MIMICWOOD | Items::SILK | Items::VENOMFANG | Items::CHITIN | Items::WRAITHCLOTH | Items::DRAGONSCALE | Items::DRAGONTOOTH | Items::DRAGONHEART | Items::MINOHORN | Items::LIVINGSTONE | Items::SHADEHEART | Items::WINTERHEART | Items::CINDERHEART => { 5 }
             Blocks::GRASS | Blocks::DIRT | Blocks::STONE | Blocks::SAND | Blocks::SNOW | Blocks::REDROCK | Blocks::CLAY | Blocks::SLATE | Blocks::MOSS | Blocks::ICE | Blocks::SKYSTONE | Blocks::CRYSTAL_CYAN | Blocks::CRYSTAL_PINK => { 1 }
+            _ if waterbeds::is(id) => { 1 }
             Blocks::ANCIENTWOOD | Blocks::CAPFLESH | Blocks::STEMFLESH | Blocks::CACTUS | Blocks::LOG_OAK | Blocks::LOG_BIRCH | Blocks::LOG_PINE | Blocks::LOG_PALM | Blocks::LOG_CHERRY | Items::FIBER => { 4 }
             Blocks::BENCH | Blocks::FURNACE | Blocks::CHEST | Blocks::BED | Blocks::SHELF | Blocks::DOOR | Blocks::LADDER | Blocks::TORCH | Blocks::LANTERN | Blocks::LAMP => { 8 }
             _ => {

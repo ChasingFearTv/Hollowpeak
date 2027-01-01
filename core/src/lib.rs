@@ -45,6 +45,7 @@ pub mod stream_api;
 pub mod terrain;
 pub mod trees;
 pub mod water_mesh;
+pub mod waters;
 pub mod world;
 pub mod writer;
 
