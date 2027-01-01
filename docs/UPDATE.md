@@ -1,5 +1,14 @@
 # Hollowpeak update
 
+## New: living weather
+
+* The weather now changes by itself in every world, old and new: clear and broken skies, drizzle, rain, downpours, thunderstorms, mist, fog, gusts, sleet, snow and blizzards. Dry lands have dust, volcanic land has ash, enchanted land has its own lights.
+* It moves across the land. You can see rain coming, and mountains can have snow while it rains in the valley.
+* Streets and roofs get wet, puddles fill and dry, snow settles and melts. Under a roof it stays dry. This is only for the eye: lightning does no damage and no snow blocks stay behind.
+* Rain sounds different in the open, under a roof and in a cave. Thunder follows lightning after a moment.
+* Options > Graphics has the new parts **Weather** and **Storms and preview**. You can turn lightning down or off, and look at any weather without changing your world. The volumes of rain and thunder are in Options > Game.
+* **Fixed:** the game could stay behind unseen after closing and keep one processor core busy.
+
 ## Since 1.1.0: surfaces and waters
 
 * Stone, wood, metal, soil and leaves now have real depth, shine and wear. Gold, copper and iron reflect like metal, leaves and ice let light through, and rain soaks soil but only wets metal.
