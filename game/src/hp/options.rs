@@ -44,6 +44,8 @@ pub struct Options {
     pub difficulty: Var<i32>,
     /// Keys that differ from the usual ones, see Key.
     pub keys: Var<Str>,
+    /// The speaker or headset the sound goes to, "" for the system's usual one, see engine::audio::output.
+    pub audio_device: Var<Str>,
 }
 impl rt::Obj for Options {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 329, name: "hp.Options", above: &[] };
@@ -83,6 +85,7 @@ impl Options {
         self.hero.set(true);
         self.difficulty.set(2);
         self.keys.set(s!(""));
+        self.audio_device.set(s!(""));
     }
     pub fn save(&self, f: &Path) { crate::hand::save(f, &self.fields(), "could not save options"); }
     /// Everything that is kept, under the names the files have always had.
@@ -91,8 +94,13 @@ impl Options {
             ("uiScale", &self.ui_scale), ("view", &self.view), ("invertY", &self.invert_y), ("autoJump", &self.auto_jump), ("levelUps", &self.level_ups),
             ("dismember", &self.dismember), ("showFps", &self.show_fps), ("shake", &self.shake), ("remarks", &self.remarks), ("words", &self.words), ("first",
             &self.first), ("names", &self.names), ("blocks", &self.blocks), ("refill", &self.refill), ("rightTool", &self.right_tool), ("nearby",
-            &self.nearby), ("quiet", &self.quiet), ("newBody", &self.hero), ("difficulty", &self.difficulty), ("keys", &self.keys)]
+            &self.nearby), ("quiet", &self.quiet), ("newBody", &self.hero), ("difficulty", &self.difficulty), ("keys", &self.keys), ("audioDevice",
+            &self.audio_device)]
     }
-    pub fn load(&self, f: &Path) { crate::hand::load(f, &self.fields(), "could not read options"); }
+    pub fn load(&self, f: &Path) {
+        crate::hand::load(f, &self.fields(), "could not read options");
+        // the sound is started after this
+        crate::engine::audio::output::prefer(self.audio_device.peek().as_str());
+    }
 }
 

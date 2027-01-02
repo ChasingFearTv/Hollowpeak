@@ -1,5 +1,6 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
+use crate::engine::audio::output;
 
 /// Positional sound, interface sound, looping ambience and music. Sounds are plain sample arrays, defined by the game from any thread.
 #[derive(Default)]
@@ -84,7 +85,7 @@ impl Audio {
         if wanted {
             {
                 let end = attempt(|| -> Flow<()> {
-                    self.device.set(al::alc_open_device(&Default::default()));
+                    self.device.set(output::open());
                     if self.device.get() != 0 {
                         self.context.set(al::alc_create_context(self.device.get(), &Arr::NULL));
                         al::alc_make_context_current(self.context.get());
@@ -106,6 +107,7 @@ impl Audio {
                                 for s in self.source.iter() { al::al_source3i(s, alc::AL_AUXILIARY_SEND_FILTER, self.slot.get(), 0, alc::AL_FILTER_NULL); }
                             }
                         }
+                        output::watch(self.device.get());
                     }
                     #[allow(unreachable_code)] Flow::On
                 });
@@ -464,6 +466,7 @@ impl Audio {
             self.incoming.clear();
             return;
         }
+        output::tick(self.device.get());
         let until: i64 = nano_time() + 700000;
         while nano_time() < until {
             let o: Arr<Any> = self.incoming.poll();
@@ -532,6 +535,7 @@ impl Audio {
         self.reader.set(Thread::NULL);
         if !r.is_null() { r.interrupt(); }
         if self.device.get() != 0 {
+            output::forget();
             al::alc_make_context_current(0);
             if self.context.get() != 0 { al::alc_destroy_context(self.context.get()); }
             al::alc_close_device(self.device.get());
