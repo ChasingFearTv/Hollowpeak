@@ -21,6 +21,7 @@ pub mod summit_test;
 pub mod leg_test;
 pub mod arm_test;
 pub mod arm_body;
+pub mod audio_device_check;
 pub mod installer_check;
 pub mod launcher_check;
 pub mod grip_check;
@@ -50,6 +51,7 @@ pub fn run(name: &str, args: &rt::Arr<rt::Str>) {
         "TownTest" => town_test::TownTest::main(args),
         "DungeonTest" => dungeon_test::DungeonTest::main(args),
         "StoryCheck" => story_check::StoryCheck::main(args),
+        "AudioDeviceCheck" => audio_device_check::AudioDeviceCheck::main(args),
         "SummitTest" => summit_test::SummitTest::main(args),
         "LegTest" => leg_test::LegTest::main(args),
         "ArmTest" => arm_test::ArmTest::main(args),

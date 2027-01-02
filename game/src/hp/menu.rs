@@ -1,5 +1,6 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
+use crate::engine::audio::output;
 
 /// All screens with a mouse pointer: title, worlds, options, bag and crafting, forge, chests, furnaces, trading and the map.
 #[derive(Default)]
@@ -1188,6 +1189,50 @@ impl Menu {
             self.save_options();
             self.screen.set(if self.back.get() == Menu::PAUSE || self.g.state.get() == Game::PLAY { Menu::PAUSE } else { Menu::MAIN });
         }
+    }
+    /// Which speaker or headset the sound goes to, with the one it really goes to written below. Returns where the next row begins.
+    pub fn sound_output(&self, x: f32, y: f32, w: f32) -> f32 {
+        let label: Str = s!("Output device");
+        if !self.g.sound.on.get() {
+            self.u.text(&label, x, y + 24., 19., Hud::CREAM, 0., 0);
+            self.u.text(&s!("No sound device was found at start"), x + w * 0.36, y + 24., 16., Hud::RED, 0., 0);
+            return y + 69.;
+        }
+        let device: i64 = self.g.sound.device.get();
+        let all = output::menu_devices(label.equals(&self.unrolled.get()));
+        let wanted: String = output::wanted();
+        let mut names: Vec<Str> = vec![s!("System Default")];
+        for n in &all { names.push(self.fit(output::label(n), w * 0.64 - 46.)); }
+        // -1 while the chosen one is missing, so that every line of the list, that one too, can be picked
+        let sel: i32 = if output::fallen_back() { -1 } else if wanted.is_empty() { 0 } else { all.iter().position(|n| *n == wanted).map_or(-1, |i| i as i32 + 1) };
+        let missing: Str = self.fit(&format!("{} (unavailable)", output::label(&wanted)), w * 0.64 - 46.);
+        let n: i32 = self.list_7(&label, &Arr::from_vec(names), sel, &missing, x, y, w);
+        if n != sel && n >= 0 && n as usize <= all.len() {
+            let name: &str = if n == 0 { "" } else { &all[n as usize - 1] };
+            if output::choose(device, name) { self.g.opt.audio_device.set(Str::from(name.to_string())); }
+        }
+        let playing: String = output::current(device);
+        let (note, ink) = if output::failed() {
+            ("That one cannot be opened. Playing on: ", Hud::RED)
+        } else if output::fallen_back() {
+            ("Not connected. Playing on: ", Hud::GOLD)
+        } else if !output::can_switch() && !wanted.is_empty() && wanted != playing {
+            ("Starts with the next launch. Playing on: ", Hud::GOLD)
+        } else {
+            ("Playing on: ", Hud::DIM)
+        };
+        self.u.text(&self.fit(&format!("{note}{}", output::label(&playing)), w), x, y + 54., 16., ink, 0., 0);
+        y + 69.
+    }
+    /// A text cut short, with dots, to a width at the size of a list.
+    fn fit(&self, s: &str, w: f32) -> Str {
+        let mut t: Str = Str::from(s.to_string());
+        let mut n: usize = s.chars().count();
+        while n > 1 && self.u.width(&t, 16., 0) > w {
+            n -= 1;
+            t = Str::from(format!("{}...", s.chars().take(n).collect::<String>().trim_end()));
+        }
+        t
     }
     /// Changes the size of everything on screen, but only when the slider is let go, so it does not run away from the pointer.
     pub fn interface_size(&self, label: &Str, x: f32, y: f32, w: f32) {
