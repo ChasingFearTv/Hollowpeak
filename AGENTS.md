@@ -101,3 +101,10 @@ For gameplay, run a relevant hidden-window scene on a Windows PC with a graphics
 - If blocked, an active AI assistant should inspect the failing run, reproduce the problem, fix it on the task branch, retest and push the correction. For overlapping edits preserve both intents. Ask the maintainer only when intent, ownership or permissions are unclear. Never bypass tests, dismiss reviews, override a hold or guess at binary conflicts. Use the workflow's manual PR number input to recheck a transient failure. Actions retries transfers but does not write code fixes.
 - [Publish Windows](.github/workflows/publish.yml) runs after a team merge or direct game change to main. Watch the run and verify that the public release contains the correct Windows ZIP and SHA-256. Documentation-only updates need no new build. If publishing fails, inspect the draft, correct the cause and rerun on main. Never overwrite a public build.
 - Release your own asset locks after merge. Report tests, PR, release link if applicable, remaining locks and any blockers. Update a local installation only when requested or covered by the owner's standing instructions.
+
+## Rust and Vulkan version (`native/`)
+
+- Keep modernization on `experimental/renderer-optimization`. Preserve Java gameplay and assets as references. Old beta worlds need not stay compatible, but never damage their files: follow [native/BETA_POLICY.md](native/BETA_POLICY.md) and [native/SAVE_VERSIONS.md](native/SAVE_VERSIONS.md).
+- Read [native/HANDOFF.md](native/HANDOFF.md) for commands, evidence, scope and next tasks. Keep it current with each milestone.
+- Run release tests including fixture tests after preparation. Compare identical scene, quality, visibility and presentation settings before making performance claims.
+- Keep generated data in ignored build directories. Preserve source art and version derived formats. No runtime AI dependency.

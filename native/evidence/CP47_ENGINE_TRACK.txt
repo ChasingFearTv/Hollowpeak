@@ -1,0 +1,103 @@
+# ENGINE progress — revision 3 (CP46 cumulative candidate)
+Baseline: CP44c / b2ddfec0cb35360d3e4963c2b6256aec3e035387347b427601738d7e10d67fb0
+State: pending. Supersedes engine revision 2, retains every CP45 change. Master stays qualified CP44c. The available gameplay archive is revision 0 with no changes; the active gameplay chat may have newer work not yet uploaded. No gameplay files changed; no shared requests.
+
+## This batch
+- Isolated ordered drainage path discovery, lake/reach handling, original smoothing and stretch lengths into `native/RiverPath.java` with a deterministic terrain provider. This is a tested Java porting boundary, not a Rust implementation. All original algorithms remain available as scalar oracle and fallback.
+- Reuses per-edge coordinates and hypot distances, retains only reusable per-generator scratch. Streams first smoothing pass into the second without allocating intermediate point arrays or growing the output list. Exact original operation order and intermediate double rounding are preserved.
+- Generated bridge includes exact scalar body, verifies raw double words, node IDs, lake output, acceptance, accumulated lengths and ordering. Existing `hp.scalarRiverFinish` now covers all three CP45/46 stages. Mandatory Windows gate adds the new Java suite and the scalar diagnostic worker comparison on default smooth terrain, in addition to native-base.
+- Added whole canonical Rivers vs candidate synthetic terrain sourcecheck. Actual original Noise, drainage priority flood, smoothing, waterfall profile, segment emission, joins, waterfalls and column shaping run; earlier FFM substitutions intentionally omitted. This checks interaction among the three stage adapters and CP43 index without requiring the GPU or original game libraries.
+
+## Tests actually executed
+- `python native/tools/river_path_sourcecheck.py`: JDK21 strict javac, 804 exact cases, 793 accepted, 11 rejected, 536,588 smoothed points, 66,677 traversed cells; reach=140, sea=213, lake=440. 302,460 -> 168,784 coordinate calls (44.20% fewer). 266,708 intermediate point arrays avoided by construction, not measured heap profiling. Generated verify, production and scalar modes passed.
+- `python native/tools/river_tile_sourcecheck.py`: previous CP45 620 tile + 617 lake/trace cases passed again, actual helpers + extracted original scalar bodies with strict javac.
+- `python native/tools/river_pipeline_sourcecheck.py`: actual whole canonical Rivers and adapter-modified copy, synthetic land, three seeds; 26,177 segment records, 75 tiles, 1,200 sampled columns, 44 wet. Exact SHA-256 9fd9f84fe2e4ece116aa5c68c397bab561b6402af09d394e09eebe7274641e64 matched canonical, candidate, verify and scalar modes. Full generated bridge not built here.
+- 2,041 exact stage cases total (804+620+617). No end-to-end performance/FPS claim. Local evidence in Evidence/CP46-local-validation.txt. No new Rust code, no actual Windows PowerShell, Rust/Cargo, JDK25 FFM or Vulkan execution. No full-game qualification claim.
+
+## Integration and next steps
+13 cumulative replacement paths, all against CP44c (do not apply on top of revision 2). Use the newest engine track and newest gameplay track with the master staging tool; review shared interfaces and gate changes; rebuild allowlist/manifest for integrated candidate. New filename uses track revision and baseline: `02_Hollowpeak_ENGINE_r003_CP44c.zip`. The file's PATCH.json is authoritative; select highest revision compatible with master, retain previous revision locally if desired. This naming is an owner-requested refinement of the earlier stable-name workflow; master/gameplay names and content are not changed by this engine delivery. Do not treat numbered track as installable.
+Next: migrate isolated path/finalization boundaries to Rust once Rust execution is available or via an explicit owner validation batch. Close integrated native world producer; work on bounded streaming, persistence and renderer according to shared architecture. Avoid indefinite accumulation of unqualified changes: integrate and qualify CP45/46 with gameplay when ready before advancing risky ABI/Rust work.
+
+Changed paths (cumulative):
+- native/RIVER_FINALIZATION.md
+- native/RiverPath.java
+- native/RiverTileAssembly.java
+- native/RiverTraceFinish.java
+- native/bridge.ps1
+- native/tools/RiverPathCheck.java
+- native/tools/RiverTileCheck.java
+- native/tools/RiverTraceCheck.java
+- native/tools/compare_worker.ps1
+- native/tools/river_path_sourcecheck.py
+- native/tools/river_pipeline_sourcecheck.py
+- native/tools/river_tile_sourcecheck.py
+- native/tools/verify_browser_cp44.ps1
+
+## Historical engine progress
+# ENGINE progress — revision 2 (CP45 river finalization candidate)
+Baseline: CP44c / b2ddfec0cb35360d3e4963c2b6256aec3e035387347b427601738d7e10d67fb0
+State: pending. Master remains the qualified CP44c, source untouched. No gameplay delivery available in the supplied revision 0 gameplay archive; the secondary chat is active, so do not replace that ZIP. No overlap with gameplay-owned modules, original Java, saves, IDs, ABI, materials, shaders or Rust sources.
+
+## This batch
+- Isolated the remaining lake/trace-level and tile ownership/join stages from generated Rivers into two Java modules with no Gen/FFM dependence. Original scalar statements are extracted intact by bridge.ps1 for independent verification and diagnostic fallback. These are real compiled Java improvements, not a claim that these stages are already in Rust.
+- RiverTraceFinish: exact original lake lowering, monotonic levels, endpoint reconciliation, source marker and cliff graph. Reorders independent height predicate and uses conservative axis rejection to avoid unnecessary hypot calls. Verification clones the trace graph and compares raw float words, IDs, flags and cliff links.
+- RiverTileAssembly: retains all winning-river edge pieces, stable original sort and endpoint HashMap iteration order. Bounded transient 16-unit start-point grid reduces full scans while preserving first-wins ties and strict cutoff; scalar fallback for small/huge/nonfinite cases. No new cache or runtime dependencies.
+- Full gate retains every old check and adds two Java suites plus a complete worker stream comparison with -Dhp.scalarRiverFinish=true. Default candidate runs on original-land and native-base worker paths; native-base itself remains opt-in. No actual Windows gate yet.
+
+## Local tests actually run
+- JDK21 javac -Xlint:all -Werror: actual new helper/test sources + extracted canonical original scalar methods and actual generated dispatch compiled. Reduced Rivers harness only.
+- 620 exact ordered tile cases, 5,000 appended falls; 5,612,590 scalar vs 605,694 candidate distance evaluations (89.21% fewer).
+- 617 exact trace/lake cases, 149,330 changed segment records; 17,440,804 scalar vs 289,915 candidate hypot evaluations (98.34% fewer).
+- Generated verify, production and scalar dispatch paths executed in reduced harness. Prior 8,192 index queries, 96 segment profiles (6,314 segments), 192 original waterfall profiles reproduced. Stub FFM checks are not actual FFM.
+- See Evidence/local-validation.txt and Changes/native/RIVER_FINALIZATION.md. Operation counts on targeted workloads, not measured game speed or FPS. Grid allocation, cache behavior and real generation timing still need measurement.
+- Limitations: no Rust/Cargo, JDK25 FFM, PowerShell, GPU or LWJGL libraries here; full original game and generated Windows bridge not built. No new Rust code changed; CP44c remains the only qualified source. New helper classes and gate paths require full Windows validation before publishing.
+
+## Integration
+Apply these nine hash-checked replacements only against CP44c via Collaboration/stage_tracks.py, with the latest gameplay track. Global gate changes are additive and must be reviewed for other track requests. On integration, rebuild the cumulative installer allowlist, Update.json and all manifests, give candidate a new checkpoint identity, update global handoff/parity docs, retain CP44c evidence, and require a fresh exact-source validation receipt. Do not treat pending work as installed. No shared interface changes requested.
+
+Changed paths:
+- native/RIVER_FINALIZATION.md
+- native/RiverTileAssembly.java
+- native/RiverTraceFinish.java
+- native/bridge.ps1
+- native/tools/RiverTileCheck.java
+- native/tools/RiverTraceCheck.java
+- native/tools/compare_worker.ps1
+- native/tools/river_tile_sourcecheck.py
+- native/tools/verify_browser_cp44.ps1
+
+Next: complete native trace/lake/tile finalization port with compact ordered segment representation, exact float/ordering oracles; close remaining path smoothing and trace discovery, then integrated native world producer. Benchmark actual cold/warm traversal and frame pacing. Coordinate with gameplay and shared PBR work; do not claim Java independence or regress CP44c qualification.
+
+## Previous engine progress (historical)
+# ENGINE progress — revision 1 (qualification evidence only)
+Baseline: CP44c / b2ddfec0cb35360d3e4963c2b6256aec3e035387347b427601738d7e10d67fb0
+State: empty; no pending source changes. No gameplay delivery reviewed. Qualification recorded in master, source hashes unchanged.
+
+# CP44c — owner automated Windows qualification
+
+Evidence: LocalEvidence/CP44c-owner-feedback.zip, Windows transcript 20261229185834–20261229190446 (2026-12-29, owner PC).
+Status: CP44c is the latest fully qualified automated checkpoint; supersedes CP35 and CP41. Last confirmed remote remains CP26 9a4b3bc; no commit/push receipt in this feedback. The gate transcript ends with "CP44c local validation passed. Manual gameplay and parity still need review." The outer publish-ready receipt is not in the uploaded ZIP; publishing still requires the existing exact-source/HEAD check and explicit approval.
+
+- 110 command exits 0; intentional graphics-invalid exit 2; no unexpected exits.
+- Strict Clippy, release build, all 30 standalone Rust harnesses, 91 ordinary and 26 live Cargo tests passed.
+- Actual JDK25 FFM bridge, terrain/column/drainage, waterfall profile, river segments/index, mesh finalization, water emission and furniture checks passed.
+- Complete cubic, smooth and experimental native-base independent chunk comparisons passed, including edit restoration and scalar fallbacks.
+- Original paint export, prepared actor/UI/material packs, audio, graphics CLI, resize/toggle and Vulkan smokes passed.
+- RTX 3070 Ti Vulkan: Fast above/below water smoke snapshots disabled/copies=0; depth-aware enabled/copies=2 at 1279x719. Detailed default Vulkan smokes passed. Quarter texture payload and 16x effective anisotropy verified.
+- No new benchmark, visual acceptance or full parity claim. Manual interactive gameplay, water/lighting fidelity, timing, and matched performance remain open. Native-base stays opt-in.
+- Resume focused native world producer work and parallel independent gameplay parity. Do not edit gameplay-owned files without coordination. Keep source, save, material and wire contracts unless explicitly coordinated.
+
+## Previous progress (historical)
+# ENGINE progress — revision 0
+Baseline: CP44c / b2ddfec0cb35360d3e4963c2b6256aec3e035387347b427601738d7e10d67fb0
+State: empty; no pending source changes in this track ZIP. This is the initial collaboration container, not a new implementation. No gameplay delivery has been received or reviewed here.
+Qualification: owner full CP44c gate pending evidence. CP35 last fully qualified. No new Windows results in this package.
+Assignment: Qualify CP44c; after qualification continue native world producer, graphics, streaming and performance.
+Modified files: none. Shared requests: none. New tests run: none. Integrated revisions: none.
+Next: refresh all three ZIPs, verify baseline, proceed with assigned work, and record actual evidence. Preserve earlier progress in this file or an internal history file when revising.
+
+## Previous engine work (already in master)
+# Engine progress — CP44c
+
+CP44a owner strict Clippy and paint export passed; 29/30 standalone harnesses compiled, only river-segments failed (E0433). CP44c fixes five visibility declarations, retains CP44b line-ending repair, and batches independent failures in validation. No new features or gameplay changes; no secondary patch integrated. Changed native/src/river_segments.rs, native/tools/verify_browser_cp44.ps1, native/AI_HANDOFF.md and package metadata. Full Windows gate pending; no local Rust/PowerShell/JDK25/Vulkan. CP35 last fully qualified. Next: qualify CP44c before further feature work. Secondary chat can continue independent gameplay patch preparation; base gameplay files unchanged. Upload feedback.zip regardless of outcome; publish only after full gate and approval.
+Collaboration transition: this historical CP44c status is retained here. Current pending engine progress lives in 02_Hollowpeak_ENGINE.zip. Gameplay progress lives in 03_Hollowpeak_GAMEPLAY.zip. No new validation evidence received at transition.

@@ -1,0 +1,36 @@
+CP47 integration rerun on combined staged source, JDK21 + Python. Actual Java reference/helper execution; no Rust/Windows/GPU execution.
+
+=== chest.log ===
+PASS: 2402 original Java Ease.all/stow cases; moved counts and all 63 slot pairs matched model; conservation and valid stack bounds checked
+PASS: 10000 model atomic-add checks (no partial craft/harvest/loot mutation)
+
+=== inventory.log ===
+Actual Java reference comparisons: {'sort': 1400, 'refill': 1400, 'furnace quick store': 1400, 'craft without drops': 1215}
+Overflow-divergence cases (native atomic stop, original drops): 166
+Pre-consumption room divergence (native can free an ingredient slot): 19
+All 5600 reference/model cases passed; not Rust execution.
+
+=== path.log ===
+PASS 804 path cases, 793 accepted, 11 rejected, 536588 smoothed points, 66677 traversed cells; reach=140 sea=213 lake=440; coordinate evaluations 302460 -> 168784
+PASS generated path adapter: scalar=false
+PASS generated path adapter: scalar=true
+PASS actual CP46 helper, canonical path, Noise, diagnostic dispatch and strict javac
+
+=== pipeline.log ===
+canonical [] segments=26177 tiles=75 wet columns=44 sha256=9fd9f84fe2e4ece116aa5c68c397bab561b6402af09d394e09eebe7274641e64
+candidate [] segments=26177 tiles=75 wet columns=44 sha256=9fd9f84fe2e4ece116aa5c68c397bab561b6402af09d394e09eebe7274641e64
+candidate ['-Dhp.verify=true'] segments=26177 tiles=75 wet columns=44 sha256=9fd9f84fe2e4ece116aa5c68c397bab561b6402af09d394e09eebe7274641e64
+candidate ['-Dhp.scalarRiverFinish=true'] segments=26177 tiles=75 wet columns=44 sha256=9fd9f84fe2e4ece116aa5c68c397bab561b6402af09d394e09eebe7274641e64
+PASS whole canonical river pipeline equals candidate, verify and scalar fallback on synthetic land
+
+=== tile.log ===
+PASS 620 exact ordered river tile cases; 5000 appended falls; 5612590 scalar vs 605694 indexed distance evaluations
+PASS 617 exact lake/trace cases; 149330 changed segment records; 17440804 scalar vs 289915 optimized hypot evaluations
+PASS generated dispatch verify and production paths; scalar=false
+PASS generated dispatch verify and production paths; scalar=true
+PASS original tile statements and generated dispatch compiled with actual CP45 Java helper and tests
+
+=== upgrade.log ===
+Original Tree executed: 67 edge lists, 456 price rows, 237 unique costs, 2 ingredient-group expansions. Exact generated fragment verified.
+6,000 original Java Bag.has/take vs model: 4,500 successful, 1,500 atomic refusals, all exact slot layouts.
+

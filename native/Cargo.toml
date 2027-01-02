@@ -1,0 +1,12 @@
+[package]
+name = "hollowpeak"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wgpu = {version="24", default-features=false,features=["wgsl"]}
+winit = "0.30"
+glam = {version="0.30",features=["bytemuck"]}
+bytemuck = {version="1",features=["derive"]}
+pollster = "0.4"
+libloading = "0.8.9"

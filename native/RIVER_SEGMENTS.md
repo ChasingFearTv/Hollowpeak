@@ -1,0 +1,9 @@
+# River segment pipeline (CP43)
+
+The pure Rust emitter consumes ordered edges and writes a bounded caller-owned word buffer. Input layout: ax, az, bx, bz, u0, u1, upstream level, drop, resting length, edge length, width0, width1, seeded width jitter, integer fall count, great-fall flag. Output: count (or -1), then records x0,z0,x1,z1,l0,l1,w,slope,up,depth,size,dx,dz,side as raw float words, source edge index and cliff index (-1 absent). Cliff references can point to the same segment. Original Java float narrowing and cut order are intentional. The adapter preflights sizes and finite values, preserves original fallback for oversized/degenerate profiles, and treats eligible native rejection as failure. No partial output is published.
+
+ABI 43; maximum 65536 input edges and 262144 output segments. Capacity is an upper bound (one plus fall count per nondegenerate edge), not actual output size. Transient buffers can reach about 7.5 MiB input and 16 MiB output; large arrays are dropped after use. Java still supplies Math.hypot and Math.pow, reconstructs Seg objects, and performs lakes, monotonic levels, joins and trace discovery. Do not claim Java independence.
+
+RiverIndex caches completed traces as an ordered reference array with whole-river and 32-segment group bounds. All candidates still use the original intersection predicate. The segment objects must remain unchanged after cache publication. The index does not change tile ownership, ordering or joins. Memory and cache construction costs require real traversal benchmarks.
+
+Qualification: 96 original Java profiles, 6314 segments, 101024 words matched by Python model; actual Java pack/unpack tested with oracle-backed stub. Actual Java index 8192 synthetic ordered queries passed. Standalone Rust, real JDK25 FFM and complete worker comparisons are mandatory on Windows; local JDK21 stub checks are not a real FFM build. See AI_HANDOFF.md.

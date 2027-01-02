@@ -1,0 +1,13 @@
+# CP44c — owner automated Windows qualification
+
+Evidence: LocalEvidence/CP44c-owner-feedback.zip, Windows transcript 20261229185834–20261229190446 (2026-12-29, owner PC).
+Status: CP44c is the latest fully qualified automated checkpoint; supersedes CP35 and CP41. Last confirmed remote remains CP26 9a4b3bc; no commit/push receipt in this feedback. The gate transcript ends with "CP44c local validation passed. Manual gameplay and parity still need review." The outer publish-ready receipt is not in the uploaded ZIP; publishing still requires the existing exact-source/HEAD check and explicit approval.
+
+- 110 command exits 0; intentional graphics-invalid exit 2; no unexpected exits.
+- Strict Clippy, release build, all 30 standalone Rust harnesses, 91 ordinary and 26 live Cargo tests passed.
+- Actual JDK25 FFM bridge, terrain/column/drainage, waterfall profile, river segments/index, mesh finalization, water emission and furniture checks passed.
+- Complete cubic, smooth and experimental native-base independent chunk comparisons passed, including edit restoration and scalar fallbacks.
+- Original paint export, prepared actor/UI/material packs, audio, graphics CLI, resize/toggle and Vulkan smokes passed.
+- RTX 3070 Ti Vulkan: Fast above/below water smoke snapshots disabled/copies=0; depth-aware enabled/copies=2 at 1279x719. Detailed default Vulkan smokes passed. Quarter texture payload and 16x effective anisotropy verified.
+- No new benchmark, visual acceptance or full parity claim. Manual interactive gameplay, water/lighting fidelity, timing, and matched performance remain open. Native-base stays opt-in.
+- Resume focused native world producer work and parallel independent gameplay parity. Do not edit gameplay-owned files without coordination. Keep source, save, material and wire contracts unless explicitly coordinated.

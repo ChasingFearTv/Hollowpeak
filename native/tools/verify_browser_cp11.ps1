@@ -1,0 +1,142 @@
+# Windows PowerShell 5.1 or PowerShell 7. Run against the full real checkout.
+param([switch]$FullPrepare,[switch]$Benchmark)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/../..").Path
+Push-Location $root
+$log=$null
+$feedback=$null
+$previousBacktrace=$env:RUST_BACKTRACE
+$env:RUST_BACKTRACE="1"
+$previousNativeRoot=$env:HOLLOWPEAK_NATIVE_ROOT
+$env:HOLLOWPEAK_NATIVE_ROOT=Join-Path $root 'native'
+# Start-Process redirects native output directly to files. PowerShell 5.1
+# transcription and its native-error stream are not reliable capture mechanisms.
+function Invoke-Captured([string]$Name,[string]$Program,[string[]]$Arguments) {
+    $out=Join-Path $feedback "$Name.stdout.txt"
+    $err=Join-Path $feedback "$Name.stderr.txt"
+    $exe=(Get-Command $Program -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $working=(Get-Location).Path
+    Write-Host "RUN: $Name $Program $($Arguments -join ' ')"
+    # Start-Process flattens ArgumentList under Windows PowerShell. Quote the
+    # generated paths if the checkout is in a directory with spaces.
+    $quoted=@($Arguments | ForEach-Object { if($_ -match '\s'){'"'+$_+'"'}else{$_} })
+    $proc=Start-Process -FilePath $exe -ArgumentList $quoted -WorkingDirectory $working -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $rc=$proc.ExitCode
+    foreach($file in @($out,$err)) {
+        Write-Host ("--- "+(Split-Path -Leaf $file)+" ---")
+        Get-Content -LiteralPath $file -Tail 100 | ForEach-Object { Write-Host $_ }
+    }
+    Write-Host "EXIT: $Name $rc"
+    return $rc
+}
+try {
+    if ((git branch --show-current) -ne 'experimental/renderer-optimization') { throw 'Unexpected branch' }
+    $dir=Join-Path $root 'native/target/browser-cp11'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $feedback=Join-Path $dir ('feedback-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
+    New-Item -ItemType Directory -Path $feedback -Force | Out-Null
+    $log=Join-Path $feedback 'validation.txt' 
+    Start-Transcript -Path $log -Force | Out-Null
+    Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+    git status --short --branch
+    if($LASTEXITCODE){throw 'Cannot read Git status'}
+    foreach($name in 'git','rustc','cargo','java','javac'){
+        $tool=Get-Command $name -CommandType Application -ErrorAction Stop | Select-Object -First 1
+        Write-Host "$name : $($tool.Source)"
+    }
+    rustc --version
+    if($LASTEXITCODE){throw 'Rust compiler unavailable'}
+    cargo --version
+    if($LASTEXITCODE){throw 'Cargo unavailable'}
+    $jdk=javac -version
+    if($LASTEXITCODE){throw 'Java compiler unavailable'}
+    Write-Host ($jdk -join "`n")
+    if(($jdk -join ' ') -notmatch 'javac 25(?:\.|$)'){throw 'Use JDK 25 on PATH, as required by the original build'}
+    java --version
+    if($LASTEXITCODE){throw 'Java runtime unavailable'}
+    if(!$FullPrepare){
+        $required=@('out/hp/Gen.class','out/hp/Mesher.class','out-test','native/target/forest.hp1','native/target/materials.hp3','native/target/icons.hp2','native/target/forms.hp1','native/target/furniture.hp1','native/target/rules.hp1','native/target/animals.hp1','native/target/hero.hp1','native/target/clouds.hp1')
+        $missing=@($required | Where-Object { !(Test-Path -LiteralPath (Join-Path $root $_)) })
+        if($missing.Count){throw ('Missing prepared files: '+($missing -join ', ')+'; rerun with -FullPrepare')}
+    }
+    # Preserve prior release artifacts for diagnosis; they are not a complete rollback bundle.
+    $backup=Join-Path $dir ('prior-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
+    foreach($rel in 'native/target/release/hollowpeak.exe','native/target/bridge/kernels.dll'){
+        $old=Join-Path $root $rel
+        if(Test-Path -LiteralPath $old -PathType Leaf){
+            New-Item -ItemType Directory -Path $backup -Force | Out-Null
+            Copy-Item -LiteralPath $old -Destination $backup -Force
+        }
+    }
+    # Capture standalone compiler and test output as well as Cargo output.
+    # Do not depend on PowerShell's transcript to capture native stderr.
+    $standalone=@(
+        @('column','column_prep.rs','CP01 column oracle'),
+        @('terrain-finish','terrain_finish.rs','CP02 terrain finish oracle'),
+        @('material','material_test.rs','CP03 material oracle'),
+        @('base','base_test.rs','CP05 base-land (5120 reference rows)'),
+        @('mesh','mesh_test.rs','CP05 mesh-stage (5 fixtures, overflow included)'),
+        @('smooth-contact','smooth_contact.rs','CP10 original Mover contact (216 fixtures)')
+    )
+    foreach($t in $standalone){
+        $name=$t[0]; $binary=Join-Path $dir ($name+'-tests.exe')
+        if((Invoke-Captured ($name+'-compile') 'rustc' @('--edition','2024','-O','--test',('native/src/'+$t[1]),'-o',$binary)) -ne 0){throw "$name compilation failed"}
+        if((Invoke-Captured ($name+'-tests') $binary @('--nocapture')) -ne 0){throw "$name oracle regression failed"}
+        Write-Host ('PASS: '+$t[2])
+    }
+    $bridgeScript=if($FullPrepare){Join-Path $root 'native/prepare.ps1'}else{Join-Path $root 'native/bridge.ps1'}
+    if((Invoke-Captured 'prepare-bridge' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$bridgeScript)) -ne 0){throw 'Preparation or bridge build failed'}
+    Write-Host 'PASS: Rust FFM and Java HPL8 adapter build'
+    if(!$FullPrepare){
+        if((Invoke-Captured 'door-audio-compile' 'javac' @('-encoding','UTF-8','-d','out-test','-cp','out;lib/*','native/Effects.java')) -ne 0){throw 'Audio exporter compilation failed'}
+        if((Invoke-Captured 'door-audio-prepare' 'java' @('--enable-native-access=ALL-UNNAMED','-Xmx1g','-cp','out;out-test;lib/*','hp.Effects')) -ne 0){throw 'Original audio bank refresh failed'}
+    }
+    Write-Host 'PASS: original audio bank refresh'
+    Push-Location "$root/native"
+    try {
+        if((Invoke-Captured 'release-build' 'cargo' @('build','--release','--locked')) -ne 0){throw 'Release compilation failed'}
+        Write-Host 'PASS: release build'
+        # Both groups run even if one fails. Never suppress a failing test.
+        $unit=Invoke-Captured 'unit-tests' 'cargo' @('test','--release','--locked','--','--test-threads=1')
+        $live=Invoke-Captured 'live-tests' 'cargo' @('test','--release','--locked','--','--ignored','--test-threads=1')
+        if($unit -ne 0 -or $live -ne 0){throw "Regression tests failed (unit=$unit, live=$live). Upload feedback.zip."}
+        Write-Host 'PASS: full Cargo unit and live regression suites'
+        Write-Host 'WARNING: CP11 atomic batch records in both Creative and Survival (and CP06+ Survival records) must not be opened with older executables.'
+        if((Invoke-Captured 'clippy' 'cargo' @('clippy','--release','--locked','--all-targets','--','-D','warnings')) -ne 0){throw 'Strict Clippy failed'}
+        Write-Host 'PASS: strict Clippy'
+        if((Invoke-Captured 'smoke-default' './target/release/hollowpeak.exe' @('--smoke','--survival','--seed=1337','--mute')) -ne 0){throw 'Vulkan survival smoke failed'}
+        Write-Host 'PASS: default Vulkan survival smoke'
+        if((Invoke-Captured 'smoke-native-base' './target/release/hollowpeak.exe' @('--smoke','--survival','--seed=1337','--mute','--native-base')) -ne 0){throw 'Native base-land Vulkan survival smoke failed'}
+        Write-Host 'PASS: candidate base-land Vulkan survival smoke'
+        if((Invoke-Captured 'launcher-check' 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $root 'native/Play.ps1'),'-Check')) -ne 0){throw 'Launcher mode/seed validation failed'}
+        Write-Host 'PASS: launcher world mode and seed checks'
+        if((Invoke-Captured 'smoke-smooth' './target/release/hollowpeak.exe' @('--smoke','--survival','--seed=1337','--mute','--smooth')) -ne 0){throw 'Smooth-terrain Vulkan survival smoke failed'}
+        Write-Host 'PASS: experimental smooth-terrain Vulkan survival smoke'
+        if($Benchmark){
+            if((Invoke-Captured 'bench-default' './target/release/hollowpeak.exe' @('--bench','--traverse','--mute')) -ne 0){throw 'Traversal benchmark failed'}
+            Write-Host 'PASS: default traversal benchmark; candidate next'
+            if((Invoke-Captured 'bench-native-base' './target/release/hollowpeak.exe' @('--bench','--traverse','--mute','--native-base')) -ne 0){throw 'Candidate traversal benchmark failed'}
+            Write-Host 'PASS: candidate traversal benchmark (compare full console output; not a full-game baseline)'
+        }
+    } finally { Pop-Location }
+    Write-Host 'CP11 local validation passed. Manual gameplay and parity still need review.'
+} catch {
+    Write-Host ('VALIDATION FAILED: '+$_.Exception.Message)
+    throw
+} finally {
+    if($log){
+        Stop-Transcript | Out-Null
+        Copy-Item -LiteralPath $log -Destination (Join-Path $dir 'validation.txt') -Force
+        # Include only text logs, not generated assets or compiled binaries.
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip=Join-Path $dir 'feedback.zip'
+            if(Test-Path -LiteralPath $zip){Remove-Item -LiteralPath $zip -Force}
+            [IO.Compression.ZipFile]::CreateFromDirectory($feedback,$zip)
+            Write-Host "Upload: $zip"
+        } catch { Write-Host "Feedback ZIP failed; upload logs from $feedback : $_" }
+    }
+    $env:RUST_BACKTRACE=$previousBacktrace
+    $env:HOLLOWPEAK_NATIVE_ROOT=$previousNativeRoot
+    Pop-Location
+}
