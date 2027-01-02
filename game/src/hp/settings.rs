@@ -516,6 +516,7 @@ impl Settings {
         r += st;
         o.remarks.set(self.m.toggle(&s!("My hero talks"), o.remarks.get(), a, r, cw));
         r = R;
+        r = self.m.sound_output(b, r, cw);
         o.master.set(self.m.slider(&s!("Volume"), o.master.get(), 0., 1., &s!("%.2f"), b, r, cw));
         r += st;
         o.effects.set(self.m.slider(&s!("Effects"), o.effects.get(), 0., 1., &s!("%.2f"), b, r, cw));
