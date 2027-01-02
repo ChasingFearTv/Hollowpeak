@@ -1896,7 +1896,7 @@ impl Actor {
         for l in self.limps.iter() {
             let dd: f32 = if self.dead() { ds } else { max(0., min(1., (l.r.peek().age.get() - 12.) / 2.)) as f32 };
             let mt: Arr<f32> = l.p.peek().matrices(c.x.get(), c.y.get(), c.z.get(), sc);
-            self.shown(&l.p.get(), c.x.get(), c.y.get(), c.z.get(), sc);
+            self.shown(&l.p.get(), c.x.get(), c.y.get(), c.z.get(), sc, l.mask.get());
             if self.kind.get() == Kind::GLOB && !l.p.peek().stretch.peek().is_null() {
                 for i in 0..3 {
                     for k in 0..3 { l.p.peek().stretch.peek()[i].set(k, 1.); }
@@ -1936,7 +1936,7 @@ impl Actor {
             return;
         }
         let mt: Arr<f32> = self.pose.peek().matrices(c.x.get() - self.shift_x.get(), c.y.get(), c.z.get() - self.shift_z.get(), sc);
-        self.shown(&self.pose.get(), c.x.get() - self.shift_x.get(), c.y.get(), c.z.get() - self.shift_z.get(), sc);
+        self.shown(&self.pose.get(), c.x.get() - self.shift_x.get(), c.y.get(), c.z.get() - self.shift_z.get(), sc, self.mask());
         if seen < 1. && self.vis() >= 1. { ds = (seen - 1.) as f32; }
         self.body_8(&B, &mt, mask, self.cuts(), fl, ds, gl, nr);
         if !self.f.peek().is_null() {
@@ -2068,7 +2068,7 @@ impl Actor {
     pub fn arm(&self, dx: f64, dy: f64, dz: f64, gone: f32) {
         let c: Ref<Camera> = self.g.cam.clone();
         let mt: Arr<f32> = self.pose.peek().matrices(c.x.get() - dx, c.y.get() - dy, c.z.get() - dz, self.model.peek().scale.get() * self.scale());
-        self.shown(&self.pose.get(), c.x.get() - dx, c.y.get() - dy, c.z.get() - dz, self.model.peek().scale.get() * self.scale());
+        self.shown(&self.pose.get(), c.x.get() - dx, c.y.get() - dy, c.z.get() - dz, self.model.peek().scale.get() * self.scale(), -1);
         self.body_8(&self.g.R.bodies, &mt, 1_i32 << 4 | 1_i32 << 5, 0, 0., gone, self.ghost.get(), true);
     }
     /// Draws the figure around the origin for the picture on a card: the point c goes to the middle, everything k times as large and turned by q.
@@ -2076,7 +2076,7 @@ impl Actor {
         let sc: f64 = self.model.peek().scale.get() * self.scale();
         let mt: Arr<f32> = self.pose.peek().matrices(c[0], c[1], c[2], sc).copy();
         let r: Arr<Arr<f64>> = arr![Q::rot(q, 1., 0., 0.), Q::rot(q, 0., 1., 0.), Q::rot(q, 0., 0., 1.)];
-        self.shown(&self.pose.get(), c[0], c[1], c[2], sc);
+        self.shown(&self.pose.get(), c[0], c[1], c[2], sc, self.mask());
         let own: Arr<f32> = Avatar::shown();
         for mt in [mt.clone(), if own.is_null() { Arr::<f32>::new(0) } else { own }] {
             let mut b: i32 = 0;
@@ -2137,7 +2137,7 @@ impl Actor {
             self.portrait_flesh.peek().update(&p, sc, min(dt, 0.05));
         }
         let mt: Arr<f32> = p.matrices(0., 0., 0., sc);
-        self.shown(&p, 0., 0., 0., sc);
+        self.shown(&p, 0., 0., 0., sc, -1);
         if !self.face.peek().is_null() { self.face.peek().pack(&self.looks); }
         self.body_8(&self.g.R.bodies, &mt, self.model.peek().rig.peek().all_parts(), 0, 0., 0., 0., true);
         if !self.worn[wear::Slot::SHIELD.ordinal()].clone().is_null() {
@@ -2166,9 +2166,9 @@ impl Actor {
             }
         }
     }
-    /// The next figure drawn has the new body, if this one has it.
-    pub fn shown(&self, p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, sc: f64) {
-        if Avatar::on(self) { Avatar::show(p, cx, cy, cz, sc, self.person.peek().female.get()); }
+    /// The next figure drawn has the new body, if this one has it. mask: the parts it still has.
+    pub fn shown(&self, p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, sc: f64, mask: i32) {
+        if Avatar::on(self) { Avatar::show(p, cx, cy, cz, sc, self.person.peek().female.get(), mask); }
     }
     /// Height of the middle of the face when standing.
     pub fn face_y(&self) -> f64 {

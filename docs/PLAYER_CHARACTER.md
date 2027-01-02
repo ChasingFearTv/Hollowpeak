@@ -39,13 +39,20 @@ Every corner of the new body also knows where it was on the old one. So the face
 - **Tattoos.** Page "Tattoos": 18 places, 42 pictures (`export/player_tattoos.png`, also from `skin_map.py`), size, turn, mirror. They are in the save behind a flag, older saves load as before. The old body does not show them. Pictures 1 to 35 are squares, 36 to 42 strips: never change their order, saves hold the numbers.
 - **Eyes.** Both eyes turn by the same amount now, on the old heads too. Before, each was turned in its own mirrored measure and they drifted apart.
 
+## Lost limbs
+
+- **Clean cuts.** While it is read, the skin gets corners along a plane at every shoulder, elbow, hip and knee (`Avatar::joints`, `Skinned::split`). Its shape stays the same. An arm takes no chest along, a leg no hips.
+- **Closed ends.** Flesh and bone close both sides of every cut (`Net::close`). They use the very corners of the skin around them, so they fit every build and pose. They are only drawn when something was cut off.
+- **Nothing drawn out.** Bones of what is gone go along at rest beside what is left (`Kit::stay`, `Ragdoll.apply`). Before, skin and clothes near a cut were stretched back to the place where it happened, for the old body and for creatures too.
+- **Clothes.** Cloth above the cut of a leg, or beside the arm below the armpit, stays on the body (`Avatar::trim`).
+- **Checks.** `-Dpart=wounds --run Play newbody` looks for open edges in all 1023 combinations of parts, near and far, and photographs every cut (`-Dstyles="plain bare big worn"` chooses some). Checked on 2027-01-01 for both bodies; not played by the owner yet.
+
 ## Villagers
 
 With the switch on, every second grown villager has the new body, always the same ones (`Avatar::one_of`, from their number). The others, children and lizard folk keep the old one. 30 villagers take the same time per frame either way.
 
 ## Not working on the new body yet
 
-- Wounds: a lost limb has no closed end.
 - The samples in `export/gear` cannot be worn in the game. Old armour is fitted in code.
 
 ## Checks

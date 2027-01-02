@@ -276,6 +276,7 @@ impl Cast {
                         let end = attempt(|| -> Flow<()> {
                             let o: Ref<Model> = (f)();
                             if !done { o.finish(&n); }
+                            if n.starts_with(&s!("w0")) { Avatar::trim(&o, false); }
                             this.all.put_quiet(n.clone(), o.clone());
                             #[allow(unreachable_code)] Flow::On
                         });
@@ -366,7 +367,7 @@ impl Cast {
             fun!(move || {
                 let o: Ref<Model> = (f)();
                 o.finish(&n);
-                if n.starts_with(&s!("under")) { Avatar::wrap(&o, man); } else if jewel { Avatar::hang(&o, man, ears); } else { Avatar::onto(&o, man, ears, !n.starts_with(&s!("hair"))); }
+                if n.starts_with(&s!("under")) { Avatar::trim(&o, true); Avatar::wrap(&o, man); } else if jewel { Avatar::hang(&o, man, ears); } else { Avatar::onto(&o, man, ears, !n.starts_with(&s!("hair"))); }
                 o
             })
         }, true)

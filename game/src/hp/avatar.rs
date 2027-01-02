@@ -40,6 +40,13 @@ const HIDE: i32 = 25;
 const EYES: i32 = 26;
 /// A corner with this cap is followed by a second one that says where it belongs on the old body, and how it moves and is coloured there.
 const MORE: i32 = 31;
+/// The round of the left and the right shoulder: parts of the trunk, but the arms bring them along where only arms are drawn.
+const ROUND: i32 = 10;
+/// For every part that can be cut off, the one it hangs on, see Biped.rig.
+const HANGS: [i32; 10] = [0, 0, 0, 2, 0, 4, 0, 6, 0, 8];
+/// The shapes as they were made, for the checks: a mesh forgets its own once it is on the graphics card.
+#[cfg(feature = "tests")]
+static SHAPES: std::sync::LazyLock<Mutex<HashMap<usize, (Arr<i32>, Arr<i32>)>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 /// Side of a picture sheet, as in Models.
 const SHEET: i32 = Models::S;
 
@@ -79,6 +86,9 @@ pub struct Kit {
     /// For the man and the woman: body without its head near and far, hair, and heads with each kind of ears near and far.
     body: [[Ref<bodies::Mesh>; 2]; 2],
     hair: [Ref<bodies::Mesh>; 2],
+    /// For both sexes, near and far: what closes the cut through every joint, on both sides of it. The neck of a head without its body lies apart.
+    wounds: [[Vec<Ref<bodies::Mesh>>; 2]; 2],
+    napes: [[Ref<bodies::Mesh>; 2]; 2],
     heads: [[[Ref<bodies::Mesh>; 2]; 3]; 2],
     /// The way from the head of the old body to the new one.
     /// For both sexes and every kind of ears: where they were on the old head, how much further than the head around them they moved and which way they look
@@ -291,6 +301,118 @@ impl Net {
     /// What the corner before this is on the old body. soft: soft parts that take it along, and how much of each.
     fn more(&mut self, a: &V, own: i32, red: i32, long: i32, gain: i32, soft: (i32, i32)) {
         self.v.extend([(a[0] as f32).to_bits() as i32, (a[1] as f32).to_bits() as i32, (a[2] as f32).to_bits() as i32, own, red, long, gain, soft.0, soft.1]);
+    }
+    fn part(&self, c: i32) -> i32 { self.v[c as usize * 9 + 7] & 31 }
+    fn at(&self, c: i32) -> V { [0, 1, 2].map(|k| f32::from_bits(self.v[c as usize * 9 + k] as u32) as f64) }
+    /// A triangle between two parts goes with the outer one, so that a cut leaves no gap and runs along a row of corners instead of zigzagging between two.
+    /// made: corners that are there twice.
+    fn whole(&mut self, t: [i32; 3], made: &mut HashMap<(i32, i32), i32>) -> [i32; 3] {
+        let p = t.map(|c| self.part(c));
+        if p[0] == p[1] && p[0] == p[2] { return t; }
+        let all = p.into_iter().max_by_key(|p| if *p < ROUND { *p } else { 0 }).unwrap();
+        t.map(|c| if self.part(c) == all { c } else {
+            *made.entry((c, all)).or_insert_with(|| {
+                let (n, from) = ((self.v.len() / 9) as i32, c as usize * 9);
+                self.v.extend_from_within(from..from + 18);
+                self.v[n as usize * 9 + 7] = self.v[n as usize * 9 + 7] & !31 | all;
+                n
+            })
+        })
+    }
+    /// The rings of corners where the triangles with these parts end, in the direction of their edges. open: where nothing follows at all, otherwise only where
+    /// other parts do.
+    fn rims(&self, tri: &[i32], of: &dyn Fn(i32) -> bool, open: bool) -> Vec<Vec<i32>> {
+        let cell = |c: i32| self.at(c).map(|x| (x / 2e-5).round() as i32);
+        let mut edges = HashMap::<([i32; 3], [i32; 3]), (bool, i32)>::new();
+        for t in tri.chunks(3) {
+            let mine = of(self.part(t[0]));
+            for k in 0..3 { edges.insert((cell(t[k]), cell(t[(k + 1) % 3])), (mine, t[k])); }
+        }
+        let mut next = HashMap::<[i32; 3], Vec<([i32; 3], i32)>>::new();
+        let mut order = Vec::new();
+        for t in tri.chunks(3) {
+            for k in 0..3 {
+                let (a, b) = (cell(t[k]), cell(t[(k + 1) % 3]));
+                if a == b || !edges[&(a, b)].0 { continue; }
+                if match edges.get(&(b, a)) { Some(o) => !open && !o.0, None => open } { next.entry(a).or_default().push((b, t[k])); order.push(a); }
+            }
+        }
+        let mut rings = Vec::new();
+        for start in order {
+            let (mut way, mut a) = (Vec::<([i32; 3], i32)>::new(), start);
+            while let Some((b, c)) = next.get_mut(&a).and_then(|v| v.pop()) {
+                way.push((a, c));
+                a = b;
+                // a ring that touches itself is two rings
+                if let Some(i) = way.iter().position(|x| x.0 == a) {
+                    let ring: Vec<i32> = way.drain(i..).map(|x| x.1).collect();
+                    if ring.len() > 2 { rings.push(ring); }
+                }
+            }
+        }
+        rings
+    }
+    /// Flesh and bone across such a ring, for this part. Its outermost corners are those of the skin and move with them in every way. back: how far the bone lies
+    /// behind the middle, as a share of the size.
+    fn close(&mut self, from: &Net, ring: &[i32], part: i32, back: f64) {
+        // around a ring: how far inside, where that is in the picture (bone inside 0.30 and its skin up to 0.40, see body.frag), how high, colour
+        const LAYERS: [(f64, f64, f64, i32); 9] = [(1., 1., 0., 0x8ca4dc), (0.95, 0.95, 0.03, 0x6878c8), (0.86, 0.86, 0.06, 0x443ab8), (0.66, 0.72, 0., 0x352c98), (0.46, 0.56, 0.04, 0x3c34a8),
+            (0.28, 0.41, 0.02, 0x352c98), (0.21, 0.31, 0.04, 0xffffff), (0.19, 0.29, 0.14, 0xffffff), (0.10, 0.14, 0.11, 0xffffff)];
+        let n = ring.len();
+        let ring: Vec<&[i32]> = ring.iter().rev().map(|c| &from.v[*c as usize * 9..*c as usize * 9 + 18]).collect();
+        let place = |c: &[i32], o: usize| [0, 1, 2].map(|k| f32::from_bits(c[o + k] as u32) as f64);
+        let byte = |v: i32, k: usize| (v as u32 >> (k * 8) & 255) as f64;
+        let mid = |o: usize| k3::times(&ring.iter().fold([0.; 3], |s, c| k3::add(&s, &place(c, o))), 1. / n as f64);
+        let (m, m_old) = (mid(0), mid(9));
+        let out = (0..n).fold([0.; 3], |s, i| k3::add(&s, &k3::cross(&k3::sub(&place(ring[i], 0), &m), &k3::sub(&place(ring[(i + 1) % n], 0), &m))));
+        let out = k3::times(&out, 1. / k3::len(&out).max(1e-12));
+        let size = ring.iter().map(|c| k3::len(&k3::sub(&place(c, 0), &m))).sum::<f64>() / n as f64;
+        let share = |c: &[i32], by: f64, all: &mut Vec<(i32, f64)>| for k in 0..4 {
+            let (j, w) = (byte(c[5], k) as i32, byte(c[6], k) / 255. * by);
+            if w <= 0. { continue; }
+            match all.iter_mut().find(|x| x.0 == j) { Some(x) => x.1 += w, None => all.push((j, w)) }
+        };
+        let mut middle = Vec::new();
+        for c in &ring { share(c, 1. / n as f64, &mut middle); }
+        let bone = [0., 0., -back * size];
+        let (start, first) = (self.v.len() / 9, self.t.len());
+        for (r, seen, high, col) in LAYERS.iter().copied().chain([(0., 0., 0.10, 0xffffff)]) {
+            for (i, c) in ring.iter().enumerate() {
+                let turn = i as f64 / n as f64 * std::f64::consts::TAU;
+                let torn = if r > 0.25 && r < 0.99 { 0.022 * ((turn * 5. + r * 9.).sin() + (turn * 11. - r * 23.).sin()) } else { 0. };
+                let go = |a: &V, m: &V| k3::add(&k3::add(&k3::lerp(m, a, r), &k3::times(&bone, 1. - r)), &k3::times(&out, (high + torn) * size));
+                let (at, old) = if r == 1. { (place(c, 0), place(c, 9)) } else { (go(&place(c, 0), &m), go(&place(c, 9), &m_old)) };
+                let (bones, pull) = if r == 1. { (c[5], c[6]) } else {
+                    let mut all: Vec<(i32, f64)> = middle.iter().map(|x| (x.0, x.1 * (1. - r))).collect();
+                    share(c, r, &mut all);
+                    all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                    all.resize(4, (0, 0.));
+                    (bytes4([0, 1, 2, 3].map(|k| all[k].0)), pulls(&[0, 1, 2, 3].map(|k| all[k].1)))
+                };
+                self.corner(&at, &out, col, bones, pull, part | MORE << 5 | Sculpt::STUMP << 16, word(0.5 + 0.5 * seen * turn.cos(), 0.5 + 0.5 * seen * turn.sin()));
+                let soft = bytes4([0, 1, 2, 3].map(|k| (byte(c[17], k) * r).round() as i32));
+                self.more(&old, 0, 0x8000, c[14], PLAIN_LONG, (c[16], soft));
+            }
+        }
+        for l in 0..LAYERS.len() {
+            for i in 0..n {
+                let [a, b] = [i, (i + 1) % n].map(|k| (start + (l * n + k) * 2) as i32);
+                let under = n as i32 * 2;
+                self.t.extend([a, b, b + under]);
+                if l + 1 < LAYERS.len() { self.t.extend([a, b + under, a + under]); }
+            }
+        }
+        // light falls on it as it lies
+        let mut way = vec![[0.; 3]; (self.v.len() / 9 - start) / 2];
+        for t in self.t[first..].chunks(3) {
+            let p = [0, 1, 2].map(|k| self.at(t[k]));
+            let q = k3::cross(&k3::sub(&p[1], &p[0]), &k3::sub(&p[2], &p[0]));
+            for c in t { let k = (*c as usize - start) / 2; way[k] = k3::add(&way[k], &q); }
+        }
+        for (k, q) in way.iter().enumerate() {
+            let q = if k >= LAYERS.len() * n || k3::len(q) < 1e-14 { out } else { k3::times(q, 1. / k3::len(q)) };
+            self.v[(start + k * 2) * 9 + 3] = Sculpt::oct(q[0], q[1], q[2]);
+        }
     }
     fn done(self, bones: usize) -> Ref<bodies::Mesh> { bodies::Mesh::new(&Arr::from_vec(self.v), &Arr::from_vec(self.t), bones as i32) }
 }
@@ -626,6 +748,14 @@ const HAIR: [i32; 4] = [16, 2288, 512, 512];
 const EYE: [i32; 4] = [560, 2288, 256, 256];
 const PLAIN: [i32; 2] = [16, 2840];
 const INK: i32 = 2288;
+/// Nearer to a cut than this is on it.
+const EDGE: f64 = 0.0002;
+/// Where a leg ends: how far above its joint, and how much higher for every metre outwards.
+const HIP: [f64; 2] = [-0.01, 0.25];
+/// The same for the line between the legs.
+const MIDDLE: f64 = 0.00001;
+/// The bone of a neck lies behind its middle.
+const NAPE: f64 = 0.30;
 /// Mean brightness of hair, so that the colours of the old hair look alike on it.
 const STRAND: f64 = 0.46;
 
@@ -681,9 +811,22 @@ impl Avatar {
     }
     pub fn kit() -> Option<&'static Kit> { KIT.get().and_then(|k| k.as_ref()) }
 
+    /// Where arms and legs can be cut off on the left side, outer ones first: the part that begins there, its skin, a place and the way outwards. The skin gets
+    /// corners along these planes, so that every cut is a clean line. Legs end about where those of clothes do, and between them in the middle of the body.
+    fn joints(g: &Skinned) -> Result<[(i32, &'static str, V, V); 4], String> {
+        let at = |n: &str, x: f64, y: f64| g.find(n).map(|i| k3::add(&g.nodes[i].wp, &[x, y, 0.])).ok_or(format!("the joint {} is missing", n));
+        Ok([(3, "body_arms", at("foreL", 0., 0.)?, [1., 0., 0.]), (2, "body_arms", at("armL", 0.0085, -0.02)?, [1., 0.12, 0.]),
+            (7, "body_legs", at("shinL", 0., 0.)?, [0., -1., 0.]), (6, "body_legs", at("legL", 0., HIP[0])?, [HIP[1], -1., 0.])])
+    }
+
     fn build(dir: &Path, sheet: i32, out: &List<Buf>) -> Result<Kit, String> {
-        let sk = Skinned::read(&dir.resolve(&s!("player_character.glb")))?;
-        let far = Skinned::read(&dir.resolve(&s!("player_character_lod1.glb")))?;
+        let mut sk = Skinned::read(&dir.resolve(&s!("player_character.glb")))?;
+        let mut far = Skinned::read(&dir.resolve(&s!("player_character_lod1.glb")))?;
+        for g in [&mut sk, &mut far] {
+            let all = Avatar::joints(g)?;
+            g.split("body_legs", 0., &[0.; 3], &[1., 0., 0.], MIDDLE);
+            for (_, m, p, n) in all { for s in [1., -1.] { g.split(m, s, &[p[0] * s, p[1], p[2]], &[n[0] * s, n[1], n[2]], EDGE); } }
+        }
         let need = |n: &str| sk.find(n).ok_or(format!("the joint {} is missing", n));
         let two = |n: &str| -> Result<[usize; 2], String> { Ok([need(&format!("{}R", n))?, need(&format!("{}L", n))?]) };
         let digits = |s: &str| -> Result<Vec<usize>, String> {
@@ -759,15 +902,26 @@ impl Avatar {
         let body = [0, 1].map(|w| {
             let flesh = Bare::muscles(w == 1);
             let m = [&sk, &far].map(|g| Avatar::mesh(g, &sk, w == 1, sheet, &old, &soft, bones, Ok((&flesh, &covered))));
-            m[0].lite.set(m[1].clone());
-            m
+            let [(near, n), (far, f)] = m;
+            near.lite.set(far.clone());
+            ([near, far], [n, f])
         });
-        let hair = [0, 1].map(|w| Avatar::mesh(&sk, &sk, w == 1, sheet, &old, &soft, bones, Err(&heads.warp[w])));
+        let (body, wounds) = { let [(a, x), (b, y)] = body; ([a, b], [x, y]) };
+        let hair = [0, 1].map(|w| Avatar::mesh(&sk, &sk, w == 1, sheet, &old, &soft, bones, Err(&heads.warp[w])).0);
         let node: Vec<i32> = heads.names.iter().map(|n| sk.find(n).unwrap_or(j.head) as i32).collect();
         let faces = [0, 1].map(|w| [0, 1, 2].map(|e| {
-            let m = [0, 1].map(|f| Avatar::face(&heads.of[w * 2 + f], e, &node, sheet, w == 1, bones));
+            let m = [0, 1].map(|f| Avatar::face(&heads.of[w * 2 + f], e, &node, sheet, w == 1).done(bones));
             m[0].lite.set(m[1].clone());
             m
+        }));
+        let napes = [0, 1].map(|w| [0, 1].map(|f| {
+            // the lowest place where the skin of a head ends; the others are eyes and mouth
+            let net = Avatar::face(&heads.of[w * 2 + f], -1, &node, sheet, w == 1);
+            let skin: Vec<i32> = net.t.chunks(3).filter(|t| net.v[t[0] as usize * 9 + 7] >> 16 & 255 == HIDE).flatten().copied().collect();
+            let low = |r: &Vec<i32>| r.iter().map(|c| net.at(*c)[1]).sum::<f64>() / r.len() as f64;
+            let mut end = Net::default();
+            if let Some(r) = net.rims(&skin, &|_| true, true).iter().min_by(|a, b| low(a).total_cmp(&low(b))) { end.close(&net, r, 1, NAPE); }
+            end.done(bones)
         }));
         let moves = [0, 1].map(|w| heads.of[w * 2 + 1].iter().filter(|p| p.kind == 0 && p.ear < 0).flat_map(|p| (0..p.own.len()).step_by(3).map(|c| ([p.a[c * 3], p.a[c * 3 + 1],
             p.a[c * 3 + 2]], p.own[c]))).filter(|x| x.0[2] > 0. && x.0[1] < 1.56).collect::<Vec<_>>());
@@ -814,7 +968,11 @@ impl Avatar {
         });
         let mut warp = heads.warp.into_iter();
         let warp = [warp.next().unwrap(), warp.next().unwrap()];
-        Ok(Kit { sk, j, world, holds, seen, reach, seen_reach, body, hair, heads: faces, warp, ears, skin, skins, moves, soft, shells: Mutex::new(HashMap::new()) })
+        #[cfg(feature = "tests")]
+        for w in 0..2 { for f in 0..2 {
+            for m in wounds[w][f].iter().chain([&body[w][f], &napes[w][f], &faces[w][0][f]]) { SHAPES.lock().unwrap().insert(m.ref_id(), (m.v.get(), m.i.get())); }
+        } }
+        Ok(Kit { sk, j, world, holds, seen, reach, seen_reach, body, hair, wounds, napes, heads: faces, warp, ears, skin, skins, moves, soft, shells: Mutex::new(HashMap::new()) })
     }
 
     /// Paints the sheet: colours, then relief and shine.
@@ -854,13 +1012,15 @@ impl Avatar {
         Ok([s.c, s.m])
     }
 
-    /// The body with its bands but without a head, or the hair.
+    /// The body with its bands but without a head, and its wounds; or the hair.
     #[allow(clippy::too_many_arguments)]
     /// of: for the body its muscles and whether painted clothes cover a place of the sheet, for the hair how the old head was bent.
-    fn mesh(g: &Skinned, sk: &Skinned, woman: bool, sheet: i32, old: &Old, soft: &[Soft], bones: usize, of: Result<(&Ref<crate::engine::anim::sculpt::Group>, &dyn Fn(f64, f64) -> i32), &Warp>) -> Ref<bodies::Mesh> {
+    fn mesh(g: &Skinned, sk: &Skinned, woman: bool, sheet: i32, old: &Old, soft: &[Soft], bones: usize, of: Result<(&Ref<crate::engine::anim::sculpt::Group>, &dyn Fn(f64, f64) -> i32), &Warp>) -> (Ref<bodies::Mesh>, Vec<Ref<bodies::Mesh>>) {
         let hair = of.is_err();
         let mut net = Net::default();
+        let (mut flesh, mut made) = (Vec::new(), HashMap::new());
         let node: Vec<usize> = g.nodes.iter().map(|n| sk.find(&n.name).unwrap_or(0)).collect();
+        let joints = Avatar::joints(g).unwrap_or([(0, "", [0.; 3], [0.; 3]); 4]);
         let sh = SHEET as f64;
         let on = if woman { 1. } else { 0. };
         let hems = of.as_ref().ok().map(|(_, covered)| Hems::new(g, on, covered));
@@ -877,12 +1037,15 @@ impl Avatar {
                 let left = if at[0] > 0. { 0 } else { 1 };
                 let upper = main.starts_with("arm") || main.starts_with("clav") || main == "chest";
                 let thigh = main.starts_with("leg") || main == "hips";
+                // what lies beyond a joint, however much the others pull there: an arm takes no chest along and a leg no hips
+                let side = [p.pos[c][0].abs(), p.pos[c][1], p.pos[c][2]];
+                let limb = joints.iter().find(|(_, s, at, n)| *s == m && k3::dot(&k3::sub(&side, at), n) > EDGE * k3::len(n) && side[0] > MIDDLE).map(|x| x.0 + if p.pos[c][0] > 0. { 0 } else { 2 });
                 let (part, zone) = match m {
                     "body_torso" => (0, 1),
                     // the round of the shoulder goes with the chest: what covers the one covers the other
-                    "body_arms" => if main.starts_with("clav") || main == "chest" { (2 + left * 2, 1) } else if upper { (2 + left * 2, 2) } else { (3 + left * 2, 3) },
+                    "body_arms" => (limb.unwrap_or(ROUND + left), if main.starts_with("clav") || main == "chest" { 1 } else if upper { 2 } else { 3 }),
                     "body_hands" => (3 + left * 2, 8),
-                    "body_legs" => if thigh { (6 + left * 2, 4) } else { (7 + left * 2, 5) },
+                    "body_legs" => (limb.unwrap_or(0), if thigh { 4 } else { 5 }),
                     "body_feet" => (7 + left * 2, 6),
                     _ => match p.mesh.as_str() {
                         "Belt_Strap" => (0, BELT),
@@ -936,12 +1099,28 @@ impl Avatar {
                     }
                 }
             }
-            net.t.extend(p.tri.iter().map(|i| number[*i as usize]));
+            for t in p.tri.chunks(3) {
+                let t = [0, 1, 2].map(|k| number[t[k] as usize]);
+                let t = if hair { t } else { net.whole(t, &mut made) };
+                net.t.extend(t);
+                if skin { flesh.extend(t); }
+            }
         }
-        net.done(bones)
+        let mut wounds = Vec::new();
+        if !hair {
+            for k in 1..HANGS.len() as i32 {
+                let off = |p: i32| p == k || p < ROUND && HANGS[p as usize] == k && p != 0;
+                let mut end = Net::default();
+                // the head is another mesh, so there the skin simply ends
+                for r in net.rims(&flesh, &|p| !off(p), k == 1) { end.close(&net, &r, HANGS[k as usize], if k == 1 { NAPE } else { 0. }); }
+                if k > 1 { for r in net.rims(&flesh, &off, false) { end.close(&net, &r, k, 0.); } }
+                wounds.push(end.done(bones));
+            }
+        }
+        (net.done(bones), wounds)
     }
-    /// A head with one kind of ears.
-    fn face(of: &[Piece], ears: i32, node: &[i32], sheet: i32, woman: bool, bones: usize) -> Ref<bodies::Mesh> {
+    /// A head with one kind of ears, or without any.
+    fn face(of: &[Piece], ears: i32, node: &[i32], sheet: i32, woman: bool) -> Net {
         let mut net = Net::default();
         let on = if woman { 1. } else { 0. };
         for p in of {
@@ -963,7 +1142,7 @@ impl Avatar {
             }
             net.t.extend(p.t.iter().map(|i| number[*i as usize]));
         }
-        net.done(bones)
+        net
     }
     /// Hair, a beard or a piece of jewellery made for the old head, laid onto the new one. Call before it is drawn for the first time.
     /// ears: the kind this one has; what lies around them moves as far as they do.
@@ -1080,6 +1259,52 @@ impl Avatar {
         m.near.set(near);
         m.far.set(far);
     }
+    /// Clothes are divided by the bones that move them, so that a trouser leg reaches far up the hip and a sleeve down the side of the chest. What lies above the
+    /// place where a leg is cut off, or below the armpit beside the arm, stays with the trunk: it would hang over the wound or leave a hole.
+    /// straps: what lies on the shoulder stays there as well.
+    pub fn trim(m: &Ref<cast::Model>, straps: bool) {
+        let rig = m.rig.peek();
+        let joint = ["legL", "legR", "armL", "armR"].map(|n| rig.find(&Str::from(n)));
+        if joint.iter().any(|j| *j < 0) { return; }
+        let parts = joint.map(|j| rig.get(j).part.get());
+        let lay = |o: &Ref<bodies::Mesh>| -> Ref<bodies::Mesh> {
+            if o.is_null() || o.v.peek().is_null() { return o.clone(); }
+            let mut v: Vec<i32> = o.v.peek().slice().to_vec();
+            let mut t: Vec<i32> = o.i.peek().slice().to_vec();
+            let mut made = HashMap::<i32, i32>::new();
+            for t in t.chunks_mut(3) {
+                let high = t.iter().any(|c| {
+                    let c = &v[*c as usize * 9..*c as usize * 9 + 9];
+                    let Some(k) = parts.iter().position(|p| *p == c[7] & 31) else { return false; };
+                    let b = rig.get(joint[k]);
+                    let (x, y) = (f32::from_bits(c[0] as u32) as f64, f32::from_bits(c[1] as u32) as f64);
+                    if k < 2 { return y > b.y.get() + HIP[0] + 0.012 + HIP[1] * (x.abs() - b.x.get().abs()); }
+                    // how far along the arm, which hangs at a slant here, and how far from it towards the body
+                    let way = [b.tx.get().abs() - b.x.get().abs(), b.ty.get() - b.y.get()];
+                    let long = hypot(way[0], way[1]).max(1e-6);
+                    let (x, y) = (x.abs() - b.x.get().abs(), y - b.y.get());
+                    let (along, inside) = ((x * way[0] + y * way[1]) / long, (x * way[1] - y * way[0]) / long);
+                    along > 0. && inside > 0.035 + 0.2 * along.min(0.2) || straps && along < 0.015
+                });
+                if !high { continue; }
+                for c in t.iter_mut() {
+                    *c = *made.entry(*c).or_insert_with(|| {
+                        let (n, at) = ((v.len() / 9) as i32, *c as usize * 9);
+                        v.extend_from_within(at..at + 9);
+                        if parts.contains(&(v[at + 7] & 31)) { v[n as usize * 9 + 7] &= !31; }
+                        n
+                    });
+                }
+            }
+            if made.is_empty() { return o.clone(); }
+            let n = bodies::Mesh::new(&Arr::from_vec(v), &Arr::from_vec(t), rig.size());
+            n.lite.set(o.lite.get());
+            n
+        };
+        let (near, far) = (lay(m.near.peek()), lay(m.far.peek()));
+        m.near.set(near);
+        m.far.set(far);
+    }
     /// Underwear made for the old body: what would lie inside the new one comes out as far as it stood off the old skin.
     pub fn wrap(m: &Ref<cast::Model>, man: bool) {
         let Some(kit) = Avatar::kit() else { return; };
@@ -1171,8 +1396,8 @@ impl Avatar {
         }
         on
     }
-    /// The next figure is drawn with this body, seen from cx, cy, cz.
-    pub fn show(p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, s: f64, woman: bool) {
+    /// The next figure is drawn with this body, seen from cx, cy, cz. mask: the parts it still has.
+    pub fn show(p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, s: f64, woman: bool, mask: i32) {
         let Some(kit) = Avatar::kit() else { return; };
         let n = kit.sk.nodes.len();
         let body = p.body.get();
@@ -1181,10 +1406,11 @@ impl Avatar {
         let state = if body.is_null() { None } else { Some(body.s.lock().unwrap()) };
         let state = state.as_ref().and_then(|s| s.as_ref());
         let build = state.and_then(|s| s.build.clone());
-        let (q, at) = match state {
+        let (mut q, mut at) = match state {
             Some(st) if body.live.get() => (st.sq.clone(), st.sp.clone()),
             _ => kit.follow(p, s),
         };
+        kit.stay(&sh, p, &mut q, &mut at, s, mask);
         // joints, as wide as this person is there
         let mut up: Vec<Option<usize>> = vec![None; n];
         for i in 0..n {
@@ -1224,12 +1450,47 @@ impl Avatar {
         kit.first(&m);
         *NEXT.lock().unwrap() = Some((m, woman));
     }
+    /// For the checks: how many edges of skin lead nowhere when only these parts are there, for every mask.
+    #[cfg(feature = "tests")]
+    pub fn gaps(woman: bool, far: bool, masks: &[i32]) -> Vec<usize> {
+        let Some(kit) = Avatar::kit() else { return Vec::new(); };
+        let (w, f) = (woman as usize, far as usize);
+        let has = |mask: i32, p: i32| mask >> p & 1 != 0;
+        // every edge with the parts it is there for, and the cut it belongs to (0: skin)
+        let mut edges = HashMap::<([i32; 3], [i32; 3]), Vec<(i32, i32)>>::new();
+        let shapes = SHAPES.lock().unwrap();
+        let mut see = |m: &Ref<bodies::Mesh>, cut: i32, only: i32| {
+            let (v, t) = &shapes[&m.ref_id()];
+            for t in t.slice().chunks(3) {
+                let g = t.iter().map(|c| v[*c * 9 + 7]).collect::<Vec<i32>>();
+                let p = if g[0] & 31 >= ROUND { 0 } else { g[0] & 31 };
+                assert!(g.iter().all(|x| x & 31 == g[0] & 31), "a triangle between two parts");
+                if ![HIDE, Sculpt::STUMP].contains(&(g[0] >> 16 & 255)) || only >= 0 && p != only { continue; }
+                let c = [0, 1, 2].map(|k| [0, 1, 2].map(|i| (f32::from_bits(v[t[k] * 9 + i] as u32) as f64 / 2e-5).round() as i32));
+                for k in 0..3 { if c[k] != c[(k + 1) % 3] {
+                    let e = edges.entry((c[k], c[(k + 1) % 3])).or_default();
+                    if !e.contains(&(cut, p)) { e.push((cut, p)); }
+                } }
+            }
+        };
+        see(&kit.body[w][f], 0, -1);
+        see(&kit.heads[w][0][f], 0, -1);
+        for k in 1..HANGS.len() as i32 { see(&kit.wounds[w][f][k as usize - 1], k, -1); }
+        see(&kit.napes[w][f], 1, 1);
+        let none = Vec::new();
+        // those with the same on both sides are never open
+        let some: Vec<(&Vec<(i32, i32)>, &Vec<(i32, i32)>)> = edges.iter().map(|(e, a)| (a, edges.get(&(e.1, e.0)).unwrap_or(&none))).filter(|(a, b)| a != b).collect();
+        masks.iter().map(|m| {
+            let there = |l: &Vec<(i32, i32)>| l.iter().any(|(cut, p)| has(*m, *p) && (*cut == 0 || has(*m, *cut) != has(*m, HANGS[*cut as usize])));
+            some.iter().filter(|(a, b)| there(a) && !there(b)).count()
+        }).collect()
+    }
     pub fn shown() -> Arr<f32> { NEXT.lock().unwrap().as_ref().map(|n| n.0.clone()).unwrap_or(Arr::NULL) }
     pub fn take() -> Option<(Arr<f32>, bool)> { NEXT.lock().unwrap().take() }
 
-    /// Draws body, head and hair. hide: zones below clothes.
+    /// Draws body, head and hair, and closes what was cut. hide: zones below clothes.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(B: &Ref<Bodies>, n: &(Arr<f32>, bool), p: &Ref<Person>, looks: &Arr<i32>, mask: i32, hurt: f32, gone: f32, glow: f32, light: f32,
+    pub fn draw(B: &Ref<Bodies>, n: &(Arr<f32>, bool), p: &Ref<Person>, looks: &Arr<i32>, mask: i32, cuts: i32, hurt: f32, gone: f32, glow: f32, light: f32,
         mut hide: i32, near: bool, under: bool) {
         let Some(kit) = Avatar::kit() else { return; };
         let w = n.1 as usize;
@@ -1248,7 +1509,17 @@ impl Avatar {
         let cloth = if under { 2 } else if p.under_color.get() == Bare::st().COLORS[0] { 0 } else { 1 };
         let marks = p.marks() | cloth << 21 | if under { p.under.get() << 23 | (p.female.get() as i32) << 26 } else { 0 };
         let art: Arr<i32> = p.art_bits();
-        B.draw_15(&kit.body[w][far], &n.0, mask, 0, 0, &art, skin, p.under_color.get(), p.ink.get(), hurt, gone, glow, light, hide, marks);
+        let has = |p: i32| mask >> p & 1 != 0;
+        // the rounds of the shoulders belong to the trunk, or to arms that are drawn alone without being cut off
+        let all = [0, 1].iter().fold(mask & ((1 << ROUND) - 1), |m, s| if has(0) || cuts == 0 && has(2 + s * 2) { m | 1 << (ROUND + s) } else { m });
+        if cuts != 0 {
+            for k in 1..HANGS.len() as i32 {
+                if has(k) == has(HANGS[k as usize]) { continue; }
+                let m = if k == 1 && has(1) { &kit.napes[w][far] } else { &kit.wounds[w][far][k as usize - 1] };
+                B.draw_15(m, &n.0, mask, 0, 0, &Arr::NULL, 0xffffff, 0xffffff, 0xffffff, hurt, gone, glow, light, 0, 0);
+            }
+        }
+        B.draw_15(&kit.body[w][far], &n.0, all, 0, 0, &art, skin, p.under_color.get(), p.ink.get(), hurt, gone, glow, light, hide, marks);
         if mask & 2 == 0 { return; }
         let ears = p.ears.get().clamp(0, 2) as usize;
         B.draw_15(&kit.heads[w][ears][far], &n.0, mask, p.art_face(), 1, looks, skin, p.hair_color.get(), p.ink.get(), hurt, gone, glow, light, hidden, marks);
@@ -1493,6 +1764,24 @@ impl Kit {
         // what the soft parts are called there
         let soft = SOFT.iter().flat_map(|n| if *n == "belly" { vec![n.to_string()] } else { vec![format!("{}L", n), format!("{}R", n)] }).map(|n| r.find(&Str::from(n))).collect();
         Shell { of, from, size, soft }
+    }
+    /// Joints of parts that are gone stay where they were at rest beside those that are left, so that no skin is drawn out towards them.
+    fn stay(&self, sh: &Shell, p: &Ref<Pose>, q: &mut [T], at: &mut [V], s: f64, mask: i32) {
+        let n = &self.sk.nodes;
+        let mut here = vec![false; n.len()];
+        for i in 0..n.len() {
+            here[i] = match sh.from[i] { Some((o, _)) => mask >> p.rig.get(o as i32).part.get() & 1 != 0, None => if i <= self.j.hips || n[i].parent < 0 { mask & 1 != 0 } else { here[n[i].parent as usize] } };
+        }
+        if here.iter().all(|x| *x) { return; }
+        let Some(first) = (0..n.len()).find(|i| here[*i]) else { return; };
+        let mut by: Vec<usize> = (0..n.len()).collect();
+        for i in 0..n.len() {
+            if here[i] { continue; }
+            by[i] = if n[i].parent < 0 { first } else { by[n[i].parent as usize] };
+            let u = by[i];
+            at[i] = k3::add(&at[u], &k3::rot(&q[u], &k3::times(&k3::sub(&n[i].wp, &n[u].wp), s)));
+            q[i] = q[u];
+        }
     }
     /// The new bones of an old pose that something else moves, such as a falling body.
     fn follow(&self, p: &Ref<Pose>, s: f64) -> (Vec<T>, Vec<V>) {

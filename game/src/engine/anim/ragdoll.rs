@@ -423,6 +423,19 @@ impl Ragdoll {
                 p.wp[i].set(2, self.z[self.head[i]]);
             }
         }
+        // what was cut off goes along at rest beside what is left, or skin and clothes near the cut would be drawn out to the place where it was
+        let first: i32 = (0..self.head.len()).find(|i| self.has[*i]).unwrap_or(-1);
+        if first >= 0 {
+            for i in 0..self.head.len() {
+                let b: Ref<rig::Bone> = self.rig.get(i);
+                if self.has[i] || b.rides() { continue; }
+                let mut u: i32 = b.parent.get();
+                while u >= 0 && !self.has[u] { u = self.rig.bones.at(u).parent.get(); }
+                if u < 0 { u = first; }
+                p.wq.set(i, p.wq[u].copy());
+                p.wp.set(i, p.point(u, b.x.get(), b.y.get(), b.z.get(), self.s.get()));
+            }
+        }
         for i in 0..self.head.len() {
             let b: Ref<rig::Bone> = self.rig.get(i);
             if b.mid.get() <= 0 || self.has[b.mid.get()] == self.has[b.parent.get()] { continue; }

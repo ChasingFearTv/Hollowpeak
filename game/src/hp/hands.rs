@@ -247,7 +247,7 @@ impl Hands {
         let gone: f32 = (1. - a.vis()) as f32;
         let hurt: f32 = (if a.hurt() > 0.35 { 1. } else { a.hurt() * 1.5 }) as f32;
         let arms: i32 = 1_i32 << 2 | 1_i32 << 3 | 1_i32 << 4 | 1_i32 << 5;
-        if !self.pose.peek().body.peek().is_null() { Avatar::show(&self.pose.get(), 0., 0., 0., self.size(), a.person.peek().female.get()); }
+        if !self.pose.peek().body.peek().is_null() { Avatar::show(&self.pose.get(), 0., 0., 0., self.size(), a.person.peek().female.get(), -1); }
         Figure::draw(&B, &self.g.cast, &a.model.get(), a.fit(), &a.person.get(), &a.worn, &a.wear.get(), &self.pose.peek().matrices(0., 0., 0., self.size()),
             arms, 0, &a.looks, a.tint_a.get(), a.tint_b.get(), hurt, gone, a.ghost.get(), -1., true);
         let t: Ref<items::Tool> = a.tool.get();

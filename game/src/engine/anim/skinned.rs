@@ -94,6 +94,28 @@ pub struct Prim {
     pub tri: Vec<u32>,
 }
 
+impl Prim {
+    /// A new corner on the way from a to b; returns its number.
+    fn between(&mut self, a: usize, b: usize, t: f64) -> u32 {
+        for l in [&mut self.pos, &mut self.key_pos, &mut self.nor, &mut self.key_nor] { let v = lerp(&l[a], &l[b], t); l.push(v); }
+        self.uv.push([0, 1].map(|k| self.uv[a][k] + (self.uv[b][k] - self.uv[a][k]) * t));
+        let mut all: Vec<(usize, f64)> = Vec::new();
+        for (c, by) in [(a, 1. - t), (b, t)] {
+            for k in 0..4 {
+                let (j, w) = (self.joints[c][k], self.weights[c][k] * by);
+                if w <= 0. { continue; }
+                match all.iter_mut().find(|x| x.0 == j) { Some(x) => x.1 += w, None => all.push((j, w)) }
+            }
+        }
+        all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        all.resize(4, (0, 0.));
+        let sum = all.iter().map(|x| x.1).sum::<f64>().max(1e-9);
+        self.joints.push([0, 1, 2, 3].map(|k| all[k].0));
+        self.weights.push([0, 1, 2, 3].map(|k| all[k].1 / sum));
+        self.pos.len() as u32 - 1
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct Material {
     pub name: String,
@@ -250,6 +272,39 @@ impl File {
 }
 
 impl Skinned {
+    /// Gives the surface of one material corners along a plane (place and way), on the side of the body where x has the sign of side (0: both). Its shape stays the same.
+    /// near: what lies nearer to the plane is on it.
+    pub fn split(&mut self, material: &str, side: f64, at: &V, way: &V, near: f64) {
+        let way = times(way, 1. / len(way));
+        let of: Vec<bool> = self.materials.iter().map(|m| m.name == material).collect();
+        for p in self.prims.iter_mut().filter(|p| p.material >= 0 && of[p.material as usize]) {
+            let far: Vec<f64> = p.pos.iter().map(|q| { let d = dot(&sub(q, at), &way); if d.abs() <= near { 0. } else { d } }).collect();
+            let mut made = HashMap::<(u32, u32), u32>::new();
+            let mut tri = Vec::with_capacity(p.tri.len());
+            for t in std::mem::take(&mut p.tri).chunks(3) {
+                let d = [0, 1, 2].map(|k| far[t[k] as usize]);
+                if t.iter().any(|c| p.pos[*c as usize][0] * side < -1e-5) || d.iter().all(|x| *x >= 0.) || d.iter().all(|x| *x <= 0.) { tri.extend(t); continue; }
+                let mut ends = [Vec::new(), Vec::new()];
+                for k in 0..3 {
+                    let (a, b) = (t[k], t[(k + 1) % 3]);
+                    let (x, y) = (d[k], d[(k + 1) % 3]);
+                    if x >= 0. { ends[0].push(a); }
+                    if x <= 0. { ends[1].push(a); }
+                    if x * y < 0. {
+                        let c = *made.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                            // the same way round on both sides of a seam, so that it stays closed
+                            let (a, b, x, y) = if p.pos[a as usize].partial_cmp(&p.pos[b as usize]) == Some(std::cmp::Ordering::Greater) { (b, a, y, x) } else { (a, b, x, y) };
+                            p.between(a as usize, b as usize, x / (x - y))
+                        });
+                        ends[0].push(c);
+                        ends[1].push(c);
+                    }
+                }
+                for e in &ends { for k in 1..e.len().max(1) - 1 { tri.extend([e[0], e[k], e[k + 1]]); } }
+            }
+            p.tri = tri;
+        }
+    }
     pub fn read(f: &Path) -> Result<Skinned, String> {
         let bytes: Vec<u8> = Files::read_all_bytes(f).slice().iter().map(|b| *b as u8).collect();
         let word = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]) as usize;

@@ -99,7 +99,7 @@ impl Figure {
             B.head_set.set(1);
             p.head_on(&B.head, true);
             let u: Ref<cast::Model> = if p.under.get() == 0 { Ref::NULL } else { cast.part_on(&s!("under"), p) };
-            Avatar::draw(B, n, p, looks, mask, hurt, gone, glow, light, hide, near, !u.is_null());
+            Avatar::draw(B, n, p, looks, mask, cuts, hurt, gone, glow, light, hide, near, !u.is_null());
             if !u.is_null() {
                 B.draw_15(&Figure::pick(&u, near), mt, mask, 0, 0, &Arr::NULL, p.under_color.get(), Figure::trim(p.under_color.get()), 0, hurt, gone, glow,
                     light, hide, 0);

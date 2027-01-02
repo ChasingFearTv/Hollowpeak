@@ -1041,7 +1041,7 @@ impl Play {
                 Play::shot(&t("1p_armour"));
                 for i in 0..6 { a.worn.set(i, Ref::NULL); }
             }
-            if before { continue; }
+            if before && !part("wounds") { continue; }
             g.opt.hero.set(false);
             home();
             Play::step(20);
@@ -1050,6 +1050,68 @@ impl Play {
             g.opt.hero.set(true);
             Play::step(20);
             Play::ok(&cat!(sex, ": and the new one again"), !a.pose.peek().body.peek().is_null());
+            if part("wounds") {
+                // every joint cut through once, both ends seen from near: nothing open, nothing drawn out. -Dbefore=true shows the old body, -Dstyles= picks some
+                let some: Str = rt::text::setting_or(&s!("styles"), &s!("plain bare big worn"));
+                if before { g.opt.hero.set(false); }
+                home();
+                let whole: i32 = a.model.peek().rig.peek().all_parts();
+                let w: bool = sex.equals(&s!("woman"));
+                for far in [false, true] {
+                    let masks: Vec<i32> = (1..0x400).collect();
+                    let gaps: Vec<usize> = Avatar::gaps(w, far, &masks);
+                    let usual: usize = gaps[0x3ff - 1];
+                    let mut open: Vec<String> = Vec::new();
+                    for (m, n) in masks.into_iter().zip(gaps) {
+                        // eyes and mouth are openings of every head
+                        if n != if m & 2 != 0 { usual } else { 0 } { open.push(format!("{:x}: {}", m, n)); }
+                    }
+                    Play::ok(&t(&format!("every cut is closed{} ({} of 1023 open {:?}, whole {})", if far { " far away" } else { "" }, open.len(), &open[..open.len().min(6)], usual)), open.is_empty());
+                }
+                let begun: Ref<Person> = a.person.get();
+                for (style, parts) in [("plain_", vec![1, 2, 3, 4, 5, 6, 7, 8, 9]), ("bare_", vec![1, 2, 6, 7]), ("big_", vec![1, 2, 3, 6, 7]), ("worn_", vec![1, 2, 3, 6, 7])] {
+                    if !some.as_str().split(' ').any(|x| style.starts_with(x)) { continue; }
+                    let q: Ref<Person> = begun.copy();
+                    if style == "bare_" { q.under.set(1); }
+                    if style == "big_" { for i in 0..q.part.len() { if i != 11 { q.part.set(i, 1.); } } q.build.set(1.); }
+                    a.looks(&q);
+                    if style == "worn_" { for (i, k) in [(1, wear::Slot::CHEST), (2, wear::Slot::LEGS)] { a.worn.set(i, Wear::new(k, 0, Rarity::at(0), wear::Boon::at(0))); } }
+                    Play::step(1);
+                    Play::until(30., &{ let g = g.clone(); fun!(move || !g.cast.busy()) });
+                    for k in parts {
+                        for (n, by) in [("a", 2.5), ("b", 0.7)] {
+                            a.set_mask(whole);
+                            a.set_cuts(0);
+                            a.limps.clear();
+                            g.opt.view.set(if k > 5 { 1.5 } else { 1.1 });
+                            p.pitch.set(if k > 5 { -0.45 } else if k == 1 && n == "a" { 0.30 } else { -0.15 });
+                            a.f.peek().ready.set(0.);
+                            Play::step(25);
+                            let was: f64 = a.yaw();
+                            a.set_yaw(was + by);
+                            Play::step(0);
+                            let l: Ref<actor::Limp> = a.sever(k, &Ref::NULL);
+                            if l.is_null() { Play::ok(&t(&format!("part {} comes off", k)), false); continue; }
+                            // held beside the body for the picture
+                            let side: f64 = if k == 1 { 0. } else if k % 4 > 1 { 1. } else { -1. };
+                            let o = Q::rot(&Q::axis(0., 1., 0., a.yaw()), side * 0.22, if k == 1 { 0.22 } else if k > 5 { -0.02 } else { 0.05 }, if k > 5 { 0.25 } else { 0. });
+                            let r = l.r.get();
+                            for i in 0..r.np.get() {
+                                r.x.add(i, o[0]); r.y.add(i, o[1]); r.z.add(i, o[2]);
+                                r.ox.set(i, r.x[i]); r.oy.set(i, r.y[i]); r.oz.set(i, r.z[i]);
+                            }
+                            Play::shot(&cat!(sex, "_cut_", Str::from(style), k, Str::from(n)));
+                            a.set_yaw(was);
+                        }
+                    }
+                }
+                for i in 0..6 { a.worn.set(i, Ref::NULL); }
+                a.set_mask(whole);
+                a.set_cuts(0);
+                a.limps.clear();
+                a.looks(&begun);
+                g.opt.view.set(2.6);
+            }
             if part("fall") && sex.equals(&sexes.split(&s!(" ")).iter().last().unwrap()) {
                 home();
                 let b: Ref<actor::Blow> = actor::Blow::new();
