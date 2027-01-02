@@ -48,7 +48,8 @@ fn once(name: &str) -> bool {
 /// Frames a second of the ones that go round.
 fn rate(name: &str) -> f64 {
     match name.split(' ').next().unwrap_or("") {
-        "lightning_arc" => 24.,
+        "lightning_arc" | "trail_wisp" => 24.,
+        "trail_flame" => 22.,
         "lightning_orb" | "lightning_ring" | "wind_tornado" => 20.,
         "fire_orb" => 18.,
         "fire_plume" | "wind_ring" => 16.,

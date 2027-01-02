@@ -393,6 +393,7 @@ impl Play {
             "beds" => { Play::beds(); }
             "spells" => { Play::spells(); }
             "grimoire" => { Play::grimoire(); }
+            "trails" => { Play::trails(); }
             "itemlist" => { Play::itemlist(); }
             "loot" => { Play::loot(); }
             "ground" => { Play::ground(); }
@@ -455,7 +456,7 @@ impl Play {
             s!("kit"), s!("old"), s!("lock"), s!("swim"), s!("swim2"), s!("drown"), s!("charms"), s!("grave"), s!("travel"), s!("map"), s!("cavemap"),
             s!("wind"), s!("suits"), s!("lamps"), s!("nature"), s!("hearts"), s!("memory"), s!("pace"), s!("herd"), s!("stock"), s!("habitat"), s!("fiends1"),
             s!("fiends2"), s!("dragon"), s!("worlds"), s!("houses"), s!("ledge"), s!("climb"), s!("cave"), s!("save"), s!("mobs"), s!("risers"), s!("honey"),
-            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("grimoire"), s!("itemlist"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
+            s!("mats"), s!("sail"), s!("waters"), s!("beds"), s!("labpbr"), s!("spells"), s!("grimoire"), s!("trails"), s!("itemlist"), s!("loot"), s!("ground"), s!("art"), s!("armor"), s!("faces"), s!("styles")].iter() {
             if want.contains(&s!("weatherproof")) { Play::weather_run(); break; }
             if want.contains(&s!("wxlook")) { Play::weather_look(); break; }
             if want.is_empty() || want.contains(&s) {
@@ -4308,6 +4309,91 @@ impl Play {
         Play::clearing();
     }
     /// The item list of creative mode: the spell books, and the perk cards that can be equipped from it.
+    /// Every flying spell seen from the side as it passes, and from behind as one casts it: it leaves a wake that lasts after it and then goes.
+    pub fn trails() {
+        Play::arena();
+        let p: Ref<Player> = Play::st().g.peek().player.get();
+        let a: Ref<Actor> = p.a.clone();
+        let (hx, hz) = (a.m.x(), a.m.z());
+        let X: i32 = hx.floor() as i32;
+        let Y: i32 = a.m.y().floor() as i32;
+        let Z: i32 = hz.floor() as i32;
+        Play::st().g.peek().world.get().begin();
+        for i in -18..=18 {
+            for j in -18..=18 {
+                Play::st().g.peek().world.get().set(X + i, Y - 1, Z + j, Blocks::BR_STONE, 0);
+                for k in 0..10 {
+                    if Play::st().g.peek().world.peek().get(X + i, Y + k, Z + j) != 0 { Play::st().g.peek().world.get().set(X + i, Y + k, Z + j, 0, 0); }
+                }
+            }
+        }
+        Play::st().g.peek().world.get().end();
+        Play::step(60);
+        for s in Spell::values().iter() { p.knows.set(s.ordinal(), 1); }
+        let yaw: f64 = p.yaw.get();
+        let (fwd, side) = ([yaw.sin(), -yaw.cos()], [yaw.cos(), yaw.sin()]);
+        let film: Str = rt::text::setting_or(&s!("film"), &s!("FIREBALL"));
+        let cases: [(&str, Spell, bool, f64); 6] = [("fireball", Spell::FIREBALL, false, 22.), ("firebolt", Spell::FIREBOLT, false, 30.),
+            ("icelance", Spell::ICE_LANCE, false, 26.), ("spark", Spell::BOLT, false, 28.), ("shadow", Spell::SHADOW_BOLT, false, 24.),
+            ("wind", Spell::GALE, true, 20.)];
+        for (name, s, wind, speed) in cases {
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().magic.clear();
+            p.yaw.set(yaw);
+            p.pitch.set(0.04);
+            Play::st().g.peek().time.set(0.74);
+            Play::step(20);
+            // across the view, from the left
+            let (x, z) = (hx + fwd[0] * 8. - side[0] * 9., hz + fwd[1] * 8. - side[1] * 9.);
+            let f = Play::st().g.peek().magic.shoot(s, &a, x, Y as f64 + 1.9, z, side[0] * speed, if s == Spell::FIREBALL { 1.6 } else { 0. },
+                side[1] * speed, 0.75, 1., if wind { 0.6 } else { 0.2 });
+            f.wind.set(wind);
+            let seen = (12. / speed * 60.) as i32;
+            let mut left: i32 = 0;
+            for k in 1..=48 {
+                if Str::lit(name).to_upper_case().equals(&film) && k % 2 == 0 && k <= 44 { Play::shot(&cat!("tr_film_", 100 + k)); } else {
+                    Play::step(1);
+                }
+                if k == seen { Play::shot(&cat!("tr_", name, "_side")); }
+                if k == 47 { left = Play::st().g.peek().magic.wakes.count(); }
+            }
+            Play::step(120);
+            let gone = Play::st().g.peek().magic.wakes.count();
+            Play::ok(&cat!(name, ": its wake stays behind it (", left, ") and then goes (", gone, ")"), left == 1 && gone == 0);
+        }
+        // and as the one who casts it sees it
+        for (name, s) in [("fireball", Spell::FIREBALL), ("icelance", Spell::ICE_LANCE), ("shadow", Spell::SHADOW_BOLT), ("spark", Spell::BOLT)] {
+            Play::st().g.peek().mobs.clear();
+            Play::st().g.peek().magic.clear();
+            p.yaw.set(yaw);
+            p.pitch.set(0.08);
+            Play::step(30);
+            p.spell.set(s);
+            p.mana.set(p.max_mana());
+            p.rests.fill(0.);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_G, true);
+            Play::step(1);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_G, false);
+            Play::step(26);
+            Play::shot(&cat!("tr_", name, "_cast"));
+            // and through the eyes
+            let first: bool = p.first.get();
+            p.first.set(true);
+            Play::st().g.peek().magic.clear();
+            p.yaw.set(yaw);
+            p.pitch.set(0.08);
+            p.mana.set(p.max_mana());
+            p.rests.fill(0.);
+            Play::step(30);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_G, true);
+            Play::step(1);
+            Play::st().w.peek().fake(keyc::GLFW_KEY_G, false);
+            Play::step(24);
+            Play::shot(&cat!("tr_", name, "_eyes"));
+            p.first.set(first);
+        }
+        Play::st().g.peek().magic.clear();
+    }
     pub fn itemlist() {
         Play::arena();
         Play::st().g.peek().creative.set(true);

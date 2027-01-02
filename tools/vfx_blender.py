@@ -24,6 +24,15 @@ FRAMES, SIZE, ACROSS = 16, 256, 4
 TAU = math.tau
 
 
+def write_sheet(name, atlas):
+    whole = bpy.data.images.new("atlas_" + name, SIZE * ACROSS, SIZE * ACROSS, alpha=True)
+    whole.pixels.foreach_set(atlas.ravel())
+    whole.filepath_raw = os.path.join(OUT, name + ".png")
+    whole.file_format = "PNG"
+    whole.save()
+    bpy.data.images.remove(whole)
+
+
 class Graph:
     """A few words for building shader nodes. Numbers and sockets can be mixed freely."""
 
@@ -243,12 +252,7 @@ class Effect:
                 # pictures count their rows from below: the first frame goes into the upper left
                 row, col = ACROSS - 1 - f // ACROSS, f % ACROSS
                 atlas[row * SIZE:(row + 1) * SIZE, col * SIZE:(col + 1) * SIZE] = pixels.reshape(SIZE, SIZE, 4)
-        whole = bpy.data.images.new("atlas_" + self.name, SIZE * ACROSS, SIZE * ACROSS, alpha=True)
-        whole.pixels.foreach_set(atlas.ravel())
-        whole.filepath_raw = os.path.join(OUT, self.name + ".png")
-        whole.file_format = "PNG"
-        whole.save()
-        bpy.data.images.remove(whole)
+        write_sheet(self.name, atlas)
         self.scene.frame_set(1)
 
 
@@ -672,6 +676,53 @@ EFFECTS = {
 }
 
 
+# ------------------------------------------------------------------ what flying spells trail behind them
+
+def wrapping_noise(rng, along, across, over=2.0):
+    """Noise that repeats without a seam along its length, across and from the last frame to the first; about so many blobs each way."""
+    t = np.fft.fftfreq(FRAMES) * FRAMES
+    k = np.fft.fftfreq(SIZE) * SIZE
+    far = (k[None, None, :] / along) ** 2 + (k[None, :, None] / across) ** 2 + (t[:, None, None] / over) ** 2
+    out = np.real(np.fft.ifftn(np.fft.fftn(rng.standard_normal((FRAMES, SIZE, SIZE))) * np.exp(-far)))
+    return (out - out.mean()) / out.std()
+
+
+def trail(kind):
+    """A length of trail, seen from the side: it joins up with itself end to end, its flow goes round in 16 frames, and only its shape
+    is in it (white, the game gives it its colour)."""
+    rng = np.random.default_rng({"smoke": 11, "wisp": 23, "flame": 37}[kind])
+    wx, wy = wrapping_noise(rng, 1.6, 2.5), wrapping_noise(rng, 2.0, 3.0)
+    streaks = wrapping_noise(rng, 1.4, 11.0)
+    billows = wrapping_noise(rng, 4.0, 5.0)
+    threads = wrapping_noise(rng, 1.3, 6.0)
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    atlas = np.zeros((SIZE * ACROSS, SIZE * ACROSS, 4), np.float32)
+    atlas[..., :3] = 1.0
+    for f in range(FRAMES):
+        # bent by the slower noise, and streaming towards the tail
+        u = (x + wx[f] * SIZE * 0.045 + f * SIZE / FRAMES).astype(int) % SIZE
+        v = (y + wy[f] * SIZE * 0.035).astype(int) % SIZE
+        s, b, t = streaks[f][v, u], billows[f][v, u], threads[f][v, u]
+        high = (y + 0.5) / SIZE * 2 - 1
+        ragged = high + np.clip(wy[f] * 0.07, -0.14, 0.14)
+        body = np.clip(1 - (ragged / 0.84) ** 2, 0, 1)
+        # nothing touches the upper or lower edge of its frame
+        body *= np.clip((1 - np.abs(high)) * 12, 0, 1)
+        if kind == "smoke":
+            a = body ** 1.5 * np.clip(0.58 + 0.2 * b + 0.13 * s, 0, 1)
+        elif kind == "flame":
+            a = body ** 1.2 * np.clip(0.5 + 0.28 * s + 0.2 * b, 0, 1) ** 2.4 * 1.5
+        else:
+            ridge = np.clip(1 - np.abs(t) * 1.15, 0, 1) ** 2
+            a = body * np.clip(ridge * (0.95 + 0.3 * s) + 0.14 * np.clip(b, 0, 2), 0, 1)
+        row, col = ACROSS - 1 - f // ACROSS, f % ACROSS
+        atlas[row * SIZE:(row + 1) * SIZE, col * SIZE:(col + 1) * SIZE, 3] = np.clip(a, 0, 1)
+    write_sheet("trail_" + kind, atlas)
+
+
+TRAILS = ("trail_smoke", "trail_wisp", "trail_flame")
+
+
 def run():
     os.makedirs(OUT, exist_ok=True)
     done = []
@@ -683,10 +734,17 @@ def run():
         build(fx)
         fx.render()
         done.append(name)
+    for name in TRAILS:
+        if not ONLY or name in ONLY:
+            trail(name[len("trail_"):])
+            done.append(name)
     if shown:
         bpy.context.window.scene = shown
     # only the effect scenes go into the file, with their pictures by relative path: nothing else that is open in this Blender
     scenes = {s for s in bpy.data.scenes if s.name.startswith("fx_")}
+    if len(scenes) < len(EFFECTS):
+        # a run over a few effects in a fresh Blender would leave the others out of the file
+        return done
     for scene in scenes:
         # the file keeps the whole text field: overwrite the temporary folder's path, not just its start
         scene.render.filepath = "x" * 1000

@@ -1,6 +1,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 use crate::hp::vfx::{Card, Stand, Vfx};
+use crate::hp::wake::{Element, Wakes};
 use std::cell::RefCell;
 
 /// Spells in flight and at work. Anyone may cast them: the player, sorcerers in dungeons, enchanted weapons.
@@ -27,6 +28,8 @@ pub struct Magic {
     pub ward: Var<f64>,
     /// Seconds until the next ribbon of wind.
     pub gust: Var<f64>,
+    /// What flying spells leave in the air (wake.rs).
+    pub wakes: Wakes,
 }
 impl rt::Obj for Magic {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 295, name: "hp.Magic", above: &[] };
@@ -53,6 +56,7 @@ impl Magic {
         self.flying.clear();
         self.stars.clear();
         self.vfx.clear();
+        self.wakes.clear();
         self.works.borrow_mut().clear();
         self.ward.set(0.);
         self.wisp.set(self.mend.put(self.skin.put(self.still.put(0.))));
@@ -211,6 +215,7 @@ impl Magic {
                     q.wait.set(0.7 + i as f64 * 0.24);
                     q.power.set(power);
                     q.by.set(by.clone());
+                    q.id.set(self.wakes.number());
                     self.stars.add(q.clone());
                 }
                 self.decal("arcane_circle", [t[0], t[1], t[2]], 2., 13., 0xc0ff8a28_u32 as i32, 2.6, 0.6);
@@ -231,6 +236,7 @@ impl Magic {
         let f: Ref<Fly> = self.shoot(Spell::GALE, by, by.m.x() + a.sin() * 0.8, by.m.y() + by.m.h() * 0.6, by.m.z() + a.cos() * 0.8, a.sin() * 21., 0.,
             a.cos() * 21., 0.75, damage, 0.6);
         f.wind.set(true);
+        self.wake(&f);
         self.sound(&s!("bigswing"), f.x.get(), f.y.get(), f.z.get(), 0.7, 1.4);
     }
     pub fn shoot(&self, s: Spell, by: &Ref<Actor>, x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64, life: f64, power: f64, size: f64) -> Ref<Fly> {
@@ -246,8 +252,15 @@ impl Magic {
         f.life.set(life);
         f.power.set(power);
         f.size.set(size);
+        f.id.set(self.wakes.number());
         self.flying.add(f.clone());
+        // the blade of wind marks itself once it knows it is one
+        if s != Spell::GALE { self.wake(&f); }
         f
+    }
+    /// Notes where a flying spell is, for what it trails behind it.
+    fn wake(&self, f: &Ref<Fly>) {
+        if let Some(e) = Element::of(f.s.get(), f.wind.get()) { self.wakes.feed(f.id.get(), e, [f.x.get(), f.y.get(), f.z.get()]); }
     }
     pub fn sound(&self, n: &Str, x: f64, y: f64, z: f64, v: f64, p: f64) { self.g.sound.at(n, x, y, z, v, p * (0.95 + self.g.rnd.next_double() * 0.1)); }
     pub fn ring(&self, by: &Ref<Actor>, c: i32, r: f64) {
@@ -369,6 +382,7 @@ impl Magic {
     pub fn update(&self, dt: f64) {
         let p: Ref<Actor> = self.g.player.peek().a.clone();
         self.vfx.update(dt);
+        self.wakes.update(dt);
         self.works_update(dt);
         self.breeze(dt);
         if self.ward.get() > 0. { self.ward.sub(dt); }
@@ -439,6 +453,7 @@ impl Magic {
                         2., 0., 0.3, 0.5, 0xffff9a40_u32 as i32, 5., 0., 1.);
                 }
                 self.g.light(x, y + 0.5, z, 4., 2.4, 0.9, 18.);
+                self.wakes.feed(s.id.get(), Element::Meteor, [x, y + 0.5, z]);
             }
             if s.wait.get() <= 0. {
                 self.stars.remove_at(i);
@@ -490,6 +505,8 @@ impl Magic {
                 f.z.set(r.pz.get());
             }
             let kind: Spell = f.s.get();
+            // the trail reaches to where it struck
+            self.wake(f);
             if kind == Spell::FIREBALL { self.burst(f); } else {
                 if kind == Spell::ICE_LANCE {
                     self.snow(f.x.get(), f.y.get(), f.z.get(), 0.8, 9);
@@ -511,6 +528,7 @@ impl Magic {
         f.x.set(nx);
         f.y.set(ny);
         f.z.set(nz);
+        self.wake(f);
         let c: i32 = 0xff000000_u32 as i32 | f.s.get().color.get();
         // the blade of wind is a picture, drawn in draw()
         if f.wind.get() { return; }
@@ -521,7 +539,8 @@ impl Magic {
         } else if self.g.rnd.next_double() < dt * 40. {
             let n: f64 = f.size.get();
             self.g.fx.add(Fx::SPARK, f.x.get() + self.g.rnd.next_gaussian() * n * 0.4, f.y.get() + self.g.rnd.next_gaussian() * n * 0.4,
-                f.z.get() + self.g.rnd.next_gaussian() * n * 0.4, f.vx.get() * 0.06, f.vy.get() * 0.06 + 0.4, f.vz.get() * 0.06, 0.07, 0.4, c, 5.,
+                f.z.get() + self.g.rnd.next_gaussian() * n * 0.4, f.vx.get() * 0.06 + self.g.fx.wind_x.get() * 0.8, f.vy.get() * 0.06 + 0.4,
+                f.vz.get() * 0.06 + self.g.fx.wind_z.get() * 0.8, 0.07, 0.55, c, 5.,
                 if kind == Spell::FIREBOLT { -0.8 } else { 0.4 }, 1.5);
         }
         self.g.light(f.x.get(), f.y.get(), f.z.get(), (f.s.get().color.get() >> 16 & 255) as f64 / 75., (f.s.get().color.get() >> 8 & 255) as f64 / 75.,
@@ -608,6 +627,7 @@ impl Magic {
                     0xffddfaff_u32 as i32, 2.);
             }
         }
+        self.wakes.draw(&self.g);
         self.vfx.draw(&self.g);
         self.works_draw();
         self.flying_draw();
@@ -620,13 +640,11 @@ impl Magic {
             card("lightning_orb white", Stand::Face, p, 0.44 + (t * 5.).sin() * 0.04, 0xffffe6a8_u32 as i32, t * 2.);
             card("arcane_circle", Stand::Face, p, 0.5, 0x709048ff_u32 as i32, -t * 1.4);
         }
-        // the falling meteors, each with its tail of embers
+        // the falling meteors; their fire and smoke is their wake
         for s in self.stars.iter() {
             if s.wait.get() >= 0.7 { continue; }
             let h: f64 = max(0., s.wait.get()) * 60.;
             let p = [s.x.get() + h * 0.35, s.y.get() + h + 0.5, s.z.get() + h * 0.2];
-            let tail = [p[0] + 2.2, p[1] + 6.2, p[2] + 1.25];
-            Vfx::show(&self.g, &Card::new("fire_plume", Stand::Column, tail).to(p).size(1.3, 1.3).fade(0., 1.).glow(1.8));
             card("fire_orb", Stand::Face, p, 2.2, -1, t * 2.);
         }
     }
@@ -638,19 +656,8 @@ impl Magic {
             let v = [f.vx.get(), f.vy.get(), f.vz.get()];
             let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(0.1);
             let d = [v[0] / l, v[1] / l, v[2] / l];
-            let back = |k: f64| [p[0] - d[0] * k, p[1] - d[1] * k, p[2] - d[2] * k];
             let card = |name: &'static str, size: f64, col: i32, turn: f64| {
                 Vfx::show(&self.g, &Card::new(name, Stand::Face, p).size(size, size).color(col).turn(turn, 0.).fade(0., 1.).glow(1.6));
-            };
-            let tail = |name: &'static str, stand: Stand, long: f64, size: f64, col: i32| {
-                Vfx::show(&self.g, &Card::new(name, stand, back(long)).to(p).size(size, size).color(col).turn(-t * 4., 0.).fade(0., 1.));
-            };
-            let puffs = |size: f64, turn: f64| {
-                for i in 1..4 {
-                    let q = 1. - i as f64 * 0.24;
-                    Vfx::show(&self.g, &Card::new("fire_burst", Stand::Face, back(i as f64 * size * 0.55)).size(size * q, size * q).play(0.34 + i as f64 * 0.14)
-                        .color(((170. * q) as i32) << 24 | 0xffa060).turn(turn + i as f64 * 2., 0.).fade(0., 1.).glow(1.2));
-                }
             };
             if f.wind.get() {
                 let k = (f.life.get() / 0.3).min(1.);
@@ -661,22 +668,16 @@ impl Magic {
             }
             match f.s.get() {
                 Spell::FIREBALL => {
-                    puffs(0.8, t * 5.);
                     card("fire_orb", 1.15, -1, t * 3.);
                     card("fire_orb", 0.55, 0xffffe6b0_u32 as i32, -t * 5.);
                 }
-                Spell::FIREBOLT => {
-                    puffs(0.4, t * 8.);
-                    card("fire_orb", 0.52, -1, t * 5.);
-                }
+                Spell::FIREBOLT => card("fire_orb", 0.52, -1, t * 5.),
                 Spell::BOLT => card("lightning_orb", 0.55, -1, t * 13.),
                 Spell::SHADOW_BOLT => {
-                    tail("lightning_arc white", Stand::Beam, 1.4, 0.35, 0xb09048ff_u32 as i32);
                     card("lightning_orb white", 0.85, 0xff9048ff_u32 as i32, t * 9.);
                     card("void_burst", 0.6, -1, -t * 6.);
                 }
                 Spell::ICE_LANCE => {
-                    tail("wind_ribbon", Stand::Beam, 2.2, 0.45, 0xb096d4ff_u32 as i32);
                     Vfx::show(&self.g, &Card::new("ice_shatter", Stand::Face, p).size(0.6, 0.6).turn(0.78, 0.).fade(0., 1.).glow(1.6).play(0.4));
                 }
                 _ => {}
@@ -701,6 +702,7 @@ pub struct Fly {
     pub size: Var<f64>,
     pub aim: Var<Ref<Actor>>,
     pub wind: Var<bool>,
+    pub id: Var<i32>,
     pub cut: Fin<Set<Ref<Actor>>>,
 }
 impl rt::Obj for Fly {
@@ -729,6 +731,7 @@ pub struct Star {
     pub wait: Var<f64>,
     pub power: Var<f64>,
     pub by: Var<Ref<Actor>>,
+    pub id: Var<i32>,
 }
 impl rt::Obj for Star {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 297, name: "hp.Magic$Star", above: &[] };

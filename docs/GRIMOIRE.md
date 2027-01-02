@@ -72,6 +72,12 @@ The script builds the scenes anew, so a change made by hand in the .blend has to
 
 The sheets take about 80 MB more video memory than the stills did (four layers of 512 by 512 each).
 
+## Trails
+
+Fireball, Firebolt, Ice Lance, Spark Bolt, Shadow Bolt, the blade of wind and the meteors leave a trail of their element (`game/src/hp/wake.rs`). The path of each is remembered and drawn as ribbons and winding strands that stay where they were made, curl, drift with the weather's wind and thin out, also after the spell has struck. Smoke climbs, frost sinks, lightning crackles. Their three sheets (`trail_smoke`, `trail_wisp`, `trail_flame`) join up end to end and are made from noise by `tools/vfx_blender.py`; they add about 22 MB of video memory. Which layers an element has, how wide, how long and how strongly the wind takes them is a table at the top of `wake.rs`.
+
+`bash run-test.sh hp.Play trails` shows each from the side and from the caster's eyes.
+
 ## Sound
 
 Every spell layers a transient, a body and a tail from the recordings already in `res/sounds`, each cast with a slightly different pitch and volume. There are no recordings made for these spells yet. To give a spell its own, add the file to `res/sounds` and name it in the spell's layer list in `magic.rs` or `grimoire.rs`.

@@ -98,7 +98,10 @@ impl Fx {
                 Sheet::vfx(&s!("lightning_orb white"), true, true), Sheet::vfx(&s!("wind_tornado"), false, false), Sheet::vfx(&s!("wind_slash"),
                 false, false), Sheet::vfx(&s!("wind_ribbon"), false, false), Sheet::vfx(&s!("wind_ring"), false, false),
                 Sheet::vfx(&s!("ice_shatter"), false, false), Sheet::vfx(&s!("healing_spiral"), true, false), Sheet::vfx(&s!("arcane_circle"),
-                true, true), Sheet::vfx(&s!("void_burst"), false, false), Sheet::vfx(&s!("fire_orb"), true, false)]);
+                true, true), Sheet::vfx(&s!("void_burst"), false, false), Sheet::vfx(&s!("fire_orb"), true, false),
+                // what flying spells trail behind them; those named white add their light
+                Sheet::vfx(&s!("trail_smoke"), false, true), Sheet::vfx(&s!("trail_wisp"), false, true), Sheet::vfx(&s!("trail_wisp white"), true, true),
+                Sheet::vfx(&s!("trail_flame white"), true, true)]);
     }
     pub fn new() -> Ref<Fx> {
         let it = Ref::<Fx>::alloc(); it.construct(); it
@@ -369,19 +372,32 @@ impl Fx {
     pub fn card(&self, name: &Str, p: [f64; 3], right: [f64; 3], top: [f64; 3], argb: i32, glow: f64, u0: f64, u1: f64, phase: f64) {
         let k: i32 = self.or(name, -1);
         if k < 0 || self.cam.peek().is_null() { return; }
-        let mut layer: i32 = Fx::PAINTED + self.layer[k - Fx::PAINTED];
-        // the square of the layer that holds this frame: half a texel in from its edges, so that the neighbour does not show
-        let (mut cu, mut cv, mut edge, mut span) = (0., 0., 0., 1.);
-        if Fx::st().SHEETS[k - Fx::PAINTED].spell {
-            let f: i32 = rt::names::max(0, min(Fx::FRAMES - 1, (phase * Fx::FRAMES as f64) as i32));
-            layer += f / Fx::PARTS;
-            (cu, cv, edge, span) = ((f % 2) as f64 * 0.5, (f % 4 / 2) as f64 * 0.5, 0.5 / 512., 0.5 - 1. / 512.);
-        }
+        let (layer, cu, cv, edge, span) = self.frame(k, phase);
         let at = |u: f64, v: f64| [p[0] + right[0] * u + top[0] * v, p[1] + right[1] * u + top[1] * v, p[2] + right[2] * u + top[2] * v];
         let q = [(at(-1., 1.), u0, 0.), (at(1., 1.), u1, 0.), (at(1., -1.), u1, 1.), (at(-1., -1.), u0, 1.)];
         for e in [0, 1, 2, 0, 2, 3] {
             let (c, u, v) = q[e];
             self.vert(c[0], c[1], c[2], argb, cu + edge + u * span, cv + edge + v * span, layer, glow);
+        }
+    }
+    /// The layer that holds this frame of a painted effect, and where in it: a frame of an animated one is a square of its layer, taken half a texel in
+    /// from its edges so that the neighbour does not show.
+    fn frame(&self, k: i32, phase: f64) -> (i32, f64, f64, f64, f64) {
+        let layer: i32 = Fx::PAINTED + self.layer[k - Fx::PAINTED];
+        if !Fx::st().SHEETS[k - Fx::PAINTED].spell { return (layer, 0., 0., 0., 1.); }
+        let f: i32 = rt::names::max(0, min(Fx::FRAMES - 1, (phase * Fx::FRAMES as f64) as i32));
+        (layer + f / Fx::PARTS, (f % 2) as f64 * 0.5, (f % 4 / 2) as f64 * 0.5, 0.5 / 512., 0.5 - 1. / 512.)
+    }
+    /// One piece of a ribbon for this frame only, from one cross-section to the next: each is its two edges, with a colour of its own. u0 to u1 is the
+    /// part of the picture's width it shows. Call between begin() and the end of the frame.
+    pub fn band(&self, name: &Str, a: [[f64; 3]; 2], b: [[f64; 3]; 2], ca: i32, cb: i32, glow: f64, u0: f64, u1: f64, phase: f64) {
+        let k: i32 = self.or(name, -1);
+        if k < 0 || self.cam.peek().is_null() { return; }
+        let (layer, cu, cv, edge, span) = self.frame(k, phase);
+        let q = [(a[0], ca, u0, 0.), (b[0], cb, u1, 0.), (b[1], cb, u1, 1.), (a[1], ca, u0, 1.)];
+        for e in [0, 1, 2, 0, 2, 3] {
+            let (c, col, u, v) = q[e];
+            self.vert(c[0], c[1], c[2], col, cu + edge + u * span, cv + edge + v * span, layer, glow);
         }
     }
     pub fn quad(&self, a: &Arr<f64>, c: &Arr<f64>, d: &Arr<f64>, e: &Arr<f64>, argb: i32, kind: i32, glow: f64) {

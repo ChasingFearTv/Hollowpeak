@@ -152,6 +152,7 @@ pub mod tunes;
 pub mod updates;
 pub mod vfx;
 pub mod voices;
+pub mod wake;
 pub mod ward;
 pub mod watch;
 pub mod waterbeds;
