@@ -48,6 +48,8 @@ pub struct Menu {
     pub maker: Fin<Ref<Maker>>,
     /// The cards of the hero and trading them.
     pub deck: Fin<Ref<Deck>>,
+    /// The creative item list is showing the perk cards.
+    pub cards: Var<bool>,
     /// For tests: where every button was last drawn, by its text.
     pub spots: Fin<Map<Str, Arr<f32>>>,
     pub shrunk: Var<f32>,
@@ -1784,10 +1786,31 @@ impl Menu {
             if r.out == Blocks::BENCH { self.g.goal(&s!("bench")); }
         } else { self.g.sound.ui(&s!("nope"), 0.5, 1.); }
     }
-    pub fn palette(&self, x: f32, y: f32, w: f32, h: f32) {
+    pub fn palette(&self, x: f32, mut y: f32, w: f32, mut h: f32) {
+        // two lists: the things, and the perk cards, which are no things and are equipped where they lie
+        self.spot(&s!("Items"), x + 60., y + 18.);
+        self.spot(&s!("Perk cards"), x + 203., y + 18.);
+        if self.button2(&s!("Items"), x, y, 120., 36., !self.cards.get()) && self.cards.get() {
+            self.cards.set(false);
+            self.scroll.set(0.);
+        }
+        if self.button2(&s!("Perk cards"), x + 128., y, 150., 36., self.cards.get()) && !self.cards.get() {
+            self.cards.set(true);
+            self.scroll.set(0.);
+        }
+        y += 48.;
+        h -= 48.;
+        if self.cards.get() {
+            self.perk_cards(x, y, w, h);
+            return;
+        }
         let l: List<Ref<items::Stack>> = List::new();
         for i in 1..Items::TOOL {
             if !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
+        }
+        // the later spell books have item numbers of their own, between the two
+        for i in Items::BOOK1..Blocks::LIB0 {
+            if !Spell::of(i).is_null() && !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
         }
         for i in Blocks::LIB0..Items::COUNT {
             if !Items::st().DEF[i].is_null() { l.add(items::Stack::new_2(i, 1)); }
@@ -1820,6 +1843,45 @@ impl Menu {
             }
         }
         self.u.no_clip();
+    }
+    /// Every perk card: a click equips it or raises its rank, a right-click takes a rank away.
+    pub fn perk_cards(&self, x: f32, mut y: f32, w: f32, mut h: f32) {
+        let k: Ref<Perks> = self.g.player.peek().perks.clone();
+        self.u.text(&cat!(k.slots.size(), " / ", k.places(), " equipped"), x, y + 14., 17., Hud::GOLD, 0., 0);
+        self.u.text(&s!("Click to equip or upgrade     Right-click to remove a rank"), x + w, y + 14., 15., Hud::DIM, 1., 0);
+        y += 28.;
+        h -= 28.;
+        let gap: f32 = 9.;
+        let cols: i32 = rt::names::max(1, ((w + gap) / (108. + gap)) as i32);
+        let S: f32 = (w - gap * (cols - 1) as f32 - 10.) / cols as f32;
+        let T: f32 = S * 1.08;
+        let tall: f32 = ((Perk::st().ALL.len() + cols - 1) / cols) as f32 * (T + gap);
+        self.scroll.set(rt::names::max(0., min(rt::names::max(0., tall - h), self.scroll.get() - self.g.win.wheel.get() as f32 * 90.)));
+        self.u.clip(x - 4., y - 4., w + 8., h + 8.);
+        let mut i: i32 = 0;
+        let mut over: Perk = Perk::NULL;
+        for c in Perk::st().ALL.iter() {
+            let px: f32 = x + (i % cols) as f32 * (S + gap);
+            let py: f32 = y + (i / cols) as f32 * (T + gap) - self.scroll.get();
+            i += 1;
+            if py < y - T || py > y + h { continue; }
+            let o: bool = self.over(x, y, w, h) && self.over(px, py, S, T);
+            self.deck.tile(c, rt::names::max(k.all(c), 1), px, py, S, T, o, k.has(c));
+            if o { over = c; }
+            // only the part inside the list takes clicks
+            let top: f32 = rt::names::max(py, y);
+            let height: f32 = min(py + T, y + h) - top;
+            if height <= 0. { continue; }
+            let get: bool = self.pressed(&cat!("Equip ", c.title), px, top, S, height);
+            let remove: bool = self.second(&cat!("Remove ", c.title), px, top, S, height);
+            if (get || remove) && k.catalogue(c, remove) { self.g.sound.ui(&s!("cloth"), 0.5, 1.2); }
+        }
+        self.u.no_clip();
+        if tall > h { self.u.rect(x + w - 4., y + self.scroll.get() / tall * h, 4., h * h / tall, 2., 0x80d9b468_u32 as i32); }
+        if !over.is_null() {
+            self.tell(&over.title, &cat!(Deck::about(over, rt::names::max(k.all(over), 1)), if over.most.get() > 1 { cat!("  Up to ", over.most.get(),
+                " copies.") } else { s!("") }), over.rarity.get());
+        }
     }
     pub fn want(item: i32) -> i32 {
         if item == Blocks::P_OAK { Items::ANYPLANK } else if item == Blocks::COBBLE { Items::ANYSTONE } else { item }

@@ -423,6 +423,20 @@ impl Hud {
         let cx: f32 = w / 2.;
         let cy: f32 = h / 2.;
         let open: bool = self.g.menu.is_open();
+        // the sky darkens while a storm is called
+        let gloom: f64 = self.g.magic.vfx.gloom.get();
+        if gloom > 0. {
+            let a: i32 = (86. * min(1., gloom / 0.6) * min(1., (2.8 - gloom) / 0.3 + 0.2)) as i32;
+            if a > 0 { self.u.rect(0., 0., w, h, 0., a << 24 | 0x0a0c24); }
+        }
+        // Detect Life shows the living even through walls
+        for (at, col, a) in self.g.magic.marks() {
+            let s: Arr<f32> = self.project(at[0], at[1], at[2]);
+            if (s[2] as f64) < 0.3 || a <= 0. { continue; }
+            let r: f32 = (140. / s[2]).clamp(5., 30.);
+            self.u.ring(s[0], s[1], r, 2.5, 1., col & 0xffffff | ((230. * a) as i32) << 24, 0);
+            self.u.rect(s[0] - 2.5, s[1] - 2.5, 5., 5., 2.5, col & 0xffffff | ((200. * a) as i32) << 24);
+        }
         if !open && p.rush.get() > 0.02 { self.speed_lines(cx, cy, p.rush.get()); }
         // floating things in the world
         self.g.marks.signs(&me(self));

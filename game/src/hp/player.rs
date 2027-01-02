@@ -1312,7 +1312,7 @@ impl Player {
         let fire: bool = b.gem.get() == 2 || b.by.peek().is_null() && b.gem.get() == 0 && self.a.burning() > 0.;
         let mut k: f64 = (1. - min(0.8, Charm::FIREWARD.part(if fire { self.charm(Charm::FIREWARD) } else { 0 }))) * (1. - min(0.6,
             Charm::SPELLWARD.part(if b.magic.get() { self.charm(Charm::SPELLWARD) } else { 0 }))) * (if b.by.peek().is_null() { 1. } else { 1. - min(0.5,
-            Charm::GUARD.part(self.charm(Charm::GUARD))) }) * (if self.g.magic.skin.get() > 0. { 0.5 } else { 1. }) * Skill::hurt(&self.stats) * self.perks.felt(b) * (if fire { self.trinkets.fire() } else { 1. });
+            Charm::GUARD.part(self.charm(Charm::GUARD))) }) * (if self.g.magic.skin.get() > 0. { 0.5 } else { 1. }) * self.g.magic.warded(b.dx.get(), b.dz.get()) * Skill::hurt(&self.stats) * self.perks.felt(b) * (if fire { self.trinkets.fire() } else { 1. });
         if b.magic.get() { k *= (if self.wears(wear::Boon::WARD) { 0.6 } else { 1. }) * (1. - self.share(6) * 0.5); }
         if b.by.peek().is_null() && b.gem.get() == 0 { return k; }
         let stop: f64 = self.a.guards(b);
@@ -1525,8 +1525,8 @@ impl Player {
             self.g.sound.ui(&s!("empty"), 0.5, 0.8);
             return false;
         }
-        let up: bool = self.spell.get() == Spell::STARFALL || self.spell.get() == Spell::STILLNESS || self.spell.get() == Spell::FROSTRING
-            || self.spell.get() == Spell::MEND || self.spell.get() == Spell::STONESKIN || self.spell.get() == Spell::WISP;
+        let up: bool = Magic::overhead(self.spell.get());
+        let windup: f64 = Magic::windup(self.spell.get());
         let at: Arr<f64> = self.aim_point(60.);
         self.a.set_yaw(self.yaw.get().sin().atan2(-self.yaw.get().cos()));
         self.a.f.peek().play(&s!("cast"), &(if up { Style::st().CASTUP.clone() } else { Style::st().CAST.clone() }), &Motion::st().ALL, 1.15);
@@ -1538,7 +1538,8 @@ impl Player {
         self.mana_rest.set(1.2);
         self.combat.set(5.);
         let power: f64 = (1. + (rank - 1) as f64 * 0.18) * Skill::spell(&self.stats) * (1. + self.perks.of(perk::Bonus::SPELL)) * (if brim { 1.5 } else { 1. });
-        self.g.later(if up { 0.28 } else { 0.15 }, &{
+        self.g.magic.charge(s, &self.a, windup);
+        self.g.later(windup, &{
             let at = at.clone();
             let this = me(self);
             fun!(move || {
@@ -1926,6 +1927,10 @@ impl Player {
             }
             self.g.sound.at(&(if f.attack.peek().heavy.get() || f.weapon.peek().kind.get().two.get() { s!("bigswing") } else { s!("swing") }), self.a.m.x(),
                 self.a.m.y() + 1.2, self.a.m.z(), 0.7, if f.weapon.peek().kind.get() == weapon::Kind::DAGGERS { 1.3 } else if f.weapon.peek().kind.get() == weapon::Kind::FISTS { 1.15 } else { 0.95 + self.g.rnd.next_double() * 0.1 });
+            // heavy and enchanted blows leave a trail
+            let tool: Ref<items::Tool> = self.tool();
+            let gem: i32 = if tool.is_null() { 0 } else { tool.gem.get() };
+            if f.weapon.peek().kind.get() != weapon::Kind::FISTS && (f.attack.peek().heavy.get() || gem > 0) { self.g.magic.swoosh(&self.a, gem == 2); }
         }
     }
     pub fn spend(&self) {

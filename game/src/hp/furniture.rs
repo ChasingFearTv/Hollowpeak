@@ -324,7 +324,16 @@ impl Furniture {
                         f[i + 2], id) } else { 0. };
                     g.gear.stand(&l, x, y + lift - Furniture::st().LOW[id] * k, z, &q, k, d < (15 * 15) as f64);
                     if id == Props::BRAZIER && d < (45 * 45) as f64 {
-                        Furniture::fire(g, f[i] as f64 + 0.5, f[i + 1] as f64 + lift + l.dy.get() * k - 0.06, f[i + 2] as f64 + 0.5);
+                        let bowl: f64 = f[i + 1] as f64 + lift + l.dy.get() * k - 0.06;
+                        Furniture::fire(g, f[i] as f64 + 0.5, bowl, f[i + 2] as f64 + 0.5);
+                        g.magic.flame(f[i] as f64 + 0.5, bowl, f[i + 2] as f64 + 0.5, 0.62, d);
+                    }
+                    if id == Blocks::LANTERN && d < (30 * 30) as f64 {
+                        // in front of the pane, as if seen through it
+                        let (wx, wz) = (f[i] as f64 + 0.5, f[i + 2] as f64 + 0.5);
+                        let (ex, ez) = (c.x.get() - wx, c.z.get() - wz);
+                        let o: f64 = min(0.24, l.dx.get() * k * 0.5) / hypot(ex, ez).max(0.1);
+                        g.magic.flame(wx + ex * o, f[i + 1] as f64 + lift + l.dy.get() * k * 0.22, wz + ez * o, 0.2, d);
                     }
                 }
             }
@@ -371,6 +380,7 @@ impl Furniture {
         let lift: f64 = if Props::is(id) && !Props::hangs(id) || id == Blocks::TORCH { Furniture::lift(g, bx, by, bz, id) } else { 0. };
         g.gear.stand_9(l, x, y + lift, z, &Furniture::st().TURN[s], 1., 1., near, if Furniture::dyed(id)
             && m >> 2 & 15 > 0 { Props::st().DYE[m >> 2 & 15] } else { 0xffffff });
+        if id == Blocks::TORCH { g.magic.flame(bx as f64 + 0.5, by as f64 + lift + l.dy.get() - 0.1, bz as f64 + 0.5, 0.36, d); }
     }
     /// The fire in a bowl whose model has none.
     pub fn fire(g: &Ref<Game>, x: f64, y: f64, z: f64) {

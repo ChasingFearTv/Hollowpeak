@@ -34,6 +34,11 @@ impl Radial {
         self.selected.set(-1);
         Fin::init(&self.p, p.clone());
     }
+    /// How many go on the outer ring. A full grimoire does not fit on one, so the rest make a second ring inside.
+    pub fn outer(&self) -> i32 {
+        let n: i32 = self.options.size();
+        if n <= 18 { n } else { (n * 3 + 4) / 5 }
+    }
     pub fn open(&self) -> bool { !self.key.get().is_null() && self.elapsed.get() >= 0.22 }
     pub fn index(&self) -> i32 {
         self.options.index_of(&(if self.spirits.get() { Any::of(self.p.perks.guardian.get()) } else { Any::of(self.p.spell.get()) }))
@@ -92,8 +97,12 @@ impl Radial {
                 self.x.mul(115. / r);
                 self.y.mul(115. / r);
             }
+            let n: i32 = self.options.size();
+            let out: i32 = self.outer();
+            // pushed far the pointer picks from the outer ring, held near the middle from the inner
+            let (first, count) = if out == n || r > 55. { (0, out) } else { (out, n - out) };
             self.selected.set(if r < 12. { -1 } else {
-                floor_mod(round(self.x.get().atan2(-self.y.get()) * self.options.size() as f64 / (2. * PI)) as i32, self.options.size())
+                first + floor_mod(round(self.x.get().atan2(-self.y.get()) * count as f64 / (2. * PI)) as i32, count)
             });
         }
         if !self.key.get().held(&w) {
@@ -128,13 +137,16 @@ impl Radial {
         {
             let mut i: i32 = 0;
             while i < self.options.size() {
-                let a: f64 = (i * 2) as f64 * PI / self.options.size() as f64;
-                let sx: f32 = cx + r * a.sin() as f32;
-                let sy: f32 = cy - r * a.cos() as f32;
+                let out: i32 = self.outer();
+                let (k, count, ring) = if i < out { (i, out, r) } else { (i - out, self.options.size() - out, r - 62.) };
+                let a: f64 = (k * 2) as f64 * PI / count as f64;
+                let sx: f32 = cx + ring * a.sin() as f32;
+                let sy: f32 = cy - ring * a.cos() as f32;
                 let on: bool = i == self.selected.get();
-                u.panel(sx - 35., sy - 35., 70., 70., 35., if on { 0xff29615e_u32 as i32 } else { Hud::INK },
+                let d: f32 = min(70., ring * 6.2832 / count as f32 - 3.);
+                u.panel(sx - d / 2., sy - d / 2., d, d, d / 2., if on { 0xff29615e_u32 as i32 } else { Hud::INK },
                     if on { Hud::TEAL } else if i == self.index() { Hud::GOLD } else { Hud::DIM }, (if on { 4 } else { 2 }) as f32);
-                u.icon(self.p.g.gear.icon_1(self.icon(i)), sx - 25., sy - 25., 50., 0xffffffff_u32 as i32);
+                u.icon(self.p.g.gear.icon_1(self.icon(i)), sx - d * 0.36, sy - d * 0.36, d * 0.72, 0xffffffff_u32 as i32);
                 i += 1;
             }
         }
