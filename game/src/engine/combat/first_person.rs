@@ -40,6 +40,25 @@ pub struct FirstPerson {
     pub last_swing: Var<i32>,
     pub hit: Var<bool>,
     pub impact: Var<f64>,
+    /// Where the eyes are in the channels, and how far from the fists (right, left) a weapon meets what it strikes. Set before update.
+    pub eye: Fin<Arr<f64>>,
+    /// How far the shoulders are to the side.
+    pub wide: Var<f64>,
+    pub long: Fin<Arr<f64>>,
+    /// How far the current stroke is turned to the right and down, so that it goes through the middle of the view.
+    pub aim_x: Var<f64>,
+    pub aim_y: Var<f64>,
+    /// When the current stroke meets the middle, in its own time; below 0 without one.
+    pub meet: Var<f64>,
+    pub stroke_id: Var<i32>,
+    /// How far both arms are turned right now, and what of it is left from the stroke before.
+    pub bent_x: Var<f64>,
+    pub bent_y: Var<f64>,
+    pub kept_x: Var<f64>,
+    pub kept_y: Var<f64>,
+    pub last_work: Var<f64>,
+    /// For the checks: strokes go where they were drawn.
+    pub loose: Var<bool>,
 }
 impl rt::Obj for FirstPerson {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 74, name: "engine.combat.FirstPerson", above: &[] };
@@ -78,6 +97,8 @@ impl FirstPerson {
     pub const EYE: f64 = 1.50;
     pub const BACK: f64 = -0.02;
     pub const AHEAD: f64 = 0.11;
+    /// From the shoulder to the middle of the fist of a straight arm.
+    pub const REACH: f64 = 0.525;
     #[inline]
     pub fn st() -> &'static FirstPersonStatics { FIRST_PERSON_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static FirstPersonStatics) {
@@ -124,7 +145,7 @@ impl FirstPerson {
                 s!(".15: r=-.42,1.38,.20 b=-.62,.70,.18 er=.5"), s!(".26: r=-.12,1.29,.54 b=.62,.22,.75 er=.2"), s!(".34: r=-.15,1.30,.51 b=.55,.28,.78"),
                 s!(".56: r=-.28,1.28,.36 b=.10,.80,.52")]));
             FirstPerson::st().SEEN.put_quiet(Style::st().DIG.clone(), motion::Clip::new(&tool,
-                &arr![s!("0: r=-.22,1.30,.28 b=.14,-.42,.90 l=.02,1.18,.52 lon=.0"), s!(".14: r=-.25,1.44,.20 b=.14,-.52,.84 l=.0,1.30,.46"),
+                &arr![s!("0: r=-.22,1.30,.28 b=.14,-.42,.90 l=.02,1.18,.52 lon=1"), s!(".14: r=-.25,1.44,.20 b=.14,-.52,.84 l=.0,1.30,.46"),
                 s!(".26: r=-.18,1.22,.42 b=.12,-.62,.77 l=.02,1.08,.62"), s!(".40: r=-.26,1.22,.30 b=.22,-.10,.96 l=.0,1.20,.56"),
                 s!(".60: r=-.22,1.30,.28 b=.14,-.42,.90 l=.02,1.18,.52")]));
             FirstPerson::st().SEEN.put_quiet(Style::st().PLACE.clone(), motion::Clip::new(&FirstPerson::st().BLOCK, &arr![s!("0:"),
@@ -165,6 +186,9 @@ impl FirstPerson {
         Fin::init(&self.v_push, Arr::<f64>::new(3));
         Fin::init(&self.tip, Arr::<f64>::new(3));
         Fin::init(&self.over, Arr::<f64>::new(Motion::N));
+        Fin::init(&self.eye, arr![0., FirstPerson::EYE, 0.]);
+        Fin::init(&self.long, Arr::<f64>::new(2));
+        self.meet.set(-1.);
         Fin::init(&self.c, Arr::<f64>::new(Motion::N));
     }
     /// How much farther forward the arms reach than written in the poses, so that the shoulders stay behind the eyes.
@@ -214,6 +238,93 @@ impl FirstPerson {
         c.set(at, x * k + z * s);
         c.set(at + 2, z * k - x * s);
     }
+    /// What an attack looks like from between the eyes at a moment of its clip, laid over c.
+    pub fn stroke(&self, a: &Ref<motion::Clip>, t: f64, c: &Arr<f64>) {
+        a.at(a.length.get(), &self.over);
+        let spin: bool = self.over[Motion::HYAW].abs() > 5. || self.over[Motion::NYAW].abs() > 5.;
+        a.at(min(t, a.length.get()), &self.over);
+        let w: f64 = 1. - Motion::ss(0.70, 1., t / min(a.length.get(), 4.));
+        let o: Arr<f64> = FirstPerson::seen(&self.over);
+        if spin {
+            let q: f64 = self.over[Motion::HYAW];
+            for i in arr![Motion::RX, Motion::LX, Motion::BX, Motion::OX].iter() { FirstPerson::turn(&o, i, q); }
+            // the blade goes around, not the arm: that would lie across the eyes
+            for (i, a, b) in [(Motion::RX, -0.45, 0.02), (Motion::LX, -0.02, 0.45)] {
+                o.set(i, max(a, min(b, o[i])));
+                o.set(i + 1, min(1.18, o[i + 1]));
+                o.set(i + 2, max(0.40, o[i + 2]));
+            }
+        }
+        Motion::mix(c, &o, w, &Arr::NULL);
+    }
+    /// Where the striking part of these channels is, seen from the eyes: to the left, up and ahead.
+    pub fn seen_at(&self, c: &Arr<f64>, left: bool) -> [f64; 3] {
+        let (h, b, l) = if left { (Motion::LX, Motion::OX, self.long[1]) } else { (Motion::RX, Motion::BX, self.long[0]) };
+        let n: f64 = max(1e-6, (c[b] * c[b] + c[b + 1] * c[b + 1] + c[b + 2] * c[b + 2]).sqrt());
+        // a fist gets no farther from its shoulder than the arm is long
+        let from: [f64; 3] = [if left { self.wide.get() } else { -self.wide.get() }, 1.385, 0.];
+        let d: [f64; 3] = [0, 1, 2].map(|i| c[h + i] - from[i as usize]);
+        let k: f64 = min(1., FirstPerson::REACH / max(1e-6, (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()));
+        [0, 1, 2].map(|i| from[i as usize] + d[i as usize] * k + c[b + i] / n * l - self.eye[i])
+    }
+    /// Turns both arms about the eyes: x to the right, y down.
+    pub fn bend(&self, c: &Arr<f64>, x: f64, y: f64) {
+        for (k, at) in [(Motion::RX, true), (Motion::LX, true), (Motion::BX, false), (Motion::OX, false)] {
+            let e = |i: i32| if at { self.eye[i] } else { 0. };
+            let (px, py, pz) = (c[k] - e(0), c[k + 1] - e(1), c[k + 2] - e(2));
+            let (qx, qz) = (px * x.cos() - pz * x.sin(), px * x.sin() + pz * x.cos());
+            c.set(k, qx + e(0));
+            c.set(k + 1, py * y.cos() - qz * y.sin() + e(1));
+            c.set(k + 2, py * y.sin() + qz * y.cos() + e(2));
+        }
+    }
+    /// Finds the moment between from and to in which a stroke comes nearest to the middle of the view, and what is missing to go right through it.
+    /// draw lays the stroke at a moment over the given channels, now is the moment it is in and rate how fast its time runs.
+    pub fn meets(&self, now: f64, from: f64, to: f64, rate: f64, left: bool, ahead: f64, grip: bool, base: &Arr<f64>, draw: &dyn Fn(f64, &Arr<f64>), dt: f64, first: bool) {
+        if !first && now >= self.meet.get() { return; }
+        let y: f64 = 1.3862944 / self.flow.half.get();
+        let mut best = (1e9, 0., 0., from);
+        let c: Arr<f64> = Arr::<f64>::new(Motion::N);
+        let held: Arr<f64> = Arr::<f64>::new(Motion::N);
+        // first the whole time, then more closely around the best moment of it
+        let mut about: f64 = from;
+        for i in 0..33 {
+            if i == 17 || i == 25 { about = best.3; }
+            let t: f64 = if i < 17 { from + (to - from) * i as f64 / 16. } else { max(from, min(to, about + (to - from) / 16. * if i < 25 { (i - 21) as f64 / 4. } else { (i - 29) as f64 / 16. })) };
+            base.copy_to(0, &c, 0, Motion::N);
+            draw(t, &c);
+            let on: f64 = ahead * (1. - if grip { c[Motion::LON] } else { 0. });
+            c.add(Motion::RZ, on);
+            c.add(Motion::LZ, on);
+            // what is left by then of the pose before, see Flow.step
+            let u: f64 = max(0., t - now) / max(0.1, rate);
+            let e: f64 = (-y * u).exp();
+            for k in 0..Motion::N { c.add(k, e * (self.flow.off[k] + (self.flow.vel[k] + self.flow.off[k] * y) * u)); }
+            let p = self.seen_at(&c, left);
+            let h: f64 = hypot(p[0], p[2]);
+            let (ax, ay) = (p[0].atan2(p[2]), p[1].atan2(h));
+            // rather in the middle of the time in which it hurts
+            let far: f64 = hypot(ax, ay) + 0.25 * ((t - from) / (to - from) - 0.5).abs();
+            if far < best.0 {
+                best = (far, ax, ay, t);
+                c.copy_to(0, &held, 0, Motion::N);
+            }
+        }
+        // turned, an arm may no longer reach as far as before: see what is still missing then
+        for _ in 0..4 {
+            held.copy_to(0, &c, 0, Motion::N);
+            self.bend(&c, best.1, best.2);
+            let p = self.seen_at(&c, left);
+            best.1 += p[0].atan2(p[2]);
+            best.2 += p[1].atan2(hypot(p[0], p[2]));
+        }
+        self.meet.set(best.3);
+        let most = |v: f64| max(-1.4, min(1.4, v));
+        if first { self.aim_x.set(most(best.1)); self.aim_y.set(most(best.2)); } else {
+            self.aim_x.set(FirstPerson::ease(self.aim_x.get(), most(best.1), 40., dt));
+            self.aim_y.set(FirstPerson::ease(self.aim_y.get(), most(best.2), 40., dt));
+        }
+    }
     /// turned and nodded are how far the view moved since the last frame, in radians to the left and up.
     pub fn update(&self, dt: f64, f: &Ref<Fighter>, hold: Hold, turned: f64, nodded: f64, sprint: bool) -> Arr<f64> {
         self.t.add(dt);
@@ -233,6 +344,7 @@ impl FirstPerson {
         let odd: bool = m.swim.get() || m.climb.get() || m.glide.get();
         self.special.set(FirstPerson::ease(self.special.get(), (if odd { 1 } else { 0 }) as f64, 9., dt));
         let base: Arr<f64> = if armed { FirstPerson::st().IDLE.get(&(if !f.off.peek().is_null() { weapon::Kind::DAGGERS } else { k })) } else if hold == Hold::ITEM { FirstPerson::st().ITEM.clone() } else if hold == Hold::BLOCK { FirstPerson::st().BLOCK.clone() } else if f.ready.get() > 0. && fists { FirstPerson::st().IDLE.get(&weapon::Kind::FISTS) } else { FirstPerson::st().LOOSE.clone() };
+        let rest: Arr<f64> = base.clone();
         base.copy_to(0, &self.c, 0, Motion::N);
         if self.run.get() > 0.001 {
             Motion::mix(&self.c, &(if armed { FirstPerson::st().RUN.get(&k) } else { FirstPerson::st().LOOSERUN.clone() }),
@@ -270,17 +382,7 @@ impl FirstPerson {
                 self.flow.change();
                 self.hit.set(true);
             }
-            let a: Ref<motion::Clip> = f.attack.peek().clip.clone();
-            a.at(a.length.get(), &self.over);
-            let spin: bool = self.over[Motion::HYAW].abs() > 5. || self.over[Motion::NYAW].abs() > 5.;
-            a.at(min(f.time.get(), a.length.get()), &self.over);
-            let w: f64 = 1. - Motion::ss(0.70, 1., f.time.get() / min(a.length.get(), 4.));
-            let o: Arr<f64> = FirstPerson::seen(&self.over);
-            if spin {
-                let q: f64 = self.over[Motion::HYAW];
-                for i in arr![Motion::RX, Motion::LX, Motion::BX, Motion::OX].iter() { FirstPerson::turn(&o, i, q); }
-            }
-            Motion::mix(&self.c, &o, w, &Arr::NULL);
+            self.stroke(&f.attack.peek().clip, f.time.get(), &self.c);
         } else if self.hit.get() {
             self.hit.set(false);
             self.flow.change();
@@ -404,8 +506,8 @@ impl FirstPerson {
             }
         }
         // the arms are a little late when the head turns
-        let ty: f64 = max(-0.10, min(0.10, -turned / dt * 0.020)) * calm;
-        let tp: f64 = max(-0.08, min(0.08, -nodded / dt * 0.018)) * calm;
+        let ty: f64 = max(-0.10, min(0.10, -turned / dt * 0.020)) * calm * busy;
+        let tp: f64 = max(-0.08, min(0.08, -nodded / dt * 0.018)) * calm * busy;
         let h: f64 = min(dt, 0.03);
         self.v_yaw.add(((ty - self.yaw.get()) * 170. - self.v_yaw.get() * 19.) * h);
         self.yaw.add(self.v_yaw.get() * h);
@@ -415,7 +517,47 @@ impl FirstPerson {
         let ahead: f64 = FirstPerson::AHEAD * (1. - (if k.grip.get() > 0. { self.c[Motion::LON] } else { 0. }));
         self.c.add(Motion::RZ, ahead);
         self.c.add(Motion::LZ, ahead);
-        let o: Arr<f64> = self.flow.step(&self.c, dt);
+        let grip: bool = k.grip.get() > 0.;
+        let o: Arr<f64> = self.flow.step(&self.c, dt).copy();
+        // whatever strikes goes through the middle of the view, where the hero aims
+        let mut turn: f64 = 0.;
+        let mut id: i32 = -1;
+        let at: Ref<Attack> = f.attack.get();
+        let own: Ref<motion::Clip> = if at.is_null() && !act.is_null() { FirstPerson::st().SEEN.get(&act) } else { Ref::NULL };
+        let works: bool = !own.is_null() && (act == Style::st().MINE || act == Style::st().CHOP || act == Style::st().DIG);
+        if !at.is_null() && !matches!(at.limb.get(), attack::Limb::FOOT_L | attack::Limb::FOOT_R | attack::Limb::BODY) {
+            let t: f64 = f.time.get();
+            let second: bool = at.again.get() >= 0. && t > at.to.get();
+            let (from, to) = if second { (at.again.get(), at.again_to.get()) } else { (at.from.get(), at.to.get()) };
+            id = f.swing.get() * 2 + second as i32;
+            let first: bool = self.meet.get() < 0. || self.stroke_id.get() != id;
+            let left: bool = matches!(at.limb.get(), attack::Limb::OFFHAND | attack::Limb::FIST_L);
+            let rate: f64 = f.weapon.peek().speed.get() * f.style().speed.get() * f.tempo.get();
+            self.meets(t, from, min(to, from + 0.30), rate, left, FirstPerson::AHEAD, grip, &rest, &|t, c| self.stroke(&at.clip, t, c), dt, first);
+            turn = if second { 1. } else { Motion::ss(0., at.from.get(), t) };
+            let end: f64 = if at.again.get() >= 0. { at.again_to.get() } else { at.to.get() };
+            turn *= 1. - Motion::ss(end, end + 0.22, t);
+        } else if works && armed {
+            let s: f64 = f.play_time();
+            id = -2;
+            let first: bool = self.meet.get() < 0. || s < self.last_work.get() || self.stroke_id.get() != id;
+            self.last_work.set(s);
+            self.meets(s, 0.22, 0.27, f.act_speed.get(), false, FirstPerson::AHEAD, grip, &rest, &|t, c| own.at(t, c), dt, first);
+            turn = Motion::ss(0., 0.22, s) * (1. - Motion::ss(0.34, 0.50, s));
+        } else { self.meet.set(-1.); }
+        if self.loose.get() { turn = 0.; }
+        let (x, y) = (self.aim_x.get() * turn, self.aim_y.get() * turn);
+        // from one stroke into the next, or out of one that was cut short, without a jump
+        if id != self.stroke_id.get() {
+            self.kept_x.set(self.bent_x.get() - x);
+            self.kept_y.set(self.bent_y.get() - y);
+            self.stroke_id.set(id);
+        }
+        self.kept_x.set(FirstPerson::ease(self.kept_x.get(), 0., 24., dt));
+        self.kept_y.set(FirstPerson::ease(self.kept_y.get(), 0., 24., dt));
+        self.bent_x.set(x + self.kept_x.get());
+        self.bent_y.set(y + self.kept_y.get());
+        if hypot(self.bent_x.get(), self.bent_y.get()) > 1e-4 { self.bend(&o, self.bent_x.get(), self.bent_y.get()); }
         let n: Arr<f64> = arr![o[Motion::RX] + o[Motion::BX] * 0.7, o[Motion::RY] + o[Motion::BY] * 0.7, o[Motion::RZ] + o[Motion::BZ] * 0.7];
         let mut want: Arr<f64> = if k.gun() && armed || hold == Hold::ITEM || hold == Hold::BLOCK { FirstPerson::st().DOWN.clone() } else { FirstPerson::st().HANDGRIP.clone() };
         let mut sp: f64 = 0.;

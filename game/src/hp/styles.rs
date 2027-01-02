@@ -92,13 +92,15 @@ impl Styles {
         let k: Ref<Sculpt> = Sculpt::new(&Cast::st().HERO.rig());
         Dress::skull_4(&k, 1., 0., self.man.get());
         let real: Ref<sculpt::Group> = k.current();
+        // the scalp fades out towards its limits: for the new body only at the hairline, not where the two parts meet
+        let steep: f64 = if self.h.close.get() && mat == Sculpt::STUBBLE { 14. } else { 1. };
         self.s.group_2(0.0048, mat).limit(&{
             let this = me(self);
-            fun!(move |x: f64, y: f64, z: f64| max(behind, 0.045) - this.h.in_(x, y, z))
+            fun!(move |x: f64, y: f64, z: f64| (max(behind, 0.045) - this.h.in_(x, y, z)) * steep)
         }).over(&s!("head"), &real, by * 1.1, 0., 1.612, 0., 0.106, 0.124, 0.150, col, 0.).tint(1).zone(7);
         self.s.group_2(0.0048, mat).limit(&{
             let this = me(self);
-            fun!(move |x: f64, y: f64, z: f64| max(behind - this.h.in_(x, y, z), this.h.in_(x, y, z) - 0.083))
+            fun!(move |x: f64, y: f64, z: f64| max(behind - this.h.in_(x, y, z), (this.h.in_(x, y, z) - 0.083) * steep))
         }).over(&s!("head"), &real, by * 1.1 - 0.00075, 0., 1.612, 0., 0.106, 0.124, 0.150, col, 0.).tint(1).zone(9);
     }
     // ---- ways to comb. Ears stand in the way of falling hair: it goes in front of them or behind.
@@ -356,12 +358,15 @@ impl Styles {
         s.about(0., 0., 0., 1., 0., 0., 0.);
         d.done(1.74)
     }
-    pub fn hair(n: i32, man: bool) -> Ref<cast::Model> {
+    pub fn hair(n: i32, man: bool) -> Ref<cast::Model> { Styles::hair_3(n, man, false) }
+    /// close: for the new body, see Hair.close.
+    pub fn hair_3(n: i32, man: bool, close: bool) -> Ref<cast::Model> {
         let d: Ref<Dress> = Dress::new(&Dress::st().HERO);
         let s: Ref<Sculpt> = d.s.clone();
         s.about(0., 1.48, 0., 1.10, 0., -0.014, 0.);
         let t: Ref<Styles> = Styles::new(&s, man);
         let h: Ref<Hair> = t.h.clone();
+        h.close.set(close);
         let mut flow: Fun<dyn Fn(&Arr<f64>, &Arr<f64>, &Ref<hair::Root>, f64, &Arr<f64>)> = Styles::whorl(0.);
         match n {
             0 => {

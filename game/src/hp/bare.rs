@@ -210,6 +210,20 @@ impl Bare {
         m.set.set(if head { 1 } else { 0 });
         m
     }
+    /// The skin of the hero as body() has it, with its muscles as the fine surface: for Sculpt.raised.
+    pub fn muscles(female: bool) -> Ref<crate::engine::anim::sculpt::Group> {
+        let d: Ref<Bare> = Bare::new(&Dress::st().HERO, female);
+        d.s.group_2(0.0058, Sculpt::SKIN).blend(0.033).sides();
+        d.skin_3(0., 0.085, true);
+        let g = d.s.g.get();
+        d.s.fine();
+        d.torso_muscles();
+        d.arm_muscles();
+        d.fore_muscles();
+        d.thigh_muscles();
+        d.shin_muscles();
+        g
+    }
     /// The whole body, g thicker than it is, down to a height; every part in its own zone, in tint 1.
     pub fn skin_3(&self, g: f64, low: f64, feet: bool) {
         let mut n: i32 = self.s.count();

@@ -70,6 +70,7 @@ impl Hands {
         let r: Ref<Rig> = a.model.peek().rig.get();
         if self.pose.peek().is_null() || self.pose.peek().rig != r { self.pose.set(Pose::new(&r)); }
         self.pose.peek().like(a.pose.peek());
+        let new: bool = Avatar::begin(&a, &self.pose.get());
         let c: Ref<Camera> = self.g.cam.clone();
         self.age.add(dt);
         let h: Ref<items::Stack> = self.p.held();
@@ -80,11 +81,20 @@ impl Hands {
         self.last_tool.set(a.tool.get());
         self.last_id.set(id);
         let k: first_person::Hold = if self.g.build.on.get() || self.boat() { first_person::Hold::EMPTY } else if !a.tool.peek().is_null() { first_person::Hold::WEAPON } else if h.is_null() || !h.tool.peek().is_null() { first_person::Hold::EMPTY } else if Blocks::block(id) && Hands::solid(id) { first_person::Hold::BLOCK } else { first_person::Hold::ITEM };
+        let staff: bool = !a.tool.peek().is_null() && a.tool.peek().type_.get() == items::Type::STAFF;
+        // where the eyes are beside the shoulders: a little higher and farther back with a weapon in hand
+        let blade: bool = !a.tool.peek().is_null() && !a.tool.peek().type_.get().gun();
+        let e: [f64; 3] = [if staff { 0.12 } else { 0. }, if staff { 0.155 } else if blade { 0.08 } else { 0. }, -FirstPerson::BACK - (if staff { 0.24 } else if blade { 0.13 } else { 0. })];
+        let arm: f64 = Hands::arm(&r);
+        self.f.eye.set(0, e[0] / arm);
+        self.f.eye.set(1, FirstPerson::EYE + e[1] / arm);
+        self.f.eye.set(2, e[2] / arm);
+        self.f.wide.set(r.get(r.id(&s!("armL"))).x.get().abs() / arm);
+        for i in 0..2 { self.f.long.set(i, self.sweet(i) / arm); }
         let mut ch: Arr<f64> = self.f.update(dt, a.f.peek(), k, Actor::wrap(self.last_yaw.get() - c.yaw.get()), c.pitch.get() - self.last_pitch.get(),
             self.p.sprinting.get());
         self.last_yaw.set(c.yaw.get());
         self.last_pitch.set(c.pitch.get());
-        let staff: bool = !a.tool.peek().is_null() && a.tool.peek().type_.get() == items::Type::STAFF;
         if id == Items::BOW && !self.g.build.on.get() && !self.p.climbing.get() {
             ch = ch.copy();
             let pull: f64 = self.p.draw_time.get();
@@ -113,11 +123,11 @@ impl Hands {
         } else if id == Items::BOW { self.pose.peek().thick.mul(0, 0.80); }
         Motion::solve(self.pose.peek(), &ch, a.support() * Hands::hand_scale(a.tool.peek()), &Arr::NULL, self.f.edge.peek());
         self.room(dt);
+        // from here to the end of this the old hands count
+        if new { self.pose.peek().body.peek().live.set(false); }
         self.q.set(Q::mul(&Q::mul(&Q::axis(0., 1., 0., PI - c.yaw.get() + self.f.yaw.get()), &Q::axis(1., 0., 0., -c.pitch.get() - self.f.pitch.get())),
             &Q::axis(0., 0., 1., self.f.roll.get())));
-        let e: Arr<f64> = Q::rot(self.q.peek(), if staff { 0.12 } else { 0. }, Hands::eye(&r) + (if staff { 0.155 } else if !a.tool.peek().is_null()
-            && !a.tool.peek().type_.get().gun() { 0.08 } else { 0. }), -FirstPerson::BACK - (if staff { 0.24 } else if !a.tool.peek().is_null()
-            && !a.tool.peek().type_.get().gun() { 0.13 } else { 0. }));
+        let e: Arr<f64> = Q::rot(self.q.peek(), e[0], Hands::eye(&r) + e[1], e[2]);
         let s: f64 = self.size();
         for i in 0..3 { self.at.peek().set(i, -e[i] * s); }
         for i in 0..2 {
@@ -147,12 +157,13 @@ impl Hands {
                 self.pose.peek().solve(self.at.peek()[0] + (goal[0] - hand[0]) * blend, self.at.peek()[1] + (goal[1] - hand[1]) * blend, self.at.peek()[2]
                     + (goal[2] - hand[2]) * blend, &rot, s);
             }
+            if new { Avatar::eyes(&me(self), &a, &self.pose.get(), dt); }
             let m: Arr<f64> = self.grip(0);
             let o: Arr<f64> = Q::rot(&self.pose.peek().held(0), 0., l.muzzle_y.get(), l.muzzle_z.get());
             a.muzzle.set(0, c.x.get() + m[0] / self.S.get() + o[0]);
             a.muzzle.set(1, c.y.get() + m[1] / self.S.get() + o[1]);
             a.muzzle.set(2, c.z.get() + m[2] / self.S.get() + o[2]);
-        }
+        } else if new { Avatar::eyes(&me(self), &a, &self.pose.get(), dt); }
     }
     /// Finds out how much room there is towards the hands and the tip of what they hold.
     pub fn room(&self, dt: f64) {
@@ -181,6 +192,11 @@ impl Hands {
         }
         self.S.set(if want < self.S.get() { want } else { self.S.get() + (want - self.S.get()) * min(1., dt * 8.) });
     }
+    /// What lies on the open hand is not stiff: blocks turn slowly all the way round, other things (many are flat) sway from side to side, and both rise and
+    /// sink a little. Turn and height.
+    pub fn idle(age: f64, block: bool) -> (f64, f64) {
+        (if block { 0.62 + age * 0.55 } else { 0.38 * (age * 0.9).sin() }, 0.006 + 0.004 * (age * 1.7).sin())
+    }
     pub fn hand_scale(t: &Ref<items::Tool>) -> f64 {
         if t.is_null() || t.type_.get().gun() || t.type_.get() == items::Type::FLAIL { return 1.; }
         if t.type_.get() == items::Type::STAFF { 0.64 } else { 0.85 }
@@ -191,8 +207,22 @@ impl Hands {
         k as i32 != Blocks::K_PLANT as i32
     }
     pub fn eye(r: &Ref<Rig>) -> f64 {
-        let as_: f64 = (Hands::len(r, &s!("armL"), &s!("foreL")) + Hands::len(r, &s!("foreL"), &s!("handL"))) / 0.525;
-        r.get(r.id(&s!("armL"))).y.get() + (FirstPerson::EYE - 1.385) * as_
+        r.get(r.id(&s!("armL"))).y.get() + (FirstPerson::EYE - 1.385) * Hands::arm(r)
+    }
+    /// How long the arms are, 1 for those the motions were made for.
+    pub fn arm(r: &Ref<Rig>) -> f64 { (Hands::len(r, &s!("armL"), &s!("foreL")) + Hands::len(r, &s!("foreL"), &s!("handL"))) / 0.525 }
+    /// How far from a fist, 0 right and 1 left, the weapon in it meets what it strikes.
+    pub fn sweet(&self, side: i32) -> f64 {
+        let f: Ref<Fighter> = self.a().f.get();
+        let w: Ref<Weapon> = if side == 1 && !f.off.peek().is_null() { f.off.get() } else { f.weapon.get() };
+        if self.a().tool.peek().is_null() || w.kind.get() == weapon::Kind::FISTS { 0. } else { w.kind.get().to.get() * w.reach.get() * 0.8 }
+    }
+    /// For the checks: where the right or left weapon or fist strikes, seen from the eyes: to the left, up and ahead.
+    pub fn strikes_at(&self, side: i32) -> Arr<f64> {
+        let g: Arr<f64> = self.grip(side);
+        let l: f64 = self.sweet(side) * self.size();
+        let d: Arr<f64> = Q::rot(&self.turn(side), 0., 0., l);
+        Q::rot(&Q::inv(&self.view()), g[0] + d[0], g[1] + d[1], g[2] + d[2])
     }
     pub fn len(r: &Ref<Rig>, a: &Str, b: &Str) -> f64 {
         let p: Ref<rig::Bone> = r.get(r.id(a));
@@ -217,6 +247,7 @@ impl Hands {
         let gone: f32 = (1. - a.vis()) as f32;
         let hurt: f32 = (if a.hurt() > 0.35 { 1. } else { a.hurt() * 1.5 }) as f32;
         let arms: i32 = 1_i32 << 2 | 1_i32 << 3 | 1_i32 << 4 | 1_i32 << 5;
+        if !self.pose.peek().body.peek().is_null() { Avatar::show(&self.pose.get(), 0., 0., 0., self.size(), a.person.peek().female.get()); }
         Figure::draw(&B, &self.g.cast, &a.model.get(), a.fit(), &a.person.get(), &a.worn, &a.wear.get(), &self.pose.peek().matrices(0., 0., 0., self.size()),
             arms, 0, &a.looks, a.tint_a.get(), a.tint_b.get(), hurt, gone, a.ghost.get(), -1., true);
         let t: Ref<items::Tool> = a.tool.get();
@@ -261,10 +292,17 @@ impl Hands {
             let block: bool = Blocks::block(h.id.get()) && Hands::solid(h.id.get());
             let up: Arr<f64> = Q::rot(&w, 0., if block { 0.125 } else { 0.082 }, if block { 0.03 } else if Blocks::block(h.id.get()) { 0.11 } else { 0.075 });
             let z: f64 = if block { 0.19 } else if Blocks::block(h.id.get()) { 0.30 } else { 0.165 };
+            // the new body carries things above the open palm, no larger than the hand, and they turn there a little
+            let new: bool = !self.pose.peek().body.peek().is_null();
+            // (thin ones, such as a torch, a little larger)
+            let z: f64 = if new { z * (if !block && Blocks::block(h.id.get()) { 0.46 } else { 0.36 }) } else { z };
+            let (spin, high): (f64, f64) = if new { Hands::idle(self.age.get(), block) } else { (0., 0.) };
+            let up: Arr<f64> = if new { Q::rot(&w, 0., z * 0.5 + 0.008 + high, 0.) } else { up };
+            let spin: Arr<f64> = Q::axis(0., 1., 0., spin);
             self.g.gear.draw(&(if block && self.p.shape.get() != 0 && Build::building(h.id.get()) { self.g.gear.form(h.id.get(),
                 self.p.shape.get()) } else { self.g.gear.of(&h) }), o[0] + up[0] * self.S.get(), o[1] + up[1] * self.S.get(), o[2] + up[2] * self.S.get(),
-                &(if block { Q::mul(self.q.peek(), &Q::euler(-0.12, 0.62, 0.)) } else if h.id.get() == Items::JELLY { Q::mul(&self.view(), &Q::euler(0.3, 0.,
-                0.)) } else { Q::mul(&w, &Q::euler(-0.35, 0., 0.)) }), z * self.S.get(), 0., -1.);
+                &(if new && block { Q::mul(&w, &spin) } else if block { Q::mul(self.q.peek(), &Q::euler(-0.12, 0.62, 0.)) } else if h.id.get() == Items::JELLY { Q::mul(&self.view(), &Q::euler(0.3, 0.,
+                0.)) } else { Q::mul(&Q::mul(&w, &spin), &Q::euler(-0.35, 0., 0.)) }), z * self.S.get(), 0., -1.);
         }
     }
     /// Light around precious weapons.

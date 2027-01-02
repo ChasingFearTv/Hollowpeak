@@ -29,6 +29,8 @@ pub struct Maker {
     pub hsv: Fin<Arr<f32>>,
     pub mix_to: Var<Fun<dyn Fn(i32)>>,
     pub cloth: Var<i32>,
+    /// Where on the body the page with the tattoos works, see Person.SPOTS.
+    pub spot: Var<i32>,
     /// Woman or man. Each remembers its beard, lashes, paint, lips and brows, so trying the other one out loses nothing.
     pub kept: Fin<Arr<Arr<i32>>>,
     pub talk: Var<f64>,
@@ -82,8 +84,9 @@ impl Maker {
     pub const EYES: i32 = 6;
     pub const HAIR: i32 = 7;
     pub const MARKS: i32 = 8;
-    pub const IDENTITY: i32 = 9;
-    pub const POINTS: i32 = 10;
+    pub const TATTOOS: i32 = 9;
+    pub const IDENTITY: i32 = 10;
+    pub const POINTS: i32 = 11;
     pub const SKIN: i32 = 0;
     pub const STRANDS: i32 = 1;
     pub const IRIS: i32 = 2;
@@ -96,7 +99,7 @@ impl Maker {
     pub fn st() -> &'static MakerStatics { MAKER_STATICS.get(Self::begin_statics) }
     fn begin_statics(st: &'static MakerStatics) {
         Fin::init(&st.TABS, arr![s!("Body"), s!("Limbs"), s!("Head"), s!("Cheeks"), s!("Eyes"), s!("Nose"), s!("Make-up"), s!("Hair"), s!("Body art"),
-            s!("Identity"), s!("Skills")]);
+            s!("Tattoos"), s!("Identity"), s!("Skills")]);
         Fin::init(&st.GAUGES, arr![s!("Health"), s!("Stamina"), s!("Magic power")]);
         Fin::init(&st.USES, arr![s!("Add half a heart to your maximum health."), s!("For running, climbing, gliding, dodging and every swing."),
             s!("What spells are cast with.")]);
@@ -353,7 +356,7 @@ impl Maker {
         self.m.frame(x, y, w, h, &(if self.editing.get() { s!("New looks") } else { s!("Who are you?") }));
         if self.who.peek().is_null() { self.begin(); }
         let a: Ref<Actor> = self.g().player.peek().a.clone();
-        let bare: bool = (self.tab.get() == Maker::MARKS || self.tab.get() <= Maker::LIMBS) && !self.outfit.get();
+        let bare: bool = (self.tab.get() == Maker::MARKS || self.tab.get() == Maker::TATTOOS || self.tab.get() <= Maker::LIMBS) && !self.outfit.get();
         {
             let mut i: i32 = 0;
             while i < a.worn.len() {
@@ -361,7 +364,12 @@ impl Maker {
                 i += 1;
             }
         }
-        a.looks(self.who.peek());
+        if self.tab.get() == Maker::TATTOOS && self.covered() {
+            // without the vest, as long as somebody looks for a place for a picture
+            let q: Ref<Person> = self.who.peek().copy();
+            q.under.set(1);
+            a.looks(&q);
+        } else { a.looks(self.who.peek()); }
         self.m.figure(x + 50., y + 96., 470., 650.);
         self.who.peek().name.set(self.m.edit(&s!("Your name"), &self.who.peek().name.get(), 2, x + 50., y + 792., 300., 16));
         if self.m.button(&s!("Surprise me"), x + 364., y + 792., 156., 48., true) {
@@ -390,7 +398,7 @@ impl Maker {
                 self.tab.set(i);
                 self.mix.set(Str::NULL);
                 self.m.near(i >= Maker::HEAD && i <= Maker::HAIR);
-                if i == Maker::HAIR { self.m.aim(0.80, 1.58); } else if i == Maker::LIMBS { self.m.aim(1.9, 0.95); }
+                if i == Maker::TATTOOS { self.turn(); } else if i == Maker::HAIR { self.m.aim(0.80, 1.58); } else if i == Maker::LIMBS { self.m.aim(1.9, 0.95); }
             }
         }
         let cy: f32 = y + 176.;
@@ -405,6 +413,7 @@ impl Maker {
                 Maker::EYES => { self.face(rx, cy, rw); }
                 Maker::HAIR => { self.hair(rx, cy, rw); }
                 Maker::MARKS => { self.marks(rx, cy, rw); }
+                Maker::TATTOOS => { self.tattoos(rx, cy, rw); }
                 Maker::IDENTITY => { self.identity(rx, cy, rw); }
                 _ => { self.points(rx, cy, rw); }
             }
@@ -661,8 +670,11 @@ impl Maker {
         self.who.peek().age.set(self.step(&s!("Lines of age"), self.who.peek().age.get(), x, y, w));
     }
     pub fn hair(&self, x: f32, mut y: f32, w: f32) {
-        self.who.peek().hair.set(self.m.grid(&s!("Hair"), &Dress::st().HAIR_NAMES, self.who.peek().hair.get(), false, 4, x, y, w));
-        y += ((Dress::st().HAIR_NAMES.len() + 3) / 4 * 40 + 16) as f32;
+        let mut names: Vec<Str> = Dress::st().HAIR_NAMES.slice().to_vec();
+        if self.g().opt.hero.get() && Avatar::kit().is_some() { names.push(s!("Painted short")); }
+        let names: Arr<Str> = Arr::from_vec(names);
+        self.who.peek().hair.set(self.m.grid(&s!("Hair"), &names, self.who.peek().hair.get(), false, 4, x, y, w));
+        y += ((names.len() + 3) / 4 * 40 + 16) as f32;
         self.color(&s!("Hair colour"), Maker::STRANDS, &Person::st().HAIRS, self.who.peek().hair_color.get(), &{
             let this = me(self);
             fun!(move |c: i32| { this.who.peek().hair_color.set(c); })
@@ -696,6 +708,103 @@ impl Maker {
         }, x, y, w);
         y += 44.;
         self.outfit.set(self.m.toggle(&s!("Travelling clothes"), self.outfit.get(), x, y, w));
+    }
+    /// The chosen place lies under the underwear of this hero.
+    fn covered(&self) -> bool {
+        let (k, style) = (self.spot.get(), self.who.peek().under.get());
+        if k >= 16 { return false; }
+        let (trunk, arm, leg): (bool, bool, bool) = (k < 4 || k == 14 || k == 15, (4..10).contains(&k), (10..14).contains(&k));
+        match style {
+            0 | 4 => trunk || k == 10 || k == 11,
+            2 => trunk || arm && k < 8 || leg,
+            _ => false,
+        }
+    }
+    /// Turns the figure so that the chosen place can be seen, and goes close.
+    fn turn(&self) {
+        let k: i32 = self.spot.get();
+        let (tall, mid, yaw): (f64, f64, f32) = match k {
+            0 => (1.05, 1.30, 0.), 1 => (1.05, 1.10, 0.), 2 => (1.05, 1.30, 3.14), 3 => (1.05, 1.08, 3.14), 4 | 5 => (1.0, 1.24, 1.25), 6 | 7 => (1.0, 1.02, 1.25),
+            8 | 9 => (0.9, 0.86, 1.25), 10 | 11 => (1.15, 0.72, 0.6), 12 | 13 => (1.05, 0.36, 0.6), 14 | 15 => (1.05, 1.16, 1.35), 16 => (0.70, 1.47, 0.9), _ => (0.55, 1.57, 0.45),
+        };
+        self.m.near(false);
+        self.m.aim(tall, mid);
+        // right and left are those of the hero
+        self.m.doll_yaw.set(if k >= 4 && k < 16 && k % 2 == 1 || k >= 16 { -yaw } else { yaw });
+    }
+    /// Pictures under the skin: a place, what is there, how large and how it is turned.
+    pub fn tattoos(&self, x: f32, mut y: f32, w: f32) {
+        let u: Ref<Ui> = self.u();
+        let p: Ref<Person> = self.who.get();
+        if !self.g().opt.hero.get() {
+            u.text(&s!("These pictures are made for the new character."), x, y + 24., 19., Hud::CREAM, 0., 0);
+            if self.m.toggle(&s!("New character"), false, x, y + 44., w) { self.g().opt.hero.set(true); self.m.save_options(); }
+            return;
+        }
+        let spots: &Arr<Str> = &Person::st().SPOTS;
+        let bw: f32 = (w - 5. * 6.) / 6.;
+        for i in 0..spots.len() {
+            let q: f32 = x + (i % 6) as f32 * (bw + 6.);
+            let o: f32 = y + (i / 6 * 38) as f32;
+            let (on, used, over): (bool, bool, bool) = (self.spot.get() == i, p.art[i] & 63 != 0, self.m.over(q, o, bw, 33.));
+            u.panel(q, o, bw, 33., 9., if on { 0xf0305058_u32 as i32 } else if over { 0xd0263238_u32 as i32 } else { 0xc0182026_u32 as i32 },
+                if on { Hud::TEAL } else if used { Hud::GOLD } else { 0x50d9b468 }, if on { 2. } else if used { 1.8 } else { 1. });
+            u.text(&spots[i], q + bw / 2., o + 22., 16., if on { Hud::TEAL } else if used { Hud::GOLD } else { Hud::CREAM }, 0.5, 0);
+            if self.m.pressed(&cat!("Place: ", spots[i]), q, o, bw, 33.) {
+                self.spot.set(i);
+                self.turn();
+            }
+        }
+        y += 3. * 38. + 8.;
+        let k: i32 = self.spot.get();
+        let was: i32 = p.art[k];
+        let (mut pic, mut size, mut turn, mut flip): (i32, i32, i32, bool) = (was & 63, was >> 6 & 15, was >> 10 & 31, was >> 15 & 1 != 0);
+        u.guest.set(Avatar::designs());
+        let c: f32 = (w - 10. * 7.) / 11.;
+        let h: f32 = 72.;
+        let names: &Arr<Str> = &Person::st().DRAWN;
+        let skin: i32 = 0xff000000_u32 as i32 | p.skin.get();
+        for i in 0..names.len() {
+            let q: f32 = x + (i % 11) as f32 * (c + 7.);
+            let o: f32 = y + (i / 11) as f32 * (h + 6.);
+            let (on, over): (bool, bool) = (pic == i, self.m.over(q, o, c, h));
+            u.panel(q, o, c, h, 9., if i == 0 { 0xc0182026_u32 as i32 } else { skin }, if on { Hud::TEAL } else if over { Hud::GOLD } else { 0x50d9b468 }, if on { 3.5 } else if over { 2.5 } else { 1. });
+            if i == 0 { u.text(&names[0], q + c / 2., o + h / 2. + 6., 16., if on { Hud::TEAL } else { Hud::CREAM }, 0.5, 0); } else {
+                // squares of 320 and strips of 512 x 128, see skin_map.py
+                let d: i32 = i - 1;
+                let (px, py, pw, ph): (i32, i32, i32, i32) = if d < 35 { (d % 12 * 320, 592 + d / 12 * 320, 320, 320) } else { ((d - 35) % 8 * 512, 1552 + (d - 35) / 8 * 128, 512, 128) };
+                let s: f32 = min(c, h) - 10.;
+                let (tw, th): (f32, f32) = if pw == ph { (s, s) } else { (c - 8., (c - 8.) / 4.) };
+                u.picture(q + (c - tw) / 2., o + (h - th) / 2., tw, th, 4., px as f32 / 4096., py as f32 / 1808., (px + pw) as f32 / 4096., (py + ph) as f32 / 1808., skin);
+            }
+            if self.m.pressed(&cat!("Tattoo: ", names[i]), q, o, c, h) {
+                if pic == 0 { size = 8; turn = 0; flip = false; }
+                pic = i;
+            }
+        }
+        y += 4. * (h + 6.) + 6.;
+        let half: f32 = (w - 40.) / 2.;
+        if pic > 0 {
+            size = round_f(self.m.slider(&s!("Picture size"), size as f32, 0., 15., &s!("%.0f"), x, y, half));
+            // from half a turn to the left to half a turn to the right
+            let now: f32 = (if turn > 15 { turn - 32 } else { turn }) as f32 * 11.25;
+            turn = round_f(self.m.slider(&s!("Turned"), now, -180., 168.75, &s!("%.0f\u{b0}"), x + half + 40., y, half) / 11.25) & 31;
+            y += 42.;
+            flip = self.m.toggle(&s!("Mirrored"), flip, x, y, half);
+        } else {
+            u.text(&s!("Choose a place, then a picture for it."), x, y + 24., 19., Hud::DIM, 0., 0);
+            y += 42.;
+        }
+        p.art.set(k, if pic == 0 { 0 } else { pic | size << 6 | turn << 10 | (flip as i32) << 15 });
+        let any: bool = p.art.iter().any(|a| a & 63 != 0);
+        if self.m.button(&s!("Remove all pictures"), x + w - 220., y - 4., 220., 42., any) { for i in 0..p.art.len() { p.art.set(i, 0); } }
+        y += 44.;
+        self.color(&s!("Ink"), Maker::INK, &Person::st().INKS, p.ink.get(), &{
+            let this = me(self);
+            fun!(move |c: i32| { this.who.peek().ink.set(c); })
+        }, x, y, w);
+        y += 42.;
+        if self.covered() && pic > 0 { u.text(&s!("The underwear covers this place. Another kind (page Limbs) shows it in the world."), x, y + 20., 17., Hud::DIM, 0., 0); }
     }
     // ------------------------------------------------------------ skills
     pub fn points(&self, x: f32, mut y: f32, w: f32) {

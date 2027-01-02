@@ -113,6 +113,8 @@ impl Relief {
         {
             let end = attempt(|| -> Flow<()> {
                 let more: List<Buf> = Models::load(&Pictures::st().dir.peek().resolve(&s!("models")), Relief::st().sheets.get());
+                for b in Avatar::load(&Pictures::st().dir.peek().resolve(&s!("player_character")).resolve(&s!("export")),
+                    Relief::st().sheets.get() + more.size() / 2).iter() { more.add(b); }
                 let b: Arr<Buf> = Arr::<Buf>::new(Relief::st().sheets.get() * 2 + more.size());
                 for i in 0..b.len() {
                     b.set(i, if i < Relief::st().sheets.get() * 2 { Relief::st().pictures.peek().at(i).get() } else { more.get(i - Relief::st().sheets.get() * 2) });

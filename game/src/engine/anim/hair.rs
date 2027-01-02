@@ -49,6 +49,8 @@ pub struct Hair {
     // has been grown here.
     /// The head that hair was modelled for, if it is another one than this: it moves out where this head is larger.
     pub made: Var<Ref<sculpt::Group>>,
+    /// For the new body: the hairline goes close around the ear, where it really is, instead of leaving a wide circle free.
+    pub close: Var<bool>,
 }
 impl rt::Obj for Hair {
     const CLASS: rt::shared::Class = rt::shared::Class { id: 13, name: "engine.anim.Hair", above: &[] };
@@ -102,14 +104,20 @@ impl Hair {
     pub fn in_(&self, x: f64, y: f64, z: f64) -> f64 {
         if !self.region.peek().is_null() { return (self.region.get())(x, y, z); }
         let a: f64 = (x.abs().atan2(z + 0.005) * 57.29577951308232);
+        let line = |i: i32| if self.close.get() { Hair::CLOSE[i as usize] } else { self.line[i] };
+        let n: i32 = if self.close.get() { Hair::CLOSE.len() as i32 } else { self.line.len() };
         let mut i: i32 = 0;
-        while i + 4 < self.line.len() && a > self.line[i + 2] { i += 2; }
-        let mut t: f64 = max(0., min(1., (a - self.line[i]) / (self.line[i + 2] - self.line[i])));
+        while i + 4 < n && a > line(i + 2) { i += 2; }
+        let mut t: f64 = max(0., min(1., (a - line(i)) / (line(i + 2) - line(i))));
         t = t * t * (3. - 2. * t);
-        let ear: f64 = if x.abs() < 0.066 { 9. } else { (Hair::sq(y - 1.592) + Hair::sq(z + 0.004)).sqrt() - 0.031 };
-        min(ear, y - self.line[i + 1] - (self.line[i + 3] - self.line[i + 1]) * t - 0.0022 * (a * 0.55
+        let ear: f64 = if x.abs() < 0.066 { 9. } else if self.close.get() { (Hair::round_ear(y, z) - 1.) * 0.060 } else { (Hair::sq(y - 1.592) + Hair::sq(z + 0.004)).sqrt() - 0.031 };
+        min(ear, y - line(i + 1) - (line(i + 3) - line(i + 1)) * t - 0.0022 * (a * 0.55
             + (if x > 0. { 1. } else { 2.6 })).sin() - 0.0012 * (a * 1.7 + (if x > 0. { 0 } else { 4 }) as f64).sin())
     }
+    /// The hairline for the new body: in front of the ears and over them it has no notch, there round_ear makes room.
+    pub const CLOSE: [f64; 24] = [0., 1.6655, 22., 1.6680, 42., 1.6700, 56., 1.6500, 66., 1.6180, 76., 1.5800, 83., 1.5720, 92., 1.5700, 104., 1.5600, 118., 1.5480, 138., 1.5300, 180., 1.5150];
+    /// 1 along the outline of an ear seen from the side, less inside.
+    pub fn round_ear(y: f64, z: f64) -> f64 { (Hair::sq((y - 1.591) / 0.026) + Hair::sq((z + 0.040) / 0.021)).sqrt() }
     /// A place on the skin in this direction from the middle of the head.
     pub fn skin(&self, dx: f64, dy: f64, dz: f64) -> Arr<f64> {
         let mut a: f64 = 0.05;

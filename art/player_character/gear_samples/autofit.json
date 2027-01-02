@@ -1,0 +1,19 @@
+{
+ "tunic.blend": {
+  "hide": [
+   "body_torso",
+   "Belt_Strap"
+  ]
+ },
+ "helmet.blend": {
+  "rigid": true,
+  "socket": "Head",
+  "hide": [
+   "Hair_Short"
+  ]
+ },
+ "buckle.blend": {
+  "rigid": true,
+  "socket": "Belt"
+ }
+}

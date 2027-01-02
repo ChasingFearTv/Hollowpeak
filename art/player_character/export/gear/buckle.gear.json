@@ -1,0 +1,49 @@
+{
+ "name": "buckle",
+ "file": "buckle.glb",
+ "mode": "rigid",
+ "socket": "Belt",
+ "bone": "hips",
+ "attach": "weights",
+ "hide": [],
+ "shape_keys": [
+  "Body_Female"
+ ],
+ "meshes": [
+  "buckle"
+ ],
+ "triangles": 240,
+ "corners": 122,
+ "bounds_m": {
+  "min": [
+   -0.035,
+   0.934,
+   0.16
+  ],
+  "max": [
+   0.035,
+   0.986,
+   0.171
+  ]
+ },
+ "skeleton": "Player_Rig",
+ "bind_pose": "T-pose of player_character.glb",
+ "axes": "Y up, looking along +Z, metres",
+ "notes": [
+  "whole piece shifts 1.4 mm with Body_Female"
+ ],
+ "clipping": {
+  "male": {
+   "covered": 15,
+   "worst_pose": "T-pose",
+   "corners_through": 0,
+   "deepest_mm": 0.0
+  },
+  "female": {
+   "covered": 15,
+   "worst_pose": "T-pose",
+   "corners_through": 0,
+   "deepest_mm": 0.0
+  }
+ }
+}

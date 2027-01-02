@@ -67,6 +67,7 @@ impl Figure {
     pub fn draw_20(B: &Ref<Bodies>, cast: &Ref<Cast>, model: &Ref<cast::Model>, fit: i32, cut: i32, bared: i32, p: &Ref<Person>, worn: &Arr<Ref<Wear>>,
         hats: &Arr<Str>, mt: &Arr<f32>, mask: i32, cuts: i32, looks: &Arr<i32>, tint_a: i32, tint_b: i32, hurt: f32, gone: f32, glow: f32, light: f32,
         near: bool) {
+        let new: Option<(Arr<f32>, bool)> = Avatar::take();
         B.head_set.set(if p.is_null() { 0 } else if fit == 0 { 1 } else { 2 });
         if !p.is_null() { p.head(&B.head); }
         let on: Arr<Ref<cast::Model>> = Arr::<Ref<cast::Model>>::new(worn.len());
@@ -92,10 +93,24 @@ impl Figure {
             lining = cast.wearable_3(0, &Figure::st().LINING, !p.female.get());
             if !lining.is_null() { hide |= Dress::THIGH | Dress::SHIN; }
         }
+        let new: Option<(Arr<f32>, bool)> = if hero { new } else { None };
+        if let Some(n) = &new {
+            // measured as the face of the old head, which the new one was laid on
+            B.head_set.set(1);
+            p.head_on(&B.head, true);
+            let u: Ref<cast::Model> = if p.under.get() == 0 { Ref::NULL } else { cast.part_on(&s!("under"), p) };
+            Avatar::draw(B, n, p, looks, mask, hurt, gone, glow, light, hide, near, !u.is_null());
+            if !u.is_null() {
+                B.draw_15(&Figure::pick(&u, near), mt, mask, 0, 0, &Arr::NULL, p.under_color.get(), Figure::trim(p.under_color.get()), 0, hurt, gone, glow,
+                    light, hide, 0);
+            }
+            if mask & 2 != 0 { Figure::locks(B, cast, p, looks, &n.0, mask, hurt, gone, glow, light, hide, near); }
+        }
+        let old: bool = new.is_none();
         let mut b: Ref<cast::Model> = if hero { cast.part(&s!("body"), p) } else { model.clone() };
         if b.is_null() { b = model.clone(); }
         let mut off: i32 = 0;
-        if bared != 0 && !p.is_null() && !p.child.get() {
+        if bared != 0 && old && !p.is_null() && !p.child.get() {
             let mut keep: i32 = 1;
             // zones of the body that show now
             if bared & Figure::TOP != 0 {
@@ -119,17 +134,17 @@ impl Figure {
                     light, hide | !keep & 0x7fff, 0);
             }
         }
-        B.draw_15(&Figure::pick(&b, near), mt, mask, cuts, b.set.get(), looks, if hero { p.skin.get() } else { b.hue(tint_a) },
+        if old { B.draw_15(&Figure::pick(&b, near), mt, mask, cuts, b.set.get(), looks, if hero { p.skin.get() } else { b.hue(tint_a) },
             if hero { p.under_color.get() } else { b.hue(tint_b) }, if hero { p.ink.get() } else if p.is_null() { 0 } else { p.skin.get() }, hurt, gone, glow,
-            light, hide | off, if hero { p.marks() } else { 0 });
-        if hero {
+            light, hide | off, if hero { p.marks() } else { 0 }); }
+        if hero && old {
             let u: Ref<cast::Model> = cast.part(&s!("under"), p);
             if !u.is_null() {
                 B.draw_15(&Figure::pick(&u, near), mt, mask, 0, 0, &Arr::NULL, p.under_color.get(), Figure::trim(p.under_color.get()), 0, hurt, gone, glow,
                     light, hide, 0);
             }
         }
-        if !p.is_null() && mask & 2 != 0 {
+        if !p.is_null() && mask & 2 != 0 && old {
             let m: Arr<f32> = if hero { mt.clone() } else { Figure::fitted(mt) };
             B.head_set.set(1);
             for k in Figure::st().PARTS.iter() {
@@ -169,8 +184,9 @@ impl Figure {
         for i in 0..on.len() {
             if !on[i].is_null() {
                 let w: Ref<Wear> = worn[i].clone();
-                B.draw_15(&Figure::pick(&on[i], near), mt, mask, 0, 0, &Arr::NULL, w.color(), w.trim(), w.glow(), hurt, gone, glow, light, Figure::over(&w,
-                    worn) << 20, w.rarity.get().aura());
+                B.draw_15(&Figure::pick(&on[i], near), mt, mask, 0, 0, &Arr::NULL, w.color(), w.trim(), w.glow(), hurt, gone, glow, light,
+                    // the new body is rounder at the shoulders, a cloak has to lie further out there
+                    (if !old && w.slot.get() == wear::Slot::CLOAK { 18 } else { Figure::over(&w, worn) }) << 20, w.rarity.get().aura());
             }
         }
         B.head_set.set(0);
@@ -194,13 +210,52 @@ impl Figure {
         for s in (0..24).step_by(8) { o |= (min(255., (c >> s & 255) as f64 * k + a) as i32) << s; }
         o
     }
+    /// Hair, beard and jewellery on the new head.
+    #[allow(clippy::too_many_arguments)]
+    fn locks(B: &Ref<Bodies>, cast: &Ref<Cast>, p: &Ref<Person>, looks: &Arr<i32>, bones: &Arr<f32>, mask: i32, hurt: f32, gone: f32, glow: f32, light: f32, hide: i32,
+        near: bool) {
+        let man: bool = !p.female.get();
+        if p.hair.get() == Avatar::SHORT {
+            B.draw_15(&Avatar::short_hair(!man), bones, mask, 0, 0, &Arr::NULL, 0xffffff, p.hair_color.get(), 0, hurt, gone, glow, light, hide, 0);
+        } else {
+            let mut h: Ref<cast::Model> = cast.part_on(&s!("hair"), p);
+            // the old hair stays until the new one is ready
+            if !h.is_null() { p.worn_new.set(h.clone()); } else { h = p.worn_new.get(); }
+            if !h.is_null() {
+                // where the head is not shaved there is hair below the hair, see body.frag
+                let full: bool = ![1, 10, 11, 16, 21].contains(&p.hair.get());
+                B.draw_15(&Figure::pick(&h, near), bones, mask, 0, 0, &Arr::NULL, p.hair_color.get(), p.metal.get(), p.skin.get(), hurt, gone, glow, light, hide,
+                    (full as i32) << 27);
+            }
+        }
+        if p.beard.get() != 0 {
+            let h: Ref<cast::Model> = cast.part_on(&s!("beard"), p);
+            if !h.is_null() {
+                B.draw_15(&Figure::pick(&h, near), bones, mask, 0, 1, looks, p.hair_color.get(), p.metal.get(), p.skin.get(), hurt, gone, glow, light, hide, 0);
+            }
+        }
+        if !near { return; }
+        for i in 0..Dress::st().PIERCE.len() {
+            if p.pierced.get() >> i & 1 == 0 { continue; }
+            let h: Ref<cast::Model> = cast.pierce_on(i, p.ears.get(), man);
+            if !h.is_null() { B.draw_15(h.near.peek(), bones, mask, 0, 1, looks, 0xffffff, p.metal.get(), 0, hurt, gone, glow, light, 0, 0); }
+        }
+    }
     /// Everything this person needs has been sculpted.
-    pub fn ready(c: &Ref<Cast>, fit: i32, p: &Ref<Person>, worn: &Arr<Ref<Wear>>) -> bool {
+    /// new: on the new body.
+    pub fn ready(c: &Ref<Cast>, fit: i32, p: &Ref<Person>, worn: &Arr<Ref<Wear>>, new: bool) -> bool {
         let mut ok: bool = fit != 0 || !c.part(&s!("body"), p).is_null();
         if fit == 0 { ok &= !c.part(&s!("under"), p).is_null(); }
         ok &= !c.part(&s!("hair"), p).is_null() & (p.beard.get() == 0 || !c.part(&s!("beard"), p).is_null());
         for i in 0..Dress::st().PIERCE.len() {
             if p.pierced.get() >> i & 1 != 0 { ok &= !c.pierce(i, p.ears.get(), !p.female.get()).is_null(); }
+        }
+        if new {
+            let man: bool = !p.female.get();
+            if p.under.get() != 0 { ok &= !c.part_on(&s!("under"), p).is_null(); }
+            if p.hair.get() != Avatar::SHORT { ok &= !c.part_on(&s!("hair"), p).is_null(); }
+            if p.beard.get() != 0 { ok &= !c.part_on(&s!("beard"), p).is_null(); }
+            for i in 0..Dress::st().PIERCE.len() { if p.pierced.get() >> i & 1 != 0 { ok &= !c.pierce_on(i, p.ears.get(), man).is_null(); } }
         }
         for w in worn.iter() {
             if !w.is_null() && w.slot.get() != wear::Slot::SHIELD { ok &= !c.wearable_3(fit, &w, !p.is_null() && !p.female.get()).is_null(); }

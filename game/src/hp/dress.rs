@@ -159,6 +159,8 @@ impl Dress {
         s.ball(&s!("head"), x + nx * r * 0.42, y + ny * r * 0.42, z + nz * r * 0.42, r * 0.26, r * 0.26, r * 0.26, mid, 0.001).mat(Sculpt::METAL).zone(7);
     }
     pub fn hair(n: i32, man: bool) -> Ref<cast::Model> { Styles::hair(n, man) }
+    /// The same style for the head of the new body.
+    pub fn hair_close(n: i32, man: bool) -> Ref<cast::Model> { Styles::hair_3(n, man, true) }
     pub fn beard(n: i32, man: bool) -> Ref<cast::Model> { Styles::beard(n, man) }
     /// Jewellery sits on the skin of the head it is made for; x and y on the face in face units, see visage.glsl.
     pub fn pierce(n: i32, ears: i32, man: bool) -> Ref<cast::Model> {

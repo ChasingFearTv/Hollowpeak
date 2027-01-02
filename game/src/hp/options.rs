@@ -29,6 +29,8 @@ pub struct Options {
     pub right_tool: Var<bool>,
     pub nearby: Var<bool>,
     pub quiet: Var<bool>,
+    /// The hero has the new body, see Avatar; otherwise the old one.
+    pub hero: Var<bool>,
     // The choices of a level-up open when the fight is over, otherwise only with L.
     // The hero says something now and then.
     // What people say is written above their heads.
@@ -78,6 +80,7 @@ impl Options {
         self.right_tool.set(true);
         self.nearby.set(true);
         self.quiet.set(false);
+        self.hero.set(true);
         self.difficulty.set(2);
         self.keys.set(s!(""));
     }
@@ -88,7 +91,7 @@ impl Options {
             ("uiScale", &self.ui_scale), ("view", &self.view), ("invertY", &self.invert_y), ("autoJump", &self.auto_jump), ("levelUps", &self.level_ups),
             ("dismember", &self.dismember), ("showFps", &self.show_fps), ("shake", &self.shake), ("remarks", &self.remarks), ("words", &self.words), ("first",
             &self.first), ("names", &self.names), ("blocks", &self.blocks), ("refill", &self.refill), ("rightTool", &self.right_tool), ("nearby",
-            &self.nearby), ("quiet", &self.quiet), ("difficulty", &self.difficulty), ("keys", &self.keys)]
+            &self.nearby), ("quiet", &self.quiet), ("newBody", &self.hero), ("difficulty", &self.difficulty), ("keys", &self.keys)]
     }
     pub fn load(&self, f: &Path) { crate::hand::load(f, &self.fields(), "could not read options"); }
 }

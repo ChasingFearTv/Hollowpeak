@@ -155,7 +155,7 @@ impl Lineup {
             p.looks(&lk);
             let cu: i32 = 1 + i / 2 % 2;
             Face::new(i as i64).set(face::Feel::CALM).pack(&lk);
-            while c.bare(cu, &p).is_null() || c.under(cu, &p).is_null() || !Figure::ready(c, -1, &p, &w) { Lineup::nap(); }
+            while c.bare(cu, &p).is_null() || c.under(cu, &p).is_null() || !Figure::ready(c, -1, &p, &w, false) { Lineup::nap(); }
             Figure::draw_20(B, c, &c.get(&cat!("folk", 2 - cu + (if p.female.get() { 0 } else { 6 }))), -1, cu, 7, &p, &w, &Arr::<Str>::new(0), mt, -1, 0, &lk,
                 0x4a7a5a, 0xe0b050, 0., 0., 0., 1., true);
             return;
@@ -173,7 +173,7 @@ impl Lineup {
             if fit > 0 { p = Person::folk(&Random::new((i * 77 + 5) as i64), (25 + i * 4) as f64); }
             p.looks(&lk);
         }
-        while !Figure::ready(c, fit, &p, &w) { Lineup::nap(); }
+        while !Figure::ready(c, fit, &p, &w, false) { Lineup::nap(); }
         Figure::draw(B, c, &(if k as i32 == 'A' as u16 as i32 && fit > 0 { c.get(&cat!("folk", i % 6
             + (if p.female.get() { 0 } else { 6 }))) } else if k as i32 == 'F' as u16 as i32 { c.get(&cat!("folk", i
             + (if p.female.get() { 0 } else { 6 }))) } else { c.get(&s!("hero")) }), fit, &p, &w, &Arr::<Str>::new(0), mt, -1, 0, &lk, 0x4a7a5a, 0xe0b050, 0.,
@@ -253,7 +253,7 @@ impl Lineup {
         p.looks(&lk);
         Face::new(i as i64).set(f).pack(&lk);
         let w: Arr<Ref<Wear>> = Arr::<Ref<Wear>>::new(5);
-        while !Figure::ready(c, if folk { 1 } else { 0 }, &p, &w) { Lineup::nap(); }
+        while !Figure::ready(c, if folk { 1 } else { 0 }, &p, &w, false) { Lineup::nap(); }
         Figure::draw(B, c, &c.get(&(if folk { cat!("folk", i % 6 + (if p.female.get() { 0 } else { 6 })) } else { s!("hero") })), if folk { -1 } else { 0 },
             &p, &w, &Arr::<Str>::new(0), mt, 2, 0, &lk, 0x4a7a5a, 0xe0b050, 0., 0., 0., 1., true);
     }

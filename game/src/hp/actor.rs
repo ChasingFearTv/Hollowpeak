@@ -953,6 +953,8 @@ impl Actor {
         if self.kind.get() != Kind::HERO { Fallen::fell(&me(self)); }
         let body: Ref<Limp> = Limp::new();
         body.p.set(self.pose.get());
+        // from now on the falling bones lead
+        if !self.pose.peek().body.peek().is_null() { self.pose.peek().body.peek().live.set(false); }
         let k: f64 = if b.is_null() { 0. } else { b.push.get() * 0.55 };
         body.r.set(Ragdoll::new(self.pose.peek(), self.model.peek().scale.get() * self.scale(), self.mask(), &arr![self.m.vx() * 0.7, max(self.m.vy(), -8.),
             self.m.vz() * 0.7], &Ref::NULL));
@@ -1401,6 +1403,7 @@ impl Actor {
                 }
             }
             self.thick(&self.pose.get());
+            let new: bool = Avatar::begin(self, &self.pose.get());
             Motion::solve(self.pose.peek(), &c, self.support(), &lift, &(if self.f.peek().weapon.peek().kind.get().gun() { Actor::st().DOWN.clone() } else if self.f.peek().live() || !self.f.peek().attack.peek().is_null() { self.f.peek().edge.clone() } else { Arr::NULL }));
             let mut z: Ref<Fiend> = Default::default();
             if me(self).bind_to(&mut z) { z.limbs(dt); }
@@ -1409,6 +1412,7 @@ impl Actor {
             self.fingers.peek().update(self.pose.peek(), &c, if d < 60. { dt } else { 0. }, sc);
             Wild::live(&me(self), dt);
             if !sleeper.is_null() { sleeper.lie(sc, dt); } else { self.pose.peek().ease(dt).solve(self.m.x(), self.m.y() + self.rise(), self.m.z(), &fq, sc); }
+            if new { Avatar::world(self, &self.pose.get(), &self.f.get(), dt, [self.m.x(), self.m.y() + self.rise(), self.m.z()], &fq, sc, &lift, false); }
         } else if !self.q.peek().is_null() {
             self.q.peek().speed.set(hypot(self.m.vx(), self.m.vz()) / sc);
             self.q.peek().air.set(if self.m.ground() { 0. } else { min(1., self.q.peek().air.get() + dt * 6.) });
@@ -1874,7 +1878,7 @@ impl Actor {
     }
     pub fn draw_3(&self, mask: i32, seen: f64, extra: bool) {
         if !self.clad.get() && self.kind.get() == Kind::FOLK && self.fit() == 0 && !self.person.peek().is_null() && !self.clad.put(Figure::ready(&self.g.cast,
-            0, &self.person.get(), &self.worn)) { return; }
+            0, &self.person.get(), &self.worn, Avatar::on(self))) { return; }
         // nobody is seen before their clothes are sewn
         let B: Ref<Bodies> = self.g.R.bodies.clone();
         let c: Ref<Camera> = self.g.cam.clone();
@@ -1895,6 +1899,7 @@ impl Actor {
         for l in self.limps.iter() {
             let dd: f32 = if self.dead() { ds } else { max(0., min(1., (l.r.peek().age.get() - 12.) / 2.)) as f32 };
             let mt: Arr<f32> = l.p.peek().matrices(c.x.get(), c.y.get(), c.z.get(), sc);
+            self.shown(&l.p.get(), c.x.get(), c.y.get(), c.z.get(), sc);
             if self.kind.get() == Kind::GLOB && !l.p.peek().stretch.peek().is_null() {
                 for i in 0..3 {
                     for k in 0..3 { l.p.peek().stretch.peek()[i].set(k, 1.); }
@@ -1934,6 +1939,7 @@ impl Actor {
             return;
         }
         let mt: Arr<f32> = self.pose.peek().matrices(c.x.get() - self.shift_x.get(), c.y.get(), c.z.get() - self.shift_z.get(), sc);
+        self.shown(&self.pose.get(), c.x.get() - self.shift_x.get(), c.y.get(), c.z.get() - self.shift_z.get(), sc);
         if seen < 1. && self.vis() >= 1. { ds = (seen - 1.) as f32; }
         self.body_8(&B, &mt, mask, self.cuts(), fl, ds, gl, nr);
         if !self.f.peek().is_null() {
@@ -2065,6 +2071,7 @@ impl Actor {
     pub fn arm(&self, dx: f64, dy: f64, dz: f64, gone: f32) {
         let c: Ref<Camera> = self.g.cam.clone();
         let mt: Arr<f32> = self.pose.peek().matrices(c.x.get() - dx, c.y.get() - dy, c.z.get() - dz, self.model.peek().scale.get() * self.scale());
+        self.shown(&self.pose.get(), c.x.get() - dx, c.y.get() - dy, c.z.get() - dz, self.model.peek().scale.get() * self.scale());
         self.body_8(&self.g.R.bodies, &mt, 1_i32 << 4 | 1_i32 << 5, 0, 0., gone, self.ghost.get(), true);
     }
     /// Draws the figure around the origin for the picture on a card: the point c goes to the middle, everything k times as large and turned by q.
@@ -2072,7 +2079,9 @@ impl Actor {
         let sc: f64 = self.model.peek().scale.get() * self.scale();
         let mt: Arr<f32> = self.pose.peek().matrices(c[0], c[1], c[2], sc).copy();
         let r: Arr<Arr<f64>> = arr![Q::rot(q, 1., 0., 0.), Q::rot(q, 0., 1., 0.), Q::rot(q, 0., 0., 1.)];
-        {
+        self.shown(&self.pose.get(), c[0], c[1], c[2], sc);
+        let own: Arr<f32> = Avatar::shown();
+        for mt in [mt.clone(), if own.is_null() { Arr::<f32>::new(0) } else { own }] {
             let mut b: i32 = 0;
             while b + 12 <= mt.len() {
                 for i in 0..4 {
@@ -2115,11 +2124,13 @@ impl Actor {
         let mut c: Arr<f64> = self.alive(&self.portrait_f.peek().update(min(dt, 0.05), false, false), 1.);
         if self.still.get() { c = Motion::poise(self.still_t.put(self.still_t.get() + dt)); }
         self.thick(&p);
+        let new: bool = Avatar::begin(self, &p);
         Motion::solve(&p, &c, self.support(), &Arr::NULL, &(if self.f.peek().weapon.peek().kind.get().gun() { Actor::st().DOWN.clone() } else { Arr::NULL }));
         self.portrait_f.peek().travel.full.set(!self.tool.peek().is_null());
         self.grasp(self.portrait_fingers.peek(), self.portrait_f.peek(), &p, &c, !self.tool.peek().is_null());
         self.portrait_fingers.peek().update(&p, &c, min(dt, 0.05), sc);
         p.solve(0., 0., 0., &Q::axis(0., 1., 0., turn), sc);
+        if new { Avatar::world(self, &p, &self.portrait_f.get(), min(dt, 0.05), [0.; 3], &Q::axis(0., 1., 0., turn), sc, &Arr::NULL, true); }
         self.portrait_soft.peek().over(if !self.worn[wear::Slot::CLOAK.ordinal()].clone().is_null() { 0.034 } else { 0. });
         self.portrait_soft.get().update(&p, sc, min(dt, 0.05), 0., 0.);
         if !self.person.peek().is_null() && !self.person.peek().child.get() && !self.flesh.peek().is_null() {
@@ -2129,6 +2140,7 @@ impl Actor {
             self.portrait_flesh.peek().update(&p, sc, min(dt, 0.05));
         }
         let mt: Arr<f32> = p.matrices(0., 0., 0., sc);
+        self.shown(&p, 0., 0., 0., sc);
         if !self.face.peek().is_null() { self.face.peek().pack(&self.looks); }
         self.body_8(&self.g.R.bodies, &mt, self.model.peek().rig.peek().all_parts(), 0, 0., 0., 0., true);
         if !self.worn[wear::Slot::SHIELD.ordinal()].clone().is_null() {
@@ -2156,6 +2168,10 @@ impl Actor {
                 }
             }
         }
+    }
+    /// The next figure drawn has the new body, if this one has it.
+    pub fn shown(&self, p: &Ref<Pose>, cx: f64, cy: f64, cz: f64, sc: f64) {
+        if Avatar::on(self) { Avatar::show(p, cx, cy, cz, sc, self.person.peek().female.get()); }
     }
     /// Height of the middle of the face when standing.
     pub fn face_y(&self) -> f64 {

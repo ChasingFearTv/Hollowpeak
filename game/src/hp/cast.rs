@@ -262,7 +262,9 @@ impl Cast {
         m
     }
     /// A model that is sculpted when first asked for, in the background; null until it is ready.
-    pub fn soon(&self, n: &Str, f: &Fun<dyn Fn() -> Ref<Model>>) -> Ref<Model> {
+    pub fn soon(&self, n: &Str, f: &Fun<dyn Fn() -> Ref<Model>>) -> Ref<Model> { self.soon_3(n, f, false) }
+    /// done: what f makes needs no finish().
+    fn soon_3(&self, n: &Str, f: &Fun<dyn Fn() -> Ref<Model>>, done: bool) -> Ref<Model> {
         let m: Ref<Model> = self.all.get(n);
         if m.is_null() && self.asked.add(n.clone()) {
             self.later.submit(-2, &{
@@ -273,7 +275,7 @@ impl Cast {
                     {
                         let end = attempt(|| -> Flow<()> {
                             let o: Ref<Model> = (f)();
-                            o.finish(&n);
+                            if !done { o.finish(&n); }
                             this.all.put_quiet(n.clone(), o.clone());
                             #[allow(unreachable_code)] Flow::On
                         });
@@ -319,7 +321,8 @@ impl Cast {
         let female: bool = p.female.get();
         let ears: i32 = p.ears.get();
         let under: i32 = p.under.get();
-        let hair: i32 = p.hair.get();
+        // the painted hair of the new body is cropped hair on the old one
+        let hair: i32 = if p.hair.get() == Avatar::SHORT { 1 } else { p.hair.get() };
         let beard: i32 = p.beard.get();
         match k.as_str() {
             "body" => {
@@ -340,6 +343,33 @@ impl Cast {
             }
             _ => { Ref::NULL }
         }
+    }
+    /// The same hair, beard or underwear laid onto the new body.
+    pub fn part_on(&self, k: &Str, p: &Ref<Person>) -> Ref<Model> {
+        let (man, hair, beard, ears): (bool, i32, i32, i32) = (!p.female.get(), p.hair.get(), p.beard.get(), p.ears.get());
+        let m: Str = if man { s!("m") } else { s!("") };
+        if k.equals(&s!("under")) {
+            let style: i32 = p.under.get();
+            return self.on_new(&cat!("under", style, m), man, ears, &fun!(move || Bare::underwear(&Dress::st().HERO, !man, style)), false);
+        }
+        let hairs: bool = k.equals(&s!("hair"));
+        let n: Str = if hairs { cat!("hair", hair, m, "/", ears) } else { cat!("beard", beard, m) };
+        self.on_new(&n, man, ears, &fun!(move || if hairs { Dress::hair_close(hair, man) } else { Dress::beard(beard, man) }), false)
+    }
+    pub fn pierce_on(&self, n: i32, ears: i32, man: bool) -> Ref<Model> { self.on_new(&cat!("pierce", n, "/", ears, man), man, ears, &fun!(move || Dress::pierce(n,
+        ears, man)), n < 3) }
+    /// jewel: it hangs on the ears.
+    fn on_new(&self, n: &Str, man: bool, ears: i32, f: &Fun<dyn Fn() -> Ref<Model>>, jewel: bool) -> Ref<Model> {
+        self.soon_3(&cat!("new/", n), &{
+            let f = f.clone();
+            let n = n.clone();
+            fun!(move || {
+                let o: Ref<Model> = (f)();
+                o.finish(&n);
+                if n.starts_with(&s!("under")) { Avatar::wrap(&o, man); } else if jewel { Avatar::hang(&o, man, ears); } else { Avatar::onto(&o, man, ears, !n.starts_with(&s!("hair"))); }
+                o
+            })
+        }, true)
     }
     // The body of a villager without their clothes (in underwear, always), and the underwear itself.
     /// Some model that was asked for is still being made.
